@@ -1,0 +1,130 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { BusinessRules } from '../../config/business-rules';
+import { Prisma } from '../../generated/prisma/client.js';
+import { PrismaService, type Tx } from '../../database/prisma.service';
+import { RealtimeService } from '../../realtime/realtime.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { eligibleProfessional, score, withinRadius } from './ranking.sql';
+
+interface Candidate {
+  professional_id: string;
+  score: number;
+  distance_km: number;
+}
+
+/**
+ * Decides which professionals see each open order:
+ * wave 1 goes to the top 8 by score, wave 2 (after 2 h with fewer than 5 quotes)
+ * goes to every eligible professional in range.
+ */
+@Injectable()
+export class RankingService {
+  private readonly logger = new Logger(RankingService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+    private readonly realtime: RealtimeService,
+  ) {}
+
+  /** Eligible professionals for an order, best first, excluding those who already see it. */
+  async candidates(orderId: string, tx: Tx, limit?: number): Promise<Candidate[]> {
+    const target = Prisma.sql`a.location`;
+    return tx.$queryRaw<Candidate[]>`
+      SELECT p.user_id AS professional_id,
+             ${score(target)} AS score,
+             round((ST_Distance(p.base_location, a.location) / 1000.0)::numeric, 1)::float AS distance_km
+      FROM orders o
+      JOIN addresses a ON a.id = o.address_id
+      JOIN professional_categories pc ON pc.category_id = o.category_id
+      JOIN professional_profiles p ON p.user_id = pc.professional_id
+      JOIN subscriptions s ON s.professional_id = p.user_id
+      LEFT JOIN professional_metrics m ON m.professional_id = p.user_id
+      WHERE o.id = ${orderId}::uuid
+        AND p.user_id <> o.client_id
+        AND ${eligibleProfessional}
+        AND ${withinRadius(target)}
+        AND NOT EXISTS (
+          SELECT 1 FROM order_visibility v WHERE v.order_id = o.id AND v.professional_id = p.user_id
+        )
+      ORDER BY score DESC
+      ${limit ? Prisma.sql`LIMIT ${limit}` : Prisma.empty}
+    `;
+  }
+
+  /** Runs when an open order is created. */
+  async releaseFirstWave(orderId: string, tx: Tx): Promise<number> {
+    const top = await this.candidates(orderId, tx, BusinessRules.FIRST_WAVE_SIZE);
+    await this.release(orderId, 1, top, tx);
+    return top.length;
+  }
+
+  /** Runs from the scheduler 2 h after creation if the order still has fewer than 5 quotes. */
+  async releaseSecondWave(orderId: string, tx: Tx): Promise<number> {
+    const everyone = await this.candidates(orderId, tx);
+    await this.release(orderId, 2, everyone, tx);
+    await tx.order.update({ where: { id: orderId }, data: { currentWave: 2 } });
+    return everyone.length;
+  }
+
+  private async release(orderId: string, wave: number, candidates: Candidate[], tx: Tx): Promise<void> {
+    if (candidates.length === 0) return;
+    await tx.orderVisibility.createMany({
+      data: candidates.map((c) => ({ orderId, professionalId: c.professional_id, wave, score: c.score })),
+      skipDuplicates: true,
+    });
+    const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { category: true } });
+    const ids = candidates.map((c) => c.professional_id);
+    await this.notifications.enqueueNewOrder(
+      ids,
+      {
+        type: 'order.available',
+        title: `Novo pedido de ${order.category.name.toLowerCase()}`,
+        body: 'Um cliente perto de você está pedindo orçamento',
+        data: { orderId },
+      },
+      tx,
+    );
+    this.realtime.emitToUsers(ids, 'order.available', { orderId });
+  }
+
+  /** Recomputes the numbers behind the score. Runs every 15 minutes. */
+  async refreshMetrics(): Promise<void> {
+    await this.prisma.$executeRaw`
+      INSERT INTO professional_metrics (professional_id, adjusted_rating, rating_count, avg_response_minutes,
+                                        bookings_this_month, opportunity_share, updated_at)
+      SELECT p.user_id,
+             -- Bayesian average: new professionals start near 4.0 instead of 0 or 5
+             COALESCE((SUM(r.stars) + 4.0 * 5) / (COUNT(r.id) + 5), 4.0),
+             COUNT(r.id),
+             resp.avg_minutes,
+             COALESCE(b.month_count, 0),
+             COALESCE(b.month_count::float / NULLIF(totals.total, 0), 0),
+             now()
+      FROM professional_profiles p
+      LEFT JOIN reviews r ON r.target_id = p.user_id
+      LEFT JOIN LATERAL (
+        SELECT AVG(EXTRACT(EPOCH FROM (q.created_at - v.released_at)) / 60.0) AS avg_minutes
+        FROM quotes q
+        JOIN order_visibility v ON v.order_id = q.order_id AND v.professional_id = q.professional_id
+        WHERE q.professional_id = p.user_id AND q.created_at > now() - interval '90 days'
+      ) resp ON true
+      LEFT JOIN LATERAL (
+        SELECT COUNT(*) AS month_count FROM bookings bk
+        WHERE bk.professional_id = p.user_id AND bk.created_at >= date_trunc('month', now())
+      ) b ON true
+      CROSS JOIN LATERAL (
+        SELECT COUNT(*) AS total FROM bookings WHERE created_at >= date_trunc('month', now())
+      ) totals
+      GROUP BY p.user_id, resp.avg_minutes, b.month_count, totals.total
+      ON CONFLICT (professional_id) DO UPDATE SET
+        adjusted_rating = EXCLUDED.adjusted_rating,
+        rating_count = EXCLUDED.rating_count,
+        avg_response_minutes = EXCLUDED.avg_response_minutes,
+        bookings_this_month = EXCLUDED.bookings_this_month,
+        opportunity_share = EXCLUDED.opportunity_share,
+        updated_at = now()
+    `;
+    this.logger.debug('Professional metrics refreshed');
+  }
+}

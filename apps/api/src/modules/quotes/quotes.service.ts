@@ -1,0 +1,193 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { AuthUser } from '../../common/types/auth-user';
+import { BusinessRules } from '../../config/business-rules';
+import { PrismaService, type Tx } from '../../database/prisma.service';
+import { RealtimeService } from '../../realtime/realtime.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { CapacityService } from '../professionals/capacity.service';
+import { CreateQuoteDto } from './dto/create-quote.dto';
+
+const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
+
+const formatBRL = (cents: number) =>
+  (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: cents % 100 ? 2 : 0 });
+
+@Injectable()
+export class QuotesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly capacity: CapacityService,
+    private readonly notifications: NotificationsService,
+    private readonly realtime: RealtimeService,
+  ) {}
+
+  /** Max 5 active quotes per order, checked with a row lock so two professionals can't take the 5th slot. */
+  async create(pro: AuthUser, orderId: string, dto: CreateQuoteDto) {
+    const quote = await this.prisma.$transaction(async (tx) => {
+      const order = await this.lockOrder(orderId, tx);
+      if (!['OPEN', 'NEGOTIATING'].includes(order.status)) throw new BadRequestException('This order is no longer open');
+      if (order.clientId === pro.id) throw new BadRequestException('You cannot quote your own order');
+
+      const visible = await tx.orderVisibility.findUnique({
+        where: { orderId_professionalId: { orderId, professionalId: pro.id } },
+      });
+      if (!visible) throw new ForbiddenException('This order is not available to you');
+      if (order.type === 'OPEN' && pro.suspended) throw new ForbiddenException('You are suspended from open orders');
+
+      const profile = await tx.professionalProfile.findUniqueOrThrow({ where: { userId: pro.id } });
+      if (profile.status !== 'AVAILABLE') throw new BadRequestException('You are busy and cannot send new quotes');
+
+      const active = await tx.quote.count({ where: { orderId, status: { in: [...ACTIVE_QUOTE] } } });
+      if (active >= BusinessRules.MAX_QUOTES_PER_ORDER) throw new ConflictException('This order already has 5 quotes');
+
+      const created = await tx.quote.create({ data: { ...dto, orderId, professionalId: pro.id } }).catch(() => {
+        throw new ConflictException('You already sent a quote for this order');
+      });
+      await tx.order.update({
+        where: { id: orderId },
+        data: { status: 'NEGOTIATING', nextStageAt: null, expiresAt: order.type === 'DIRECT' ? null : undefined },
+      });
+      await tx.conversation.upsert({
+        where: { orderId_professionalId: { orderId, professionalId: pro.id } },
+        create: { orderId, clientId: order.clientId, professionalId: pro.id },
+        update: {},
+      });
+      const proUser = await tx.user.findUniqueOrThrow({ where: { id: pro.id }, select: { name: true } });
+      await this.notifications.enqueue(
+        [order.clientId],
+        {
+          type: 'quote.created',
+          title: 'Novo orçamento',
+          body: `${proUser.name ?? 'Um profissional'} enviou um orçamento de ${formatBRL(dto.amountCents)}`,
+          data: { orderId, quoteId: created.id },
+        },
+        tx,
+      );
+      return { ...created, clientId: order.clientId };
+    });
+
+    const { clientId, ...result } = quote;
+    this.realtime.emitToUsers([clientId], 'quote.created', { orderId, quoteId: result.id });
+    return result;
+  }
+
+  /** The client sees every quote; a professional sees only their own. */
+  async listForOrder(user: AuthUser, orderId: string) {
+    const order = await this.prisma.order.findUnique({ where: { id: orderId }, select: { clientId: true } });
+    if (!order) throw new NotFoundException('Order not found');
+    const isClient = order.clientId === user.id;
+    return this.prisma.quote.findMany({
+      where: { orderId, ...(isClient ? {} : { professionalId: user.id }) },
+      orderBy: { createdAt: 'asc' },
+      include: {
+        professional: {
+          select: {
+            userId: true,
+            verifiedAt: true,
+            user: { select: { name: true, photoPath: true } },
+            metrics: { select: { adjustedRating: true, ratingCount: true } },
+          },
+        },
+      },
+    });
+  }
+
+  /** Accepting closes the order, rejects the other quotes and creates the booking. */
+  async accept(client: AuthUser, quoteId: string) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      const quote = await this.findQuote(quoteId, tx);
+      const order = await this.lockOrder(quote.orderId, tx);
+      if (order.clientId !== client.id) throw new ForbiddenException('Not your order');
+      if (!['OPEN', 'NEGOTIATING'].includes(order.status)) throw new BadRequestException('This order is closed');
+      if (quote.status !== 'SENT') throw new BadRequestException('This quote cannot be accepted now');
+
+      await this.capacity.lock(quote.professionalId, tx);
+      if (!(await this.capacity.hasFreeSlot(quote.professionalId, tx))) {
+        throw new ConflictException('This professional has no free slots right now');
+      }
+
+      await tx.quote.update({ where: { id: quoteId }, data: { status: 'ACCEPTED' } });
+      const others = await tx.quote.findMany({
+        where: { orderId: order.id, id: { not: quoteId }, status: { in: [...ACTIVE_QUOTE] } },
+        select: { professionalId: true },
+      });
+      await tx.quote.updateMany({
+        where: { orderId: order.id, id: { not: quoteId }, status: { in: [...ACTIVE_QUOTE] } },
+        data: { status: 'REJECTED' },
+      });
+      await tx.order.update({ where: { id: order.id }, data: { status: 'CLOSED', nextStageAt: null, expiresAt: null } });
+      const booking = await tx.booking.create({
+        data: {
+          orderId: order.id,
+          quoteId,
+          professionalId: quote.professionalId,
+          clientId: client.id,
+          scheduledStart: quote.proposedStartDate,
+        },
+      });
+      await this.capacity.recompute(quote.professionalId, tx);
+
+      await this.notifications.enqueue(
+        [quote.professionalId],
+        { type: 'quote.accepted', title: 'Seu orçamento foi aceito', body: 'Veja o endereço e combine os detalhes', data: { orderId: order.id, bookingId: booking.id } },
+        tx,
+      );
+      await this.notifications.enqueue(
+        others.map((o) => o.professionalId),
+        { type: 'quote.rejected', title: 'Orçamento não escolhido', body: 'O cliente escolheu outro profissional', data: { orderId: order.id } },
+        tx,
+      );
+      return { booking, notify: [quote.professionalId, ...others.map((o) => o.professionalId)] };
+    });
+
+    this.realtime.emitToUsers(result.notify, 'quote.updated', { bookingId: result.booking.id });
+    return result.booking;
+  }
+
+  async reject(client: AuthUser, quoteId: string) {
+    const quote = await this.findQuote(quoteId);
+    if (quote.order.clientId !== client.id) throw new ForbiddenException('Not your order');
+    if (!ACTIVE_QUOTE.includes(quote.status as (typeof ACTIVE_QUOTE)[number])) throw new BadRequestException('Quote is not active');
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const q = await tx.quote.update({ where: { id: quoteId }, data: { status: 'REJECTED' } });
+      await this.reopenIfEmpty(quote.orderId, tx);
+      return q;
+    });
+    this.realtime.emitToUsers([quote.professionalId], 'quote.updated', { quoteId });
+    return updated;
+  }
+
+  async withdraw(pro: AuthUser, quoteId: string) {
+    const quote = await this.findQuote(quoteId);
+    if (quote.professionalId !== pro.id) throw new ForbiddenException('Not your quote');
+    if (!ACTIVE_QUOTE.includes(quote.status as (typeof ACTIVE_QUOTE)[number])) throw new BadRequestException('Quote is not active');
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const q = await tx.quote.update({ where: { id: quoteId }, data: { status: 'WITHDRAWN' } });
+      await this.reopenIfEmpty(quote.orderId, tx);
+      return q;
+    });
+    this.realtime.emitToUsers([quote.order.clientId], 'quote.updated', { quoteId });
+    return updated;
+  }
+
+  /** Back to OPEN when the last active quote is gone. */
+  private async reopenIfEmpty(orderId: string, tx: Tx): Promise<void> {
+    const active = await tx.quote.count({ where: { orderId, status: { in: [...ACTIVE_QUOTE] } } });
+    if (active === 0) {
+      await tx.order.updateMany({ where: { id: orderId, status: 'NEGOTIATING' }, data: { status: 'OPEN' } });
+    }
+  }
+
+  private async lockOrder(orderId: string, tx: Tx) {
+    await tx.$executeRaw`SELECT 1 FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
+    const order = await tx.order.findUnique({ where: { id: orderId } });
+    if (!order) throw new NotFoundException('Order not found');
+    return order;
+  }
+
+  private async findQuote(quoteId: string, tx: Tx = this.prisma) {
+    const quote = await tx.quote.findUnique({ where: { id: quoteId }, include: { order: { select: { clientId: true } } } });
+    if (!quote) throw new NotFoundException('Quote not found');
+    return quote;
+  }
+}

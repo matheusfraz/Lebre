@@ -1,0 +1,611 @@
+// Lebre data model.
+// Locations are stored as latitude/longitude plus a PostGIS `location` column
+// (geography(Point, 4326)) generated from them. See prisma/sql/postgis.sql.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum ProfessionalStatus {
+  AVAILABLE
+  BUSY
+  SUSPENDED
+}
+
+enum Plan {
+  STANDARD // 3 simultaneous bookings
+  PLUS // 6 simultaneous bookings
+}
+
+enum OrderType {
+  OPEN
+  DIRECT
+}
+
+enum OrderStatus {
+  OPEN
+  NEGOTIATING
+  CLOSED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  EXPIRED
+}
+
+enum Urgency {
+  WITHIN_24H
+  WITHIN_7D
+  WITHIN_30D
+}
+
+enum QuoteStatus {
+  SENT
+  PAUSED
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum BookingStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+}
+
+enum IncidentType {
+  NO_SHOW
+  LATE
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  OVERDUE
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  CONFIRMED
+  RECEIVED
+  OVERDUE
+  REFUNDED
+  FAILED
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum AdminQueueStatus {
+  OPEN
+  CONTACTED
+  RESOLVED
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWED
+  DISMISSED
+}
+
+// ---------------------------------------------------------------------------
+// Users
+// ---------------------------------------------------------------------------
+
+/// One account per person. The id is the Supabase Auth user id.
+model User {
+  id        String    @id @db.Uuid
+  name      String?
+  phone     String?   @unique
+  email     String?   @unique
+  photoPath String?   @map("photo_path")
+  isAdmin   Boolean   @default(false) @map("is_admin")
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  professional     ProfessionalProfile?
+  addresses        Address[]
+  consents         Consent[]
+  devices          Device[]
+  ordersAsClient   Order[]              @relation("OrderClient")
+  bookingsAsClient Booking[]            @relation("BookingClient")
+  conversations    Conversation[]       @relation("ConversationClient")
+  messages         Message[]
+  reviewsWritten   Review[]             @relation("ReviewAuthor")
+  reviewsReceived  Review[]             @relation("ReviewTarget")
+  notifications    Notification[]
+  demandAlerts     DemandAlert[]
+  reportsMade      Report[]             @relation("ReportAuthor")
+  reportsReceived  Report[]             @relation("ReportTarget")
+
+  @@map("users")
+}
+
+model Address {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  label        String // "Casa", "Trabalho"
+  text         String
+  neighborhood String
+  city         String
+  zipCode      String?  @map("zip_code")
+  latitude     Float
+  longitude    Float
+  location     Unsupported("geography(Point, 4326)")?
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+/// Acceptance of terms of use and privacy policy (LGPD).
+model Consent {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  document  String // "terms" | "privacy" | "marketing"
+  version   String
+  ip        String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, document])
+  @@map("consents")
+}
+
+/// Expo push tokens, one per installed app.
+model Device {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  pushToken String   @unique @map("push_token")
+  platform  String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("devices")
+}
+
+// ---------------------------------------------------------------------------
+// Categories and professionals
+// ---------------------------------------------------------------------------
+
+model Category {
+  id     String  @id @default(uuid()) @db.Uuid
+  name   String  @unique
+  slug   String  @unique
+  icon   String?
+  active Boolean @default(true)
+
+  professionals ProfessionalCategory[]
+  orders        Order[]
+  related       RelatedCategory[]      @relation("CategoryRelatedFrom")
+  relatedTo     RelatedCategory[]      @relation("CategoryRelatedTo")
+  demandAlerts  DemandAlert[]
+
+  @@map("categories")
+}
+
+/// Nearby categories used to suggest professionals when an order gets no quotes.
+model RelatedCategory {
+  categoryId        String @map("category_id") @db.Uuid
+  relatedCategoryId String @map("related_category_id") @db.Uuid
+
+  category        Category @relation("CategoryRelatedFrom", fields: [categoryId], references: [id], onDelete: Cascade)
+  relatedCategory Category @relation("CategoryRelatedTo", fields: [relatedCategoryId], references: [id], onDelete: Cascade)
+
+  @@id([categoryId, relatedCategoryId])
+  @@map("related_categories")
+}
+
+model ProfessionalProfile {
+  userId         String             @id @map("user_id") @db.Uuid
+  description    String?
+  baseLatitude   Float              @map("base_latitude")
+  baseLongitude  Float              @map("base_longitude")
+  baseLocation   Unsupported("geography(Point, 4326)")? @map("base_location")
+  city           String
+  radiusKm       Int                @default(15) @map("radius_km")
+  plan           Plan               @default(STANDARD)
+  status         ProfessionalStatus @default(AVAILABLE)
+  suspendedUntil DateTime?          @map("suspended_until")
+  onLeave        Boolean            @default(false) @map("on_leave")
+  verifiedAt     DateTime?          @map("verified_at")
+  cpfEncrypted   String?            @map("cpf_encrypted")
+  notifyNewOrders Boolean           @default(true) @map("notify_new_orders")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+
+  user          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categories    ProfessionalCategory[]
+  metrics       ProfessionalMetrics?
+  verifications Verification[]
+  quotes        Quote[]
+  bookings      Booking[]
+  incidents     Incident[]
+  subscription  Subscription?
+  visibility    OrderVisibility[]
+  directOrders  Order[]                @relation("OrderTarget")
+  conversations Conversation[]
+
+  @@index([status])
+  @@map("professional_profiles")
+}
+
+model ProfessionalCategory {
+  professionalId String @map("professional_id") @db.Uuid
+  categoryId     String @map("category_id") @db.Uuid
+
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [userId], onDelete: Cascade)
+  category     Category            @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([professionalId, categoryId])
+  @@index([categoryId])
+  @@map("professional_categories")
+}
+
+/// Pre-computed numbers used by the ranking score, refreshed by a scheduled job.
+model ProfessionalMetrics {
+  professionalId         String   @id @map("professional_id") @db.Uuid
+  adjustedRating         Float    @default(0) @map("adjusted_rating")
+  ratingCount            Int      @default(0) @map("rating_count")
+  avgResponseMinutes     Float?   @map("avg_response_minutes")
+  bookingsThisMonth      Int      @default(0) @map("bookings_this_month")
+  opportunityShare       Float    @default(0) @map("opportunity_share")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [userId], onDelete: Cascade)
+
+  @@map("professional_metrics")
+}
+
+/// Identity verification (CPF, document photos, selfie). Files live in the private bucket.
+model Verification {
+  id               String             @id @default(uuid()) @db.Uuid
+  professionalId   String             @map("professional_id") @db.Uuid
+  status           VerificationStatus @default(PENDING)
+  reason           String?
+  reviewerId       String?            @map("reviewer_id") @db.Uuid
+  documentFrontPath String            @map("document_front_path")
+  documentBackPath String             @map("document_back_path")
+  selfiePath       String             @map("selfie_path")
+  reviewedAt       DateTime?          @map("reviewed_at")
+  filesDeletedAt   DateTime?          @map("files_deleted_at")
+  createdAt        DateTime           @default(now()) @map("created_at")
+
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [userId], onDelete: Cascade)
+
+  @@index([status])
+  @@map("verifications")
+}
+
+// ---------------------------------------------------------------------------
+// Orders, quotes and bookings
+// ---------------------------------------------------------------------------
+
+model Order {
+  id                   String      @id @default(uuid()) @db.Uuid
+  clientId             String      @map("client_id") @db.Uuid
+  categoryId           String      @map("category_id") @db.Uuid
+  type                 OrderType
+  targetProfessionalId String?     @map("target_professional_id") @db.Uuid
+  description          String
+  addressId            String      @map("address_id") @db.Uuid
+  urgency              Urgency
+  status               OrderStatus @default(OPEN)
+  currentWave          Int         @default(1) @map("current_wave")
+  /// Direct order: deadline for the professional to answer (4 h).
+  expiresAt            DateTime?   @map("expires_at")
+  /// No-quote escalation: stage 0 to 3 and when the next stage runs.
+  noQuoteStage         Int         @default(0) @map("no_quote_stage")
+  nextStageAt          DateTime?   @map("next_stage_at")
+  renewed              Boolean     @default(false)
+  createdAt            DateTime    @default(now()) @map("created_at")
+  updatedAt            DateTime    @updatedAt @map("updated_at")
+
+  client             User                 @relation("OrderClient", fields: [clientId], references: [id])
+  category           Category             @relation(fields: [categoryId], references: [id])
+  targetProfessional ProfessionalProfile? @relation("OrderTarget", fields: [targetProfessionalId], references: [userId])
+  address            Address              @relation(fields: [addressId], references: [id])
+  photos             OrderPhoto[]
+  visibility         OrderVisibility[]
+  quotes             Quote[]
+  bookings           Booking[]
+  conversations      Conversation[]
+  adminQueueItems    AdminQueueItem[]
+
+  @@index([status, nextStageAt])
+  @@index([type, status, expiresAt])
+  @@index([clientId])
+  @@index([categoryId, status])
+  @@map("orders")
+}
+
+model OrderPhoto {
+  id       String @id @default(uuid()) @db.Uuid
+  orderId  String @map("order_id") @db.Uuid
+  path     String
+  position Int
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@map("order_photos")
+}
+
+/// Which professionals can see an open order, and in which wave.
+model OrderVisibility {
+  orderId        String   @map("order_id") @db.Uuid
+  professionalId String   @map("professional_id") @db.Uuid
+  wave           Int
+  score          Float
+  releasedAt     DateTime @default(now()) @map("released_at")
+
+  order        Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [userId], onDelete: Cascade)
+
+  @@id([orderId, professionalId])
+  @@index([professionalId])
+  @@map("order_visibility")
+}
+
+model Quote {
+  id                String      @id @default(uuid()) @db.Uuid
+  orderId           String      @map("order_id") @db.Uuid
+  professionalId    String      @map("professional_id") @db.Uuid
+  amountCents       Int         @map("amount_cents")
+  message           String?
+  proposedStartDate DateTime    @map("proposed_start_date")
+  status            QuoteStatus @default(SENT)
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
+
+  order        Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [userId])
+  booking      Booking?
+
+  @@unique([orderId, professionalId])
+  @@index([professionalId, status])
+  @@map("quotes")
+}
+
+/// A booked service: created when the client accepts a quote. Counts toward the professional's cap.
+model Booking {
+  id                      String        @id @default(uuid()) @db.Uuid
+  orderId                 String        @map("order_id") @db.Uuid
+  quoteId                 String        @unique @map("quote_id") @db.Uuid
+  professionalId          String        @map("professional_id") @db.Uuid
+  clientId                String        @map("client_id") @db.Uuid
+  scheduledStart          DateTime      @map("scheduled_start")
+  status                  BookingStatus @default(SCHEDULED)
+  startedAt               DateTime?     @map("started_at")
+  completedByProAt        DateTime?     @map("completed_by_pro_at")
+  confirmedByClientAt     DateTime?     @map("confirmed_by_client_at")
+  createdAt               DateTime      @default(now()) @map("created_at")
+  updatedAt               DateTime      @updatedAt @map("updated_at")
+
+  order        Order               @relation(fields: [orderId], references: [id])
+  quote        Quote               @relation(fields: [quoteId], references: [id])
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [userId])
+  client       User                @relation("BookingClient", fields: [clientId], references: [id])
+  reviews      Review[]
+  incidents    Incident[]
+
+  @@index([professionalId, status])
+  @@index([clientId])
+  @@index([status, scheduledStart])
+  @@map("bookings")
+}
+
+model Incident {
+  id             String       @id @default(uuid()) @db.Uuid
+  professionalId String       @map("professional_id") @db.Uuid
+  bookingId      String       @map("booking_id") @db.Uuid
+  type           IncidentType
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [userId])
+  booking      Booking             @relation(fields: [bookingId], references: [id])
+
+  @@index([professionalId, createdAt])
+  @@map("incidents")
+}
+
+// ---------------------------------------------------------------------------
+// Conversations
+// ---------------------------------------------------------------------------
+
+model Conversation {
+  id             String   @id @default(uuid()) @db.Uuid
+  orderId        String   @map("order_id") @db.Uuid
+  clientId       String   @map("client_id") @db.Uuid
+  professionalId String   @map("professional_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  order        Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  client       User                @relation("ConversationClient", fields: [clientId], references: [id])
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [userId])
+  messages     Message[]
+
+  @@unique([orderId, professionalId])
+  @@map("conversations")
+}
+
+model Message {
+  id             String    @id @default(uuid()) @db.Uuid
+  conversationId String    @map("conversation_id") @db.Uuid
+  authorId       String    @map("author_id") @db.Uuid
+  text           String?
+  photoPath      String?   @map("photo_path")
+  readAt         DateTime? @map("read_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  author       User         @relation(fields: [authorId], references: [id])
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+// ---------------------------------------------------------------------------
+// Reviews and reports
+// ---------------------------------------------------------------------------
+
+/// Only exists for a completed booking; one per side.
+model Review {
+  id        String   @id @default(uuid()) @db.Uuid
+  bookingId String   @map("booking_id") @db.Uuid
+  authorId  String   @map("author_id") @db.Uuid
+  targetId  String   @map("target_id") @db.Uuid
+  stars     Int
+  comment   String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+  author  User    @relation("ReviewAuthor", fields: [authorId], references: [id])
+  target  User    @relation("ReviewTarget", fields: [targetId], references: [id])
+
+  @@unique([bookingId, authorId])
+  @@index([targetId])
+  @@map("reviews")
+}
+
+model Report {
+  id        String       @id @default(uuid()) @db.Uuid
+  authorId  String       @map("author_id") @db.Uuid
+  targetId  String       @map("target_id") @db.Uuid
+  reason    String
+  status    ReportStatus @default(OPEN)
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  author User @relation("ReportAuthor", fields: [authorId], references: [id])
+  target User @relation("ReportTarget", fields: [targetId], references: [id])
+
+  @@index([status])
+  @@map("reports")
+}
+
+// ---------------------------------------------------------------------------
+// Subscriptions (Asaas)
+// ---------------------------------------------------------------------------
+
+model Subscription {
+  id                  String             @id @default(uuid()) @db.Uuid
+  professionalId      String             @unique @map("professional_id") @db.Uuid
+  asaasCustomerId     String?            @map("asaas_customer_id")
+  asaasSubscriptionId String?            @unique @map("asaas_subscription_id")
+  plan                Plan               @default(STANDARD)
+  status              SubscriptionStatus @default(TRIAL)
+  trialEndsAt         DateTime           @map("trial_ends_at")
+  nextChargeAt        DateTime?          @map("next_charge_at")
+  overdueSince        DateTime?          @map("overdue_since")
+  createdAt           DateTime           @default(now()) @map("created_at")
+  updatedAt           DateTime           @updatedAt @map("updated_at")
+
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [userId], onDelete: Cascade)
+  payments     Payment[]
+
+  @@index([status, trialEndsAt])
+  @@map("subscriptions")
+}
+
+/// Mirror of what Asaas reports through webhooks.
+model Payment {
+  id             String        @id @default(uuid()) @db.Uuid
+  subscriptionId String        @map("subscription_id") @db.Uuid
+  asaasPaymentId String        @unique @map("asaas_payment_id")
+  amountCents    Int           @map("amount_cents")
+  status         PaymentStatus
+  dueDate        DateTime?     @map("due_date")
+  paidAt         DateTime?     @map("paid_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+// ---------------------------------------------------------------------------
+// Notifications, demand and admin
+// ---------------------------------------------------------------------------
+
+/// Push notification queue, sent by a scheduled job through Expo Push.
+model Notification {
+  id        String             @id @default(uuid()) @db.Uuid
+  userId    String             @map("user_id") @db.Uuid
+  title     String
+  body      String
+  data      Json?
+  status    NotificationStatus @default(PENDING)
+  attempts  Int                @default(0)
+  lastError String?            @map("last_error")
+  sentAt    DateTime?          @map("sent_at")
+  createdAt DateTime           @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+/// Clients who asked to be told when a professional of a category becomes available nearby.
+model DemandAlert {
+  id         String   @id @default(uuid()) @db.Uuid
+  clientId   String   @map("client_id") @db.Uuid
+  categoryId String   @map("category_id") @db.Uuid
+  latitude   Float
+  longitude  Float
+  location   Unsupported("geography(Point, 4326)")?
+  notifiedAt DateTime? @map("notified_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  client   User     @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id])
+
+  @@index([categoryId])
+  @@map("demand_alerts")
+}
+
+/// Orders without quotes that need a manual contact from the admin panel.
+model AdminQueueItem {
+  id                String           @id @default(uuid()) @db.Uuid
+  orderId           String           @map("order_id") @db.Uuid
+  status            AdminQueueStatus @default(OPEN)
+  suggestedProIds   String[]         @map("suggested_pro_ids") @db.Uuid
+  notes             String?
+  contactedAt       DateTime?        @map("contacted_at")
+  createdAt         DateTime         @default(now()) @map("created_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("admin_queue_items")
+}

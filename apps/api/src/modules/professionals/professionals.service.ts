@@ -1,0 +1,187 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'node:crypto';
+import { PrismaService } from '../../database/prisma.service';
+import { EncryptionService } from '../../integrations/crypto/encryption.service';
+import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
+import { eligibleProfessional, point, score, withinRadius } from '../ranking/ranking.sql';
+import { CreateProfessionalDto } from './dto/create-professional.dto';
+import { SearchProfessionalsDto } from './dto/search-professionals.dto';
+import { SubmitVerificationDto } from './dto/submit-verification.dto';
+import { UpdateProfessionalDto } from './dto/update-professional.dto';
+
+interface SearchRow {
+  professional_id: string;
+  name: string | null;
+  photo_path: string | null;
+  description: string | null;
+  distance_km: number;
+  adjusted_rating: number | null;
+  rating_count: number | null;
+  score: number;
+}
+
+@Injectable()
+export class ProfessionalsService {
+  private readonly trialMonths: number;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: SupabaseStorageService,
+    private readonly encryption: EncryptionService,
+    config: ConfigService,
+  ) {
+    this.trialMonths = Number(config.get('FREE_TRIAL_MONTHS', 4));
+  }
+
+  /** Same account becomes a professional: profile, metrics and a free-trial subscription. */
+  async create(userId: string, { categoryIds, ...data }: CreateProfessionalDto) {
+    const existing = await this.prisma.professionalProfile.findUnique({ where: { userId } });
+    if (existing) throw new ConflictException('You already have a professional profile');
+
+    const trialEndsAt = new Date();
+    trialEndsAt.setMonth(trialEndsAt.getMonth() + this.trialMonths);
+
+    return this.prisma.professionalProfile.create({
+      data: {
+        ...data,
+        userId,
+        categories: { create: categoryIds.map((categoryId) => ({ categoryId })) },
+        metrics: { create: {} },
+        subscription: { create: { trialEndsAt } },
+      },
+      include: { categories: { include: { category: true } }, subscription: true },
+    });
+  }
+
+  getMine(userId: string) {
+    return this.prisma.professionalProfile.findUniqueOrThrow({
+      where: { userId },
+      include: {
+        categories: { include: { category: true } },
+        metrics: true,
+        subscription: true,
+        verifications: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, reason: true, createdAt: true } },
+      },
+    });
+  }
+
+  updateMine(userId: string, dto: UpdateProfessionalDto) {
+    return this.prisma.professionalProfile.update({ where: { userId }, data: dto });
+  }
+
+  async setCategories(userId: string, categoryIds: string[]) {
+    await this.prisma.$transaction([
+      this.prisma.professionalCategory.deleteMany({ where: { professionalId: userId } }),
+      this.prisma.professionalCategory.createMany({
+        data: categoryIds.map((categoryId) => ({ professionalId: userId, categoryId })),
+      }),
+    ]);
+    return this.getMine(userId);
+  }
+
+  /** Client showcase: eligible professionals of a category whose radius covers the client, best score first. */
+  async search(query: SearchProfessionalsDto) {
+    const target = point(query.latitude, query.longitude);
+    const rows = await this.prisma.$queryRaw<SearchRow[]>`
+      SELECT p.user_id AS professional_id, u.name, u.photo_path, p.description,
+             round((ST_Distance(p.base_location, ${target}) / 1000.0)::numeric, 1)::float AS distance_km,
+             m.adjusted_rating, m.rating_count,
+             ${score(target)} AS score
+      FROM professional_profiles p
+      JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
+      JOIN professional_categories pc ON pc.professional_id = p.user_id AND pc.category_id = ${query.categoryId}::uuid
+      JOIN subscriptions s ON s.professional_id = p.user_id
+      LEFT JOIN professional_metrics m ON m.professional_id = p.user_id
+      WHERE ${eligibleProfessional} AND ${withinRadius(target)}
+      ORDER BY score DESC
+      LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}
+    `;
+    // Distance is rounded and the address is never exposed.
+    return rows.map((r) => ({
+      id: r.professional_id,
+      name: r.name,
+      photoUrl: r.photo_path ? this.storage.publicUrl(r.photo_path) : null,
+      description: r.description,
+      distanceKm: Math.max(1, Math.round(r.distance_km)),
+      rating: r.adjusted_rating,
+      ratingCount: r.rating_count ?? 0,
+    }));
+  }
+
+  /** Public profile shown to clients. */
+  async getPublic(id: string) {
+    const profile = await this.prisma.professionalProfile.findUnique({
+      where: { userId: id },
+      select: {
+        userId: true,
+        description: true,
+        city: true,
+        status: true,
+        verifiedAt: true,
+        createdAt: true,
+        user: { select: { name: true, photoPath: true, reviewsReceived: { orderBy: { createdAt: 'desc' }, take: 10, select: { stars: true, comment: true, createdAt: true, author: { select: { name: true } } } } } },
+        categories: { select: { category: { select: { id: true, name: true, slug: true } } } },
+        metrics: { select: { adjustedRating: true, ratingCount: true } },
+        _count: { select: { bookings: { where: { status: 'COMPLETED' } } } },
+      },
+    });
+    if (!profile) throw new NotFoundException('Professional not found');
+    const { user, _count, ...rest } = profile;
+    return {
+      ...rest,
+      name: user.name,
+      photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
+      reviews: user.reviewsReceived,
+      completedBookings: _count.bookings,
+    };
+  }
+
+  /** Signed upload URLs for the verification files (private bucket). */
+  async createVerificationUploadUrls(userId: string) {
+    const base = `verifications/${userId}/${randomUUID()}`;
+    const [documentFront, documentBack, selfie] = await Promise.all(
+      ['document-front', 'document-back', 'selfie'].map((name) => this.storage.createUploadUrl('private', `${base}/${name}.jpg`)),
+    );
+    return { documentFront, documentBack, selfie };
+  }
+
+  async submitVerification(userId: string, dto: SubmitVerificationDto) {
+    const prefix = `verifications/${userId}/`;
+    if (![dto.documentFrontPath, dto.documentBackPath, dto.selfiePath].every((p) => p.startsWith(prefix))) {
+      throw new BadRequestException('Invalid file paths');
+    }
+    const cpf = dto.cpf.replace(/\D/g, '');
+    if (!isValidCpf(cpf)) throw new BadRequestException('Invalid CPF');
+
+    const pending = await this.prisma.verification.findFirst({ where: { professionalId: userId, status: 'PENDING' } });
+    if (pending) throw new ConflictException('A verification is already under review');
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.professionalProfile.update({ where: { userId }, data: { cpfEncrypted: this.encryption.encrypt(cpf) } });
+      return tx.verification.create({
+        data: {
+          professionalId: userId,
+          documentFrontPath: dto.documentFrontPath,
+          documentBackPath: dto.documentBackPath,
+          selfiePath: dto.selfiePath,
+        },
+        select: { id: true, status: true, createdAt: true },
+      });
+    });
+  }
+}
+
+/** CPF check digits. */
+export function isValidCpf(cpf: string): boolean {
+  if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
+  const digit = (length: number) => {
+    const sum = cpf
+      .slice(0, length)
+      .split('')
+      .reduce((acc, d, i) => acc + Number(d) * (length + 1 - i), 0);
+    const rest = (sum * 10) % 11;
+    return rest === 10 ? 0 : rest;
+  };
+  return digit(9) === Number(cpf[9]) && digit(10) === Number(cpf[10]);
+}

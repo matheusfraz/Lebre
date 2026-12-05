@@ -1,0 +1,58 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import type { AuthUser } from '../../common/types/auth-user';
+import { CreateOrderDto } from './dto/create-order.dto';
+import { ListOrdersDto } from './dto/list-orders.dto';
+import { OrdersService } from './orders.service';
+
+@ApiTags('orders')
+@ApiBearerAuth()
+@Controller('orders')
+export class OrdersController {
+  constructor(private readonly orders: OrdersService) {}
+
+  @Post('photos/upload-url')
+  photoUploadUrl(@CurrentUser() user: AuthUser) {
+    return this.orders.createPhotoUploadUrl(user.id);
+  }
+
+  @Post()
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateOrderDto) {
+    return this.orders.create(user, dto);
+  }
+
+  /** Orders I created, as a client. */
+  @Get()
+  listMine(@CurrentUser() user: AuthUser, @Query() query: ListOrdersDto) {
+    return this.orders.listMine(user.id, query);
+  }
+
+  /** Orders I can quote, as a professional. */
+  @Get('available')
+  @Roles('professional')
+  listAvailable(@CurrentUser() user: AuthUser, @Query() query: ListOrdersDto) {
+    return this.orders.listAvailable(user, query);
+  }
+
+  @Get(':id')
+  getById(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.getById(user, id);
+  }
+
+  @Post(':id/cancel')
+  cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.cancel(user, id);
+  }
+
+  @Post(':id/renew')
+  renew(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.renew(user, id);
+  }
+
+  @Post(':id/demand-alert')
+  demandAlert(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.createDemandAlert(user, id);
+  }
+}

@@ -1,0 +1,55 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+
+export interface PushMessage {
+  to: string;
+  title: string;
+  body: string;
+  data?: Record<string, unknown>;
+}
+
+export interface PushTicket {
+  status: 'ok' | 'error';
+  id?: string;
+  message?: string;
+  details?: { error?: 'DeviceNotRegistered' | 'MessageTooBig' | 'MessageRateExceeded' | string };
+}
+
+const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
+const MAX_BATCH = 100;
+
+/** Sends push notifications through Expo Push (FCM and APNs). */
+@Injectable()
+export class ExpoPushService {
+  private readonly logger = new Logger(ExpoPushService.name);
+  private readonly accessToken?: string;
+
+  constructor(config: ConfigService) {
+    this.accessToken = config.get<string>('EXPO_ACCESS_TOKEN');
+  }
+
+  /** Returns one ticket per message, in the same order. */
+  async send(messages: PushMessage[]): Promise<PushTicket[]> {
+    const tickets: PushTicket[] = [];
+    for (let i = 0; i < messages.length; i += MAX_BATCH) {
+      const batch = messages.slice(i, i + MAX_BATCH);
+      try {
+        const response = await fetch(EXPO_PUSH_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            ...(this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {}),
+          },
+          body: JSON.stringify(batch),
+        });
+        const json = (await response.json()) as { data?: PushTicket[] };
+        tickets.push(...(json.data ?? batch.map(() => ({ status: 'error' as const, message: `HTTP ${response.status}` }))));
+      } catch (error) {
+        this.logger.error(`Expo push request failed: ${String(error)}`);
+        tickets.push(...batch.map(() => ({ status: 'error' as const, message: String(error) })));
+      }
+    }
+    return tickets;
+  }
+}

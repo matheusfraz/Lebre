@@ -1,0 +1,41 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import type { AuthUser } from '../../common/types/auth-user';
+import { CreateQuoteDto } from './dto/create-quote.dto';
+import { QuotesService } from './quotes.service';
+
+@ApiTags('quotes')
+@ApiBearerAuth()
+@Controller()
+export class QuotesController {
+  constructor(private readonly quotes: QuotesService) {}
+
+  @Post('orders/:orderId/quotes')
+  @Roles('professional')
+  create(@CurrentUser() user: AuthUser, @Param('orderId', ParseUUIDPipe) orderId: string, @Body() dto: CreateQuoteDto) {
+    return this.quotes.create(user, orderId, dto);
+  }
+
+  @Get('orders/:orderId/quotes')
+  list(@CurrentUser() user: AuthUser, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    return this.quotes.listForOrder(user, orderId);
+  }
+
+  @Post('quotes/:id/accept')
+  accept(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.quotes.accept(user, id);
+  }
+
+  @Post('quotes/:id/reject')
+  reject(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.quotes.reject(user, id);
+  }
+
+  @Post('quotes/:id/withdraw')
+  @Roles('professional')
+  withdraw(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.quotes.withdraw(user, id);
+  }
+}

@@ -1,0 +1,237 @@
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { AuthUser } from '../../common/types/auth-user';
+import { BusinessRules } from '../../config/business-rules';
+import { PrismaService, type Tx } from '../../database/prisma.service';
+import { RealtimeService } from '../../realtime/realtime.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { CapacityService } from '../professionals/capacity.service';
+import { RankingService } from '../ranking/ranking.service';
+import { ListBookingsDto } from './dto/list-bookings.dto';
+import { ReportIncidentDto } from './dto/report-incident.dto';
+import type { Booking } from '../../generated/prisma/client.js';
+
+@Injectable()
+export class BookingsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly capacity: CapacityService,
+    private readonly ranking: RankingService,
+    private readonly notifications: NotificationsService,
+    private readonly realtime: RealtimeService,
+  ) {}
+
+  listMine(user: AuthUser, query: ListBookingsDto) {
+    return this.prisma.booking.findMany({
+      where: {
+        ...(query.as === 'professional' ? { professionalId: user.id } : { clientId: user.id }),
+        status: query.status,
+      },
+      orderBy: { scheduledStart: 'desc' },
+      skip: query.skip,
+      take: query.pageSize,
+      include: {
+        order: { select: { description: true, category: { select: { name: true } } } },
+        quote: { select: { amountCents: true } },
+      },
+    });
+  }
+
+  /** Both sides see the full address once the booking exists. */
+  async getById(user: AuthUser, id: string) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id },
+      include: {
+        order: { include: { address: true, category: true } },
+        quote: true,
+        client: { select: { id: true, name: true, phone: true, photoPath: true } },
+        professional: { select: { userId: true, user: { select: { name: true, phone: true, photoPath: true } } } },
+        reviews: { select: { authorId: true, stars: true } },
+      },
+    });
+    if (!booking) throw new NotFoundException('Booking not found');
+    this.assertParticipant(user, booking);
+    return booking;
+  }
+
+  async start(pro: AuthUser, id: string) {
+    const booking = await this.find(id);
+    if (booking.professionalId !== pro.id) throw new ForbiddenException('Not your booking');
+    if (booking.status !== 'SCHEDULED') throw new BadRequestException('Booking cannot be started');
+    return this.update(booking, async (tx) => {
+      await tx.order.update({ where: { id: booking.orderId }, data: { status: 'IN_PROGRESS' } });
+      return tx.booking.update({ where: { id }, data: { status: 'IN_PROGRESS', startedAt: new Date() } });
+    });
+  }
+
+  /** The professional marks the job as done; the client confirms (or it auto-confirms after 7 days). */
+  async markDone(pro: AuthUser, id: string) {
+    const booking = await this.find(id);
+    if (booking.professionalId !== pro.id) throw new ForbiddenException('Not your booking');
+    if (booking.status !== 'IN_PROGRESS') throw new BadRequestException('Start the booking first');
+    return this.update(booking, async (tx) => {
+      await this.notifications.enqueue(
+        [booking.clientId],
+        { type: 'booking.completed', title: 'Serviço concluído?', body: 'Confirme se o serviço foi feito', data: { bookingId: id } },
+        tx,
+      );
+      return tx.booking.update({ where: { id }, data: { completedByProAt: new Date() } });
+    });
+  }
+
+  async confirm(client: AuthUser, id: string) {
+    const booking = await this.find(id);
+    if (booking.clientId !== client.id) throw new ForbiddenException('Not your booking');
+    if (!['SCHEDULED', 'IN_PROGRESS'].includes(booking.status)) throw new BadRequestException('Booking is already closed');
+    return this.update(booking, (tx) => this.complete(booking, tx));
+  }
+
+  /**
+   * Client reports a problem. A no-show reopens the order; two no-shows in 30 days
+   * suspend the professional from open orders for 7 days.
+   */
+  async reportIncident(client: AuthUser, id: string, dto: ReportIncidentDto) {
+    const booking = await this.find(id);
+    if (booking.clientId !== client.id) throw new ForbiddenException('Not your booking');
+    if (dto.type === 'NO_SHOW' && (booking.status !== 'SCHEDULED' || booking.scheduledStart > new Date())) {
+      throw new BadRequestException('A no-show can only be reported after the scheduled start');
+    }
+
+    return this.update(booking, async (tx) => {
+      await tx.incident.create({ data: { professionalId: booking.professionalId, bookingId: id, type: dto.type } });
+      if (dto.type === 'LATE') return tx.booking.findUniqueOrThrow({ where: { id } });
+
+      const updated = await tx.booking.update({ where: { id }, data: { status: 'NO_SHOW' } });
+      await this.reopenOrder(booking.orderId, tx);
+
+      const recent = await tx.incident.count({
+        where: {
+          professionalId: booking.professionalId,
+          type: 'NO_SHOW',
+          createdAt: { gte: new Date(Date.now() - BusinessRules.NO_SHOW_WINDOW_MS) },
+        },
+      });
+      if (recent >= BusinessRules.NO_SHOWS_TO_SUSPEND) {
+        await tx.professionalProfile.update({
+          where: { userId: booking.professionalId },
+          data: { suspendedUntil: new Date(Date.now() + BusinessRules.SUSPENSION_MS) },
+        });
+        await this.notifications.enqueue(
+          [booking.professionalId],
+          { type: 'professional.suspended', title: 'Você foi suspenso por 7 dias', body: 'Duas faltas em 30 dias tiram você dos pedidos abertos', data: {} },
+          tx,
+        );
+      }
+      return updated;
+    });
+  }
+
+  /** Client cancels: the order is cancelled. Professional cancels: the order goes back to open. */
+  async cancel(user: AuthUser, id: string) {
+    const booking = await this.find(id);
+    this.assertParticipant(user, booking);
+    if (booking.status !== 'SCHEDULED') throw new BadRequestException('Only scheduled bookings can be cancelled');
+    return this.update(booking, async (tx) => {
+      const updated = await tx.booking.update({ where: { id }, data: { status: 'CANCELLED' } });
+      if (user.id === booking.clientId) {
+        await tx.order.update({ where: { id: booking.orderId }, data: { status: 'CANCELLED' } });
+      } else {
+        await this.reopenOrder(booking.orderId, tx);
+      }
+      return updated;
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scheduled steps
+  // ---------------------------------------------------------------------------
+
+  /** Daily: bookings marked done by the professional and not answered in 7 days are completed. */
+  async processAutoConfirm(): Promise<number> {
+    const due = await this.prisma.booking.findMany({
+      where: {
+        status: 'IN_PROGRESS',
+        confirmedByClientAt: null,
+        completedByProAt: { lte: new Date(Date.now() - BusinessRules.AUTO_CONFIRM_AFTER_MS) },
+      },
+      take: 500,
+    });
+    for (const booking of due) {
+      await this.prisma.$transaction((tx) => this.complete(booking, tx, false));
+    }
+    return due.length;
+  }
+
+  /** Hourly: reminder the day before, and a check-in when the start time has passed without a start. */
+  async processReminders(): Promise<void> {
+    const now = Date.now();
+    const tomorrow = await this.prisma.booking.findMany({
+      where: { status: 'SCHEDULED', scheduledStart: { gt: new Date(now + 23 * 3600_000), lte: new Date(now + 24 * 3600_000) } },
+    });
+    for (const b of tomorrow) {
+      await this.notifications.enqueue([b.clientId, b.professionalId], {
+        type: 'booking.reminder',
+        title: 'Serviço amanhã',
+        body: 'Lembrete: o serviço combinado é amanhã',
+        data: { bookingId: b.id },
+      });
+    }
+    const late = await this.prisma.booking.findMany({
+      where: { status: 'SCHEDULED', scheduledStart: { gt: new Date(now - 2 * 3600_000), lte: new Date(now - 3600_000) } },
+    });
+    for (const b of late) {
+      await this.notifications.enqueue([b.clientId], {
+        type: 'booking.reminder',
+        title: 'O profissional chegou?',
+        body: 'Se ele não apareceu, avise pelo app para reabrir o pedido',
+        data: { bookingId: b.id },
+      });
+    }
+  }
+
+  private async complete(booking: Booking, tx: Tx, byClient = true) {
+    const updated = await tx.booking.update({
+      where: { id: booking.id },
+      data: { status: 'COMPLETED', confirmedByClientAt: byClient ? new Date() : null },
+    });
+    await tx.order.update({ where: { id: booking.orderId }, data: { status: 'COMPLETED' } });
+    await this.capacity.recompute(booking.professionalId, tx);
+    await this.notifications.enqueue(
+      [booking.clientId, booking.professionalId],
+      { type: 'review.available', title: 'Como foi o serviço?', body: 'Deixe sua avaliação', data: { bookingId: booking.id } },
+      tx,
+    );
+    return updated;
+  }
+
+  private async reopenOrder(orderId: string, tx: Tx): Promise<void> {
+    await tx.order.update({
+      where: { id: orderId },
+      data: { status: 'OPEN', type: 'OPEN', noQuoteStage: 0, nextStageAt: new Date(Date.now() + BusinessRules.NO_QUOTE_STAGE_DELAYS_MS[0]) },
+    });
+    await this.ranking.releaseFirstWave(orderId, tx);
+  }
+
+  /** Runs a change in a transaction, recomputes the professional's capacity and notifies both sides in real time. */
+  private async update<T>(booking: Booking, fn: (tx: Tx) => Promise<T>): Promise<T> {
+    const result = await this.prisma.$transaction(async (tx) => {
+      await this.capacity.lock(booking.professionalId, tx);
+      const r = await fn(tx);
+      await this.capacity.recompute(booking.professionalId, tx);
+      return r;
+    });
+    this.realtime.emitToUsers([booking.clientId, booking.professionalId], 'booking.updated', { bookingId: booking.id });
+    return result;
+  }
+
+  private async find(id: string): Promise<Booking> {
+    const booking = await this.prisma.booking.findUnique({ where: { id } });
+    if (!booking) throw new NotFoundException('Booking not found');
+    return booking;
+  }
+
+  private assertParticipant(user: AuthUser, booking: { clientId: string; professionalId: string }): void {
+    if (booking.clientId !== user.id && booking.professionalId !== user.id) {
+      throw new ForbiddenException('Not your booking');
+    }
+  }
+}

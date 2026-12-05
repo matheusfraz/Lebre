@@ -1,0 +1,342 @@
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import type { AuthUser } from '../../common/types/auth-user';
+import { BusinessRules } from '../../config/business-rules';
+import { PrismaService, type Tx } from '../../database/prisma.service';
+import { Urgency } from '../../generated/prisma/enums.js';
+import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
+import { RealtimeService } from '../../realtime/realtime.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { RankingService } from '../ranking/ranking.service';
+import { eligibleProfessional, withinRadius } from '../ranking/ranking.sql';
+import { Prisma } from '../../generated/prisma/client.js';
+import { CreateOrderDto } from './dto/create-order.dto';
+import { ListOrdersDto } from './dto/list-orders.dto';
+
+const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
+const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
+
+@Injectable()
+export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ranking: RankingService,
+    private readonly notifications: NotificationsService,
+    private readonly realtime: RealtimeService,
+    private readonly storage: SupabaseStorageService,
+  ) {}
+
+  createPhotoUploadUrl(userId: string) {
+    return this.storage.createUploadUrl('private', `orders/${userId}/${randomUUID()}.jpg`);
+  }
+
+  async create(client: AuthUser, dto: CreateOrderDto) {
+    const address = await this.prisma.address.findFirst({ where: { id: dto.addressId, userId: client.id } });
+    if (!address) throw new NotFoundException('Address not found');
+    const category = await this.prisma.category.findFirst({ where: { id: dto.categoryId, active: true } });
+    if (!category) throw new NotFoundException('Category not found');
+    if (dto.photoPaths?.some((p) => !p.startsWith(`orders/${client.id}/`))) {
+      throw new BadRequestException('Invalid photo paths');
+    }
+
+    const order = await this.prisma.$transaction(async (tx) => {
+      if (dto.type === 'DIRECT') await this.assertDirectTarget(dto, client.id, tx);
+
+      const created = await tx.order.create({
+        data: {
+          clientId: client.id,
+          categoryId: dto.categoryId,
+          addressId: dto.addressId,
+          type: dto.type,
+          targetProfessionalId: dto.type === 'DIRECT' ? dto.targetProfessionalId : null,
+          description: dto.description,
+          urgency: dto.urgency,
+          expiresAt: dto.type === 'DIRECT' ? new Date(Date.now() + BusinessRules.DIRECT_ORDER_DEADLINE_MS) : null,
+          nextStageAt: dto.type === 'OPEN' ? this.firstStageAt(dto.urgency) : null,
+          photos: dto.photoPaths ? { create: dto.photoPaths.map((path, position) => ({ path, position })) } : undefined,
+        },
+      });
+
+      if (dto.type === 'DIRECT') {
+        await tx.orderVisibility.create({
+          data: { orderId: created.id, professionalId: dto.targetProfessionalId!, wave: 0, score: 0 },
+        });
+        await this.notifications.enqueue(
+          [dto.targetProfessionalId!],
+          {
+            type: 'order.direct',
+            title: `Pedido direto de ${category.name.toLowerCase()}`,
+            body: 'Você tem 4 h para responder',
+            data: { orderId: created.id },
+          },
+          tx,
+        );
+      } else {
+        await this.ranking.releaseFirstWave(created.id, tx);
+      }
+      return created;
+    });
+
+    if (dto.type === 'DIRECT') this.realtime.emitToUsers([dto.targetProfessionalId!], 'order.available', { orderId: order.id });
+    return order;
+  }
+
+  listMine(clientId: string, query: ListOrdersDto) {
+    return this.prisma.order.findMany({
+      where: { clientId, status: query.status },
+      orderBy: { createdAt: 'desc' },
+      skip: query.skip,
+      take: query.pageSize,
+      include: {
+        category: { select: { name: true, slug: true } },
+        _count: { select: { quotes: { where: { status: { in: [...ACTIVE_QUOTE] } } } } },
+      },
+    });
+  }
+
+  /** Orders a professional can see right now. Only neighborhood and rounded distance, never the address. */
+  async listAvailable(pro: AuthUser, query: ListOrdersDto) {
+    const rows = await this.prisma.$queryRaw<
+      { id: string; type: string; description: string; urgency: string; created_at: Date; category: string; neighborhood: string; distance_km: number; quote_count: number; expires_at: Date | null }[]
+    >`
+      SELECT o.id, o.type, o.description, o.urgency, o.created_at, o.expires_at, c.name AS category, a.neighborhood,
+             round((ST_Distance(p.base_location, a.location) / 1000.0)::numeric, 1)::float AS distance_km,
+             (SELECT COUNT(*)::int FROM quotes q WHERE q.order_id = o.id AND q.status IN ('SENT', 'PAUSED')) AS quote_count
+      FROM order_visibility v
+      JOIN orders o ON o.id = v.order_id
+      JOIN categories c ON c.id = o.category_id
+      JOIN addresses a ON a.id = o.address_id
+      JOIN professional_profiles p ON p.user_id = v.professional_id
+      WHERE v.professional_id = ${pro.id}::uuid
+        AND o.status IN ('OPEN', 'NEGOTIATING')
+        AND (o.type = 'DIRECT' OR ${pro.suspended} = false)
+        AND NOT EXISTS (SELECT 1 FROM quotes q WHERE q.order_id = o.id AND q.professional_id = ${pro.id}::uuid)
+      ORDER BY v.released_at DESC
+      LIMIT ${query.pageSize} OFFSET ${query.skip}
+    `;
+    return rows.map(({ distance_km, ...r }) => ({ ...r, distanceKm: Math.max(1, Math.round(distance_km)) }));
+  }
+
+  /** Clients see everything; professionals see the full address only after their quote is accepted. */
+  async getById(user: AuthUser, id: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id },
+      include: {
+        category: true,
+        address: { select: { text: true, neighborhood: true, city: true, latitude: true, longitude: true } },
+        photos: { orderBy: { position: 'asc' } },
+        quotes: { where: { professionalId: user.id }, select: { id: true, status: true } },
+        visibility: { where: { professionalId: user.id }, select: { wave: true } },
+        bookings: { where: { professionalId: user.id }, select: { id: true } },
+      },
+    });
+    if (!order) throw new NotFoundException('Order not found');
+
+    const isClient = order.clientId === user.id;
+    const canSee = isClient || order.visibility.length > 0 || order.quotes.length > 0;
+    if (!canSee) throw new ForbiddenException('You cannot see this order');
+
+    const photos = await Promise.all(order.photos.map((p) => this.storage.createDownloadUrl(p.path)));
+    const fullAddress = isClient || order.bookings.length > 0;
+    const { visibility, bookings, quotes, address, ...rest } = order;
+    return {
+      ...rest,
+      photoUrls: photos,
+      myQuote: quotes[0] ?? null,
+      address: fullAddress ? address : { neighborhood: address.neighborhood, city: address.city },
+    };
+  }
+
+  async cancel(client: AuthUser, id: string) {
+    const order = await this.findOwn(client.id, id);
+    if (!ACTIVE_ORDER.includes(order.status as (typeof ACTIVE_ORDER)[number])) {
+      throw new BadRequestException('Only open orders can be cancelled');
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await tx.quote.updateMany({ where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } }, data: { status: 'REJECTED' } });
+      return tx.order.update({ where: { id }, data: { status: 'CANCELLED', nextStageAt: null, expiresAt: null } });
+    });
+  }
+
+  /** An expired order can be renewed once: it goes back to stage 0. */
+  async renew(client: AuthUser, id: string) {
+    const order = await this.findOwn(client.id, id);
+    if (order.status !== 'EXPIRED' || order.renewed) throw new BadRequestException('This order cannot be renewed');
+    return this.prisma.$transaction(async (tx) => {
+      const renewed = await tx.order.update({
+        where: { id },
+        data: {
+          status: 'OPEN',
+          type: 'OPEN',
+          renewed: true,
+          noQuoteStage: 0,
+          currentWave: 1,
+          expiresAt: null,
+          nextStageAt: this.firstStageAt(order.urgency),
+        },
+      });
+      await this.ranking.releaseFirstWave(id, tx);
+      return renewed;
+    });
+  }
+
+  /** "Tell me when a professional is available nearby", stored as a demand alert. */
+  async createDemandAlert(client: AuthUser, id: string) {
+    const order = await this.findOwn(client.id, id);
+    const address = await this.prisma.address.findUniqueOrThrow({ where: { id: order.addressId } });
+    return this.prisma.demandAlert.create({
+      data: { clientId: client.id, categoryId: order.categoryId, latitude: address.latitude, longitude: address.longitude },
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scheduled steps (called by the jobs module, every minute)
+  // ---------------------------------------------------------------------------
+
+  /** Open orders 2 h old with fewer than 5 quotes become visible to every eligible professional. */
+  async processSecondWave(): Promise<number> {
+    const due = await this.prisma.order.findMany({
+      where: {
+        type: 'OPEN',
+        status: { in: [...ACTIVE_ORDER] },
+        currentWave: 1,
+        createdAt: { lte: new Date(Date.now() - BusinessRules.SECOND_WAVE_AFTER_MS) },
+      },
+      select: { id: true, _count: { select: { quotes: { where: { status: { in: [...ACTIVE_QUOTE] } } } } } },
+      take: 200,
+    });
+    let released = 0;
+    for (const order of due) {
+      await this.prisma.$transaction(async (tx) => {
+        if (order._count.quotes >= BusinessRules.MAX_QUOTES_PER_ORDER) {
+          await tx.order.update({ where: { id: order.id }, data: { currentWave: 2 } });
+          return;
+        }
+        released += await this.ranking.releaseSecondWave(order.id, tx);
+      });
+    }
+    return released;
+  }
+
+  /** Direct orders without an answer in 4 h become open orders. */
+  async processDirectDeadlines(): Promise<number> {
+    const due = await this.prisma.order.findMany({
+      where: { type: 'DIRECT', status: 'OPEN', expiresAt: { lte: new Date() }, quotes: { none: {} } },
+      take: 200,
+    });
+    for (const order of due) {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.order.update({
+          where: { id: order.id },
+          data: { type: 'OPEN', expiresAt: null, nextStageAt: this.firstStageAt(order.urgency) },
+        });
+        await this.ranking.releaseFirstWave(order.id, tx);
+        await this.notifications.enqueue(
+          [order.clientId],
+          {
+            type: 'order.direct_expiring',
+            title: 'Seu pedido foi para outros profissionais',
+            body: 'O profissional escolhido não respondeu a tempo',
+            data: { orderId: order.id },
+          },
+          tx,
+        );
+      });
+    }
+    return due.length;
+  }
+
+  /**
+   * No-quote escalation. Stage 1: every professional of the category in range is notified.
+   * Stage 2: up to 3 suggestions (including related categories) go to the admin queue.
+   * Stage 3: the order expires.
+   */
+  async processNoQuoteStages(): Promise<number> {
+    const due = await this.prisma.order.findMany({
+      where: { status: 'OPEN', type: 'OPEN', nextStageAt: { lte: new Date() }, quotes: { none: {} } },
+      take: 200,
+    });
+    for (const order of due) {
+      await this.prisma.$transaction(async (tx) => {
+        const stage = order.noQuoteStage + 1;
+        const nextDelay = BusinessRules.NO_QUOTE_STAGE_DELAYS_MS[stage];
+        await tx.order.update({
+          where: { id: order.id },
+          data: {
+            noQuoteStage: stage,
+            nextStageAt: stage < 3 && nextDelay ? new Date(Date.now() + nextDelay) : null,
+            status: stage >= 3 ? 'EXPIRED' : undefined,
+            currentWave: stage === 1 ? 2 : undefined,
+          },
+        });
+
+        if (stage === 1) {
+          await this.ranking.releaseSecondWave(order.id, tx);
+          await this.notifications.enqueue(
+            [order.clientId],
+            { type: 'order.no_quotes', title: 'Ainda sem orçamentos', body: 'Avisamos todos os profissionais perto de você', data: { orderId: order.id } },
+            tx,
+          );
+        } else if (stage === 2) {
+          const suggestions = await this.suggestions(order.id, tx);
+          await tx.adminQueueItem.create({ data: { orderId: order.id, suggestedProIds: suggestions } });
+        } else if (stage >= 3) {
+          await this.notifications.enqueue(
+            [order.clientId],
+            { type: 'order.no_quotes', title: 'Seu pedido expirou', body: 'Você pode renovar o pedido uma vez', data: { orderId: order.id } },
+            tx,
+          );
+        }
+      });
+    }
+    return due.length;
+  }
+
+  /** Closest eligible professionals for a direct order, including related categories. */
+  private async suggestions(orderId: string, tx: Tx): Promise<string[]> {
+    const target = Prisma.sql`a.location`;
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT DISTINCT ON (p.user_id) p.user_id AS id, ST_Distance(p.base_location, a.location) AS d
+      FROM orders o
+      JOIN addresses a ON a.id = o.address_id
+      JOIN professional_categories pc
+        ON pc.category_id = o.category_id
+        OR pc.category_id IN (SELECT related_category_id FROM related_categories WHERE category_id = o.category_id)
+      JOIN professional_profiles p ON p.user_id = pc.professional_id
+      JOIN subscriptions s ON s.professional_id = p.user_id
+      WHERE o.id = ${orderId}::uuid AND p.user_id <> o.client_id AND ${eligibleProfessional} AND ${withinRadius(target)}
+      ORDER BY p.user_id, d
+    `;
+    return rows.slice(0, BusinessRules.NO_QUOTE_SUGGESTIONS).map((r) => r.id);
+  }
+
+  private firstStageAt(urgency: Urgency): Date {
+    const delay =
+      urgency === 'WITHIN_24H' ? BusinessRules.NO_QUOTE_FIRST_STAGE_URGENT_MS : BusinessRules.NO_QUOTE_STAGE_DELAYS_MS[0];
+    return new Date(Date.now() + delay);
+  }
+
+  private async assertDirectTarget(dto: CreateOrderDto, clientId: string, tx: Tx): Promise<void> {
+    if (!dto.targetProfessionalId || dto.targetProfessionalId === clientId) {
+      throw new BadRequestException('Choose a professional for a direct order');
+    }
+    const pro = await tx.professionalProfile.findFirst({
+      where: {
+        userId: dto.targetProfessionalId,
+        status: 'AVAILABLE',
+        onLeave: false,
+        verifiedAt: { not: null },
+        categories: { some: { categoryId: dto.categoryId } },
+      },
+    });
+    if (!pro) throw new BadRequestException('This professional cannot take this order right now');
+  }
+
+  private async findOwn(clientId: string, id: string) {
+    const order = await this.prisma.order.findFirst({ where: { id, clientId } });
+    if (!order) throw new NotFoundException('Order not found');
+    return order;
+  }
+}

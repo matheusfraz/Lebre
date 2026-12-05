@@ -1,0 +1,64 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Roles } from '../../common/decorators/roles.decorator';
+import type { AuthUser } from '../../common/types/auth-user';
+import { CreateProfessionalDto } from './dto/create-professional.dto';
+import { SearchProfessionalsDto } from './dto/search-professionals.dto';
+import { SetCategoriesDto } from './dto/set-categories.dto';
+import { SubmitVerificationDto } from './dto/submit-verification.dto';
+import { UpdateProfessionalDto } from './dto/update-professional.dto';
+import { ProfessionalsService } from './professionals.service';
+
+@ApiTags('professionals')
+@ApiBearerAuth()
+@Controller('professionals')
+export class ProfessionalsController {
+  constructor(private readonly professionals: ProfessionalsService) {}
+
+  /** Become a professional (same account). */
+  @Post()
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateProfessionalDto) {
+    return this.professionals.create(user.id, dto);
+  }
+
+  @Get()
+  search(@Query() query: SearchProfessionalsDto) {
+    return this.professionals.search(query);
+  }
+
+  @Get('me')
+  @Roles('professional')
+  getMine(@CurrentUser() user: AuthUser) {
+    return this.professionals.getMine(user.id);
+  }
+
+  @Patch('me')
+  @Roles('professional')
+  updateMine(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfessionalDto) {
+    return this.professionals.updateMine(user.id, dto);
+  }
+
+  @Put('me/categories')
+  @Roles('professional')
+  setCategories(@CurrentUser() user: AuthUser, @Body() dto: SetCategoriesDto) {
+    return this.professionals.setCategories(user.id, dto.categoryIds);
+  }
+
+  @Post('me/verification/upload-urls')
+  @Roles('professional')
+  verificationUploadUrls(@CurrentUser() user: AuthUser) {
+    return this.professionals.createVerificationUploadUrls(user.id);
+  }
+
+  @Post('me/verification')
+  @Roles('professional')
+  submitVerification(@CurrentUser() user: AuthUser, @Body() dto: SubmitVerificationDto) {
+    return this.professionals.submitVerification(user.id, dto);
+  }
+
+  @Get(':id')
+  getPublic(@Param('id', ParseUUIDPipe) id: string) {
+    return this.professionals.getPublic(id);
+  }
+}
