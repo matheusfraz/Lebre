@@ -1,3 +1,3 @@
 # integrations/supabase
 
-Verificação do JWT e links assinados do Storage.
+Signed upload and download URLs for Supabase Storage.

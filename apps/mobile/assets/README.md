@@ -1,5 +1,5 @@
 # apps/mobile/assets
 
-Arquivos empacotados no app: ícone, splash, ilustrações, ícones de categoria e fontes.
+Files bundled with the app: icon, splash, illustrations, category icons and fonts.
 
-O logo original fica em `assets/brand/` na raiz do repositório; aqui vão as versões exportadas no tamanho que o Expo pede.
+The original logo lives in `assets/brand/` at the repository root; this folder holds the exported sizes Expo needs.

@@ -1,3 +1,3 @@
 # infra/supabase
 
-Configuração do Supabase: provedores de login (SMS, Google, Apple), buckets do Storage (perfis públicos; pedidos, chat e documentos privados) e extensão PostGIS. As tabelas são criadas pelas migrações do Prisma em `apps/api/prisma`.
+Supabase configuration: sign-in providers (SMS, Google, Apple), Storage buckets (public for profiles; private for orders, chat and documents) and the PostGIS extension. Tables are created by the Prisma migrations in `apps/api/prisma`.

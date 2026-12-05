@@ -1,3 +1,3 @@
 # src/components
 
-Componentes de UI reutilizáveis entre features (botão, card, input, avatar, chip de categoria, barra de abas). Seguem o visual do Lebre: roxo, amarelo, bordas pretas grossas e sombra sólida.
+Reusable UI components shared by features (button, card, input, avatar, category chip, tab bar). They follow the Lebre look: purple and yellow, thick black borders and solid offset shadows.

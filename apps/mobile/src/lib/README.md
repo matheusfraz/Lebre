@@ -1,8 +1,8 @@
 # src/lib
 
-Clientes e integrações do app:
+App clients and integrations:
 
-- cliente HTTP da API (envia o token do Supabase em toda chamada)
-- SDK do Supabase, usado só para login e upload de fotos com link assinado
-- conexão Socket.IO
-- registro do token de push (Expo Push)
+- API HTTP client (sends the Supabase token on every call)
+- Supabase SDK, used only for sign-in and signed photo uploads
+- Socket.IO connection
+- push token registration (Expo Push)

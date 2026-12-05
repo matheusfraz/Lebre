@@ -1,5 +1,5 @@
 # src/app
 
-Rotas e navegação do app (estrutura do Expo Router ou do navegador escolhido).
+App routes and navigation (Expo Router).
 
-As telas aqui devem ser finas: só montam os componentes e hooks de `features/`. Grupos previstos: onboarding e login, área do cliente, área do profissional, abas (início, pedidos, conversas, perfil).
+Screens here stay thin: they only compose components and hooks from `features/`. Planned groups: onboarding and sign-in, client area, professional area, tabs (home, orders, chats, profile).

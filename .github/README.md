@@ -1,5 +1,5 @@
 # .github
 
-Configuração do GitHub.
+GitHub configuration.
 
-- `workflows/`: CI (lint, tipos, testes) em cada pull request e deploy da API no Fly.io a partir da `main`. Builds do app rodam pelo EAS.
+- `workflows/`: CI (lint, types, tests) on every pull request and API deploy to Fly.io from `main`. App builds run on EAS.

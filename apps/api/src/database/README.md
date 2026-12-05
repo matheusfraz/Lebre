@@ -1,3 +1,3 @@
 # src/database
 
-Serviço do Prisma, helpers de transação e as consultas SQL que usam PostGIS (busca por raio, placar, travas de vagas).
+Prisma service (with the pg driver adapter), transaction type and the advisory lock helper used by scheduled jobs.

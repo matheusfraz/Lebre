@@ -1,3 +1,3 @@
 # src/realtime
 
-Gateway Socket.IO: valida o token na conexão e organiza as salas (pedido do cliente, pedidos visíveis e conversas do profissional). Com mais de uma instância, entra o adaptador Redis.
+Socket.IO gateway: verifies the token on connection and puts each socket in its own user room; services emit events to the rooms of the people involved. With more than one instance, add the Redis adapter.

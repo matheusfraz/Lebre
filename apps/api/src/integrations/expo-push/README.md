@@ -1,3 +1,3 @@
 # integrations/expo-push
 
-Envio de notificações e leitura dos recibos.
+Sending push notifications through Expo Push.

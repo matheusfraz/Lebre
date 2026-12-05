@@ -1,3 +1,3 @@
 # integrations/geocoding
 
-CEP e endereço em coordenada (Google Geocoding no início).
+Address or CEP to coordinates (Google Geocoding).

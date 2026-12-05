@@ -1,10 +1,10 @@
 # infra
 
-Tudo que configura ambientes, fora do código dos apps.
+Everything that configures environments, outside the apps' code.
 
-- `supabase/`: projeto Supabase (Auth, Storage, extensões)
-- `fly/`: configuração da API no Fly.io
-- `docker/`: imagem da API
-- `scripts/`: scripts de apoio (seed, backup, setup local)
+- `supabase/`: Supabase project (Auth, Storage, extensions)
+- `fly/`: Fly.io configuration for the API
+- `docker/`: API image and local Postgres
+- `scripts/`: support scripts (seed, backup, local setup)
 
-O CI fica em `.github/workflows` na raiz.
+CI lives in `.github/workflows` at the root.

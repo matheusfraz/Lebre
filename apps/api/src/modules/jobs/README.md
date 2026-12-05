@@ -1,3 +1,3 @@
 # modules/jobs
 
-Tarefas agendadas com @nestjs/schedule: ondas, prazos, pedido sem resposta, data de início, confirmação automática, métricas, fim do período grátis, fila de push. Todo job é idempotente e roda com advisory lock.
+Scheduled cycles with @nestjs/schedule: waves, deadlines, no-quote stages, reminders, auto-confirmation, metrics, trial warnings and the push queue. Each cycle holds a Postgres advisory lock so only one instance runs it.

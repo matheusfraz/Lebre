@@ -1,3 +1,3 @@
 # src/integrations
 
-Clientes finos dos serviços externos, sem regra de negócio. Trocar um fornecedor deve mexer só aqui e no módulo que o usa.
+Thin clients for external services, with no business rules. Replacing a provider should only touch this folder and the module that uses it.

@@ -1,3 +1,3 @@
 # src/theme
 
-Tokens de design: paleta (roxo e amarelo da marca, cores das categorias), tipografia, espaçamentos, raios de borda e sombras.
+Design tokens: palette (brand purple and yellow, category colors), typography, spacing, border radius and shadows.

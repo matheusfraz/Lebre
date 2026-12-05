@@ -1,21 +1,52 @@
 # apps/api
 
-API do Lebre em NestJS. Toda regra de negócio mora aqui; o app nunca fala direto com o banco.
+Lebre API in NestJS. All business rules live here; the app never talks to the database directly.
 
-- Roda num container Docker no **Fly.io**, região São Paulo (gru), perto do Supabase.
-- Valida o token (JWT) do Supabase Auth em cada chamada e no WebSocket.
-- Acessa o Postgres com Prisma, e usa SQL direto onde o Prisma não entende PostGIS (busca por raio, placar).
+- Runs in a Docker container on **Fly.io**, São Paulo region (gru), close to Supabase.
+- Verifies the Supabase Auth token (JWT) on every request and on the WebSocket, using the project's public keys (JWKS).
+- Accesses Postgres with Prisma, and uses raw SQL where Prisma does not understand PostGIS (radius search, ranking).
 
-## Organização
+## Layout
 
 ```
 src/
-  modules/      Um módulo NestJS por domínio
-  common/       Guards, decorators, filtros, interceptors e pipes
-  config/       Leitura e validação das variáveis de ambiente
-  database/     Serviço do Prisma, transações e consultas SQL
-  integrations/ Clientes de serviços externos (Supabase, Asaas, Expo Push, geocodificação)
-  realtime/     Gateway Socket.IO e salas
-prisma/         schema, migrações e SQL de PostGIS
-test/           Testes e2e e testes de permissão por rota
+  modules/      One NestJS module per domain (controller, service, DTOs)
+  common/       Guards, decorators, shared DTOs and types
+  config/       Environment validation and business rules
+  database/     Prisma service, transactions and advisory locks
+  integrations/ External service clients (Supabase Storage, Asaas, Expo Push, geocoding, encryption)
+  realtime/     Socket.IO gateway
+  generated/    Prisma client (generated, not committed)
+prisma/         schema, migrations and PostGIS SQL
+test/           End-to-end and access-control tests
 ```
+
+## Running locally
+
+```bash
+cp .env.example .env              # fill in the values
+pnpm install                      # also generates the Prisma client
+pnpm prisma:migrate               # needs a Postgres with PostGIS (see prisma/README.md)
+pnpm dev
+```
+
+Swagger docs: `http://localhost:3000/docs`. Health check: `GET /health`.
+
+## Modules
+
+| Module | Routes |
+| --- | --- |
+| auth | `GET /auth/session` and the global auth and roles guards |
+| users | `/users/me`, addresses, devices, consents, export and deletion |
+| categories | `GET /categories` (public), admin create and update |
+| professionals | become a professional, profile, categories, search, public profile, verification |
+| ranking | no routes: score, first and second wave, metrics |
+| orders | create, list, available orders, detail, cancel, renew, demand alert |
+| quotes | send, list, accept, reject, withdraw |
+| bookings | list, detail, start, done, confirm, incidents, cancel |
+| reviews | review a completed booking, list a user's reviews |
+| conversations | conversations, messages, chat photos |
+| subscriptions | subscription, card activation, plan change, cancel, Asaas webhook |
+| notifications | notification history and preferences; push queue |
+| admin | no-quote queue, verifications, demand report, reports |
+| jobs | scheduled cycles (every minute, 15 min, hour and day) |

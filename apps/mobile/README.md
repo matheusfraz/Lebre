@@ -1,24 +1,24 @@
 # apps/mobile
 
-App do Lebre em React Native + Expo, um código só para Android e iPhone, com os dois lados (cliente e profissional) na mesma conta.
+Lebre app in React Native + Expo: one codebase for Android and iPhone, with both sides (client and professional) in the same account.
 
-- Expo Go só para testes rápidos; no dia a dia, development builds.
-- Build e publicação nas lojas pelo **EAS** (`eas.json` fica aqui na raiz do app).
-- O app fala com a API para tudo, menos login (direto no Supabase Auth) e envio de fotos (direto no Storage, com link assinado pela API).
+- Expo Go only for quick tests; day to day, development builds.
+- Store builds and updates through **EAS** (`eas.json` lives here).
+- The app talks to the API for everything except sign-in (straight to Supabase Auth) and photo uploads (straight to Storage, with a URL signed by the API).
 
-## Organização
+## Layout
 
 ```
 src/
-  app/          Rotas e navegação (telas finas que montam as features)
-  features/     Uma pasta por domínio do produto
-  components/   Componentes de UI reutilizáveis (botões, cards, inputs)
-  theme/        Cores, tipografia, espaçamentos
-  lib/          Clientes de API, Supabase, Socket.IO, push
-  hooks/        Hooks genéricos (não ligados a uma feature)
-  utils/        Funções puras (formatação de moeda, distância, datas)
-  config/       Variáveis de ambiente e constantes do app
-assets/         Imagens, ícones e fontes empacotados no app
+  app/          Routes and navigation (thin screens that compose features)
+  features/     One folder per product domain
+  components/   Reusable UI components (buttons, cards, inputs)
+  theme/        Colors, typography, spacing
+  lib/          API, Supabase, Socket.IO and push clients
+  hooks/        Generic hooks (not tied to a feature)
+  utils/        Pure functions (currency, distance, dates)
+  config/       Environment and app constants
+assets/         Images, icons and fonts bundled with the app
 ```
 
-Regra principal: código de uma feature fica dentro da feature. Só vai para `components/`, `hooks/` ou `lib/` o que for usado por mais de uma.
+Main rule: feature code stays inside its feature. Only what more than one feature uses moves to `components/`, `hooks/` or `lib/`.

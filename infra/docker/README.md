@@ -1,3 +1,3 @@
 # infra/docker
 
-Dockerfile da API e um `docker-compose` para desenvolvimento local (Postgres com PostGIS).
+API Dockerfile and a `docker-compose` for local development (Postgres with PostGIS).

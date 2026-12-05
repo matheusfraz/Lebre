@@ -1,3 +1,3 @@
 # integrations/asaas
 
-Clientes, assinaturas, pagamentos e verificação do webhook.
+Customers, subscriptions and webhook token check for Asaas.

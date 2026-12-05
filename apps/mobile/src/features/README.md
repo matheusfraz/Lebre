@@ -1,13 +1,13 @@
 # src/features
 
-Uma pasta por domínio do produto. Cada feature segue o mesmo formato:
+One folder per product domain. Every feature follows the same layout:
 
 ```
 <feature>/
-  api/          Chamadas à API e chaves de cache dessa feature
-  components/   Componentes usados só nessa feature
-  hooks/        Hooks de estado e regras de tela
-  screens/      Telas completas, importadas pelas rotas em src/app
+  api/          API calls and cache keys for this feature
+  components/   Components used only by this feature
+  hooks/        State and screen logic
+  screens/      Full screens, imported by the routes in src/app
 ```
 
-Uma feature não importa arquivos internos de outra; o que for comum sobe para `src/components`, `src/hooks` ou `packages/shared`.
+A feature does not import another feature's internals; shared code moves up to `src/components`, `src/hooks` or `packages/shared`.

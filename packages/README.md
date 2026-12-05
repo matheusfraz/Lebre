@@ -1,6 +1,6 @@
 # packages
 
-Pacotes internos do workspace, importados pelos apps. Não são publicados.
+Internal workspace packages imported by the apps. Not published.
 
-- `shared/`: tipos e validações comuns
-- `config/`: configurações de ferramentas
+- `shared/`: shared types and validation
+- `config/`: tool configuration

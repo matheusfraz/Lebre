@@ -1,12 +1,12 @@
 # packages/shared
 
-Código comum entre app e API, sem dependência de React nem de NestJS.
+Code shared by the app and the API, with no React or NestJS dependency.
 
 ```
 src/
-  types/        Tipos de domínio e contratos da API (pedido, orçamento, profissional...)
-  enums/        Status e listas fixas (status do pedido, do orçamento, do serviço, planos)
-  schemas/      Validações compartilhadas (as mesmas regras no formulário e na API)
-  constants/    Números de regra: 5 orçamentos por pedido, 3 ou 6 vagas, ondas de 2 h, prazo de 4 h
-  utils/        Funções puras (formatação de moeda, telefone, CEP)
+  types/        Domain types and API contracts (order, quote, professional...)
+  enums/        Statuses and fixed lists (order, quote and booking status, plans)
+  schemas/      Shared validation (same rules in the form and in the API)
+  constants/    Business numbers: 5 quotes per order, 3 or 6 slots, 2 h waves, 4 h deadline
+  utils/        Pure functions (currency, phone, CEP formatting)
 ```

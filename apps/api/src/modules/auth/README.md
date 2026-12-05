@@ -1,3 +1,3 @@
 # modules/auth
 
-Guard que valida o JWT do Supabase sem chamar o Supabase a cada requisição, carrega o usuário e aplica os papéis (cliente, profissional, administrador, suspenso).
+Global guard that verifies the Supabase JWT locally (JWKS), creates the user on first access and loads roles (client, professional, admin). `@Public()` opens a route; `@Roles()` restricts it.

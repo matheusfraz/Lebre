@@ -1,6 +1,6 @@
 # apps
 
-Aplicações que rodam de fato (deployáveis). Cada uma é um pacote do workspace e pode importar os pacotes de `packages/`.
+Deployable applications. Each one is a workspace package and can import the packages in `packages/`.
 
-- `mobile/`: app React Native + Expo
-- `api/`: API NestJS
+- `mobile/`: React Native + Expo app
+- `api/`: NestJS API

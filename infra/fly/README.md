@@ -1,3 +1,3 @@
 # infra/fly
 
-`fly.toml` e notas de deploy da API no Fly.io, região gru (São Paulo). Segredos ficam no Fly, nunca no repositório.
+`fly.toml` and deploy notes for the API on Fly.io, gru region (São Paulo). Secrets live in Fly, never in the repository.

@@ -1,3 +1,3 @@
 # test
 
-Testes e2e da API. Cada rota tem teste de permissão (por exemplo, um profissional tentando ler orçamento de outro, ou um cliente tentando aceitar pedido alheio).
+End-to-end API tests. Every route gets an access-control test (for example, a professional trying to read another professional's quote, or a client trying to accept someone else's order).
