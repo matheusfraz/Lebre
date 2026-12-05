@@ -1,0 +1,117 @@
+import { formatBRL } from '@lebre/shared';
+import { router, useLocalSearchParams } from 'expo-router';
+import { CalendarClock, CheckCircle2, MapPin, MessageCircle, Phone, Play, Star, TriangleAlert } from 'lucide-react-native';
+import { Linking, View } from 'react-native';
+import { AppText, Avatar, Badge, Button, ErrorState, Header, IconButton, Loading, Screen, SectionHeader, StatusSteps, Sticker } from '@/components';
+import { useSession } from '@/features/auth/session';
+import { bookingStatus, formatWhen } from '@/lib/format';
+import { colors, spacing } from '@/theme';
+import { useBooking, useBookingAction, useReportIncident } from '../api';
+
+const STEPS = ['Confirmado', 'Em serviço', 'Concluído'];
+
+export function BookingScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { me } = useSession();
+  const booking = useBooking(id);
+  const action = useBookingAction(id);
+  const incident = useReportIncident(id);
+
+  if (booking.isLoading) return <Screen><Header /><Loading /></Screen>;
+  if (booking.error || !booking.data) return <Screen><Header /><ErrorState error={booking.error} onRetry={() => booking.refetch()} /></Screen>;
+
+  const b = booking.data;
+  const isPro = b.professionalId === me?.id;
+  const other = isPro ? { name: b.client.name, phone: b.client.phone } : { name: b.professional.user.name, phone: b.professional.user.phone };
+  const step = b.status === 'COMPLETED' ? 3 : b.status === 'IN_PROGRESS' ? (b.completedByProAt ? 2 : 1) : 0;
+  const ended = b.status === 'COMPLETED' || b.status === 'CANCELLED' || b.status === 'NO_SHOW';
+  const late = b.status === 'SCHEDULED' && new Date(b.scheduledStart).getTime() < Date.now();
+  const reviewed = b.reviews.some((r) => r.authorId === me?.id);
+  const phoneDigits = other.phone?.replace(/\D/g, '');
+
+  return (
+    <Screen onRefresh={() => booking.refetch()} refreshing={booking.isRefetching}>
+      <Header title="Serviço" />
+
+      <Sticker color={colors.purple} contentStyle={{ padding: spacing.lg, gap: spacing.lg }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <Avatar name={other.name} size={60} />
+          <View style={{ flex: 1 }}>
+            <AppText variant="h2" color={colors.white}>
+              {other.name ?? 'Cliente'}
+            </AppText>
+            <AppText color={colors.purpleSoft}>{b.order.category.name}</AppText>
+          </View>
+          {!ended && (
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              {phoneDigits && <IconButton icon={Phone} label="Ligar" size={46} color={colors.yellow} onPress={() => Linking.openURL(`tel:+${phoneDigits}`)} />}
+              <IconButton icon={MessageCircle} label="Conversar" size={46} onPress={() => router.push('/chats')} />
+            </View>
+          )}
+        </View>
+        {b.status === 'NO_SHOW' || b.status === 'CANCELLED' ? (
+          <Badge label={bookingStatus[b.status]} color={colors.category.coral} />
+        ) : (
+          <Sticker shadow={false} contentStyle={{ padding: spacing.md }}>
+            <StatusSteps steps={STEPS} current={step} />
+          </Sticker>
+        )}
+      </Sticker>
+
+      <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <AppText color={colors.muted}>Valor combinado</AppText>
+          <AppText variant="h2" color={colors.purple}>
+            {formatBRL(b.quote.amountCents)}
+          </AppText>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <CalendarClock size={18} color={colors.ink} strokeWidth={2.5} />
+          <AppText>{formatWhen(b.scheduledStart)}</AppText>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <MapPin size={18} color={colors.ink} strokeWidth={2.5} />
+          <AppText style={{ flex: 1 }}>
+            {b.order.address.text} · {b.order.address.neighborhood}
+          </AppText>
+        </View>
+        <AppText variant="small" color={colors.muted}>
+          {b.order.description}
+        </AppText>
+      </Sticker>
+
+      {!ended && (
+        <AppText variant="small" color={colors.muted}>
+          {isPro
+            ? 'Marque quando começar e quando terminar. O cliente confirma no app; se não confirmar em 7 dias, confirmamos automaticamente.'
+            : 'O profissional marca quando começa e quando termina. Você confirma no final. O pagamento é combinado direto com ele.'}
+        </AppText>
+      )}
+
+      {isPro && b.status === 'SCHEDULED' && <Button label="Iniciar serviço" icon={Play} variant="secondary" loading={action.isPending} onPress={() => action.mutate('start')} />}
+      {isPro && b.status === 'IN_PROGRESS' && !b.completedByProAt && (
+        <Button label="Marcar como concluído" icon={CheckCircle2} loading={action.isPending} onPress={() => action.mutate('done')} />
+      )}
+      {isPro && b.completedByProAt && b.status !== 'COMPLETED' && <Badge label="Aguardando confirmação do cliente" color={colors.yellow} />}
+
+      {!isPro && b.completedByProAt && b.status !== 'COMPLETED' && (
+        <Button label="Confirmar que terminou" icon={CheckCircle2} loading={action.isPending} onPress={() => action.mutate('confirm')} />
+      )}
+      {!isPro && late && (
+        <>
+          <SectionHeader title="O profissional não chegou?" />
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Button label="Está atrasado" compact variant="outline" style={{ flex: 1 }} disabled={incident.isSuccess} onPress={() => incident.mutate('LATE')} />
+            <Button label="Não veio" icon={TriangleAlert} compact variant="outline" style={{ flex: 1 }} disabled={incident.isSuccess} onPress={() => incident.mutate('NO_SHOW')} />
+          </View>
+          {incident.isSuccess && <AppText variant="small" color={colors.muted}>Registramos. Obrigado por avisar.</AppText>}
+        </>
+      )}
+
+      {b.status === 'COMPLETED' && !reviewed && (
+        <Button label={isPro ? 'Avaliar o cliente' : 'Avaliar o serviço'} icon={Star} onPress={() => router.push(`/reviews/${b.id}`)} />
+      )}
+      {b.status === 'COMPLETED' && reviewed && <Badge label="Avaliação enviada. Obrigado!" color={colors.category.mint} />}
+    </Screen>
+  );
+}

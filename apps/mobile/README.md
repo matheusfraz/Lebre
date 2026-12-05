@@ -22,3 +22,28 @@ assets/         Images, icons and fonts bundled with the app
 ```
 
 Main rule: feature code stays inside its feature. Only what more than one feature uses moves to `components/`, `hooks/` or `lib/`.
+
+## Running
+
+```bash
+cp .env.example .env        # EXPO_PUBLIC_API_URL and the Supabase URL and anon key
+pnpm --filter @lebre/mobile dev       # Expo dev server (press w for web, a for Android)
+pnpm --filter @lebre/mobile typecheck
+```
+
+**Demo mode.** With `EXPO_PUBLIC_DEMO_MODE=true` (or while the Supabase URL is empty) the app runs on local sample data from `src/lib/demo.ts`, with no API or Supabase. Any phone number works and the code is `123456`. Nothing is saved.
+
+## Screens
+
+| Route | Screen |
+| --- | --- |
+| `/welcome`, `/sign-in`, `/verify` | Welcome and phone sign-in (SMS code) |
+| `/home` | Client home, or the professional home in professional mode |
+| `/orders` | My orders and scheduled jobs |
+| `/chats`, `/chats/[id]` | Conversations with professionals or clients |
+| `/profile` | Profile, addresses, switch to professional mode |
+| `/professionals`, `/professionals/[id]` | Professionals of a category, public profile |
+| `/orders/new`, `/orders/[id]` | New order (open or direct), order with its quotes |
+| `/bookings/[id]`, `/reviews/[bookingId]` | Job status timeline, review |
+| `/addresses/new` | New address (current location or typed) |
+| `/pro/become`, `/pro/quote/[orderId]`, `/pro/subscription` | Professional sign-up, send a quote, subscription |

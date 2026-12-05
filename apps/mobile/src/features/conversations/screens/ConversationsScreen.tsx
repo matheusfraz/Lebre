@@ -1,0 +1,55 @@
+import { router } from 'expo-router';
+import { Pressable, View } from 'react-native';
+import { AppText, Avatar, EmptyState, ErrorState, Loading, Screen, Sticker } from '@/components';
+import { useSession } from '@/features/auth/session';
+import { timeAgo } from '@/lib/format';
+import { colors, spacing } from '@/theme';
+import { useConversations } from '../api';
+
+export function ConversationsScreen() {
+  const { me } = useSession();
+  const list = useConversations();
+
+  return (
+    <Screen onRefresh={() => list.refetch()} refreshing={list.isRefetching}>
+      <AppText variant="h1">Conversas</AppText>
+      {list.isLoading ? (
+        <Loading />
+      ) : list.error ? (
+        <ErrorState error={list.error} onRetry={() => list.refetch()} />
+      ) : !list.data?.length ? (
+        <EmptyState title="Nenhuma conversa" message="Quando um profissional mandar um orçamento, vocês podem conversar por aqui." />
+      ) : (
+        list.data.map((c) => {
+          const otherName = c.clientId === me?.id ? c.professional.user.name : c.client.name;
+          const last = c.messages[0];
+          const unread = !!last && last.authorId !== me?.id && !last.readAt;
+          return (
+            <Pressable key={c.id} onPress={() => router.push({ pathname: '/chats/[id]', params: { id: c.id, name: otherName ?? '' } })} accessibilityRole="button">
+              <Sticker contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
+                <Avatar name={otherName} size={52} round />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                    <AppText variant="h3">{otherName ?? 'Contato'}</AppText>
+                    {last && (
+                      <AppText variant="small" color={colors.muted}>
+                        {timeAgo(last.createdAt)}
+                      </AppText>
+                    )}
+                  </View>
+                  <AppText variant="small" color={colors.purple} style={{ fontWeight: '700' }}>
+                    {c.order.category.name}
+                  </AppText>
+                  <AppText numberOfLines={1} color={unread ? colors.text : colors.muted} style={unread ? { fontWeight: '800' } : undefined}>
+                    {last ? (last.text ?? '📷 Foto') : 'Diga oi!'}
+                  </AppText>
+                </View>
+                {unread && <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: colors.purple, borderWidth: 2, borderColor: colors.ink }} />}
+              </Sticker>
+            </Pressable>
+          );
+        })
+      )}
+    </Screen>
+  );
+}

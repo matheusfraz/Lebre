@@ -1,0 +1,61 @@
+import { demoRequest } from './demo';
+import { env } from './env';
+import { getAccessToken } from './supabase';
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+type Query = Record<string, string | number | boolean | undefined | null>;
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  body?: unknown;
+  query?: Query;
+}
+
+function withQuery(path: string, query?: Query): string {
+  if (!query) return path;
+  const params = Object.entries(query)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+  return params.length ? `${path}?${params.join('&')}` : path;
+}
+
+/** Calls the Lebre API with the Supabase access token. In demo mode it answers from local data. */
+export async function api<T>(path: string, { method = 'GET', body, query }: RequestOptions = {}): Promise<T> {
+  if (env.demo) return demoRequest<T>(method, path, body, query);
+
+  const token = await getAccessToken();
+  const res = await fetch(`${env.apiUrl}${withQuery(path, query)}`, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) {
+    const raw = data?.message;
+    const message = Array.isArray(raw) ? raw.join('\n') : (raw ?? 'Não foi possível concluir. Tente de novo.');
+    throw new ApiError(res.status, message);
+  }
+  return data as T;
+}
+
+/** Uploads a local file (photo) to a signed Supabase Storage URL returned by the API. */
+export async function uploadToSignedUrl(uploadUrl: string, fileUri: string, contentType = 'image/jpeg'): Promise<void> {
+  if (env.demo) return;
+  const blob = await (await fetch(fileUri)).blob();
+  const res = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body: blob });
+  if (!res.ok) throw new ApiError(res.status, 'Falha ao enviar a foto.');
+}

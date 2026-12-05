@@ -1,0 +1,143 @@
+import { DIRECT_ORDER_DEADLINE_HOURS, MAX_ORDER_PHOTOS, MAX_QUOTES_PER_ORDER, type Urgency } from '@lebre/shared';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Camera, Plus, Send, X } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { AppText, Button, Chip, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
+import { useAddresses } from '@/features/profile/api';
+import { urgencyLabel } from '@/lib/format';
+import { colors, radius, spacing } from '@/theme';
+import { useCategories, useCreateOrder } from '../api';
+import { CategoryTile } from '../components/CategoryTile';
+
+const URGENCIES: Urgency[] = ['WITHIN_24H', 'WITHIN_7D', 'WITHIN_30D'];
+
+export function NewOrderScreen() {
+  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; name?: string; urgent?: string }>();
+  const categories = useCategories();
+  const addresses = useAddresses();
+  const create = useCreateOrder();
+
+  const [categoryId, setCategoryId] = useState(params.categoryId);
+  const [description, setDescription] = useState('');
+  const [urgency, setUrgency] = useState<Urgency>(params.urgent ? 'WITHIN_24H' : 'WITHIN_7D');
+  const [addressId, setAddressId] = useState<string>();
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [direct, setDirect] = useState(!!params.professionalId);
+  const [error, setError] = useState<string>();
+
+  const selectedAddress = addressId ?? addresses.data?.[0]?.id;
+  const canSubmit = !!categoryId && description.trim().length >= 10 && !!selectedAddress;
+
+  async function pickPhoto() {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsMultipleSelection: true, selectionLimit: MAX_ORDER_PHOTOS - photos.length });
+    if (!result.canceled) setPhotos((p) => [...p, ...result.assets.map((a) => a.uri)].slice(0, MAX_ORDER_PHOTOS));
+  }
+
+  async function submit() {
+    setError(undefined);
+    try {
+      const order = await create.mutateAsync({
+        type: direct ? 'DIRECT' : 'OPEN',
+        targetProfessionalId: direct ? params.professionalId : undefined,
+        categoryId: categoryId!,
+        addressId: selectedAddress!,
+        description: description.trim(),
+        urgency,
+        photoUris: photos,
+      });
+      router.replace(`/orders/${order.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <Screen footer={<Button label={direct ? `Enviar para ${params.name?.split(' ')[0] ?? 'o profissional'}` : 'Pedir orçamentos'} icon={Send} onPress={submit} disabled={!canSubmit} loading={create.isPending} />}>
+      <Header title="Novo pedido" />
+
+      {params.professionalId && (
+        <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+          <AppText variant="h3">Para quem vai o pedido?</AppText>
+          <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+            <Chip label={`Só para ${params.name?.split(' ')[0] ?? 'este profissional'}`} selected={direct} onPress={() => setDirect(true)} />
+            <Chip label={`Até ${MAX_QUOTES_PER_ORDER} profissionais`} selected={!direct} onPress={() => setDirect(false)} />
+          </View>
+          <AppText variant="small" color={colors.muted}>
+            {direct
+              ? `O profissional tem ${DIRECT_ORDER_DEADLINE_HOURS} horas para responder. Se não der, você pode mandar para outros.`
+              : 'Os profissionais mais bem avaliados da região recebem primeiro.'}
+          </AppText>
+        </Sticker>
+      )}
+
+      <SectionHeader title="Qual serviço?" />
+      {categories.isLoading ? (
+        <Loading />
+      ) : (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          {categories.data?.map((c) => (
+            <CategoryTile key={c.id} category={c} selected={c.id === categoryId} onPress={() => setCategoryId(c.id)} />
+          ))}
+        </View>
+      )}
+
+      <TextField
+        label="Descreva o que precisa"
+        placeholder="Ex: trocar 4 tomadas da sala e instalar um ventilador de teto."
+        multiline
+        value={description}
+        onChangeText={setDescription}
+        maxLength={1000}
+        hint="Quanto mais detalhes, melhores os orçamentos."
+      />
+
+      <SectionHeader title="Fotos (opcional)" />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
+        {photos.map((uri) => (
+          <View key={uri}>
+            <Image source={{ uri }} style={{ width: 84, height: 84, borderRadius: radius.md, borderWidth: 2.5, borderColor: colors.ink }} />
+            <Pressable
+              onPress={() => setPhotos((p) => p.filter((x) => x !== uri))}
+              accessibilityLabel="Remover foto"
+              style={{ position: 'absolute', top: -8, right: -8, backgroundColor: colors.ink, borderRadius: 12, padding: 3 }}
+            >
+              <X size={14} color={colors.white} />
+            </Pressable>
+          </View>
+        ))}
+        {photos.length < MAX_ORDER_PHOTOS && (
+          <Pressable onPress={pickPhoto} accessibilityRole="button" accessibilityLabel="Adicionar foto">
+            <View style={{ width: 84, height: 84, borderRadius: radius.md, borderWidth: 2.5, borderStyle: 'dashed', borderColor: colors.ink, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white }}>
+              <Camera size={26} color={colors.ink} strokeWidth={2.5} />
+            </View>
+          </Pressable>
+        )}
+      </View>
+
+      <SectionHeader title="Para quando?" />
+      <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+        {URGENCIES.map((u) => (
+          <Chip key={u} label={urgencyLabel[u]} selected={urgency === u} onPress={() => setUrgency(u)} />
+        ))}
+      </View>
+
+      <SectionHeader title="Onde?" action="Novo endereço" onAction={() => router.push('/addresses/new')} />
+      {addresses.data?.length ? (
+        <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+          {addresses.data.map((a) => (
+            <Chip key={a.id} label={`${a.label} · ${a.neighborhood}`} selected={a.id === selectedAddress} onPress={() => setAddressId(a.id)} />
+          ))}
+        </View>
+      ) : (
+        <Button label="Adicionar endereço" icon={Plus} variant="outline" compact onPress={() => router.push('/addresses/new')} />
+      )}
+      <AppText variant="small" color={colors.muted}>
+        Os profissionais só veem o bairro. O endereço completo aparece depois que você aceitar um orçamento.
+      </AppText>
+      {error && <AppText color={colors.danger}>{error}</AppText>}
+    </Screen>
+  );
+}

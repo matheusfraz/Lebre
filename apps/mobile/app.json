@@ -1,0 +1,64 @@
+{
+  "expo": {
+    "name": "Lebre",
+    "slug": "lebre",
+    "scheme": "lebre",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.lebre.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Usamos sua localização só para encontrar profissionais perto do endereço do serviço.",
+        "NSPhotoLibraryUsageDescription": "Para anexar fotos ao pedido e ao chat.",
+        "NSCameraUsageDescription": "Para tirar fotos do serviço."
+      }
+    },
+    "android": {
+      "package": "com.lebre.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      },
+      "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "CAMERA"]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-font",
+      "expo-image",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash.png",
+          "imageWidth": 220,
+          "backgroundColor": "#FFFFFF"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Usamos sua localização só para encontrar profissionais perto do endereço do serviço."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Para anexar fotos ao pedido e ao chat.",
+          "cameraPermission": "Para tirar fotos do serviço."
+        }
+      ],
+      "expo-notifications"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

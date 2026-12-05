@@ -1,0 +1,29 @@
+import { QueryClient } from '@tanstack/react-query';
+import { ApiError } from './api';
+
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+    },
+  },
+});
+
+/** Query keys shared by hooks, mutations and realtime invalidation. */
+export const keys = {
+  me: ['me'] as const,
+  categories: ['categories'] as const,
+  addresses: ['addresses'] as const,
+  professionals: (params: object) => ['professionals', params] as const,
+  professional: (id: string) => ['professional', id] as const,
+  myOrders: ['orders', 'mine'] as const,
+  availableOrders: ['orders', 'available'] as const,
+  order: (id: string) => ['order', id] as const,
+  quotes: (orderId: string) => ['quotes', orderId] as const,
+  bookings: (as: 'client' | 'professional') => ['bookings', as] as const,
+  booking: (id: string) => ['booking', id] as const,
+  conversations: ['conversations'] as const,
+  messages: (id: string) => ['messages', id] as const,
+  subscription: ['subscription'] as const,
+};

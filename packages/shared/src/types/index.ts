@@ -1,0 +1,201 @@
+import type {
+  BookingStatus,
+  OrderStatus,
+  OrderType,
+  Plan,
+  ProfessionalStatus,
+  QuoteStatus,
+  Role,
+  SubscriptionStatus,
+  Urgency,
+} from '../enums';
+
+/** Response shapes of the Lebre API, as the app uses them. Dates arrive as ISO strings. */
+
+export interface SessionUser {
+  id: string;
+  phone: string | null;
+  email: string | null;
+  roles: Role[];
+  suspended: boolean;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  icon: string | null;
+}
+
+export interface Address {
+  id: string;
+  label: string;
+  text: string;
+  neighborhood: string;
+  city: string;
+  zipCode: string | null;
+  latitude: number;
+  longitude: number;
+}
+
+export interface Me {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  photoUrl: string | null;
+  professional: { status: ProfessionalStatus; plan: Plan; verifiedAt: string | null } | null;
+}
+
+export interface ProfessionalSearchResult {
+  id: string;
+  name: string | null;
+  photoUrl: string | null;
+  description: string | null;
+  distanceKm: number;
+  rating: number | null;
+  ratingCount: number;
+}
+
+export interface ReviewItem {
+  stars: number;
+  comment: string | null;
+  createdAt: string;
+  author: { name: string | null };
+}
+
+export interface ProfessionalProfile {
+  userId: string;
+  name: string | null;
+  photoUrl: string | null;
+  description: string | null;
+  city: string;
+  status: ProfessionalStatus;
+  verifiedAt: string | null;
+  createdAt: string;
+  categories: { category: Pick<Category, 'id' | 'name' | 'slug'> }[];
+  metrics: { adjustedRating: number; ratingCount: number } | null;
+  reviews: ReviewItem[];
+  completedBookings: number;
+}
+
+export interface OrderSummary {
+  id: string;
+  type: OrderType;
+  status: OrderStatus;
+  description: string;
+  urgency: Urgency;
+  createdAt: string;
+  expiresAt: string | null;
+  category: { name: string; slug: string };
+  _count: { quotes: number };
+}
+
+export interface AvailableOrder {
+  id: string;
+  type: OrderType;
+  description: string;
+  urgency: Urgency;
+  created_at: string;
+  expires_at: string | null;
+  category: string;
+  neighborhood: string;
+  distanceKm: number;
+  quote_count: number;
+}
+
+export interface OrderDetail {
+  id: string;
+  clientId: string;
+  type: OrderType;
+  status: OrderStatus;
+  description: string;
+  urgency: Urgency;
+  createdAt: string;
+  expiresAt: string | null;
+  renewed: boolean;
+  category: Category;
+  photoUrls: string[];
+  myQuote: { id: string; status: QuoteStatus } | null;
+  address: Partial<Pick<Address, 'text' | 'latitude' | 'longitude'>> & Pick<Address, 'neighborhood' | 'city'>;
+}
+
+export interface Quote {
+  id: string;
+  orderId: string;
+  professionalId: string;
+  amountCents: number;
+  message: string | null;
+  proposedStartDate: string;
+  status: QuoteStatus;
+  createdAt: string;
+  professional: {
+    userId: string;
+    verifiedAt: string | null;
+    user: { name: string | null; photoPath: string | null };
+    metrics: { adjustedRating: number; ratingCount: number } | null;
+  };
+}
+
+export interface BookingSummary {
+  id: string;
+  orderId: string;
+  status: BookingStatus;
+  scheduledStart: string;
+  order: { description: string; category: { name: string } };
+  quote: { amountCents: number };
+}
+
+export interface BookingDetail {
+  id: string;
+  orderId: string;
+  clientId: string;
+  professionalId: string;
+  status: BookingStatus;
+  scheduledStart: string;
+  startedAt: string | null;
+  completedByProAt: string | null;
+  confirmedByClientAt: string | null;
+  order: { description: string; category: Category; address: Address };
+  quote: { amountCents: number; message: string | null };
+  client: { id: string; name: string | null; phone: string | null };
+  professional: { userId: string; user: { name: string | null; phone: string | null } };
+  reviews: { authorId: string; stars: number }[];
+}
+
+export interface ConversationSummary {
+  id: string;
+  orderId: string;
+  clientId: string;
+  professionalId: string;
+  order: { id: string; status: OrderStatus; category: { name: string } };
+  client: { name: string | null };
+  professional: { user: { name: string | null } };
+  messages: Message[];
+  _count: { messages: number };
+}
+
+export interface Message {
+  id: string;
+  conversationId: string;
+  authorId: string;
+  text: string | null;
+  photoPath: string | null;
+  photoUrl?: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface Subscription {
+  id: string;
+  plan: Plan;
+  status: SubscriptionStatus;
+  trialEndsAt: string;
+  nextChargeAt: string | null;
+  payments: { id: string; amountCents: number; status: string; paidAt: string | null }[];
+}
+
+export interface UploadUrl {
+  path: string;
+  uploadUrl: string;
+}
