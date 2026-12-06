@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Briefcase, ChevronRight, CreditCard, LogOut, MapPin, Repeat, type LucideIcon } from 'lucide-react-native';
+import { Briefcase, ChevronRight, CreditCard, LogOut, MapPin, type LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AppText, Avatar, Badge, Screen, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
@@ -29,9 +29,10 @@ function Row({ icon: Icon, label, detail, onPress, color = colors.white }: { ico
 }
 
 export function ProfileScreen() {
-  const { me, mode, setMode, signOut } = useSession();
+  const { me, signOut } = useSession();
   const addresses = useAddresses();
   const pro = me?.professional;
+  const working = !!pro?.subscriptionActive;
 
   return (
     <Screen>
@@ -43,27 +44,20 @@ export function ProfileScreen() {
             {me?.name ?? 'Sem nome'}
           </AppText>
           <AppText color={colors.purpleSoft}>{me?.phone}</AppText>
-          {pro && <Badge label={mode === 'professional' ? 'Modo profissional' : 'Modo cliente'} color={colors.yellow} />}
+          {working && <Badge label="Profissional no Lebre" color={colors.yellow} />}
         </View>
       </Sticker>
 
-      {pro ? (
-        <Row
-          icon={Repeat}
-          label={mode === 'professional' ? 'Usar como cliente' : 'Usar como profissional'}
-          detail={mode === 'professional' ? 'Pedir serviços para você' : 'Ver pedidos da sua região'}
-          color={colors.yellowSoft}
-          onPress={() => {
-            setMode(mode === 'professional' ? 'client' : 'professional');
-            router.navigate('/home');
-          }}
-        />
+      {working ? (
+        <Row icon={Briefcase} label="Trabalho" detail="Pedidos da região, orçamentos e agenda" color={colors.yellowSoft} onPress={() => router.navigate('/work')} />
+      ) : pro ? (
+        <Row icon={Briefcase} label="Assinatura inativa" detail="Reative para voltar a receber pedidos" color={colors.yellowSoft} onPress={() => router.push('/pro/subscription')} />
       ) : (
         <Row icon={Briefcase} label="Quero trabalhar no Lebre" detail="4 meses grátis para profissionais" color={colors.yellowSoft} onPress={() => router.push('/pro/become')} />
       )}
 
       <Row icon={MapPin} label="Endereços" detail={addresses.data?.map((a) => a.label).join(', ') || 'Nenhum cadastrado'} onPress={() => router.push('/addresses/new')} />
-      {pro && <Row icon={CreditCard} label="Assinatura" detail={`Plano ${pro.plan === 'PLUS' ? 'Plus' : 'Padrão'}`} onPress={() => router.push('/pro/subscription')} />}
+      {working && <Row icon={CreditCard} label="Assinatura" detail={`Plano ${pro.plan === 'PLUS' ? 'Plus' : 'Padrão'}`} onPress={() => router.push('/pro/subscription')} />}
       <Row
         icon={LogOut}
         label="Sair"

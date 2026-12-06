@@ -44,7 +44,8 @@ export interface Me {
   phone: string | null;
   email: string | null;
   photoUrl: string | null;
-  professional: { status: ProfessionalStatus; plan: Plan; verifiedAt: string | null } | null;
+  /** `subscriptionActive`: trial running, paid, or within the grace days of a late payment. Unlocks the "Trabalho" tab. */
+  professional: { status: ProfessionalStatus; plan: Plan; verifiedAt: string | null; subscriptionActive: boolean } | null;
 }
 
 export interface ProfessionalSearchResult {

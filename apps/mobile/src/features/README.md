@@ -12,4 +12,4 @@ One folder per product domain. Every feature follows the same layout:
 
 Features may use each other's `api/` hooks and `components/`, but never each other's `screens/`. Code used across the app moves up to `src/components`, `src/lib` or `packages/shared`.
 
-`auth/session.tsx` holds the session provider (sign-in, current user, client or professional mode). `home/` holds the first tab, which shows the client or the professional home depending on the mode.
+`auth/session.tsx` holds the session provider (sign-in, current user). There are no modes: everyone uses the app as a client, and a professional with an active subscription also gets the "Trabalho" tab from `work/`. `home/` holds the first tab.

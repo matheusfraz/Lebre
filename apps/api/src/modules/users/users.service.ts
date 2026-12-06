@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { BusinessRules } from '../../config/business-rules';
 import { PrismaService } from '../../database/prisma.service';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { CreateAddressDto } from './dto/create-address.dto';
@@ -18,9 +19,24 @@ export class UsersService {
   async getMe(userId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      include: { professional: { select: { status: true, plan: true, verifiedAt: true } } },
+      include: {
+        professional: {
+          select: { status: true, plan: true, verifiedAt: true, subscription: { select: { status: true, trialEndsAt: true, overdueSince: true } } },
+        },
+      },
     });
-    return { ...user, photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null };
+    const { professional, ...rest } = user;
+    return {
+      ...rest,
+      photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
+      professional: professional && {
+        status: professional.status,
+        plan: professional.plan,
+        verifiedAt: professional.verifiedAt,
+        // The app shows the "Trabalho" tab only while this is true.
+        subscriptionActive: subscriptionInGoodStanding(professional.subscription),
+      },
+    };
   }
 
   updateMe(userId: string, dto: UpdateUserDto) {
@@ -107,4 +123,17 @@ export class UsersService {
     if (!address) throw new NotFoundException('Address not found');
     return address;
   }
+}
+
+/**
+ * Same rule as `eligibleProfessional` in ranking.sql.ts: free trial still running, paid, or payment late
+ * for less than the grace period. Outside it the professional stops getting orders and keeps using the app as a client.
+ */
+function subscriptionInGoodStanding(s: { status: string; trialEndsAt: Date; overdueSince: Date | null } | null): boolean {
+  if (!s) return false;
+  const now = Date.now();
+  if (s.status === 'TRIAL') return s.trialEndsAt.getTime() > now;
+  if (s.status === 'ACTIVE') return true;
+  if (s.status === 'OVERDUE') return !!s.overdueSince && s.overdueSince.getTime() > now - BusinessRules.OVERDUE_GRACE_DAYS * 86_400_000;
+  return false;
 }

@@ -58,7 +58,7 @@ const pros = [
   { id: 'pro-4', name: 'Marina Costa', description: 'Montagem de móveis e pequenos reparos.', slugs: ['montagem', 'reformas'], km: 3.1, rating: null, count: 0, done: 0, verified: false, busy: false },
 ];
 
-const me: Me = { id: ME_ID, name: 'Matheus', phone: '+5511999990000', email: null, photoUrl: null, professional: { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: hours(-24 * 30) } };
+const me: Me = { id: ME_ID, name: 'Matheus', phone: '+5511999990000', email: null, photoUrl: null, professional: { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: hours(-24 * 30), subscriptionActive: true } };
 
 const target = (proId: string) => ({ userId: proId, user: { name: pros.find((p) => p.id === proId)!.name } });
 
@@ -328,7 +328,7 @@ const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/subscriptions\/me$/, () => subscription],
   ['POST', /^\/subscriptions\/me\/activate$/, () => Object.assign(subscription, { status: 'ACTIVE', nextChargeAt: subscription.trialEndsAt })],
   ['PATCH', /^\/subscriptions\/me\/plan$/, (_m, b) => { subscription.plan = b.plan; if (me.professional) me.professional.plan = b.plan; return subscription; }],
-  ['POST', /^\/subscriptions\/me\/cancel$/, () => Object.assign(subscription, { status: 'CANCELLED' })],
+  ['POST', /^\/subscriptions\/me\/cancel$/, () => { if (me.professional) me.professional.subscriptionActive = false; return Object.assign(subscription, { status: 'CANCELLED' }); }],
 ];
 
 export const demoUserId = ME_ID;
