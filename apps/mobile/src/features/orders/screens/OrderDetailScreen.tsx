@@ -2,12 +2,12 @@ import { DIRECT_ORDER_DEADLINE_HOURS, MAX_QUOTES_PER_ORDER } from '@lebre/shared
 import { router, useLocalSearchParams } from 'expo-router';
 import { Bell, RefreshCw, Send, Users, XCircle } from 'lucide-react-native';
 import { Alert, Platform, View } from 'react-native';
-import { AppText, Avatar, Badge, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
+import { AppText, Avatar, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useAcceptQuote, useQuotes, useRejectQuote } from '@/features/quotes/api';
 import { ClientCancellations } from '@/features/quotes/components/AvailableOrderCard';
 import { QuoteCard } from '@/features/quotes/components/QuoteCard';
-import { orderStatusFor, timeAgo, timeLeft } from '@/lib/format';
+import { orderStatusFor, orderStatusForPro, timeAgo, timeLeft } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { useCancelOrder, useDemandAlert, useOpenToAll, useOrder, useRenewOrder } from '../api';
 import { OrderInfo } from '../components/OrderInfo';
@@ -41,7 +41,8 @@ export function OrderDetailScreen() {
   if (order.error || !order.data) return <Screen><Header /><ErrorState error={order.error} onRetry={() => order.refetch()} /></Screen>;
 
   const o = order.data;
-  const status = orderStatusFor(o);
+  // The client sees the order's progress; a professional sees where their own quote stands.
+  const status = isOwner ? orderStatusFor(o) : orderStatusForPro(o);
   const direct = o.type === 'DIRECT';
   const directWaiting = direct && o.status === 'OPEN';
   const directExpired = direct && o.status === 'EXPIRED';
@@ -95,7 +96,7 @@ export function OrderDetailScreen() {
       )}
 
       <SectionHeader title={isOwner ? 'Seu pedido' : 'Detalhes do pedido'} />
-      <OrderInfo order={o} quoteCount={isOwner ? quoteList.length : undefined} />
+      <OrderInfo order={o} quoteCount={isOwner ? quoteList.length : undefined} viewer={isOwner ? 'client' : 'professional'} />
 
       <SectionHeader title={o.photoUrls.length ? `Fotos (${o.photoUrls.length})` : 'Fotos'} />
       {o.photoUrls.length > 0 ? (
@@ -114,11 +115,7 @@ export function OrderDetailScreen() {
       {!isOwner && !!o.clientCancellations && <ClientCancellations count={o.clientCancellations} />}
       {!isOwner && (
         <>
-          {o.myQuote ? (
-            <Badge label={o.myQuote.status === 'ACCEPTED' ? 'Seu orçamento foi aceito' : 'Orçamento enviado'} color={colors.category.mint} />
-          ) : (
-            openish && <Button label="Enviar orçamento" icon={Send} variant="secondary" onPress={() => router.push(`/pro/quote/${o.id}`)} />
-          )}
+          {!o.myQuote && openish && <Button label="Enviar orçamento" icon={Send} variant="secondary" onPress={() => router.push(`/pro/quote/${o.id}`)} />}
         </>
       )}
 

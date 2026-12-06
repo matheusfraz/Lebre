@@ -3,7 +3,7 @@ import { ExternalLink, Send, X } from 'lucide-react-native';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText, Badge, Button, ErrorState, Loading } from '@/components';
 import { useSession } from '@/features/auth/session';
-import { orderStatusFor } from '@/lib/format';
+import { orderStatusFor, orderStatusForPro } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
 import { useOrder } from '../api';
 import { OrderInfo } from './OrderInfo';
@@ -53,7 +53,7 @@ function Content({ orderId, onClose }: { orderId: string; onClose: () => void })
 
   const o = order.data;
   const isOwner = !!o && o.clientId === me?.id;
-  const status = o ? orderStatusFor(o) : null;
+  const status = o ? (isOwner ? orderStatusFor(o) : orderStatusForPro(o)) : null;
   const canQuote = !!o && !isOwner && (o.status === 'OPEN' || o.status === 'NEGOTIATING') && !o.myQuote;
 
   return (

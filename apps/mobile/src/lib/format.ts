@@ -64,11 +64,11 @@ export function bookingStatusFor(b: { status: BookingStatus; completedByProAt?: 
 
 /** Status of a quote the professional sent, as listed in "Trabalho". */
 export const quoteStatusStyle: Record<QuoteStatus, StatusStyle> = {
-  SENT: { label: 'Aguardando o cliente', color: colors.yellow },
+  SENT: { label: 'Aguardando resposta do cliente', color: colors.yellow },
   PAUSED: { label: 'Pausado (agenda cheia)', color: colors.lavender },
   ACCEPTED: { label: 'Orçamento aceito', color: colors.successSoft, icon: CircleCheck },
-  REJECTED: { label: 'Não escolhido', color: colors.category.coral, icon: CircleX },
-  WITHDRAWN: { label: 'Você retirou', color: colors.lavender, icon: CircleX },
+  REJECTED: { label: 'Orçamento recusado', color: colors.category.coral, icon: CircleX },
+  WITHDRAWN: { label: 'Você retirou o orçamento', color: colors.lavender, icon: CircleX },
 };
 
 /** Same, noting when the order closed before the client chose. */
@@ -76,6 +76,18 @@ export function quoteStatusFor(q: { status: QuoteStatus; order: { status: OrderS
   const waiting = q.status === 'SENT' || q.status === 'PAUSED';
   if (waiting && (q.order.status === 'CANCELLED' || q.order.status === 'EXPIRED')) return { label: 'Pedido encerrado', color: colors.category.coral, icon: CircleX };
   return quoteStatusStyle[q.status];
+}
+
+/**
+ * An order as the professional sees it: about their own quote ("Aguardando resposta do cliente", "Orçamento aceito"...),
+ * never the client's "Aguardando orçamentos".
+ */
+export function orderStatusForPro(o: { status: OrderStatus; myQuote: { status: QuoteStatus } | null }): StatusStyle {
+  if (o.myQuote) return quoteStatusFor({ status: o.myQuote.status, order: { status: o.status } });
+  if (o.status === 'OPEN' || o.status === 'NEGOTIATING') return { label: 'Aberto para orçamentos', color: colors.yellow };
+  if (o.status === 'EXPIRED') return { label: 'Pedido expirado', color: colors.category.coral, icon: CircleX };
+  if (o.status === 'CANCELLED') return orderStatus.CANCELLED;
+  return { label: 'O cliente escolheu outro profissional', color: colors.lavender };
 }
 
 /** "hoje, 14:30", "amanhã, 09:00", "12/12, 10:00". */
