@@ -37,6 +37,10 @@ export class QuotesService {
       const profile = await tx.professionalProfile.findUniqueOrThrow({ where: { userId: pro.id } });
       if (profile.status !== 'AVAILABLE') throw new BadRequestException('You are busy and cannot send new quotes');
 
+      // One quote per professional per order, whatever its status (also enforced by a unique index).
+      const mine = await tx.quote.findUnique({ where: { orderId_professionalId: { orderId, professionalId: pro.id } } });
+      if (mine) throw new ConflictException('You already sent a quote for this order');
+
       const active = await tx.quote.count({ where: { orderId, status: { in: [...ACTIVE_QUOTE] } } });
       if (active >= BusinessRules.MAX_QUOTES_PER_ORDER) throw new ConflictException('This order already has 5 quotes');
 

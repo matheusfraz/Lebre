@@ -1,15 +1,15 @@
-import { MAX_QUOTES_PER_ORDER } from '@lebre/shared';
+import { DIRECT_ORDER_DEADLINE_HOURS, MAX_QUOTES_PER_ORDER } from '@lebre/shared';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Bell, MapPin, RefreshCw, Send, Users, XCircle } from 'lucide-react-native';
 import { Alert, Platform, ScrollView, View } from 'react-native';
-import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
+import { AppText, Avatar, Badge, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useAcceptQuote, useQuotes, useRejectQuote } from '@/features/quotes/api';
 import { QuoteCard } from '@/features/quotes/components/QuoteCard';
-import { orderStatus, timeAgo, timeLeft, urgencyLabel } from '@/lib/format';
+import { orderStatusFor, timeAgo, timeLeft, urgencyLabel } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
-import { useCancelOrder, useDemandAlert, useOrder, useRenewOrder } from '../api';
+import { useCancelOrder, useDemandAlert, useOpenToAll, useOrder, useRenewOrder } from '../api';
 
 function confirm(title: string, message: string, onConfirm: () => void) {
   if (Platform.OS === 'web') {
@@ -33,17 +33,21 @@ export function OrderDetailScreen() {
   const cancel = useCancelOrder();
   const renew = useRenewOrder();
   const alert = useDemandAlert();
+  const openToAll = useOpenToAll();
 
   if (order.isLoading) return <Screen><Header /><Loading /></Screen>;
   if (order.error || !order.data) return <Screen><Header /><ErrorState error={order.error} onRetry={() => order.refetch()} /></Screen>;
 
   const o = order.data;
-  const status = orderStatus[o.status];
+  const status = orderStatusFor(o);
+  const direct = o.type === 'DIRECT';
+  const directWaiting = direct && o.status === 'OPEN';
+  const directExpired = direct && o.status === 'EXPIRED';
+  const targetName = o.targetProfessional?.user.name ?? 'o profissional';
   const openish = o.status === 'OPEN' || o.status === 'NEGOTIATING';
   const quoteList = quotes.data ?? [];
   const noQuotes = isOwner && openish && !quotes.isLoading && quoteList.length === 0;
   const stale = noQuotes && Date.now() - new Date(o.createdAt).getTime() > 2 * 3_600_000;
-  const directFailed = o.type === 'DIRECT' && (o.status === 'EXPIRED' || (noQuotes && !!o.expiresAt && new Date(o.expiresAt) < new Date()));
 
   async function onAccept(quoteId: string) {
     const booking = await accept.mutateAsync(quoteId).catch((e: Error) => {
@@ -67,10 +71,23 @@ export function OrderDetailScreen() {
             {quoteList.length} de {MAX_QUOTES_PER_ORDER} orçamentos recebidos{o.expiresAt ? ` · ${timeLeft(o.expiresAt)}` : ''}
           </AppText>
         )}
-        {isOwner && openish && o.type === 'DIRECT' && o.expiresAt && (
-          <AppText variant="small">Aguardando resposta do profissional · {timeLeft(o.expiresAt)}</AppText>
+        {isOwner && directWaiting && o.expiresAt && (
+          <AppText variant="small">Prazo para responder: {timeLeft(o.expiresAt)}</AppText>
         )}
       </Sticker>
+
+      {isOwner && direct && o.targetProfessional && (
+        <Sticker contentStyle={{ padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <Avatar name={o.targetProfessional.user.name} size={48} />
+          <View style={{ flex: 1 }}>
+            <AppText variant="caption" color={colors.muted}>
+              PEDIDO DIRETO PARA
+            </AppText>
+            <AppText variant="h3">{o.targetProfessional.user.name}</AppText>
+          </View>
+          <Button label="Perfil" compact variant="outline" onPress={() => router.push(`/professionals/${o.targetProfessional!.userId}`)} />
+        </Sticker>
+      )}
 
       <AppText>{o.description}</AppText>
       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
@@ -119,7 +136,16 @@ export function OrderDetailScreen() {
         </>
       )}
 
-      {isOwner && noQuotes && !stale && !directFailed && (
+      {isOwner && directWaiting && (
+        <Sticker color={colors.white} contentStyle={{ padding: spacing.lg, gap: 4 }}>
+          <AppText variant="h3">Só {targetName.split(' ')[0]} vê este pedido</AppText>
+          <AppText variant="small" color={colors.muted}>
+            O profissional tem {DIRECT_ORDER_DEADLINE_HOURS} horas para responder. Se não responder a tempo, você poderá abrir o pedido para todos os profissionais ou cancelar.
+          </AppText>
+        </Sticker>
+      )}
+
+      {isOwner && noQuotes && !stale && !direct && (
         <Sticker color={colors.white} contentStyle={{ padding: spacing.lg, gap: 4 }}>
           <AppText variant="h3">Avisamos os profissionais da região</AppText>
           <AppText variant="small" color={colors.muted}>
@@ -128,16 +154,22 @@ export function OrderDetailScreen() {
         </Sticker>
       )}
 
-      {isOwner && directFailed && (
+      {isOwner && directExpired && (
         <>
-          <SectionHeader title="O profissional não respondeu" />
-          <AppText color={colors.muted}>Escolha o que fazer com o pedido:</AppText>
-          <Button label="Mandar para outro profissional" icon={Users} variant="outline" onPress={() => router.push({ pathname: '/professionals', params: { categoryId: o.category.id, name: o.category.name } })} />
-          <Button label="Pedir para até 5 profissionais" icon={Send} variant="secondary" onPress={() => router.push({ pathname: '/orders/new', params: { categoryId: o.category.id } })} />
+          <SectionHeader title={`${targetName.split(' ')[0]} não respondeu a tempo`} />
+          <AppText color={colors.muted}>O que você quer fazer com o pedido?</AppText>
+          <Button label="Abrir para todos os profissionais" icon={Users} variant="secondary" loading={openToAll.isPending} onPress={() => openToAll.mutate(o.id)} />
+          <Button
+            label="Cancelar pedido"
+            icon={XCircle}
+            variant="outline"
+            loading={cancel.isPending}
+            onPress={() => confirm('Cancelar pedido?', 'O pedido será encerrado.', () => cancel.mutate(o.id))}
+          />
         </>
       )}
 
-      {isOwner && (stale || o.status === 'EXPIRED') && !directFailed && (
+      {isOwner && !direct && (stale || o.status === 'EXPIRED') && (
         <>
           <SectionHeader title={o.status === 'EXPIRED' ? 'Pedido expirado' : 'Ainda sem orçamentos'} />
           <AppText color={colors.muted}>Algumas ideias para receber respostas:</AppText>
@@ -147,7 +179,7 @@ export function OrderDetailScreen() {
         </>
       )}
 
-      {isOwner && openish && (
+      {isOwner && openish && !directWaiting && (
         <Button
           label="Cancelar pedido"
           icon={XCircle}

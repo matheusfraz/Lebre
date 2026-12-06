@@ -17,6 +17,21 @@ export const orderStatus: Record<OrderStatus, { label: string; color: string }> 
   EXPIRED: { label: 'Expirado', color: colors.category.coral },
 };
 
+/** Status label of an order, worded for direct orders ("Aguardando Carlos", "Carlos não respondeu"). */
+export function orderStatusFor(order: {
+  type: 'OPEN' | 'DIRECT';
+  status: OrderStatus;
+  targetProfessional: { user: { name: string | null } } | null;
+}): { label: string; color: string } {
+  if (order.type === 'DIRECT') {
+    const name = firstName(order.targetProfessional?.user.name) || 'o profissional';
+    if (order.status === 'OPEN') return { label: `Aguardando ${name} responder`, color: colors.yellow };
+    if (order.status === 'NEGOTIATING') return { label: `${name} enviou um orçamento`, color: colors.yellow };
+    if (order.status === 'EXPIRED') return { label: `${name} não respondeu a tempo`, color: colors.category.coral };
+  }
+  return orderStatus[order.status];
+}
+
 export const bookingStatus: Record<BookingStatus, string> = {
   SCHEDULED: 'Confirmado',
   IN_PROGRESS: 'Em serviço',

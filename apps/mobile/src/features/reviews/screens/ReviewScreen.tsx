@@ -1,9 +1,10 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Star } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Button, Header, Screen, TextField } from '@/components';
 import { useSendReview } from '@/features/bookings/api';
+import { goBack } from '@/lib/navigation';
 import { colors, spacing } from '@/theme';
 
 const LABELS = ['', 'Ruim', 'Fraco', 'Ok', 'Bom', 'Excelente!'];
@@ -16,7 +17,7 @@ export function ReviewScreen() {
 
   async function submit() {
     await send.mutateAsync({ stars, comment: comment.trim() || undefined });
-    router.back();
+    goBack();
   }
 
   return (

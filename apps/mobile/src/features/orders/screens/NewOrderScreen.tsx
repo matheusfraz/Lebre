@@ -6,6 +6,7 @@ import { Camera, Plus, Send, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Button, Chip, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
+import { useProfessional } from '@/features/professionals/api';
 import { useAddresses } from '@/features/profile/api';
 import { urgencyLabel } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
@@ -17,10 +18,11 @@ const URGENCIES: Urgency[] = ['WITHIN_24H', 'WITHIN_7D', 'WITHIN_30D'];
 export function NewOrderScreen() {
   const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; name?: string; urgent?: string }>();
   const categories = useCategories();
+  const target = useProfessional(params.professionalId);
   const addresses = useAddresses();
   const create = useCreateOrder();
 
-  const [categoryId, setCategoryId] = useState(params.categoryId);
+  const [pickedCategory, setCategoryId] = useState(params.categoryId);
   const [description, setDescription] = useState('');
   const [urgency, setUrgency] = useState<Urgency>(params.urgent ? 'WITHIN_24H' : 'WITHIN_7D');
   const [addressId, setAddressId] = useState<string>();
@@ -28,6 +30,10 @@ export function NewOrderScreen() {
   const [direct, setDirect] = useState(!!params.professionalId);
   const [error, setError] = useState<string>();
 
+  // A direct order can only use the categories the professional works in.
+  const proCategories = target.data?.categories.map((c) => c.category);
+  const options = direct ? proCategories : categories.data;
+  const categoryId = options?.some((c) => c.id === pickedCategory) ? pickedCategory : options?.length === 1 ? options[0].id : undefined;
   const selectedAddress = addressId ?? addresses.data?.[0]?.id;
   const canSubmit = !!categoryId && description.trim().length >= 10 && !!selectedAddress;
 
@@ -67,18 +73,23 @@ export function NewOrderScreen() {
           </View>
           <AppText variant="small" color={colors.muted}>
             {direct
-              ? `O profissional tem ${DIRECT_ORDER_DEADLINE_HOURS} horas para responder. Se não der, você pode mandar para outros.`
+              ? `O profissional tem ${DIRECT_ORDER_DEADLINE_HOURS} horas para responder. Se não responder a tempo, você escolhe: abrir para todos os profissionais ou cancelar.`
               : 'Os profissionais mais bem avaliados da região recebem primeiro.'}
           </AppText>
         </Sticker>
       )}
 
       <SectionHeader title="Qual serviço?" />
-      {categories.isLoading ? (
+      {direct && (
+        <AppText variant="small" color={colors.muted}>
+          Só aparecem as especialidades de {params.name?.split(' ')[0] ?? 'este profissional'}.
+        </AppText>
+      )}
+      {categories.isLoading || (direct && target.isLoading) ? (
         <Loading />
       ) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-          {categories.data?.map((c) => (
+          {options?.map((c) => (
             <CategoryTile key={c.id} category={c} selected={c.id === categoryId} onPress={() => setCategoryId(c.id)} />
           ))}
         </View>

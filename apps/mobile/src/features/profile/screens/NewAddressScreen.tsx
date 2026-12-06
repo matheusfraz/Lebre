@@ -1,10 +1,10 @@
 import * as Location from 'expo-location';
-import { router } from 'expo-router';
 import { Check, LocateFixed } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { AppText, Button, Chip, Header, Screen, SectionHeader, TextField } from '@/components';
 import { env } from '@/lib/env';
+import { goBack } from '@/lib/navigation';
 import { colors, spacing } from '@/theme';
 import { useAddresses, useCreateAddress } from '../api';
 
@@ -56,7 +56,7 @@ export function NewAddressScreen() {
         point = { latitude: found.latitude, longitude: found.longitude };
       }
       await create.mutateAsync({ label, text, neighborhood, city, zipCode: zipCode || undefined, ...point });
-      router.back();
+      goBack();
     } catch (e) {
       setError((e as Error).message);
     }

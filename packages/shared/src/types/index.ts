@@ -79,6 +79,12 @@ export interface ProfessionalProfile {
   completedBookings: number;
 }
 
+/** The professional a direct order was sent to. */
+export interface OrderTarget {
+  userId: string;
+  user: { name: string | null };
+}
+
 export interface OrderSummary {
   id: string;
   type: OrderType;
@@ -88,6 +94,7 @@ export interface OrderSummary {
   createdAt: string;
   expiresAt: string | null;
   category: { name: string; slug: string };
+  targetProfessional: OrderTarget | null;
   _count: { quotes: number };
 }
 
@@ -115,6 +122,7 @@ export interface OrderDetail {
   expiresAt: string | null;
   renewed: boolean;
   category: Category;
+  targetProfessional: OrderTarget | null;
   photoUrls: string[];
   myQuote: { id: string; status: QuoteStatus } | null;
   address: Partial<Pick<Address, 'text' | 'latitude' | 'longitude'>> & Pick<Address, 'neighborhood' | 'city'>;

@@ -16,8 +16,8 @@ export const useProfessionals = (params: SearchParams) =>
     enabled: !!params.categoryId && params.latitude !== undefined,
   });
 
-export const useProfessional = (id: string) =>
-  useQuery({ queryKey: keys.professional(id), queryFn: () => api<ProfessionalProfile>(`/professionals/${id}`) });
+export const useProfessional = (id: string | undefined) =>
+  useQuery({ queryKey: keys.professional(id ?? ''), queryFn: () => api<ProfessionalProfile>(`/professionals/${id}`), enabled: !!id });
 
 export interface BecomeProfessional {
   description?: string;

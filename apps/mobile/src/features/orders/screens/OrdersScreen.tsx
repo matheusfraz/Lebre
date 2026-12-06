@@ -3,16 +3,17 @@ import { router } from 'expo-router';
 import { ChevronRight, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { AppText, Badge, Button, Chip, EmptyState, ErrorState, Loading, Screen, Sticker } from '@/components';
+import { AppText, Avatar, Badge, Button, Chip, EmptyState, ErrorState, Loading, Screen, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useBookings } from '@/features/bookings/api';
-import { bookingStatus, formatWhen, orderStatus, timeAgo } from '@/lib/format';
+import { bookingStatus, formatWhen, orderStatusFor, timeAgo, timeLeft } from '@/lib/format';
 import { categoryStyle, colors, radius, spacing } from '@/theme';
 import { useMyOrders } from '../api';
 
 function OrderRow({ order }: { order: OrderSummary }) {
   const { icon: Icon, color } = categoryStyle(order.category.slug);
-  const status = orderStatus[order.status];
+  const status = orderStatusFor(order);
+  const direct = order.type === 'DIRECT';
   return (
     <Pressable onPress={() => router.push(`/orders/${order.id}`)} accessibilityRole="button">
       <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
@@ -23,13 +24,33 @@ function OrderRow({ order }: { order: OrderSummary }) {
           <View style={{ flex: 1 }}>
             <AppText variant="h3">{order.category.name}</AppText>
             <AppText variant="small" color={colors.muted}>
-              {order.type === 'DIRECT' ? 'Pedido direto' : `${order._count.quotes} orçamento${order._count.quotes === 1 ? '' : 's'}`} · {timeAgo(order.createdAt)}
+              {direct ? 'Pedido direto' : `${order._count.quotes} orçamento${order._count.quotes === 1 ? '' : 's'}`} · {timeAgo(order.createdAt)}
             </AppText>
           </View>
           <ChevronRight size={22} color={colors.ink} />
         </View>
+        {direct && order.targetProfessional && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.purpleSoft, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, padding: spacing.sm }}>
+            <Avatar name={order.targetProfessional.user.name} size={32} round />
+            <View style={{ flex: 1 }}>
+              <AppText variant="caption" color={colors.muted}>
+                PEDIDO DIRETO PARA
+              </AppText>
+              <AppText variant="small" style={{ fontWeight: '800' }}>
+                {order.targetProfessional.user.name}
+              </AppText>
+            </View>
+          </View>
+        )}
         <AppText numberOfLines={2}>{order.description}</AppText>
-        <Badge label={status.label} color={status.color} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+          <Badge label={status.label} color={status.color} />
+          {direct && order.status === 'OPEN' && order.expiresAt && (
+            <AppText variant="small" color={colors.muted}>
+              {timeLeft(order.expiresAt)}
+            </AppText>
+          )}
+        </View>
       </Sticker>
     </Pressable>
   );

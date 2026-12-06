@@ -1,11 +1,12 @@
 import { formatBRL, parseBRL } from '@lebre/shared';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Send } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { AppText, Badge, Button, Chip, ErrorState, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
+import { AppText, Badge, Button, Chip, EmptyState, ErrorState, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
 import { useOrder } from '@/features/orders/api';
 import { formatWhen, urgencyLabel } from '@/lib/format';
+import { goBack } from '@/lib/navigation';
 import { colors, spacing } from '@/theme';
 import { useSendQuote } from '../api';
 
@@ -59,7 +60,7 @@ export function SendQuoteScreen() {
       format === 'range' && maxCents ? `Faixa de preço: ${formatBRL(cents)} a ${formatBRL(maxCents)}.` : format === 'visit' ? 'Valor da visita técnica. O orçamento final sai depois da visita.' : '';
     try {
       await send.mutateAsync({ amountCents: cents, message: [prefix, message.trim()].filter(Boolean).join(' ') || undefined, proposedStartDate: start.toISOString() });
-      router.back();
+      goBack();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -68,6 +69,19 @@ export function SendQuoteScreen() {
   if (order.isLoading) return <Screen><Header /><Loading /></Screen>;
   if (order.error || !order.data) return <Screen><Header /><ErrorState error={order.error} onRetry={() => order.refetch()} /></Screen>;
   const o = order.data;
+  if (o.myQuote) {
+    return (
+      <Screen>
+        <Header title="Orçamento" />
+        <EmptyState
+          title="Você já enviou um orçamento"
+          message="Cada profissional manda um orçamento por pedido. Agora é com o cliente: você recebe uma notificação quando ele responder."
+          action="Voltar"
+          onAction={() => goBack()}
+        />
+      </Screen>
+    );
+  }
 
   return (
     <Screen footer={<Button label="Enviar orçamento" icon={Send} onPress={submit} disabled={!valid} loading={send.isPending} />}>

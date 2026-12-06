@@ -34,7 +34,7 @@ export function useCreateOrder() {
   });
 }
 
-function orderAction(action: 'cancel' | 'renew' | 'demand-alert') {
+function orderAction(action: 'cancel' | 'renew' | 'demand-alert' | 'open-to-all') {
   return () =>
     useMutation({
       mutationFn: (id: string) => api<OrderDetail>(`/orders/${id}/${action}`, { method: 'POST' }),
@@ -48,3 +48,5 @@ function orderAction(action: 'cancel' | 'renew' | 'demand-alert') {
 export const useCancelOrder = orderAction('cancel');
 export const useRenewOrder = orderAction('renew');
 export const useDemandAlert = orderAction('demand-alert');
+/** Direct order not answered in time: send it to every professional. */
+export const useOpenToAll = orderAction('open-to-all');

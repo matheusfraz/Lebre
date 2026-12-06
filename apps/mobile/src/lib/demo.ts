@@ -50,16 +50,23 @@ const pros = [
 
 const me: Me = { id: ME_ID, name: 'Matheus', phone: '+5511999990000', email: null, photoUrl: null, professional: { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: hours(-24 * 30) } };
 
+const target = (proId: string) => ({ userId: proId, user: { name: pros.find((p) => p.id === proId)!.name } });
+
 const orders: (OrderDetail & { _count: { quotes: number } })[] = [
   {
     id: 'order-1', clientId: ME_ID, type: 'OPEN', status: 'NEGOTIATING', urgency: 'WITHIN_7D', createdAt: hours(-5), expiresAt: hours(67), renewed: false,
-    description: 'Trocar 4 tomadas da sala e instalar um ventilador de teto no quarto.', category: cat('eletrica'), photoUrls: [], myQuote: null,
+    description: 'Trocar 4 tomadas da sala e instalar um ventilador de teto no quarto.', category: cat('eletrica'), targetProfessional: null, photoUrls: [], myQuote: null,
     address: { ...addresses[0] }, _count: { quotes: 2 },
   },
   {
     id: 'order-2', clientId: ME_ID, type: 'DIRECT', status: 'IN_PROGRESS', urgency: 'WITHIN_24H', createdAt: hours(-30), expiresAt: null, renewed: false,
-    description: 'Vazamento embaixo da pia da cozinha.', category: cat('hidraulica'), photoUrls: [], myQuote: null,
+    description: 'Vazamento embaixo da pia da cozinha.', category: cat('hidraulica'), targetProfessional: target('pro-3'), photoUrls: [], myQuote: null,
     address: { ...addresses[0] }, _count: { quotes: 1 },
+  },
+  {
+    id: 'order-3', clientId: ME_ID, type: 'DIRECT', status: 'EXPIRED', urgency: 'WITHIN_7D', createdAt: hours(-6), expiresAt: hours(-2), renewed: false,
+    description: 'Pintar a parede da sala (uns 12 m²) de branco gelo.', category: cat('pintura'), targetProfessional: target('pro-2'), photoUrls: [], myQuote: null,
+    address: { ...addresses[0] }, _count: { quotes: 0 },
   },
 ];
 
@@ -118,7 +125,7 @@ const messages: Record<string, Message[]> = {
 const subscription: Subscription = { id: 'sub-1', plan: 'STANDARD', status: 'TRIAL', trialEndsAt: hours(24 * 96), nextChargeAt: null, payments: [] };
 
 const summaries = (): OrderSummary[] =>
-  orders.map((o) => ({ id: o.id, type: o.type, status: o.status, description: o.description, urgency: o.urgency, createdAt: o.createdAt, expiresAt: o.expiresAt, category: { name: o.category.name, slug: o.category.slug }, _count: { quotes: quotes.filter((q) => q.orderId === o.id && q.status !== 'WITHDRAWN').length } }));
+  orders.map((o) => ({ id: o.id, type: o.type, status: o.status, description: o.description, urgency: o.urgency, createdAt: o.createdAt, expiresAt: o.expiresAt, category: { name: o.category.name, slug: o.category.slug }, targetProfessional: o.targetProfessional, _count: { quotes: quotes.filter((q) => q.orderId === o.id && q.status !== 'WITHDRAWN').length } }));
 
 const bookingSummary = (b: BookingDetail): BookingSummary => ({ id: b.id, orderId: b.orderId, status: b.status, scheduledStart: b.scheduledStart, order: { description: b.order.description, category: { name: b.order.category.name } }, quote: { amountCents: b.quote.amountCents } });
 
@@ -141,6 +148,9 @@ function profile(id: string): ProfessionalProfile {
   };
 }
 
+/** Orders the demo professional already sent a quote for. */
+const quotedByMe = new Set<string>();
+
 let seq = 100;
 const id = (prefix: string) => `${prefix}-${++seq}`;
 const delay = () => new Promise((r) => setTimeout(r, 250));
@@ -162,12 +172,15 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^\/professionals$/, () => { me.professional = { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: null }; return me.professional; }],
   ['GET', /^\/professionals\/([^/]+)$/, (m) => profile(m[1])],
   ['GET', /^\/orders$/, () => summaries()],
-  ['GET', /^\/orders\/available$/, () => available],
+  // Orders I already quoted leave the list, as in the API: one quote per professional per order.
+  ['GET', /^\/orders\/available$/, () => available.filter((a) => !quotedByMe.has(a.id))],
   ['POST', /^\/orders\/photos\/upload-url$/, () => ({ path: `demo/${id('photo')}.jpg`, uploadUrl: '' })],
   ['POST', /^\/orders$/, (_m, b) => {
     const category = categories.find((c) => c.id === b.categoryId) ?? categories[0];
+    const pro = b.type === 'DIRECT' ? pros.find((p) => p.id === b.targetProfessionalId) : undefined;
+    if (b.type === 'DIRECT' && (!pro || !pro.slugs.includes(category.slug))) throw new Error('Este profissional não atende essa categoria.');
     const address = addresses.find((a) => a.id === b.addressId) ?? addresses[0];
-    const order = { id: id('order'), clientId: ME_ID, type: b.type, status: 'OPEN' as const, urgency: b.urgency, createdAt: new Date().toISOString(), expiresAt: hours(b.type === 'DIRECT' ? 4 : 72), renewed: false, description: b.description, category, photoUrls: [], myQuote: null, address: { ...address }, _count: { quotes: 0 } };
+    const order = { id: id('order'), clientId: ME_ID, type: b.type, status: 'OPEN' as const, urgency: b.urgency, createdAt: new Date().toISOString(), expiresAt: hours(b.type === 'DIRECT' ? 4 : 72), renewed: false, description: b.description, category, targetProfessional: pro ? target(pro.id) : null, photoUrls: [], myQuote: null, address: { ...address }, _count: { quotes: 0 } };
     orders.unshift(order);
     return order;
   }],
@@ -176,13 +189,21 @@ const routes: [string, RegExp, Handler][] = [
     if (o) return o;
     const a = available.find((x) => x.id === m[1]);
     if (!a) throw new Error('Pedido não encontrado.');
-    return { id: a.id, clientId: 'other', type: a.type, status: 'OPEN', urgency: a.urgency, createdAt: a.created_at, expiresAt: a.expires_at, renewed: false, description: a.description, category: categories.find((c) => c.name === a.category)!, photoUrls: [], myQuote: null, address: { neighborhood: a.neighborhood, city: 'São Paulo' } } satisfies OrderDetail;
+    return { id: a.id, clientId: 'other', type: a.type, status: 'OPEN', urgency: a.urgency, createdAt: a.created_at, expiresAt: a.expires_at, renewed: false, description: a.description, category: categories.find((c) => c.name === a.category)!, targetProfessional: null, photoUrls: [], myQuote: quotedByMe.has(a.id) ? { id: `quote-${a.id}`, status: 'SENT' } : null, address: { neighborhood: a.neighborhood, city: 'São Paulo' } } satisfies OrderDetail;
   }],
   ['POST', /^\/orders\/([^/]+)\/cancel$/, (m) => { const o = orders.find((x) => x.id === m[1])!; o.status = 'CANCELLED'; return o; }],
+  ['POST', /^\/orders\/([^/]+)\/open-to-all$/, (m) => {
+    const o = orders.find((x) => x.id === m[1])!;
+    if (o.type !== 'DIRECT' || o.status !== 'EXPIRED') throw new Error('Este pedido não pode ser aberto para todos.');
+    Object.assign(o, { type: 'OPEN', status: 'OPEN', expiresAt: hours(72) });
+    return o;
+  }],
   ['POST', /^\/orders\/([^/]+)\/renew$/, (m) => { const o = orders.find((x) => x.id === m[1])!; o.status = 'OPEN'; o.renewed = true; o.expiresAt = hours(72); return o; }],
   ['POST', /^\/orders\/([^/]+)\/demand-alert$/, () => ({})],
   ['GET', /^\/orders\/([^/]+)\/quotes$/, (m) => quotes.filter((q) => q.orderId === m[1] && q.status !== 'WITHDRAWN')],
   ['POST', /^\/orders\/([^/]+)\/quotes$/, (m, b) => {
+    if (quotedByMe.has(m[1])) throw new Error('Você já enviou um orçamento para este pedido.');
+    quotedByMe.add(m[1]);
     const a = available.find((x) => x.id === m[1]);
     if (a) a.quote_count += 1;
     return { id: id('quote'), orderId: m[1], ...b, status: 'SENT' };

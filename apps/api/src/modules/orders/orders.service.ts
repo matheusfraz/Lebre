@@ -91,7 +91,8 @@ export class OrdersService {
       take: query.pageSize,
       include: {
         category: { select: { name: true, slug: true } },
-        _count: { select: { quotes: { where: { status: { in: [...ACTIVE_QUOTE] } } } } },
+        targetProfessional: { select: { userId: true, user: { select: { name: true } } } },
+        _count:{ select: { quotes: { where: { status: { in: [...ACTIVE_QUOTE] } } } } },
       },
     });
   }
@@ -125,6 +126,7 @@ export class OrdersService {
       where: { id },
       include: {
         category: true,
+        targetProfessional: { select: { userId: true, user: { select: { name: true } } } },
         address: { select: { text: true, neighborhood: true, city: true, latitude: true, longitude: true } },
         photos: { orderBy: { position: 'asc' } },
         quotes: { where: { professionalId: user.id }, select: { id: true, status: true } },
@@ -151,7 +153,8 @@ export class OrdersService {
 
   async cancel(client: AuthUser, id: string) {
     const order = await this.findOwn(client.id, id);
-    if (!ACTIVE_ORDER.includes(order.status as (typeof ACTIVE_ORDER)[number])) {
+    const expiredDirect = order.type === 'DIRECT' && order.status === 'EXPIRED';
+    if (!expiredDirect && !ACTIVE_ORDER.includes(order.status as (typeof ACTIVE_ORDER)[number])) {
       throw new BadRequestException('Only open orders can be cancelled');
     }
     return this.prisma.$transaction(async (tx) => {
@@ -160,10 +163,29 @@ export class OrdersService {
     });
   }
 
-  /** An expired order can be renewed once: it goes back to stage 0. */
+  /**
+   * A direct order whose professional did not answer in time waits for the client to choose:
+   * send it to every professional (it becomes an open order) or cancel it.
+   */
+  async openToAll(client: AuthUser, id: string) {
+    const order = await this.findOwn(client.id, id);
+    if (order.type !== 'DIRECT' || order.status !== 'EXPIRED') {
+      throw new BadRequestException('Only a direct order that was not answered in time can be opened to everyone');
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const opened = await tx.order.update({
+        where: { id },
+        data: { type: 'OPEN', status: 'OPEN', expiresAt: null, noQuoteStage: 0, currentWave: 1, nextStageAt: this.firstStageAt(order.urgency) },
+      });
+      await this.ranking.releaseFirstWave(id, tx);
+      return opened;
+    });
+  }
+
+  /** An expired open order can be renewed once: it goes back to stage 0. */
   async renew(client: AuthUser, id: string) {
     const order = await this.findOwn(client.id, id);
-    if (order.status !== 'EXPIRED' || order.renewed) throw new BadRequestException('This order cannot be renewed');
+    if (order.type !== 'OPEN' || order.status !== 'EXPIRED' || order.renewed) throw new BadRequestException('This order cannot be renewed');
     return this.prisma.$transaction(async (tx) => {
       const renewed = await tx.order.update({
         where: { id },
@@ -220,7 +242,10 @@ export class OrdersService {
     return released;
   }
 
-  /** Direct orders without an answer in 4 h become open orders. */
+  /**
+   * Direct orders without an answer in 4 h expire. The client then chooses in the app:
+   * open to every professional (openToAll) or cancel.
+   */
   async processDirectDeadlines(): Promise<number> {
     const due = await this.prisma.order.findMany({
       where: { type: 'DIRECT', status: 'OPEN', expiresAt: { lte: new Date() }, quotes: { none: {} } },
@@ -228,17 +253,13 @@ export class OrdersService {
     });
     for (const order of due) {
       await this.prisma.$transaction(async (tx) => {
-        await tx.order.update({
-          where: { id: order.id },
-          data: { type: 'OPEN', expiresAt: null, nextStageAt: this.firstStageAt(order.urgency) },
-        });
-        await this.ranking.releaseFirstWave(order.id, tx);
+        await tx.order.update({ where: { id: order.id }, data: { status: 'EXPIRED' } });
         await this.notifications.enqueue(
           [order.clientId],
           {
             type: 'order.direct_expiring',
-            title: 'Seu pedido foi para outros profissionais',
-            body: 'O profissional escolhido não respondeu a tempo',
+            title: 'O profissional não respondeu a tempo',
+            body: 'Abra o pedido para todos os profissionais ou cancele',
             data: { orderId: order.id },
           },
           tx,
