@@ -43,18 +43,6 @@ export function ProfessionalProfileScreen() {
     <Screen
       footer={
         <View style={{ gap: spacing.sm }}>
-          {me?.id !== pro.userId && (
-            <Button
-              label="Mandar mensagem"
-              icon={MessageCircle}
-              variant="outline"
-              loading={startChat.isPending}
-              onPress={async () => {
-                const chat = await startChat.mutateAsync(pro.userId);
-                router.push({ pathname: '/chats/[id]', params: { id: chat.id, name: pro.name ?? '' } });
-              }}
-            />
-          )}
           <Button
             label={busy ? 'Agenda cheia no momento' : activeDeal ? 'Você já tem um pedido ativo' : 'Pedir orçamento'}
             icon={ClipboardPlus}
@@ -69,18 +57,35 @@ export function ProfessionalProfileScreen() {
         </View>
       }
     >
-      <Header right={<IconButton
-            icon={Heart}
-            label={favorite ? 'Remover dos favoritos' : 'Favoritar'}
-            onPress={() =>
-              toggleFavorite.mutate({
-                pro: { id: pro.userId, name: pro.name, photoUrl: pro.photoUrl, description: pro.description, rating: pro.metrics?.adjustedRating ?? null, ratingCount: pro.metrics?.ratingCount ?? 0 },
-                favorite: !favorite,
-              })
-            }
-            iconColor={favorite ? colors.danger : colors.ink}
-            iconFill={favorite ? colors.danger : undefined}
-          />} />
+      <Header
+        right={
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <IconButton
+              icon={Heart}
+              label={favorite ? 'Remover dos favoritos' : 'Favoritar'}
+              onPress={() =>
+                toggleFavorite.mutate({
+                  pro: { id: pro.userId, name: pro.name, photoUrl: pro.photoUrl, description: pro.description, rating: pro.metrics?.adjustedRating ?? null, ratingCount: pro.metrics?.ratingCount ?? 0 },
+                  favorite: !favorite,
+                })
+              }
+              iconColor={favorite ? colors.danger : colors.ink}
+              iconFill={favorite ? colors.danger : undefined}
+            />
+            {me?.id !== pro.userId && (
+              <IconButton
+                icon={MessageCircle}
+                label="Mandar mensagem"
+                onPress={async () => {
+                  if (startChat.isPending) return;
+                  const chat = await startChat.mutateAsync(pro.userId);
+                  router.push({ pathname: '/chats/[id]', params: { id: chat.id, name: pro.name ?? '' } });
+                }}
+              />
+            )}
+          </View>
+        }
+      />
 
       <Sticker color={colors.purple} contentStyle={{ padding: spacing.xl, alignItems: 'center', gap: spacing.md }}>
         <Avatar name={pro.name} photoUrl={pro.photoUrl} size={104} />
