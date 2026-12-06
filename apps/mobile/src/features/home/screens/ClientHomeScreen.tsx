@@ -22,7 +22,9 @@ export function ClientHomeScreen() {
   return (
     <Screen onRefresh={() => Promise.all([categories.refetch(), nearby.refetch()])} refreshing={categories.isRefetching}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <Avatar name={me?.name} photoUrl={me?.photoUrl} size={52} round />
+        <Pressable onPress={() => router.navigate('/profile')} accessibilityRole="button" accessibilityLabel="Abrir meu perfil" hitSlop={6}>
+          <Avatar name={me?.name} photoUrl={me?.photoUrl} size={52} round />
+        </Pressable>
         <View style={{ flex: 1 }}>
           <AppText variant="small" color={colors.muted}>
             Olá{me?.name ? `, ${firstName(me.name)}` : ''} 👋
