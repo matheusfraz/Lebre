@@ -6,6 +6,7 @@ import type {
   Category,
   ConversationSummary,
   Me,
+  MyQuote,
   Message,
   OrderDetail,
   OrderSummary,
@@ -210,8 +211,14 @@ function profile(id: string): ProfessionalProfile {
   };
 }
 
-/** Orders the demo professional already sent a quote for. */
-const quotedByMe = new Set<string>();
+/** Orders the demo professional already sent a quote for, and the quotes themselves. */
+const quotedByMe = new Set<string>(['avail-1']);
+const myQuotes: MyQuote[] = [
+  {
+    id: 'my-quote-1', orderId: 'avail-1', amountCents: 26000, message: 'Instalo hoje à tarde.', proposedStartDate: hours(6), status: 'SENT', createdAt: hours(-0.5),
+    order: { id: 'avail-1', type: 'OPEN', status: 'OPEN', description: available[0].description, category: { name: 'Elétrica', slug: 'eletrica' } },
+  },
+];
 
 let seq = 100;
 const id = (prefix: string) => `${prefix}-${++seq}`;
@@ -275,7 +282,9 @@ const routes: [string, RegExp, Handler][] = [
     quotedByMe.add(m[1]);
     const a = available.find((x) => x.id === m[1]);
     if (a) a.quote_count += 1;
-    return { id: id('quote'), orderId: m[1], ...b, status: 'SENT' };
+    const quote = { id: id('quote'), orderId: m[1], amountCents: b.amountCents, message: b.message ?? null, proposedStartDate: b.proposedStartDate, status: 'SENT' as const, createdAt: new Date().toISOString() };
+    if (a) myQuotes.unshift({ ...quote, order: { id: a.id, type: a.type, status: 'OPEN', description: a.description, category: { name: a.category, slug: categories.find((c) => c.name === a.category)!.slug } } });
+    return quote;
   }],
   ['POST', /^\/quotes\/([^/]+)\/accept$/, (m) => {
     const q = quotes.find((x) => x.id === m[1])!;
@@ -293,8 +302,10 @@ const routes: [string, RegExp, Handler][] = [
     pushMessage(b.conversationId!, { authorId: ME_ID, orderId: o.id, bookingId: b.id, text: `Orçamento de ${(q.amountCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} aceito` });
     return b;
   }],
+  ['GET', /^\/quotes\/mine$/, () => myQuotes],
   ['POST', /^\/quotes\/([^/]+)\/reject$/, (m) => { const q = quotes.find((x) => x.id === m[1])!; q.status = 'REJECTED'; return q; }],
-  ['GET', /^\/bookings$/, () => bookings.map(bookingSummary)],
+  ['GET', /^\/bookings$/, (_m, _b, q) =>
+    bookings.filter((b) => (q.as === 'professional' ? b.professionalId === ME_ID : b.clientId === ME_ID)).map(bookingSummary)],
   ['GET', /^\/bookings\/([^/]+)$/, (m) => bookings.find((b) => b.id === m[1])],
   ['POST', /^\/bookings\/([^/]+)\/(start|done|confirm|cancel|incidents)$/, (m, b) => {
     const booking = bookings.find((x) => x.id === m[1])!;

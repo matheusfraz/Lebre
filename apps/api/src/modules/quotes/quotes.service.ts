@@ -78,6 +78,17 @@ export class QuotesService {
   }
 
   /** The client sees every quote; a professional sees only their own. */
+  listMine(pro: AuthUser) {
+    return this.prisma.quote.findMany({
+      where: { professionalId: pro.id },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      include: {
+        order: { select: { id: true, type: true, status: true, description: true, category: { select: { name: true, slug: true } } } },
+      },
+    });
+  }
+
   async listForOrder(user: AuthUser, orderId: string) {
     const order = await this.prisma.order.findUnique({ where: { id: orderId }, select: { clientId: true } });
     if (!order) throw new NotFoundException('Order not found');

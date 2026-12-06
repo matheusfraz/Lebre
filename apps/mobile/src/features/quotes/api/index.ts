@@ -1,4 +1,4 @@
-import type { AvailableOrder, BookingDetail, Quote } from '@lebre/shared';
+import type { AvailableOrder, BookingDetail, MyQuote, Quote } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keys, queryClient } from '@/lib/query';
@@ -9,12 +9,16 @@ export const useQuotes = (orderId: string, enabled = true) =>
 /** Professional side: orders released to me (by wave or direct). */
 export const useAvailableOrders = () => useQuery({ queryKey: keys.availableOrders, queryFn: () => api<AvailableOrder[]>('/orders/available') });
 
+/** Professional side: quotes I sent, with their order. */
+export const useMyQuotes = (enabled = true) => useQuery({ queryKey: keys.myQuotes, queryFn: () => api<MyQuote[]>('/quotes/mine'), enabled });
+
 export function useSendQuote(orderId: string) {
   return useMutation({
     mutationFn: (body: { amountCents: number; message?: string; proposedStartDate: string }) =>
       api<Quote>(`/orders/${orderId}/quotes`, { method: 'POST', body }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: keys.availableOrders });
+      queryClient.invalidateQueries({ queryKey: keys.myQuotes });
       queryClient.invalidateQueries({ queryKey: keys.order(orderId) });
     },
   });

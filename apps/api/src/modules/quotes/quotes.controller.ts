@@ -18,6 +18,13 @@ export class QuotesController {
     return this.quotes.create(user, orderId, dto);
   }
 
+  /** Quotes I sent as a professional, newest first, with the order they answer. */
+  @Get('quotes/mine')
+  @Roles('professional')
+  listMine(@CurrentUser() user: AuthUser) {
+    return this.quotes.listMine(user);
+  }
+
   @Get('orders/:orderId/quotes')
   list(@CurrentUser() user: AuthUser, @Param('orderId', ParseUUIDPipe) orderId: string) {
     return this.quotes.listForOrder(user, orderId);

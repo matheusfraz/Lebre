@@ -38,10 +38,11 @@ pnpm --filter @lebre/mobile typecheck
 | Route | Screen |
 | --- | --- |
 | `/welcome`, `/sign-in`, `/verify` | Welcome and phone sign-in (SMS code) |
-| `/home` | Client home, or the professional home in professional mode |
-| `/orders` | My orders and scheduled jobs |
+| `/home` | Home: search, categories, favorites and professionals nearby (the same for everyone) |
+| `/orders` | What I ordered as a client: my orders and the services booked from them |
+| `/work` | "Trabalho" tab, only for professionals with the subscription active (or in the free trial): orders of the region, quotes sent and schedule |
 | `/chats`, `/chats/[id]` | Conversations with professionals or clients |
-| `/profile` | Profile, addresses, switch to professional mode |
+| `/profile` | Profile, addresses, subscription, "Quero trabalhar no Lebre" |
 | `/professionals`, `/professionals/[id]` | Professionals of a category, public profile |
 | `/orders/new`, `/orders/[id]` | New order (open or direct), order with its quotes |
 | `/bookings/[id]`, `/reviews/[bookingId]` | Job status timeline, review |

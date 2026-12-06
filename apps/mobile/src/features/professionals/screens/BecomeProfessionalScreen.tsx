@@ -5,7 +5,6 @@ import { Check, MapPin } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { AppText, Button, Chip, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
-import { useSession } from '@/features/auth/session';
 import { CategoryTile } from '@/features/orders/components/CategoryTile';
 import { useCategories } from '@/features/orders/api';
 import { useAddresses } from '@/features/profile/api';
@@ -15,7 +14,6 @@ import { useBecomeProfessional } from '../api';
 const RADII = [5, 10, 15, 25];
 
 export function BecomeProfessionalScreen() {
-  const { setMode } = useSession();
   const categories = useCategories();
   const addresses = useAddresses();
   const create = useBecomeProfessional();
@@ -55,8 +53,8 @@ export function BecomeProfessionalScreen() {
     setError(undefined);
     try {
       await create.mutateAsync({ description: description || undefined, baseLatitude: base.latitude, baseLongitude: base.longitude, city: cityValue, radiusKm, categoryIds: selected });
-      setMode('professional');
-      router.replace('/home');
+      // The new "Trabalho" tab holds the orders of the region, the quotes and the schedule.
+      router.replace('/work');
     } catch (e) {
       setError((e as Error).message);
     }

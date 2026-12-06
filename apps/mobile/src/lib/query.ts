@@ -22,6 +22,7 @@ export const keys = {
   availableOrders: ['orders', 'available'] as const,
   order: (id: string) => ['order', id] as const,
   quotes: (orderId: string) => ['quotes', orderId] as const,
+  myQuotes: ['quotes', 'mine'] as const,
   bookings: (as: 'client' | 'professional') => ['bookings', as] as const,
   booking: (id: string) => ['booking', id] as const,
   conversations: ['conversations'] as const,

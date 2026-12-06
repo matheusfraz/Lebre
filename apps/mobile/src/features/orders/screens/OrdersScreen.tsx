@@ -1,12 +1,12 @@
-import { formatBRL, type BookingSummary, type OrderSummary } from '@lebre/shared';
+import type { OrderSummary } from '@lebre/shared';
 import { router } from 'expo-router';
 import { ChevronRight, Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Avatar, Badge, Button, Chip, EmptyState, ErrorState, Loading, Screen, Sticker } from '@/components';
-import { useSession } from '@/features/auth/session';
 import { useBookings } from '@/features/bookings/api';
-import { bookingStatus, formatWhen, orderStatusFor, timeAgo, timeLeft } from '@/lib/format';
+import { BookingRow } from '@/features/bookings/components/BookingRow';
+import { orderStatusFor, timeAgo, timeLeft } from '@/lib/format';
 import { categoryStyle, colors, radius, spacing } from '@/theme';
 import { useMyOrders } from '../api';
 
@@ -56,47 +56,20 @@ function OrderRow({ order }: { order: OrderSummary }) {
   );
 }
 
-export function BookingRow({ booking }: { booking: BookingSummary }) {
-  return (
-    <Pressable onPress={() => router.push(`/bookings/${booking.id}`)} accessibilityRole="button">
-      <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <AppText variant="h3">{booking.order.category.name}</AppText>
-          <AppText variant="h3" color={colors.purple}>
-            {formatBRL(booking.quote.amountCents)}
-          </AppText>
-        </View>
-        <AppText numberOfLines={2} color={colors.muted}>
-          {booking.order.description}
-        </AppText>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Badge label={bookingStatus[booking.status]} color={booking.status === 'IN_PROGRESS' ? colors.category.sky : colors.category.mint} />
-          <AppText variant="small" color={colors.muted}>
-            {formatWhen(booking.scheduledStart)}
-          </AppText>
-        </View>
-      </Sticker>
-    </Pressable>
-  );
-}
-
+/** What I ordered as a client: my orders and the services booked from them. Work as a professional lives in "Trabalho". */
 export function OrdersScreen() {
-  const { mode } = useSession();
-  const pro = mode === 'professional';
-  const [tab, setTab] = useState<'orders' | 'bookings'>(pro ? 'bookings' : 'orders');
+  const [tab, setTab] = useState<'orders' | 'bookings'>('orders');
   const orders = useMyOrders();
-  const bookings = useBookings(pro ? 'professional' : 'client');
+  const bookings = useBookings('client');
   const active = tab === 'orders' ? orders : bookings;
 
   return (
     <Screen onRefresh={() => active.refetch()} refreshing={active.isRefetching}>
-      <AppText variant="h1">{pro ? 'Meus serviços' : 'Meus pedidos'}</AppText>
-      {!pro && (
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <Chip label="Pedidos" selected={tab === 'orders'} onPress={() => setTab('orders')} />
-          <Chip label="Serviços agendados" selected={tab === 'bookings'} onPress={() => setTab('bookings')} />
-        </View>
-      )}
+      <AppText variant="h1">Meus pedidos</AppText>
+      <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+        <Chip label="Pedidos" selected={tab === 'orders'} onPress={() => setTab('orders')} />
+        <Chip label="Serviços agendados" selected={tab === 'bookings'} onPress={() => setTab('bookings')} />
+      </View>
       {active.isLoading ? (
         <Loading />
       ) : active.error ? (
@@ -110,9 +83,9 @@ export function OrdersScreen() {
       ) : bookings.data?.length ? (
         bookings.data.map((b) => <BookingRow key={b.id} booking={b} />)
       ) : (
-        <EmptyState title="Nada agendado" message={pro ? 'Quando um cliente aceitar seu orçamento, o serviço aparece aqui.' : 'Quando você aceitar um orçamento, o serviço aparece aqui.'} />
+        <EmptyState title="Nada agendado" message="Quando você aceitar um orçamento, o serviço aparece aqui." />
       )}
-      {!pro && tab === 'orders' && <Button label="Novo pedido" icon={Plus} variant="secondary" onPress={() => router.push('/orders/new')} />}
+      {tab === 'orders' && <Button label="Novo pedido" icon={Plus} variant="secondary" onPress={() => router.push('/orders/new')} />}
     </Screen>
   );
 }

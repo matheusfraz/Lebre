@@ -152,6 +152,18 @@ export interface Quote {
   };
 }
 
+/** A quote I sent as a professional, with the order it answers. */
+export interface MyQuote {
+  id: string;
+  orderId: string;
+  amountCents: number;
+  message: string | null;
+  proposedStartDate: string;
+  status: QuoteStatus;
+  createdAt: string;
+  order: { id: string; type: OrderType; status: OrderStatus; description: string; category: { name: string; slug: string } };
+}
+
 export interface BookingSummary {
   id: string;
   orderId: string;

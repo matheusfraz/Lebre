@@ -11,14 +11,11 @@ import { useRealtime } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
-export type Mode = 'client' | 'professional';
 
 interface SessionContextValue {
   status: Status;
+  /** Everyone uses the app as a client; `me.professional` also unlocks the "Trabalho" tab. */
   me: Me | undefined;
-  /** Which side of the app is showing. Only people with a professional profile can switch. */
-  mode: Mode;
-  setMode: (mode: Mode) => void;
   sendCode: (phone: string) => Promise<void>;
   verifyCode: (phone: string, code: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -30,7 +27,6 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
-  const [mode, setMode] = useState<Mode>('client');
 
   useEffect(() => {
     if (!supabase) {
@@ -72,13 +68,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await supabase?.auth.signOut();
     await AsyncStorage.removeItem(DEMO_KEY);
     queryClient.clear();
-    setMode('client');
     setStatus('signedOut');
   }, []);
 
   const value = useMemo(
-    () => ({ status, me: meQuery.data, mode, setMode, sendCode, verifyCode, signOut }),
-    [status, meQuery.data, mode, sendCode, verifyCode, signOut],
+    () => ({ status, me: meQuery.data, sendCode, verifyCode, signOut }),
+    [status, meQuery.data, sendCode, verifyCode, signOut],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
