@@ -57,6 +57,9 @@ export interface ProfessionalSearchResult {
   ratingCount: number;
 }
 
+/** A professional the client saved with the heart. Same card as search, without distance. */
+export type FavoriteProfessional = Omit<ProfessionalSearchResult, 'distanceKm'>;
+
 export interface ReviewItem {
   stars: number;
   comment: string | null;

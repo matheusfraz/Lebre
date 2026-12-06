@@ -109,6 +109,49 @@ export class ProfessionalsService {
     }));
   }
 
+  /** Professionals the client saved with the heart, newest first. */
+  async listFavorites(clientId: string) {
+    const favorites = await this.prisma.favoriteProfessional.findMany({
+      where: { clientId, professional: { user: { deletedAt: null } } },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        professional: {
+          select: {
+            userId: true,
+            description: true,
+            user: { select: { name: true, photoPath: true } },
+            metrics: { select: { adjustedRating: true, ratingCount: true } },
+          },
+        },
+      },
+    });
+    return favorites.map(({ professional: p }) => ({
+      id: p.userId,
+      name: p.user.name,
+      photoUrl: p.user.photoPath ? this.storage.publicUrl(p.user.photoPath) : null,
+      description: p.description,
+      rating: p.metrics?.adjustedRating ?? null,
+      ratingCount: p.metrics?.ratingCount ?? 0,
+    }));
+  }
+
+  async addFavorite(clientId: string, professionalId: string) {
+    if (clientId === professionalId) throw new BadRequestException('You cannot favorite yourself');
+    const exists = await this.prisma.professionalProfile.count({ where: { userId: professionalId } });
+    if (!exists) throw new NotFoundException('Professional not found');
+    await this.prisma.favoriteProfessional.upsert({
+      where: { clientId_professionalId: { clientId, professionalId } },
+      create: { clientId, professionalId },
+      update: {},
+    });
+    return { favorite: true };
+  }
+
+  async removeFavorite(clientId: string, professionalId: string) {
+    await this.prisma.favoriteProfessional.deleteMany({ where: { clientId, professionalId } });
+    return { favorite: false };
+  }
+
   /** Public profile shown to clients. */
   async getPublic(id: string) {
     const profile = await this.prisma.professionalProfile.findUnique({

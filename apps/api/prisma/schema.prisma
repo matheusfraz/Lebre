@@ -129,16 +129,17 @@ model User {
   addresses        Address[]
   consents         Consent[]
   devices          Device[]
-  ordersAsClient   Order[]              @relation("OrderClient")
-  bookingsAsClient Booking[]            @relation("BookingClient")
-  conversations    Conversation[]       @relation("ConversationClient")
+  ordersAsClient   Order[]                @relation("OrderClient")
+  bookingsAsClient Booking[]              @relation("BookingClient")
+  conversations    Conversation[]         @relation("ConversationClient")
   messages         Message[]
-  reviewsWritten   Review[]             @relation("ReviewAuthor")
-  reviewsReceived  Review[]             @relation("ReviewTarget")
+  reviewsWritten   Review[]               @relation("ReviewAuthor")
+  reviewsReceived  Review[]               @relation("ReviewTarget")
   notifications    Notification[]
   demandAlerts     DemandAlert[]
-  reportsMade      Report[]             @relation("ReportAuthor")
-  reportsReceived  Report[]             @relation("ReportTarget")
+  reportsMade      Report[]               @relation("ReportAuthor")
+  reportsReceived  Report[]               @relation("ReportTarget")
+  favorites        FavoriteProfessional[]
 
   @@map("users")
 }
@@ -256,10 +257,25 @@ model ProfessionalProfile {
   visibility    OrderVisibility[]
   directOrders  Order[]                @relation("OrderTarget")
   conversations Conversation[]
+  favoritedBy   FavoriteProfessional[]
 
   @@index([status])
   @@index([baseLocation], type: Gist)
   @@map("professional_profiles")
+}
+
+/// Professionals a client saved with the heart on the profile.
+model FavoriteProfessional {
+  clientId       String   @map("client_id") @db.Uuid
+  professionalId String   @map("professional_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  client       User                @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [userId], onDelete: Cascade)
+
+  @@id([clientId, professionalId])
+  @@index([professionalId])
+  @@map("favorite_professionals")
 }
 
 model ProfessionalCategory {

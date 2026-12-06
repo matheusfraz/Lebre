@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -55,6 +55,22 @@ export class ProfessionalsController {
   @Roles('professional')
   submitVerification(@CurrentUser() user: AuthUser, @Body() dto: SubmitVerificationDto) {
     return this.professionals.submitVerification(user.id, dto);
+  }
+
+  /** Professionals saved with the heart on their profile. */
+  @Get('favorites')
+  listFavorites(@CurrentUser() user: AuthUser) {
+    return this.professionals.listFavorites(user.id);
+  }
+
+  @Put(':id/favorite')
+  addFavorite(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.professionals.addFavorite(user.id, id);
+  }
+
+  @Delete(':id/favorite')
+  removeFavorite(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.professionals.removeFavorite(user.id, id);
   }
 
   @Get(':id')

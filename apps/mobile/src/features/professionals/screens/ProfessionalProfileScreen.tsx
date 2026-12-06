@@ -1,11 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { BadgeCheck, Heart, MessageSquareText, Star } from 'lucide-react-native';
-import { useState } from 'react';
+import { BadgeCheck, ClipboardPlus, Heart, MessageCircle, Star } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Avatar, Badge, Button, ErrorState, Header, IconButton, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { formatRating, timeAgo } from '@/lib/format';
 import { colors, spacing } from '@/theme';
-import { useProfessional } from '../api';
+import { useSession } from '@/features/auth/session';
+import { useConversations, useStartConversation } from '@/features/conversations/api';
+import { useFavorites, useProfessional, useToggleFavorite } from '../api';
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
@@ -21,7 +22,14 @@ function Stat({ value, label }: { value: string; label: string }) {
 export function ProfessionalProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: pro, isLoading, error, refetch } = useProfessional(id);
-  const [favorite, setFavorite] = useState(false);
+  const favorites = useFavorites();
+  const toggleFavorite = useToggleFavorite();
+  const favorite = !!favorites.data?.some((f) => f.id === id);
+  const { me } = useSession();
+  const startChat = useStartConversation();
+  const conversations = useConversations();
+  // One order or service at a time with the same professional.
+  const activeDeal = conversations.data?.find((c) => c.professionalId === id && c.clientId === me?.id)?.activeDeal;
 
   if (isLoading) return <Screen><Header /><Loading /></Screen>;
   if (error || !pro) return <Screen><Header /><ErrorState error={error} onRetry={() => refetch()} /></Screen>;
@@ -35,10 +43,22 @@ export function ProfessionalProfileScreen() {
     <Screen
       footer={
         <View style={{ gap: spacing.sm }}>
+          {me?.id !== pro.userId && (
+            <Button
+              label="Mandar mensagem"
+              icon={MessageCircle}
+              variant="outline"
+              loading={startChat.isPending}
+              onPress={async () => {
+                const chat = await startChat.mutateAsync(pro.userId);
+                router.push({ pathname: '/chats/[id]', params: { id: chat.id, name: pro.name ?? '' } });
+              }}
+            />
+          )}
           <Button
-            label={busy ? 'Agenda cheia no momento' : 'Pedir orçamento'}
-            icon={MessageSquareText}
-            disabled={busy}
+            label={busy ? 'Agenda cheia no momento' : activeDeal ? 'Você já tem um pedido ativo' : 'Pedir orçamento'}
+            icon={ClipboardPlus}
+            disabled={busy || !!activeDeal}
             onPress={() => router.push({ pathname: '/orders/new', params: { professionalId: pro.userId, categoryId: mainCategory?.id, name: pro.name ?? '' } })}
           />
           {busy && (
@@ -49,7 +69,18 @@ export function ProfessionalProfileScreen() {
         </View>
       }
     >
-      <Header right={<IconButton icon={Heart} label="Favoritar" onPress={() => setFavorite((f) => !f)} iconColor={favorite ? colors.danger : colors.ink} />} />
+      <Header right={<IconButton
+            icon={Heart}
+            label={favorite ? 'Remover dos favoritos' : 'Favoritar'}
+            onPress={() =>
+              toggleFavorite.mutate({
+                pro: { id: pro.userId, name: pro.name, photoUrl: pro.photoUrl, description: pro.description, rating: pro.metrics?.adjustedRating ?? null, ratingCount: pro.metrics?.ratingCount ?? 0 },
+                favorite: !favorite,
+              })
+            }
+            iconColor={favorite ? colors.danger : colors.ink}
+            iconFill={favorite ? colors.danger : undefined}
+          />} />
 
       <Sticker color={colors.purple} contentStyle={{ padding: spacing.xl, alignItems: 'center', gap: spacing.md }}>
         <Avatar name={pro.name} photoUrl={pro.photoUrl} size={104} />

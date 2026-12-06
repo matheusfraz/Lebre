@@ -147,6 +147,9 @@ const summaries = (): OrderSummary[] =>
 
 const bookingSummary = (b: BookingDetail): BookingSummary => ({ id: b.id, orderId: b.orderId, status: b.status, scheduledStart: b.scheduledStart, order: { description: b.order.description, category: { name: b.order.category.name } }, quote: { amountCents: b.quote.amountCents } });
 
+/** Professionals saved with the heart, oldest first. */
+const favorites = new Set<string>();
+
 function profile(id: string): ProfessionalProfile {
   const p = pros.find((x) => x.id === id);
   if (!p) throw new Error('Profissional não encontrado.');
@@ -187,7 +190,11 @@ const routes: [string, RegExp, Handler][] = [
       .filter((p) => !slug || p.slugs.includes(slug))
       .map<ProfessionalSearchResult>((p) => ({ id: p.id, name: p.name, photoUrl: null, description: p.description, distanceKm: p.km, rating: p.rating, ratingCount: p.count }));
   }],
-  ['POST', /^\/professionals$/, () => { me.professional = { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: null }; return me.professional; }],
+  ['POST', /^\/professionals$/, () => { me.professional = { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: null, subscriptionActive: true }; return me.professional; }],
+  ['GET', /^\/professionals\/favorites$/, () =>
+    [...favorites].reverse().map((fid) => pros.find((p) => p.id === fid)!).map((p) => ({ id: p.id, name: p.name, photoUrl: null, description: p.description, rating: p.rating, ratingCount: p.count }))],
+  ['PUT', /^\/professionals\/([^/]+)\/favorite$/, (m) => { profile(m[1]); favorites.delete(m[1]); favorites.add(m[1]); return { favorite: true }; }],
+  ['DELETE', /^\/professionals\/([^/]+)\/favorite$/, (m) => { favorites.delete(m[1]); return { favorite: false }; }],
   ['GET', /^\/professionals\/([^/]+)$/, (m) => profile(m[1])],
   ['GET', /^\/orders$/, () => summaries()],
   // Orders I already quoted leave the list, as in the API: one quote per professional per order.

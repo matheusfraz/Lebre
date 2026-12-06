@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
-import { Bell, ChevronDown, MapPin, Search, Zap } from 'lucide-react-native';
+import { Bell, ChevronDown, Heart, MapPin, Search, Zap } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AppText, Avatar, IconButton, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { CategoryTile } from '@/features/orders/components/CategoryTile';
 import { useCategories } from '@/features/orders/api';
 import { ProfessionalCard } from '@/features/professionals/components/ProfessionalCard';
-import { useProfessionals } from '@/features/professionals/api';
+import { useFavorites, useProfessionals } from '@/features/professionals/api';
 import { useAddresses } from '@/features/profile/api';
 import { firstName } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
@@ -17,6 +17,7 @@ export function ClientHomeScreen() {
   const addresses = useAddresses();
   const address = addresses.data?.[0];
   const featured = categories.data?.[0];
+  const favorites = useFavorites();
   const nearby = useProfessionals({ categoryId: featured?.id, latitude: address?.latitude, longitude: address?.longitude });
 
   return (
@@ -83,6 +84,20 @@ export function ClientHomeScreen() {
           />
           {nearby.isLoading ? <Loading /> : nearby.data?.slice(0, 3).map((p) => <ProfessionalCard key={p.id} pro={p} category={featured.name} />)}
         </>
+      )}
+
+      <SectionHeader title="Seus favoritos" />
+      {favorites.isLoading ? (
+        <Loading />
+      ) : favorites.data?.length ? (
+        favorites.data.map((p) => <ProfessionalCard key={p.id} pro={p} />)
+      ) : (
+        <Sticker shadow={false} contentStyle={{ padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <Heart size={22} color={colors.danger} strokeWidth={2.5} />
+          <AppText variant="small" color={colors.muted} style={{ flex: 1 }}>
+            Toque no coração no perfil de um profissional para salvar ele aqui.
+          </AppText>
+        </Sticker>
       )}
     </Screen>
   );
