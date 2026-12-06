@@ -428,6 +428,10 @@ model Booking {
   startedAt           DateTime?     @map("started_at")
   completedByProAt    DateTime?     @map("completed_by_pro_at")
   confirmedByClientAt DateTime?     @map("confirmed_by_client_at")
+  /// Who cancelled and why. A client cancelling a booked service counts in their history.
+  cancelledById       String?       @map("cancelled_by_id") @db.Uuid
+  cancelReason        String?       @map("cancel_reason")
+  cancelledAt         DateTime?     @map("cancelled_at")
   createdAt           DateTime      @default(now()) @map("created_at")
   updatedAt           DateTime      @updatedAt @map("updated_at")
 
@@ -441,6 +445,7 @@ model Booking {
 
   @@index([professionalId, status])
   @@index([clientId])
+  @@index([cancelledById])
   @@index([status, scheduledStart])
   @@map("bookings")
 }

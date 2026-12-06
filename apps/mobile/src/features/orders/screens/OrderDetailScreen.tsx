@@ -5,6 +5,7 @@ import { Alert, Platform, View } from 'react-native';
 import { AppText, Avatar, Badge, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useAcceptQuote, useQuotes, useRejectQuote } from '@/features/quotes/api';
+import { ClientCancellations } from '@/features/quotes/components/AvailableOrderCard';
 import { QuoteCard } from '@/features/quotes/components/QuoteCard';
 import { orderStatusFor, timeAgo, timeLeft } from '@/lib/format';
 import { colors, spacing } from '@/theme';
@@ -110,6 +111,7 @@ export function OrderDetailScreen() {
         </AppText>
       )}
 
+      {!isOwner && !!o.clientCancellations && <ClientCancellations count={o.clientCancellations} />}
       {!isOwner && (
         <>
           {o.myQuote ? (

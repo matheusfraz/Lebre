@@ -8,7 +8,7 @@ export const useBookings = (as: 'client' | 'professional') =>
 
 export const useBooking = (id: string) => useQuery({ queryKey: keys.booking(id), queryFn: () => api<BookingDetail>(`/bookings/${id}`) });
 
-type Action = 'start' | 'done' | 'confirm' | 'cancel';
+type Action = 'start' | 'done' | 'confirm';
 
 export function useBookingAction(id: string) {
   return useMutation({
@@ -17,6 +17,21 @@ export function useBookingAction(id: string) {
       queryClient.setQueryData(keys.booking(id), data);
       queryClient.invalidateQueries({ queryKey: ['bookings'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
+      // The service card in the chat and the "Fazer pedido" lock follow the booking.
+      queryClient.invalidateQueries({ queryKey: keys.conversations });
+    },
+  });
+}
+
+/** Cancel a booked service. The reason is required and a client cancellation stays in their history. */
+export function useCancelBooking(id: string) {
+  return useMutation({
+    mutationFn: (reason: string) => api<BookingDetail>(`/bookings/${id}/cancel`, { method: 'POST', body: { reason } }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(keys.booking(id), data);
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      queryClient.invalidateQueries({ queryKey: keys.conversations });
     },
   });
 }

@@ -16,6 +16,7 @@ export type NotificationType =
   | 'message.created'
   | 'booking.reminder'
   | 'booking.completed'
+  | 'booking.cancelled'
   | 'review.available'
   | 'subscription.trial_ending'
   | 'subscription.payment_failed'

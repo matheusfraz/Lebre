@@ -117,11 +117,12 @@ export class OrdersService {
   /** Orders a professional can see right now. Only neighborhood and rounded distance, never the address. */
   async listAvailable(pro: AuthUser, query: ListOrdersDto) {
     const rows = await this.prisma.$queryRaw<
-      { id: string; type: string; description: string; urgency: string; created_at: Date; category: string; neighborhood: string; distance_km: number; quote_count: number; expires_at: Date | null }[]
+      { id: string; type: string; description: string; urgency: string; created_at: Date; category: string; neighborhood: string; distance_km: number; quote_count: number; client_cancellations: number; expires_at: Date | null }[]
     >`
       SELECT o.id, o.type, o.description, o.urgency, o.created_at, o.expires_at, c.name AS category, a.neighborhood,
              round((ST_Distance(p.base_location, a.location) / 1000.0)::numeric, 1)::float AS distance_km,
-             (SELECT COUNT(*)::int FROM quotes q WHERE q.order_id = o.id AND q.status IN ('SENT', 'PAUSED')) AS quote_count
+             (SELECT COUNT(*)::int FROM quotes q WHERE q.order_id = o.id AND q.status IN ('SENT', 'PAUSED')) AS quote_count,
+             (SELECT COUNT(*)::int FROM bookings b WHERE b.client_id = o.client_id AND b.cancelled_by_id = o.client_id) AS client_cancellations
       FROM order_visibility v
       JOIN orders o ON o.id = v.order_id
       JOIN categories c ON c.id = o.category_id
@@ -160,8 +161,13 @@ export class OrdersService {
     const photos = await Promise.all(order.photos.map((p) => this.storage.createDownloadUrl(p.path)));
     const fullAddress = isClient || order.bookings.length > 0;
     const { visibility, bookings, quotes, address, ...rest } = order;
+    // Professionals see how many booked services this client cancelled before.
+    const clientCancellations = isClient
+      ? null
+      : await this.prisma.booking.count({ where: { clientId: order.clientId, cancelledById: order.clientId } });
     return {
       ...rest,
+      clientCancellations,
       photoUrls: photos,
       myQuote: quotes[0] ?? null,
       address: fullAddress ? address : { neighborhood: address.neighborhood, city: address.city },

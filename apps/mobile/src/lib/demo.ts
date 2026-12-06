@@ -114,9 +114,9 @@ const bookings: BookingDetail[] = [
 ];
 
 const available: AvailableOrder[] = [
-  { id: 'avail-1', type: 'OPEN', description: 'Instalar chuveiro elétrico novo e trocar o disjuntor.', urgency: 'WITHIN_24H', created_at: hours(-1), expires_at: hours(71), category: 'Elétrica', neighborhood: 'Pinheiros', distanceKm: 1.2, quote_count: 3 },
-  { id: 'avail-2', type: 'DIRECT', description: 'Revisão da fiação de um apartamento de 2 quartos.', urgency: 'WITHIN_7D', created_at: hours(-0.5), expires_at: hours(3.5), category: 'Elétrica', neighborhood: 'Vila Madalena', distanceKm: 2.4, quote_count: 0 },
-  { id: 'avail-3', type: 'OPEN', description: 'Trocar luminárias do escritório (6 pontos).', urgency: 'WITHIN_30D', created_at: hours(-8), expires_at: hours(64), category: 'Reformas', neighborhood: 'Perdizes', distanceKm: 3.8, quote_count: 1 },
+  { id: 'avail-1', type: 'OPEN', description: 'Instalar chuveiro elétrico novo e trocar o disjuntor.', urgency: 'WITHIN_24H', created_at: hours(-1), expires_at: hours(71), category: 'Elétrica', neighborhood: 'Pinheiros', distanceKm: 1.2, quote_count: 3, client_cancellations: 0 },
+  { id: 'avail-2', type: 'DIRECT', description: 'Revisão da fiação de um apartamento de 2 quartos.', urgency: 'WITHIN_7D', created_at: hours(-0.5), expires_at: hours(3.5), category: 'Elétrica', neighborhood: 'Vila Madalena', distanceKm: 2.4, quote_count: 0, client_cancellations: 0 },
+  { id: 'avail-3', type: 'OPEN', description: 'Trocar luminárias do escritório (6 pontos).', urgency: 'WITHIN_30D', created_at: hours(-8), expires_at: hours(64), category: 'Reformas', neighborhood: 'Perdizes', distanceKm: 3.8, quote_count: 1, client_cancellations: 2 },
 ];
 
 const conversations: ConversationSummary[] = [
@@ -258,7 +258,7 @@ const routes: [string, RegExp, Handler][] = [
     if (o) return o;
     const a = available.find((x) => x.id === m[1]);
     if (!a) throw new Error('Pedido não encontrado.');
-    return { id: a.id, clientId: 'other', type: a.type, status: 'OPEN', urgency: a.urgency, createdAt: a.created_at, expiresAt: a.expires_at, renewed: false, description: a.description, category: categories.find((c) => c.name === a.category)!, targetProfessional: null, photoUrls: [], myQuote: quotedByMe.has(a.id) ? { id: `quote-${a.id}`, status: 'SENT' } : null, address: { neighborhood: a.neighborhood, city: 'São Paulo' } } satisfies OrderDetail;
+    return { id: a.id, clientId: 'other', type: a.type, status: 'OPEN', urgency: a.urgency, createdAt: a.created_at, expiresAt: a.expires_at, renewed: false, description: a.description, category: categories.find((c) => c.name === a.category)!, targetProfessional: null, photoUrls: [], myQuote: quotedByMe.has(a.id) ? { id: `quote-${a.id}`, status: 'SENT' } : null, clientCancellations: a.client_cancellations, address: { neighborhood: a.neighborhood, city: 'São Paulo' } } satisfies OrderDetail;
   }],
   ['POST', /^\/orders\/([^/]+)\/cancel$/, (m) => { const o = orders.find((x) => x.id === m[1])!; o.status = 'CANCELLED'; return o; }],
   ['POST', /^\/orders\/([^/]+)\/open-to-all$/, (m) => {
@@ -302,8 +302,11 @@ const routes: [string, RegExp, Handler][] = [
     if (m[2] === 'start') Object.assign(booking, { status: 'IN_PROGRESS', startedAt: t });
     if (m[2] === 'done') Object.assign(booking, { completedByProAt: t });
     if (m[2] === 'confirm') Object.assign(booking, { status: 'COMPLETED', confirmedByClientAt: t });
-    if (m[2] === 'cancel') Object.assign(booking, { status: 'CANCELLED' });
+    if (m[2] === 'cancel') Object.assign(booking, { status: 'CANCELLED', cancelledById: ME_ID, cancelReason: b?.reason ?? null, cancelledAt: t });
     if (m[2] === 'incidents' && b?.type === 'NO_SHOW') Object.assign(booking, { status: 'NO_SHOW' });
+    const order = orders.find((o) => o.id === booking.orderId);
+    const orderStatus = { IN_PROGRESS: 'IN_PROGRESS', COMPLETED: 'COMPLETED', CANCELLED: 'CANCELLED' } as const;
+    if (order && booking.status in orderStatus) order.status = orderStatus[booking.status as keyof typeof orderStatus];
     return booking;
   }],
   ['POST', /^\/bookings\/([^/]+)\/reviews$/, (m, b) => { bookings.find((x) => x.id === m[1])?.reviews.push({ authorId: ME_ID, stars: b.stars }); return {}; }],

@@ -5,6 +5,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthUser } from '../../common/types/auth-user';
 import { BookingsService } from './bookings.service';
 import { ListBookingsDto } from './dto/list-bookings.dto';
+import { CancelBookingDto } from './dto/cancel-booking.dto';
 import { ReportIncidentDto } from './dto/report-incident.dto';
 
 @ApiTags('bookings')
@@ -45,8 +46,9 @@ export class BookingsController {
     return this.bookings.reportIncident(user, id, dto);
   }
 
+  /** Cancels a booked service. A reason is required; a client cancellation stays in their history. */
   @Post(':id/cancel')
-  cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.bookings.cancel(user, id);
+  cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelBookingDto) {
+    return this.bookings.cancel(user, id, dto.reason);
   }
 }

@@ -112,6 +112,8 @@ export interface AvailableOrder {
   neighborhood: string;
   distanceKm: number;
   quote_count: number;
+  /** Booked services this client cancelled before. */
+  client_cancellations: number;
 }
 
 export interface OrderDetail {
@@ -128,6 +130,8 @@ export interface OrderDetail {
   targetProfessional: OrderTarget | null;
   photoUrls: string[];
   myQuote: { id: string; status: QuoteStatus } | null;
+  /** For professionals: booked services this client cancelled before. Null for the client. */
+  clientCancellations?: number | null;
   address: Partial<Pick<Address, 'text' | 'latitude' | 'longitude'>> & Pick<Address, 'neighborhood' | 'city'>;
 }
 
@@ -167,6 +171,9 @@ export interface BookingDetail {
   startedAt: string | null;
   completedByProAt: string | null;
   confirmedByClientAt: string | null;
+  cancelledById?: string | null;
+  cancelReason?: string | null;
+  cancelledAt?: string | null;
   order: { description: string; category: Category; address: Address };
   quote: { amountCents: number; message: string | null };
   client: { id: string; name: string | null; phone: string | null };

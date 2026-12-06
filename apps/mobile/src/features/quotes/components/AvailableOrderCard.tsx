@@ -1,6 +1,6 @@
 import { MAX_QUOTES_PER_ORDER, type AvailableOrder } from '@lebre/shared';
 import { router } from 'expo-router';
-import { Clock, MapPin } from 'lucide-react-native';
+import { CircleX, Clock, MapPin } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Badge, Button, Sticker } from '@/components';
 import { formatKm, timeAgo, timeLeft, urgencyLabel } from '@/lib/format';
@@ -23,6 +23,7 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
         )}
       </View>
       <AppText variant="h3">{order.description}</AppText>
+      {order.client_cancellations > 0 && <ClientCancellations count={order.client_cancellations} />}
       <View style={{ flexDirection: 'row', gap: spacing.lg, flexWrap: 'wrap' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <MapPin size={15} color={colors.muted} strokeWidth={2.5} />
@@ -58,4 +59,9 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
       />
     </Sticker>
   );
+}
+
+/** How many booked services this client cancelled before, so the professional can decide. */
+export function ClientCancellations({ count }: { count: number }) {
+  return <Badge label={`Cliente já cancelou ${count} ${count === 1 ? 'serviço agendado' : 'serviços agendados'}`} color={colors.category.coral} icon={CircleX} />;
 }

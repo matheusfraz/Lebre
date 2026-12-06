@@ -1,12 +1,13 @@
 import { formatBRL } from '@lebre/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarClock, CheckCircle2, MapPin, MessageCircle, Phone, Play, Star, TriangleAlert } from 'lucide-react-native';
+import { CalendarClock, CheckCircle2, CircleX, MapPin, MessageCircle, Phone, Play, Star, TriangleAlert } from 'lucide-react-native';
+import { useState } from 'react';
 import { Linking, View } from 'react-native';
-import { AppText, Avatar, Badge, Button, ErrorState, Header, IconButton, Loading, Screen, SectionHeader, StatusSteps, Sticker } from '@/components';
+import { AppText, Avatar, Badge, Button, ErrorState, Header, IconButton, Loading, Screen, SectionHeader, StatusSteps, Sticker, TextField } from '@/components';
 import { useSession } from '@/features/auth/session';
-import { bookingStatus, formatWhen } from '@/lib/format';
+import { bookingStatus, firstName, formatWhen } from '@/lib/format';
 import { colors, spacing } from '@/theme';
-import { useBooking, useBookingAction, useReportIncident } from '../api';
+import { useBooking, useBookingAction, useCancelBooking, useReportIncident } from '../api';
 
 const STEPS = ['Confirmado', 'Em serviço', 'Concluído'];
 
@@ -16,6 +17,9 @@ export function BookingScreen() {
   const booking = useBooking(id);
   const action = useBookingAction(id);
   const incident = useReportIncident(id);
+  const cancel = useCancelBooking(id);
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState('');
 
   if (booking.isLoading) return <Screen><Header /><Loading /></Screen>;
   if (booking.error || !booking.data) return <Screen><Header /><ErrorState error={booking.error} onRetry={() => booking.refetch()} /></Screen>;
@@ -27,6 +31,9 @@ export function BookingScreen() {
   const ended = b.status === 'COMPLETED' || b.status === 'CANCELLED' || b.status === 'NO_SHOW';
   const late = b.status === 'SCHEDULED' && new Date(b.scheduledStart).getTime() < Date.now();
   const reviewed = b.reviews.some((r) => r.authorId === me?.id);
+  const clientCancelled = b.status === 'CANCELLED' && b.cancelledById === b.clientId;
+  // After a completed job both sides review; if the client cancelled a booked service, the professional can review them.
+  const canReview = b.status === 'COMPLETED' || (isPro && clientCancelled);
   const phoneDigits = other.phone?.replace(/\D/g, '');
 
   return (
@@ -108,10 +115,44 @@ export function BookingScreen() {
         </>
       )}
 
-      {b.status === 'COMPLETED' && !reviewed && (
+      {b.status === 'CANCELLED' && b.cancelReason && (
+        <Sticker color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
+          <AppText variant="h3">{b.cancelledById === me?.id ? 'Você cancelou o serviço' : `${firstName(other.name) || 'A outra parte'} cancelou o serviço`}</AppText>
+          <AppText>Motivo: {b.cancelReason}</AppText>
+          {b.cancelledAt && <AppText variant="small">{formatWhen(b.cancelledAt)}</AppText>}
+        </Sticker>
+      )}
+
+      {!isPro && b.status === 'SCHEDULED' && !cancelling && (
+        <Button label="Cancelar serviço" icon={CircleX} variant="outline" compact onPress={() => setCancelling(true)} />
+      )}
+      {!isPro && b.status === 'SCHEDULED' && cancelling && (
+        <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+          <AppText variant="h3">Cancelar o serviço?</AppText>
+          <AppText variant="small">
+            {firstName(other.name) || 'O profissional'} já reservou esse horário para você. O cancelamento fica no seu histórico, aparece para os profissionais nos seus próximos pedidos, e {firstName(other.name) || 'ele'} pode te avaliar.
+          </AppText>
+          <TextField label="Motivo do cancelamento" placeholder="Ex: precisei viajar de última hora" multiline value={reason} onChangeText={setReason} maxLength={300} />
+          {cancel.error && <AppText color={colors.danger}>{(cancel.error as Error).message}</AppText>}
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Button label="Voltar" variant="outline" compact style={{ flex: 1 }} onPress={() => setCancelling(false)} />
+            <Button
+              label="Cancelar serviço"
+              icon={CircleX}
+              compact
+              style={{ flex: 1 }}
+              disabled={reason.trim().length < 3}
+              loading={cancel.isPending}
+              onPress={() => cancel.mutate(reason.trim(), { onSuccess: () => setCancelling(false) })}
+            />
+          </View>
+        </Sticker>
+      )}
+
+      {canReview && !reviewed && (
         <Button label={isPro ? 'Avaliar o cliente' : 'Avaliar o serviço'} icon={Star} onPress={() => router.push(`/reviews/${b.id}`)} />
       )}
-      {b.status === 'COMPLETED' && reviewed && <Badge label="Avaliação enviada. Obrigado!" color={colors.category.mint} />}
+      {canReview && reviewed && <Badge label="Avaliação enviada. Obrigado!" color={colors.category.mint} />}
     </Screen>
   );
 }

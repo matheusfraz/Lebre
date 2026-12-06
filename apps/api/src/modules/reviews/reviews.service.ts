@@ -8,11 +8,12 @@ import { CreateReviewDto } from './dto/create-review.dto';
 export class ReviewsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Only after a completed booking, one review per side. */
+  /** After a completed booking, one review per side. If the client cancelled a booked service, the professional can review them. */
   async create(user: AuthUser, bookingId: string, dto: CreateReviewDto) {
     const booking = await this.prisma.booking.findUnique({ where: { id: bookingId } });
     if (!booking) throw new NotFoundException('Booking not found');
-    if (booking.status !== 'COMPLETED') throw new BadRequestException('Reviews open after the job is completed');
+    const clientCancelled = booking.status === 'CANCELLED' && booking.cancelledById === booking.clientId && user.id === booking.professionalId;
+    if (booking.status !== 'COMPLETED' && !clientCancelled) throw new BadRequestException('Reviews open after the job is completed');
 
     let targetId: string;
     if (booking.clientId === user.id) targetId = booking.professionalId;

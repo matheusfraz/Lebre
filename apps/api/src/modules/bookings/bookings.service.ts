@@ -130,13 +130,26 @@ export class BookingsService {
     });
   }
 
-  /** Client cancels: the order is cancelled. Professional cancels: the order goes back to open. */
-  async cancel(user: AuthUser, id: string) {
+  /**
+   * Client cancels: the order is cancelled, and since the professional had already booked the time, it counts
+   * in the client's history (shown to professionals with their next orders) and the professional can review them.
+   * Payment is outside the app, so there is no fee. Professional cancels: the order goes back to open.
+   */
+  async cancel(user: AuthUser, id: string, reason: string) {
     const booking = await this.find(id);
     this.assertParticipant(user, booking);
     if (booking.status !== 'SCHEDULED') throw new BadRequestException('Only scheduled bookings can be cancelled');
     return this.update(booking, async (tx) => {
-      const updated = await tx.booking.update({ where: { id }, data: { status: 'CANCELLED' } });
+      const updated = await tx.booking.update({
+        where: { id },
+        data: { status: 'CANCELLED', cancelledById: user.id, cancelReason: reason.trim(), cancelledAt: new Date() },
+      });
+      const other = user.id === booking.clientId ? booking.professionalId : booking.clientId;
+      await this.notifications.enqueue(
+        [other],
+        { type: 'booking.cancelled', title: 'Serviço cancelado', body: reason.trim().slice(0, 120), data: { bookingId: id } },
+        tx,
+      );
       if (user.id === booking.clientId) {
         await tx.order.update({ where: { id: booking.orderId }, data: { status: 'CANCELLED' } });
       } else {
