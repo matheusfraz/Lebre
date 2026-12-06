@@ -1,6 +1,7 @@
 import type { Category, OrderDetail, OrderSummary, OrderType, UploadUrl, Urgency } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, uploadToSignedUrl } from '@/lib/api';
+import { env } from '@/lib/env';
 import { keys, queryClient } from '@/lib/query';
 
 export const useCategories = () => useQuery({ queryKey: keys.categories, queryFn: () => api<Category[]>('/categories'), staleTime: 60 * 60_000 });
@@ -28,9 +29,18 @@ export function useCreateOrder() {
         await uploadToSignedUrl(uploadUrl, uri);
         photoPaths.push(path);
       }
-      return api<OrderDetail>('/orders', { method: 'POST', body: { ...order, photoPaths } });
+      // Demo mode has no storage, so it keeps the local picks to show them back.
+      const demoPhotoUris = env.demo ? photoUris : undefined;
+      return api<OrderDetail>('/orders', { method: 'POST', body: { ...order, photoPaths, demoPhotoUris } });
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.myOrders }),
+    onSuccess: (order) => {
+      queryClient.invalidateQueries({ queryKey: keys.myOrders });
+      // A direct order is also posted as a card in the chat with the professional.
+      if (order.type === 'DIRECT') {
+        queryClient.invalidateQueries({ queryKey: keys.conversations });
+        queryClient.invalidateQueries({ queryKey: ['messages'] });
+      }
+    },
   });
 }
 

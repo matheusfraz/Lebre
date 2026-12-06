@@ -1,15 +1,16 @@
 import { DIRECT_ORDER_DEADLINE_HOURS, MAX_QUOTES_PER_ORDER } from '@lebre/shared';
-import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Bell, MapPin, RefreshCw, Send, Users, XCircle } from 'lucide-react-native';
-import { Alert, Platform, ScrollView, View } from 'react-native';
+import { Bell, RefreshCw, Send, Users, XCircle } from 'lucide-react-native';
+import { Alert, Platform, View } from 'react-native';
 import { AppText, Avatar, Badge, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useAcceptQuote, useQuotes, useRejectQuote } from '@/features/quotes/api';
 import { QuoteCard } from '@/features/quotes/components/QuoteCard';
-import { orderStatusFor, timeAgo, timeLeft, urgencyLabel } from '@/lib/format';
-import { colors, radius, spacing } from '@/theme';
+import { orderStatusFor, timeAgo, timeLeft } from '@/lib/format';
+import { colors, spacing } from '@/theme';
 import { useCancelOrder, useDemandAlert, useOpenToAll, useOrder, useRenewOrder } from '../api';
+import { OrderInfo } from '../components/OrderInfo';
+import { PhotoGallery } from '../components/PhotoGallery';
 
 function confirm(title: string, message: string, onConfirm: () => void) {
   if (Platform.OS === 'web') {
@@ -89,22 +90,21 @@ export function OrderDetailScreen() {
         </Sticker>
       )}
 
-      <AppText>{o.description}</AppText>
-      <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-        <Badge label={urgencyLabel[o.urgency]} color={colors.white} />
-        <Badge label={o.type === 'DIRECT' ? 'Pedido direto' : 'Pedido aberto'} color={colors.purpleSoft} />
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <MapPin size={16} color={colors.muted} strokeWidth={2.5} />
-        <AppText color={colors.muted}>{o.address.text ? `${o.address.text} · ${o.address.neighborhood}` : `${o.address.neighborhood}, ${o.address.city}`}</AppText>
-      </View>
+      <SectionHeader title={isOwner ? 'Seu pedido' : 'Detalhes do pedido'} />
+      <OrderInfo order={o} quoteCount={isOwner ? quoteList.length : undefined} />
 
-      {o.photoUrls.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: spacing.md }}>
-          {o.photoUrls.map((uri) => (
-            <Image key={uri} source={{ uri }} style={{ width: 120, height: 120, borderRadius: radius.md, borderWidth: 2.5, borderColor: colors.ink }} />
-          ))}
-        </ScrollView>
+      <SectionHeader title={o.photoUrls.length ? `Fotos (${o.photoUrls.length})` : 'Fotos'} />
+      {o.photoUrls.length > 0 ? (
+        <>
+          <PhotoGallery photos={o.photoUrls} />
+          <AppText variant="small" color={colors.muted}>
+            Toque numa foto para ampliar.
+          </AppText>
+        </>
+      ) : (
+        <AppText variant="small" color={colors.muted}>
+          {isOwner ? 'Você não enviou fotos neste pedido.' : 'O cliente não enviou fotos.'}
+        </AppText>
       )}
 
       {!isOwner && (

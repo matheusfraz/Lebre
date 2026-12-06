@@ -37,6 +37,15 @@ const categories: Category[] = [
 
 const cat = (slug: string) => categories.find((c) => c.slug === slug)!;
 
+/** Illustrated stand-ins for the photos a client attaches to an order. */
+const photo = (bg: string, art: string) =>
+  `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="${bg}"/>${art}</svg>`)}`;
+const demoPhotos = {
+  outlets: photo('#F3EBDD', '<rect y="230" width="400" height="70" fill="#C9A77C"/><rect x="60" y="150" width="70" height="90" rx="10" fill="#fff" stroke="#111114" stroke-width="5"/><circle cx="85" cy="185" r="7" fill="#111114"/><circle cx="105" cy="185" r="7" fill="#111114"/><rect x="250" y="150" width="70" height="90" rx="10" fill="#fff" stroke="#111114" stroke-width="5"/><circle cx="275" cy="185" r="7" fill="#111114"/><circle cx="295" cy="185" r="7" fill="#111114"/><path d="M285 150 l-8 -30 l14 -10 l-6 -25" stroke="#C8312B" stroke-width="5" fill="none"/>'),
+  ceiling: photo('#E9E6F5', '<rect width="400" height="40" fill="#D6D0EE"/><line x1="200" y1="40" x2="200" y2="120" stroke="#111114" stroke-width="5"/><circle cx="200" cy="130" r="18" fill="#FFD23F" stroke="#111114" stroke-width="5"/><path d="M120 250 h160" stroke="#9A97AE" stroke-width="5" stroke-dasharray="12 10"/><text x="200" y="230" font-family="sans-serif" font-size="24" font-weight="700" text-anchor="middle" fill="#5E5C70">ventilador aqui</text>'),
+  wall: photo('#F7F3EA', '<rect x="40" y="40" width="320" height="200" fill="#EDE5D3" stroke="#111114" stroke-width="5"/><path d="M60 70 q40 30 10 70 M250 90 q30 40 -10 80 M150 180 q40 10 60 40" stroke="#B9A98A" stroke-width="6" fill="none"/><rect x="0" y="240" width="400" height="60" fill="#A88B66"/>'),
+};
+
 const addresses: Address[] = [
   { id: 'addr-1', label: 'Casa', text: 'Rua das Flores, 120', neighborhood: 'Jardim Paulista', city: 'São Paulo', zipCode: '01400-000', latitude: -23.5689, longitude: -46.6559 },
 ];
@@ -55,7 +64,7 @@ const target = (proId: string) => ({ userId: proId, user: { name: pros.find((p) 
 const orders: (OrderDetail & { _count: { quotes: number } })[] = [
   {
     id: 'order-1', clientId: ME_ID, type: 'OPEN', status: 'NEGOTIATING', urgency: 'WITHIN_7D', createdAt: hours(-5), expiresAt: hours(67), renewed: false,
-    description: 'Trocar 4 tomadas da sala e instalar um ventilador de teto no quarto.', category: cat('eletrica'), targetProfessional: null, photoUrls: [], myQuote: null,
+    description: 'Trocar 4 tomadas da sala e instalar um ventilador de teto no quarto.', category: cat('eletrica'), targetProfessional: null, photoUrls: [demoPhotos.outlets, demoPhotos.ceiling], myQuote: null,
     address: { ...addresses[0] }, _count: { quotes: 2 },
   },
   {
@@ -65,7 +74,7 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
   },
   {
     id: 'order-3', clientId: ME_ID, type: 'DIRECT', status: 'EXPIRED', urgency: 'WITHIN_7D', createdAt: hours(-6), expiresAt: hours(-2), renewed: false,
-    description: 'Pintar a parede da sala (uns 12 m²) de branco gelo.', category: cat('pintura'), targetProfessional: target('pro-2'), photoUrls: [], myQuote: null,
+    description: 'Pintar a parede da sala (uns 12 m²) de branco gelo.', category: cat('pintura'), targetProfessional: target('pro-2'), photoUrls: [demoPhotos.wall], myQuote: null,
     address: { ...addresses[0] }, _count: { quotes: 0 },
   },
 ];
@@ -180,7 +189,7 @@ const routes: [string, RegExp, Handler][] = [
     const pro = b.type === 'DIRECT' ? pros.find((p) => p.id === b.targetProfessionalId) : undefined;
     if (b.type === 'DIRECT' && (!pro || !pro.slugs.includes(category.slug))) throw new Error('Este profissional não atende essa categoria.');
     const address = addresses.find((a) => a.id === b.addressId) ?? addresses[0];
-    const order = { id: id('order'), clientId: ME_ID, type: b.type, status: 'OPEN' as const, urgency: b.urgency, createdAt: new Date().toISOString(), expiresAt: hours(b.type === 'DIRECT' ? 4 : 72), renewed: false, description: b.description, category, targetProfessional: pro ? target(pro.id) : null, photoUrls: [], myQuote: null, address: { ...address }, _count: { quotes: 0 } };
+    const order = { id: id('order'), clientId: ME_ID, type: b.type, status: 'OPEN' as const, urgency: b.urgency, createdAt: new Date().toISOString(), expiresAt: hours(b.type === 'DIRECT' ? 4 : 72), renewed: false, description: b.description, category, targetProfessional: pro ? target(pro.id) : null, photoUrls: (b.demoPhotoUris as string[] | undefined) ?? [], myQuote: null, address: { ...address }, _count: { quotes: 0 } };
     orders.unshift(order);
     return order;
   }],
