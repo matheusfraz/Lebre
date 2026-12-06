@@ -169,6 +169,8 @@ export interface BookingDetail {
   client: { id: string; name: string | null; phone: string | null };
   professional: { userId: string; user: { name: string | null; phone: string | null } };
   reviews: { authorId: string; stars: number }[];
+  /** Chat between client and professional for this order. */
+  conversationId: string | null;
 }
 
 export interface ConversationSummary {

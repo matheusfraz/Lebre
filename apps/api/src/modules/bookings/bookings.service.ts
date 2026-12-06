@@ -50,7 +50,12 @@ export class BookingsService {
     });
     if (!booking) throw new NotFoundException('Booking not found');
     this.assertParticipant(user, booking);
-    return booking;
+    // The chat between both sides, created with the quote, so the app can open it directly.
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { clientId_professionalId: { clientId: booking.clientId, professionalId: booking.professionalId } },
+      select: { id: true },
+    });
+    return { ...booking, conversationId: conversation?.id ?? null };
   }
 
   async start(pro: AuthUser, id: string) {

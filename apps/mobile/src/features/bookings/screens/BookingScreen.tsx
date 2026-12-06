@@ -45,7 +45,7 @@ export function BookingScreen() {
           {!ended && (
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               {phoneDigits && <IconButton icon={Phone} label="Ligar" size={46} color={colors.yellow} onPress={() => Linking.openURL(`tel:+${phoneDigits}`)} />}
-              <IconButton icon={MessageCircle} label="Conversar" size={46} onPress={() => router.push('/chats')} />
+              <IconButton icon={MessageCircle} label="Conversar" size={46} onPress={() => router.push(b.conversationId ? `/chats/${b.conversationId}` : '/chats')} />
             </View>
           )}
         </View>

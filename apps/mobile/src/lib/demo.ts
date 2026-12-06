@@ -100,7 +100,16 @@ const bookings: BookingDetail[] = [
     quote: { amountCents: 18000, message: 'Chego em até 1 hora.' },
     client: { id: ME_ID, name: 'Matheus', phone: '+5511999990000' },
     professional: { userId: 'pro-3', user: { name: 'João Batista', phone: '+5511988887777' } },
-    reviews: [],
+    reviews: [], conversationId: 'conv-1',
+  },
+  // A job the demo user does as a professional, for another client: it shows in "Trabalho" and in Pedidos > "Para mim".
+  {
+    id: 'booking-pro-1', orderId: 'work-1', clientId: 'client-2', professionalId: ME_ID, status: 'SCHEDULED', scheduledStart: hours(26), startedAt: null, completedByProAt: null, confirmedByClientAt: null,
+    order: { description: 'Trocar tomadas da cozinha e instalar uma nova para o micro-ondas.', category: cat('eletrica'), address: { ...addresses[0], text: 'Rua Harmonia, 410', neighborhood: 'Vila Madalena' } },
+    quote: { amountCents: 22000, message: 'Levo as tomadas novas.' },
+    client: { id: 'client-2', name: 'Ana Souza', phone: '+5511966665555' },
+    professional: { userId: ME_ID, user: { name: 'Matheus', phone: '+5511999990000' } },
+    reviews: [], conversationId: null,
   },
 ];
 
