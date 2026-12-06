@@ -10,7 +10,11 @@
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test"
+    "test": "turbo run test",
+    "db:up": "docker compose --env-file apps/api/.env -f infra/docker/docker-compose.yml up -d --wait",
+    "db:down": "docker compose --env-file apps/api/.env -f infra/docker/docker-compose.yml down",
+    "db:logs": "docker compose --env-file apps/api/.env -f infra/docker/docker-compose.yml logs -f postgres",
+    "db:migrate": "pnpm --filter @lebre/api prisma:migrate"
   },
   "devDependencies": {
     "turbo": "^2.11.13"

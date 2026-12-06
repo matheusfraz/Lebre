@@ -41,6 +41,8 @@ Details in [docs/architecture](docs/architecture).
 ```bash
 pnpm install
 cp apps/api/.env.example apps/api/.env   # then fill in the values
+pnpm db:up                               # Postgres 17 + PostGIS in Docker (port 5433)
+pnpm db:migrate                          # apply the Prisma migrations
 pnpm --filter @lebre/api dev
 ```
 

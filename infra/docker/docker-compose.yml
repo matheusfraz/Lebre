@@ -1,0 +1,26 @@
+# Local development database: Postgres 17 with PostGIS.
+# Run from the repository root with `pnpm db:up` (reads apps/api/.env).
+name: lebre
+
+services:
+  postgres:
+    image: postgis/postgis:17-3.5
+    container_name: lebre-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-lebre}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lebre}
+      POSTGRES_DB: ${POSTGRES_DB:-lebre}
+      TZ: America/Sao_Paulo
+    ports:
+      - '${POSTGRES_PORT:-5433}:5432'
+    volumes:
+      - lebre-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  lebre-postgres-data:
