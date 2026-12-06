@@ -44,7 +44,7 @@ function OrderRow({ order }: { order: OrderSummary }) {
         )}
         <AppText numberOfLines={2}>{order.description}</AppText>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-          <Badge label={status.label} color={status.color} />
+          <Badge label={status.label} color={status.color} icon={status.icon} />
           {direct && order.status === 'OPEN' && order.expiresAt && (
             <AppText variant="small" color={colors.muted}>
               {timeLeft(order.expiresAt)}

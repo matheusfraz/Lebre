@@ -1,4 +1,5 @@
-import type { BookingStatus, OrderStatus, Urgency } from '@lebre/shared';
+import type { BookingStatus, OrderStatus, QuoteStatus, Urgency } from '@lebre/shared';
+import { CircleCheck, CircleX, type LucideIcon } from 'lucide-react-native';
 import { colors } from '@/theme';
 
 export const urgencyLabel: Record<Urgency, string> = {
@@ -7,13 +8,19 @@ export const urgencyLabel: Record<Urgency, string> = {
   WITHIN_30D: 'Neste mês',
 };
 
-export const orderStatus: Record<OrderStatus, { label: string; color: string }> = {
+export interface StatusStyle {
+  label: string;
+  color: string;
+  icon?: LucideIcon;
+}
+
+export const orderStatus: Record<OrderStatus, StatusStyle> = {
   OPEN: { label: 'Aguardando orçamentos', color: colors.yellow },
   NEGOTIATING: { label: 'Recebendo orçamentos', color: colors.yellow },
-  CLOSED: { label: 'Profissional escolhido', color: colors.category.mint },
-  IN_PROGRESS: { label: 'Em serviço', color: colors.category.sky },
-  COMPLETED: { label: 'Concluído', color: colors.category.mint },
-  CANCELLED: { label: 'Cancelado', color: colors.category.white },
+  CLOSED: { label: 'Serviço agendado', color: colors.successSoft, icon: CircleCheck },
+  IN_PROGRESS: { label: 'Serviço em andamento', color: colors.successSoft, icon: CircleCheck },
+  COMPLETED: { label: 'Concluído', color: colors.category.mint, icon: CircleCheck },
+  CANCELLED: { label: 'Pedido cancelado', color: colors.category.coral, icon: CircleX },
   EXPIRED: { label: 'Expirado', color: colors.category.coral },
 };
 
@@ -22,7 +29,7 @@ export function orderStatusFor(order: {
   type: 'OPEN' | 'DIRECT';
   status: OrderStatus;
   targetProfessional: { user: { name: string | null } } | null;
-}): { label: string; color: string } {
+}): StatusStyle {
   if (order.type === 'DIRECT') {
     const name = firstName(order.targetProfessional?.user.name) || 'o profissional';
     if (order.status === 'OPEN') return { label: `Aguardando ${name} responder`, color: colors.yellow };
@@ -39,6 +46,37 @@ export const bookingStatus: Record<BookingStatus, string> = {
   NO_SHOW: 'Profissional não compareceu',
   CANCELLED: 'Cancelado',
 };
+
+/** Status of a booked service, as shown on the chat card and in "Serviços agendados". */
+export const bookingStatusStyle: Record<BookingStatus, StatusStyle> = {
+  SCHEDULED: { label: 'Serviço agendado', color: colors.successSoft, icon: CircleCheck },
+  IN_PROGRESS: { label: 'Serviço em andamento', color: colors.successSoft, icon: CircleCheck },
+  COMPLETED: { label: 'Serviço concluído', color: colors.category.mint, icon: CircleCheck },
+  NO_SHOW: { label: 'Profissional não compareceu', color: colors.category.coral, icon: CircleX },
+  CANCELLED: { label: 'Serviço cancelado', color: colors.category.coral, icon: CircleX },
+};
+
+/** Same, noting when the professional finished and the client still has to confirm. */
+export function bookingStatusFor(b: { status: BookingStatus; completedByProAt?: string | null }): StatusStyle {
+  if (b.status === 'IN_PROGRESS' && b.completedByProAt) return { ...bookingStatusStyle.IN_PROGRESS, label: 'Aguardando confirmação do cliente' };
+  return bookingStatusStyle[b.status];
+}
+
+/** Status of a quote the professional sent, as listed in "Trabalho". */
+export const quoteStatusStyle: Record<QuoteStatus, StatusStyle> = {
+  SENT: { label: 'Aguardando o cliente', color: colors.yellow },
+  PAUSED: { label: 'Pausado (agenda cheia)', color: colors.lavender },
+  ACCEPTED: { label: 'Orçamento aceito', color: colors.successSoft, icon: CircleCheck },
+  REJECTED: { label: 'Não escolhido', color: colors.category.coral, icon: CircleX },
+  WITHDRAWN: { label: 'Você retirou', color: colors.lavender, icon: CircleX },
+};
+
+/** Same, noting when the order closed before the client chose. */
+export function quoteStatusFor(q: { status: QuoteStatus; order: { status: OrderStatus } }): StatusStyle {
+  const waiting = q.status === 'SENT' || q.status === 'PAUSED';
+  if (waiting && (q.order.status === 'CANCELLED' || q.order.status === 'EXPIRED')) return { label: 'Pedido encerrado', color: colors.category.coral, icon: CircleX };
+  return quoteStatusStyle[q.status];
+}
 
 /** "hoje, 14:30", "amanhã, 09:00", "12/12, 10:00". */
 export function formatWhen(iso: string): string {

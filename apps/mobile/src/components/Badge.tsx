@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 import { colors, radius } from '@/theme';
 import { AppText } from './AppText';
@@ -8,10 +9,11 @@ interface BadgeProps {
   textColor?: string;
   dotColor?: string;
   uppercase?: boolean;
+  icon?: LucideIcon;
 }
 
 /** Small outlined pill: "Disponível agora", "CHEGADA EM ATÉ 1H", order status. */
-export function Badge({ label, color = colors.yellow, textColor = colors.ink, dotColor, uppercase }: BadgeProps) {
+export function Badge({ label, color = colors.yellow, textColor = colors.ink, dotColor, uppercase, icon: Icon }: BadgeProps) {
   return (
     <View
       style={{
@@ -27,6 +29,7 @@ export function Badge({ label, color = colors.yellow, textColor = colors.ink, do
         paddingVertical: 4,
       }}
     >
+      {Icon && <Icon size={14} color={textColor} strokeWidth={3} />}
       {dotColor && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dotColor }} />}
       <AppText variant={uppercase ? 'caption' : 'small'} color={textColor} style={{ fontWeight: '800' }}>
         {uppercase ? label.toUpperCase() : label}

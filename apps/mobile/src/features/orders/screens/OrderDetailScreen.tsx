@@ -64,7 +64,10 @@ export function OrderDetailScreen() {
 
       <Sticker color={status.color} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <AppText variant="h3">{status.label}</AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}>
+            {status.icon && <status.icon size={22} color={colors.ink} strokeWidth={2.5} />}
+            <AppText variant="h3" style={{ flexShrink: 1 }}>{status.label}</AppText>
+          </View>
           <AppText variant="small">{timeAgo(o.createdAt)}</AppText>
         </View>
         {isOwner && openish && o.type === 'OPEN' && (
