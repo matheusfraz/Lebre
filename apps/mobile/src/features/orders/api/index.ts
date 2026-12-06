@@ -51,6 +51,7 @@ function orderAction(action: 'cancel' | 'renew' | 'demand-alert' | 'open-to-all'
       onSuccess: (_data, id) => {
         queryClient.invalidateQueries({ queryKey: keys.order(id) });
         queryClient.invalidateQueries({ queryKey: keys.myOrders });
+        queryClient.invalidateQueries({ queryKey: keys.conversations });
       },
     });
 }

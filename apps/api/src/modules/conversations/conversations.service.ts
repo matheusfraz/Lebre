@@ -2,13 +2,16 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { randomUUID } from 'node:crypto';
 import type { AuthUser } from '../../common/types/auth-user';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
-import { PrismaService } from '../../database/prisma.service';
+import { PrismaService, type Tx } from '../../database/prisma.service';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SendMessageDto } from './dto/send-message.dto';
 
-/** One conversation per (order, professional), created with the first quote. */
+/**
+ * One conversation per (client, professional). The client can start it from the professional's profile,
+ * and the first quote also creates it. Closing a deal still goes through a quote.
+ */
 @Injectable()
 export class ConversationsService {
   constructor(
@@ -18,8 +21,8 @@ export class ConversationsService {
     private readonly realtime: RealtimeService,
   ) {}
 
-  listMine(user: AuthUser) {
-    return this.prisma.conversation.findMany({
+  async listMine(user: AuthUser) {
+    const conversations = await this.prisma.conversation.findMany({
       where: { OR: [{ clientId: user.id }, { professionalId: user.id }] },
       include: {
         order: { select: { id: true, category: { select: { name: true } }, status: true } },
@@ -28,11 +31,51 @@ export class ConversationsService {
         messages: { orderBy: { createdAt: 'desc' }, take: 1 },
         _count: { select: { messages: { where: { readAt: null, authorId: { not: user.id } } } } },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { lastMessageAt: 'desc' },
+    });
+    const deals = await this.activeDeals(conversations);
+    return conversations.map((c) => ({ ...c, activeDeal: deals.get(`${c.clientId}:${c.professionalId}`) ?? null }));
+  }
+
+  /**
+   * The order or service still running between a client and a professional: a direct order waiting for
+   * the professional, or a booked service not yet finished. While there is one, the client cannot make
+   * another order from the chat. It frees up when it is cancelled, expires, or both sides confirm the work.
+   */
+  async activeDeal(clientId: string, professionalId: string, tx: Tx = this.prisma) {
+    const deals = await this.activeDeals([{ clientId, professionalId }], tx);
+    return deals.get(`${clientId}:${professionalId}`) ?? null;
+  }
+
+  private async activeDeals(pairs: { clientId: string; professionalId: string }[], tx: Tx = this.prisma) {
+    const deals = new Map<string, { orderId: string; bookingId: string | null }>();
+    if (!pairs.length) return deals;
+    const where = pairs.map((p) => ({ clientId: p.clientId, professionalId: p.professionalId }));
+    const [bookings, orders] = await Promise.all([
+      tx.booking.findMany({ where: { OR: where, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } }, select: { id: true, orderId: true, clientId: true, professionalId: true } }),
+      tx.order.findMany({
+        where: { type: 'DIRECT', status: { in: ['OPEN', 'NEGOTIATING'] }, OR: pairs.map((p) => ({ clientId: p.clientId, targetProfessionalId: p.professionalId })) },
+        select: { id: true, clientId: true, targetProfessionalId: true },
+      }),
+    ]);
+    for (const o of orders) deals.set(`${o.clientId}:${o.targetProfessionalId}`, { orderId: o.id, bookingId: null });
+    for (const b of bookings) deals.set(`${b.clientId}:${b.professionalId}`, { orderId: b.orderId, bookingId: b.id });
+    return deals;
+  }
+
+  /** Client opens (or reopens) the chat with a professional, with or without an order. */
+  async start(client: AuthUser, professionalId: string) {
+    if (client.id === professionalId) throw new BadRequestException('You cannot message yourself');
+    const pro = await this.prisma.professionalProfile.count({ where: { userId: professionalId, user: { deletedAt: null } } });
+    if (!pro) throw new NotFoundException('Professional not found');
+    return this.prisma.conversation.upsert({
+      where: { clientId_professionalId: { clientId: client.id, professionalId } },
+      create: { clientId: client.id, professionalId },
+      update: {},
     });
   }
 
-  /** Newest first; opening a page marks the other side's messages as read. */
+  /** Pages go back from the newest; each page comes oldest first. Opening it marks the other side's messages as read. */
   async listMessages(user: AuthUser, id: string, query: PaginationQueryDto) {
     await this.findParticipant(user, id);
     const messages = await this.prisma.message.findMany({
@@ -46,7 +89,7 @@ export class ConversationsService {
       data: { readAt: new Date() },
     });
     return Promise.all(
-      messages.map(async (m) => ({ ...m, photoUrl: m.photoPath ? await this.storage.createDownloadUrl(m.photoPath) : null })),
+      messages.reverse().map(async (m) => ({ ...m, photoUrl: m.photoPath ? await this.storage.createDownloadUrl(m.photoPath) : null })),
     );
   }
 
@@ -59,9 +102,10 @@ export class ConversationsService {
     const conversation = await this.findParticipant(user, id);
     if (dto.photoPath && !dto.photoPath.startsWith(`conversations/${id}/`)) throw new BadRequestException('Invalid photo path');
 
-    const message = await this.prisma.message.create({
-      data: { conversationId: id, authorId: user.id, text: dto.text, photoPath: dto.photoPath },
-    });
+    const [message] = await this.prisma.$transaction([
+      this.prisma.message.create({ data: { conversationId: id, authorId: user.id, text: dto.text, photoPath: dto.photoPath } }),
+      this.prisma.conversation.update({ where: { id }, data: { lastMessageAt: new Date() } }),
+    ]);
     const other = conversation.clientId === user.id ? conversation.professionalId : conversation.clientId;
     await this.notifications.enqueue([other], {
       type: 'message.created',
@@ -71,6 +115,52 @@ export class ConversationsService {
     });
     this.realtime.emitToUsers([other, user.id], 'message.created', message);
     return message;
+  }
+
+  /**
+   * Posts the order as a card in the client's chat with the professional (created if needed).
+   * Called inside the order transaction; returns what to emit once it commits.
+   */
+  async postOrderMessage(
+    tx: Tx,
+    order: { id: string; clientId: string; professionalId: string; categoryName: string },
+  ): Promise<{ users: string[]; message: unknown }> {
+    const conversation = await tx.conversation.upsert({
+      where: { clientId_professionalId: { clientId: order.clientId, professionalId: order.professionalId } },
+      create: { clientId: order.clientId, professionalId: order.professionalId, orderId: order.id },
+      update: { orderId: order.id, lastMessageAt: new Date() },
+    });
+    const message = await tx.message.create({
+      data: { conversationId: conversation.id, authorId: order.clientId, orderId: order.id, text: `Pedido de ${order.categoryName.toLowerCase()}` },
+    });
+    return { users: [order.clientId, order.professionalId], message };
+  }
+
+  /** Posts the accepted quote as a service card in the chat (its status follows the booking). */
+  async postBookingMessage(
+    tx: Tx,
+    booking: { id: string; orderId: string; clientId: string; professionalId: string; amountCents: number },
+  ): Promise<{ users: string[]; message: unknown }> {
+    const conversation = await tx.conversation.upsert({
+      where: { clientId_professionalId: { clientId: booking.clientId, professionalId: booking.professionalId } },
+      create: { clientId: booking.clientId, professionalId: booking.professionalId, orderId: booking.orderId },
+      update: { orderId: booking.orderId, lastMessageAt: new Date() },
+    });
+    const amount = (booking.amountCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const message = await tx.message.create({
+      data: {
+        conversationId: conversation.id,
+        authorId: booking.clientId,
+        orderId: booking.orderId,
+        bookingId: booking.id,
+        text: `Orçamento de ${amount} aceito`,
+      },
+    });
+    return { users: [booking.clientId, booking.professionalId], message };
+  }
+
+  emitMessage(users: string[], message: unknown): void {
+    this.realtime.emitToUsers(users, 'message.created', message);
   }
 
   private async findParticipant(user: AuthUser, id: string) {

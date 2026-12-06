@@ -1,21 +1,34 @@
+import type { Message } from '@lebre/shared';
 import { Image } from 'expo-image';
-import { useLocalSearchParams } from 'expo-router';
-import { SendHorizontal } from 'lucide-react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ChevronRight, ClipboardList, ClipboardPlus, Handshake, Info, SendHorizontal, UserRound } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText, GridBackground, Header, Loading } from '@/components';
+import { AppText, Badge, Button, GridBackground, Header, IconButton, Loading } from '@/components';
 import { useSession } from '@/features/auth/session';
+import { useBooking } from '@/features/bookings/api';
+import { OrderModal } from '@/features/orders/components/OrderModal';
+import { bookingStatusFor, firstName } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
-import { useMessages, useSendMessage } from '../api';
+import { useConversations, useMessages, useSendMessage } from '../api';
+
+const time = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 export function ChatScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const { me } = useSession();
+  const conversations = useConversations();
   const messages = useMessages(id);
   const send = useSendMessage(id);
   const [text, setText] = useState('');
-  const list = useRef<FlatList>(null);
+  const [openOrder, setOpenOrder] = useState<string | null>(null);
+  const list = useRef<FlatList<Message>>(null);
+
+  const conversation = conversations.data?.find((c) => c.id === id);
+  // The client side talks to a professional: it can see their profile and make an order from here.
+  const isClient = !!conversation && conversation.clientId === me?.id;
+  const otherName = conversation ? (isClient ? conversation.professional.user.name : conversation.client.name) : name;
 
   useEffect(() => {
     if (messages.data?.length) setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
@@ -28,14 +41,37 @@ export function ChatScreen() {
     send.mutate(value);
   }
 
+  // One order or service at a time with the same professional.
+  const busy = !!conversation?.activeDeal;
+
+  function makeOrder() {
+    if (!conversation || busy) return;
+    router.push({ pathname: '/orders/new', params: { professionalId: conversation.professionalId, name: otherName ?? '', from: 'chat' } });
+  }
+
   return (
     <View style={{ flex: 1 }}>
       <GridBackground />
       <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.sm }}>
-            <Header title={name || 'Conversa'} />
+            <Header
+              title={otherName || 'Conversa'}
+              right={
+                isClient ? (
+                  <IconButton icon={UserRound} label="Ver perfil do profissional" size={48} onPress={() => router.push(`/professionals/${conversation!.professionalId}`)} />
+                ) : undefined
+              }
+            />
           </View>
+          {conversation && !isClient && (
+            <View style={{ marginHorizontal: spacing.xl, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', backgroundColor: colors.yellowSoft, borderWidth: 2, borderColor: colors.ink, borderRadius: radius.md, padding: spacing.md }}>
+              <Info size={18} color={colors.ink} strokeWidth={2.5} />
+              <AppText variant="small" style={{ flex: 1 }}>
+                Feche o serviço pelo orçamento: só assim ele conta no seu histórico e nas suas avaliações.
+              </AppText>
+            </View>
+          )}
           {messages.isLoading ? (
             <Loading />
           ) : (
@@ -44,32 +80,31 @@ export function ChatScreen() {
               data={messages.data}
               keyExtractor={(m) => m.id}
               contentContainerStyle={{ padding: spacing.xl, gap: spacing.sm }}
-              renderItem={({ item }) => {
-                const mine = item.authorId === me?.id;
-                return (
-                  <View
-                    style={{
-                      alignSelf: mine ? 'flex-end' : 'flex-start',
-                      maxWidth: '80%',
-                      backgroundColor: mine ? colors.purple : colors.white,
-                      borderWidth: 2,
-                      borderColor: colors.ink,
-                      borderRadius: radius.lg,
-                      borderBottomRightRadius: mine ? 6 : radius.lg,
-                      borderBottomLeftRadius: mine ? radius.lg : 6,
-                      padding: spacing.md,
-                      gap: 4,
-                    }}
-                  >
-                    {item.photoUrl && <Image source={{ uri: item.photoUrl }} style={{ width: 200, height: 200, borderRadius: radius.md }} />}
-                    {item.text && <AppText color={mine ? colors.white : colors.text}>{item.text}</AppText>}
-                    <AppText variant="caption" color={mine ? colors.purpleSoft : colors.subtle} style={{ alignSelf: 'flex-end', fontWeight: '500' }}>
-                      {new Date(item.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-                    </AppText>
-                  </View>
-                );
-              }}
+              ListEmptyComponent={
+                <AppText color={colors.muted} center>
+                  {isClient ? 'Tire suas dúvidas com o profissional. Quando quiser, toque em "Fazer pedido".' : 'Nenhuma mensagem ainda.'}
+                </AppText>
+              }
+              renderItem={({ item }) =>
+                item.bookingId ? (
+                  <BookingBubble message={item} bookingId={item.bookingId} />
+                ) : item.orderId ? (
+                  <OrderBubble message={item} mine={item.authorId === me?.id} onPress={() => setOpenOrder(item.orderId)} />
+                ) : (
+                  <TextBubble message={item} mine={item.authorId === me?.id} />
+                )
+              }
             />
+          )}
+          {isClient && (
+            <View style={{ paddingHorizontal: spacing.lg, gap: spacing.xs }}>
+              <Button label="Fazer pedido" icon={ClipboardPlus} variant="secondary" compact onPress={makeOrder} disabled={busy} />
+              {busy && (
+                <AppText variant="small" color={colors.muted} center>
+                  Você já tem um pedido ativo com {firstName(otherName) || 'este profissional'}. Dá para fazer outro quando ele for cancelado, expirar ou o serviço for concluído.
+                </AppText>
+              )}
+            </View>
           )}
           <View style={{ flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, alignItems: 'flex-end' }}>
             <TextInput
@@ -88,6 +123,108 @@ export function ChatScreen() {
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+      <OrderModal orderId={openOrder} onClose={() => setOpenOrder(null)} />
     </View>
+  );
+}
+
+function TextBubble({ message: m, mine }: { message: Message; mine: boolean }) {
+  return (
+    <View
+      style={{
+        alignSelf: mine ? 'flex-end' : 'flex-start',
+        maxWidth: '80%',
+        backgroundColor: mine ? colors.purple : colors.white,
+        borderWidth: 2,
+        borderColor: colors.ink,
+        borderRadius: radius.lg,
+        borderBottomRightRadius: mine ? 6 : radius.lg,
+        borderBottomLeftRadius: mine ? radius.lg : 6,
+        padding: spacing.md,
+        gap: 4,
+      }}
+    >
+      {m.photoUrl && <Image source={{ uri: m.photoUrl }} style={{ width: 200, height: 200, borderRadius: radius.md }} />}
+      {m.text && <AppText color={mine ? colors.white : colors.text}>{m.text}</AppText>}
+      <AppText variant="caption" color={mine ? colors.purpleSoft : colors.subtle} style={{ alignSelf: 'flex-end', fontWeight: '500' }}>
+        {time(m.createdAt)}
+      </AppText>
+    </View>
+  );
+}
+
+/** The order made from this chat, in yellow so it stands out from normal messages. Tap to see it. */
+function OrderBubble({ message: m, mine, onPress }: { message: Message; mine: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${m.text ?? 'Pedido'}. Ver detalhes`} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%' }}>
+      <View
+        style={{
+          backgroundColor: colors.yellow,
+          borderWidth: 2.5,
+          borderColor: colors.ink,
+          borderRadius: radius.lg,
+          borderBottomRightRadius: mine ? 6 : radius.lg,
+          borderBottomLeftRadius: mine ? radius.lg : 6,
+          padding: spacing.md,
+          gap: spacing.sm,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <View style={{ width: 40, height: 40, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
+            <ClipboardList size={20} color={colors.ink} strokeWidth={2.5} />
+          </View>
+          <View style={{ flexShrink: 1 }}>
+            <AppText variant="caption">{mine ? 'VOCÊ FEZ UM PEDIDO' : 'NOVO PEDIDO PARA VOCÊ'}</AppText>
+            <AppText variant="h3">{m.text ?? 'Pedido'}</AppText>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
+          <AppText variant="small" style={{ fontWeight: '800' }}>
+            Toque para ver os detalhes
+          </AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <AppText variant="caption" style={{ fontWeight: '500' }}>
+              {time(m.createdAt)}
+            </AppText>
+            <ChevronRight size={16} color={colors.ink} strokeWidth={2.5} />
+          </View>
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/** The quote the client accepted. Its status follows the service, up to "Serviço concluído". Tap to open it. */
+function BookingBubble({ message: m, bookingId }: { message: Message; bookingId: string }) {
+  const booking = useBooking(bookingId);
+  const status = booking.data ? bookingStatusFor(booking.data) : null;
+  return (
+    <Pressable
+      onPress={() => router.push(`/bookings/${bookingId}`)}
+      accessibilityRole="button"
+      accessibilityLabel={`${m.text ?? 'Orçamento aceito'}. Ver serviço`}
+      style={{ alignSelf: 'center', width: '92%' }}
+    >
+      <View style={{ backgroundColor: status?.color ?? colors.successSoft, borderWidth: 2.5, borderColor: colors.ink, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <View style={{ width: 40, height: 40, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
+            <Handshake size={20} color={colors.ink} strokeWidth={2.5} />
+          </View>
+          <View style={{ flexShrink: 1 }}>
+            <AppText variant="caption">ORÇAMENTO ACEITO</AppText>
+            <AppText variant="h3">{m.text ?? 'Orçamento aceito'}</AppText>
+          </View>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
+          {status ? <Badge label={status.label} color={colors.white} icon={status.icon} /> : <View />}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+            <AppText variant="caption" style={{ fontWeight: '500' }}>
+              {time(m.createdAt)}
+            </AppText>
+            <ChevronRight size={16} color={colors.ink} strokeWidth={2.5} />
+          </View>
+        </View>
+      </View>
+    </Pressable>
   );
 }

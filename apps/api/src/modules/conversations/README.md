@@ -1,3 +1,3 @@
 # modules/conversations
 
-Conversations and messages per quote, with photos and read receipts. Events go out through the gateway in `realtime/`.
+One conversation per client and professional, with photos and read receipts. The client can start it from the professional's profile (`POST /conversations`), and the first quote also creates it. A direct order is posted in it as an order card (a message with `orderId`), and an accepted quote as a service card (a message with `bookingId`) whose status follows the booking. While a direct order waits for the professional or a booked service is not finished (`activeDeal`), the client cannot make another order to that professional; it frees up when it is cancelled, expires, or the work is confirmed. The chat is for questions: closing a deal still goes through a quote, which is what counts for history and ratings. Events go out through the gateway in `realtime/`.

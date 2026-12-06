@@ -18,7 +18,7 @@ export function ConversationsScreen() {
       ) : list.error ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !list.data?.length ? (
-        <EmptyState title="Nenhuma conversa" message="Quando um profissional mandar um orçamento, vocês podem conversar por aqui." />
+        <EmptyState title="Nenhuma conversa" message="Mande uma mensagem pelo perfil de um profissional, ou converse com quem te mandar um orçamento." />
       ) : (
         list.data.map((c) => {
           const otherName = c.clientId === me?.id ? c.professional.user.name : c.client.name;
@@ -38,10 +38,10 @@ export function ConversationsScreen() {
                     )}
                   </View>
                   <AppText variant="small" color={colors.purple} style={{ fontWeight: '700' }}>
-                    {c.order.category.name}
+                    {c.order?.category.name ?? 'Conversa direta'}
                   </AppText>
                   <AppText numberOfLines={1} color={unread ? colors.text : colors.muted} style={unread ? { fontWeight: '800' } : undefined}>
-                    {last ? (last.text ?? '📷 Foto') : 'Diga oi!'}
+                    {last ? (last.orderId ? `📋 ${last.text ?? 'Pedido'}` : (last.text ?? '📷 Foto')) : 'Diga oi!'}
                   </AppText>
                 </View>
                 {unread && <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: colors.purple, borderWidth: 2, borderColor: colors.ink }} />}

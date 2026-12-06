@@ -9,6 +9,7 @@ import { AppText, Button, Chip, Header, Loading, Screen, SectionHeader, Sticker,
 import { useProfessional } from '@/features/professionals/api';
 import { useAddresses } from '@/features/profile/api';
 import { urgencyLabel } from '@/lib/format';
+import { goBack } from '@/lib/navigation';
 import { colors, radius, spacing } from '@/theme';
 import { useCategories, useCreateOrder } from '../api';
 import { CategoryTile } from '../components/CategoryTile';
@@ -16,7 +17,9 @@ import { CategoryTile } from '../components/CategoryTile';
 const URGENCIES: Urgency[] = ['WITHIN_24H', 'WITHIN_7D', 'WITHIN_30D'];
 
 export function NewOrderScreen() {
-  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; name?: string; urgent?: string }>();
+  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; name?: string; urgent?: string; from?: string }>();
+  // Made from the chat: always direct to that professional, and the order shows up in the conversation.
+  const fromChat = params.from === 'chat' && !!params.professionalId;
   const categories = useCategories();
   const target = useProfessional(params.professionalId);
   const addresses = useAddresses();
@@ -54,7 +57,8 @@ export function NewOrderScreen() {
         urgency,
         photoUris: photos,
       });
-      router.replace(`/orders/${order.id}`);
+      if (fromChat) goBack();
+      else router.replace(`/orders/${order.id}`);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -64,7 +68,16 @@ export function NewOrderScreen() {
     <Screen footer={<Button label={direct ? `Enviar para ${params.name?.split(' ')[0] ?? 'o profissional'}` : 'Pedir orçamentos'} icon={Send} onPress={submit} disabled={!canSubmit} loading={create.isPending} />}>
       <Header title="Novo pedido" />
 
-      {params.professionalId && (
+      {fromChat && (
+        <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
+          <AppText variant="h3">Pedido para {params.name?.split(' ')[0] ?? 'o profissional'}</AppText>
+          <AppText variant="small" color={colors.muted}>
+            Ele aparece na sua conversa e em Pedidos. {params.name?.split(' ')[0] ?? 'O profissional'} tem {DIRECT_ORDER_DEADLINE_HOURS} horas para mandar o orçamento.
+          </AppText>
+        </Sticker>
+      )}
+
+      {params.professionalId && !fromChat && (
         <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
           <AppText variant="h3">Para quem vai o pedido?</AppText>
           <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>

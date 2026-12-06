@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
@@ -7,6 +7,7 @@ import { Urgency } from '../../generated/prisma/enums.js';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { ConversationsService } from '../conversations/conversations.service';
 import { RankingService } from '../ranking/ranking.service';
 import { eligibleProfessional, withinRadius } from '../ranking/ranking.sql';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -26,6 +27,7 @@ export class OrdersService {
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeService,
     private readonly storage: SupabaseStorageService,
+    private readonly conversations: ConversationsService,
   ) {}
 
   createPhotoUploadUrl(userId: string) {
@@ -41,8 +43,15 @@ export class OrdersService {
       throw new BadRequestException('Invalid photo paths');
     }
 
+    let chat = null as { users: string[]; message: unknown } | null;
     const order = await this.prisma.$transaction(async (tx) => {
-      if (dto.type === 'DIRECT') await this.assertDirectTarget(dto, client.id, tx);
+      if (dto.type === 'DIRECT') {
+        await this.assertDirectTarget(dto, client.id, tx);
+        // One order or service at a time with the same professional.
+        if (await this.conversations.activeDeal(client.id, dto.targetProfessionalId!, tx)) {
+          throw new ConflictException('You already have an active order or service with this professional');
+        }
+      }
 
       const created = await tx.order.create({
         data: {
@@ -73,6 +82,13 @@ export class OrdersService {
           },
           tx,
         );
+        // A direct order also shows up as a card in the chat with that professional.
+        chat = await this.conversations.postOrderMessage(tx, {
+          id: created.id,
+          clientId: client.id,
+          professionalId: dto.targetProfessionalId!,
+          categoryName: category.name,
+        });
       } else {
         await this.ranking.releaseFirstWave(created.id, tx);
       }
@@ -80,6 +96,7 @@ export class OrdersService {
     });
 
     if (dto.type === 'DIRECT') this.realtime.emitToUsers([dto.targetProfessionalId!], 'order.available', { orderId: order.id });
+    if (chat) this.conversations.emitMessage(chat.users, chat.message);
     return order;
   }
 

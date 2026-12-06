@@ -28,6 +28,9 @@ export function useAcceptQuote(orderId: string) {
       queryClient.invalidateQueries({ queryKey: keys.order(orderId) });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      // The accepted quote is posted in the chat with the professional.
+      queryClient.invalidateQueries({ queryKey: keys.conversations });
+      queryClient.invalidateQueries({ queryKey: ['messages'] });
     },
   });
 }

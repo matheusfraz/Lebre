@@ -5,6 +5,7 @@ import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import type { AuthUser } from '../../common/types/auth-user';
 import { ConversationsService } from './conversations.service';
 import { SendMessageDto } from './dto/send-message.dto';
+import { StartConversationDto } from './dto/start-conversation.dto';
 
 @ApiTags('conversations')
 @ApiBearerAuth()
@@ -15,6 +16,12 @@ export class ConversationsController {
   @Get()
   list(@CurrentUser() user: AuthUser) {
     return this.conversations.listMine(user);
+  }
+
+  /** Open the chat with a professional from their profile (no order needed). */
+  @Post()
+  start(@CurrentUser() user: AuthUser, @Body() dto: StartConversationDto) {
+    return this.conversations.start(user, dto.professionalId);
   }
 
   @Get(':id/messages')

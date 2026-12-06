@@ -24,7 +24,11 @@ export function useBookingAction(id: string) {
 export function useReportIncident(id: string) {
   return useMutation({
     mutationFn: (type: 'NO_SHOW' | 'LATE') => api(`/bookings/${id}/incidents`, { method: 'POST', body: { type } }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.booking(id) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: keys.booking(id) });
+      // A no-show ends the service, which frees "Fazer pedido" in the chat.
+      queryClient.invalidateQueries({ queryKey: keys.conversations });
+    },
   });
 }
 

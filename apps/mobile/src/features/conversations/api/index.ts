@@ -8,6 +8,14 @@ export const useConversations = () => useQuery({ queryKey: keys.conversations, q
 export const useMessages = (id: string) =>
   useQuery({ queryKey: keys.messages(id), queryFn: () => api<Message[]>(`/conversations/${id}/messages`), refetchInterval: 15_000 });
 
+/** Client opens the chat with a professional (no order needed). Returns the existing one if there is. */
+export function useStartConversation() {
+  return useMutation({
+    mutationFn: (professionalId: string) => api<{ id: string }>('/conversations', { method: 'POST', body: { professionalId } }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.conversations }),
+  });
+}
+
 export function useSendMessage(id: string) {
   return useMutation({
     mutationFn: (text: string) => api<Message>(`/conversations/${id}/messages`, { method: 'POST', body: { text } }),

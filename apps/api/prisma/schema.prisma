@@ -358,6 +358,7 @@ model Order {
   quotes             Quote[]
   bookings           Booking[]
   conversations      Conversation[]
+  messages           Message[]
   adminQueueItems    AdminQueueItem[]
 
   @@index([status, nextStageAt])
@@ -436,6 +437,7 @@ model Booking {
   client       User                @relation("BookingClient", fields: [clientId], references: [id])
   reviews      Review[]
   incidents    Incident[]
+  messages     Message[]
 
   @@index([professionalId, status])
   @@index([clientId])
@@ -461,19 +463,24 @@ model Incident {
 // Conversations
 // ---------------------------------------------------------------------------
 
+/// One conversation per (client, professional). It can start from the professional's profile, without an order,
+/// or with the first quote. `orderId` is the latest order between the two.
 model Conversation {
   id             String   @id @default(uuid()) @db.Uuid
-  orderId        String   @map("order_id") @db.Uuid
+  orderId        String?  @map("order_id") @db.Uuid
   clientId       String   @map("client_id") @db.Uuid
   professionalId String   @map("professional_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at")
+  lastMessageAt  DateTime @default(now()) @map("last_message_at")
 
-  order        Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order        Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
   client       User                @relation("ConversationClient", fields: [clientId], references: [id])
   professional ProfessionalProfile @relation(fields: [professionalId], references: [userId])
   messages     Message[]
 
-  @@unique([orderId, professionalId])
+  @@unique([clientId, professionalId])
+  @@index([orderId])
+  @@index([professionalId, lastMessageAt])
   @@map("conversations")
 }
 
@@ -483,13 +490,21 @@ model Message {
   authorId       String    @map("author_id") @db.Uuid
   text           String?
   photoPath      String?   @map("photo_path")
+  /// Set on the card posted when the client makes an order from the chat (or any direct order).
+  orderId        String?   @map("order_id") @db.Uuid
+  /// Set on the card posted when the client accepts the professional's quote.
+  bookingId      String?   @map("booking_id") @db.Uuid
   readAt         DateTime? @map("read_at")
   createdAt      DateTime  @default(now()) @map("created_at")
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   author       User         @relation(fields: [authorId], references: [id])
+  order        Order?       @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  booking      Booking?     @relation(fields: [bookingId], references: [id], onDelete: SetNull)
 
   @@index([conversationId, createdAt])
+  @@index([orderId])
+  @@index([bookingId])
   @@map("messages")
 }
 

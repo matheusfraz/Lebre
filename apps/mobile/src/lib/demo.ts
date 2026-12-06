@@ -121,23 +121,64 @@ const available: AvailableOrder[] = [
 
 const conversations: ConversationSummary[] = [
   {
-    id: 'conv-1', orderId: 'order-2', clientId: ME_ID, professionalId: 'pro-3',
+    id: 'conv-1', orderId: 'order-2', clientId: ME_ID, professionalId: 'pro-3', lastMessageAt: hours(-1.2),
     order: { id: 'order-2', status: 'IN_PROGRESS', category: { name: 'Hidráulica' } },
-    client: { name: 'Matheus' }, professional: { user: { name: 'João Batista' } }, messages: [], _count: { messages: 1 },
+    client: { name: 'Matheus' }, professional: { user: { name: 'João Batista' } }, messages: [], _count: { messages: 1 }, activeDeal: null,
   },
   {
-    id: 'conv-2', orderId: 'order-1', clientId: ME_ID, professionalId: 'pro-1',
+    id: 'conv-2', orderId: 'order-1', clientId: ME_ID, professionalId: 'pro-1', lastMessageAt: hours(-1.5),
     order: { id: 'order-1', status: 'NEGOTIATING', category: { name: 'Elétrica' } },
-    client: { name: 'Matheus' }, professional: { user: { name: 'Carlos Mendes' } }, messages: [], _count: { messages: 0 },
+    client: { name: 'Matheus' }, professional: { user: { name: 'Carlos Mendes' } }, messages: [], _count: { messages: 0 }, activeDeal: null,
   },
 ];
 
+/** Same as the API: one conversation per (client, professional), with or without an order. */
+function conversationFor(proId: string, orderId?: string): string {
+  const o = orderId ? orders.find((x) => x.id === orderId) : undefined;
+  const found = conversations.find((c) => c.professionalId === proId);
+  if (found) {
+    if (o) Object.assign(found, { orderId: o.id, order: { id: o.id, status: o.status, category: { name: o.category.name } } });
+    return found.id;
+  }
+  const p = pros.find((x) => x.id === proId);
+  if (!p) throw new Error('Profissional não encontrado.');
+  const conv: ConversationSummary = {
+    id: id('conv'), orderId: o?.id ?? null, clientId: ME_ID, professionalId: proId, lastMessageAt: new Date().toISOString(),
+    order: o ? { id: o.id, status: o.status, category: { name: o.category.name } } : null,
+    client: { name: me.name }, professional: { user: { name: p.name } }, messages: [], _count: { messages: 0 }, activeDeal: null,
+  };
+  conversations.unshift(conv);
+  return conv.id;
+}
+
+/** Order or service still running with this professional (same rule as the API). */
+function activeDeal(proId: string): ConversationSummary['activeDeal'] {
+  const b = bookings.find((x) => x.professionalId === proId && (x.status === 'SCHEDULED' || x.status === 'IN_PROGRESS'));
+  if (b) return { orderId: b.orderId, bookingId: b.id };
+  const o = orders.find((x) => x.type === 'DIRECT' && x.targetProfessional?.userId === proId && (x.status === 'OPEN' || x.status === 'NEGOTIATING'));
+  return o ? { orderId: o.id, bookingId: null } : null;
+}
+
+/** Adds a message and moves the conversation to the top, as the API orders by last message. */
+function pushMessage(convId: string, msg: Omit<Message, 'id' | 'conversationId' | 'readAt' | 'createdAt' | 'photoPath' | 'bookingId'> & { photoPath?: string | null; bookingId?: string | null }): Message {
+  const full: Message = { id: id('m'), conversationId: convId, photoPath: null, bookingId: null, readAt: null, createdAt: new Date().toISOString(), ...msg };
+  (messages[convId] ??= []).push(full);
+  const conv = conversations.find((c) => c.id === convId);
+  if (conv) {
+    conv.lastMessageAt = full.createdAt;
+    conversations.splice(conversations.indexOf(conv), 1);
+    conversations.unshift(conv);
+  }
+  return full;
+}
+
 const messages: Record<string, Message[]> = {
   'conv-1': [
-    { id: 'm1', conversationId: 'conv-1', authorId: ME_ID, text: 'Oi João! O vazamento é embaixo da pia.', photoPath: null, readAt: hours(-3), createdAt: hours(-3) },
-    { id: 'm2', conversationId: 'conv-1', authorId: 'pro-3', text: 'Já estou a caminho, chego em uns 20 minutos.', photoPath: null, readAt: null, createdAt: hours(-1.2) },
+    { id: 'm1', conversationId: 'conv-1', authorId: ME_ID, text: 'Oi João! O vazamento é embaixo da pia.', photoPath: null, orderId: null, bookingId: null, readAt: hours(-3), createdAt: hours(-3) },
+    { id: 'm1b', conversationId: 'conv-1', authorId: ME_ID, text: 'Orçamento de R$ 180,00 aceito', photoPath: null, orderId: 'order-2', bookingId: 'booking-1', readAt: hours(-2.5), createdAt: hours(-2.5) },
+    { id: 'm2', conversationId: 'conv-1', authorId: 'pro-3', text: 'Já estou a caminho, chego em uns 20 minutos.', photoPath: null, orderId: null, bookingId: null, readAt: null, createdAt: hours(-1.2) },
   ],
-  'conv-2': [{ id: 'm3', conversationId: 'conv-2', authorId: 'pro-1', text: 'Oi! As tomadas são de 10A ou 20A?', photoPath: null, readAt: hours(-1), createdAt: hours(-1.5) }],
+  'conv-2': [{ id: 'm3', conversationId: 'conv-2', authorId: 'pro-1', text: 'Oi! As tomadas são de 10A ou 20A?', photoPath: null, orderId: null, bookingId: null, readAt: hours(-1), createdAt: hours(-1.5) }],
 };
 
 const subscription: Subscription = { id: 'sub-1', plan: 'STANDARD', status: 'TRIAL', trialEndsAt: hours(24 * 96), nextChargeAt: null, payments: [] };
@@ -204,9 +245,12 @@ const routes: [string, RegExp, Handler][] = [
     const category = categories.find((c) => c.id === b.categoryId) ?? categories[0];
     const pro = b.type === 'DIRECT' ? pros.find((p) => p.id === b.targetProfessionalId) : undefined;
     if (b.type === 'DIRECT' && (!pro || !pro.slugs.includes(category.slug))) throw new Error('Este profissional não atende essa categoria.');
+    if (pro && activeDeal(pro.id)) throw new Error('Você já tem um pedido ativo com este profissional.');
     const address = addresses.find((a) => a.id === b.addressId) ?? addresses[0];
     const order = { id: id('order'), clientId: ME_ID, type: b.type, status: 'OPEN' as const, urgency: b.urgency, createdAt: new Date().toISOString(), expiresAt: hours(b.type === 'DIRECT' ? 4 : 72), renewed: false, description: b.description, category, targetProfessional: pro ? target(pro.id) : null, photoUrls: (b.demoPhotoUris as string[] | undefined) ?? [], myQuote: null, address: { ...address }, _count: { quotes: 0 } };
     orders.unshift(order);
+    // Like the API: a direct order is also posted as a card in the chat with the professional.
+    if (pro) pushMessage(conversationFor(pro.id, order.id), { authorId: ME_ID, orderId: order.id, text: `Pedido de ${category.name.toLowerCase()}` });
     return order;
   }],
   ['GET', /^\/orders\/([^/]+)$/, (m) => {
@@ -243,8 +287,10 @@ const routes: [string, RegExp, Handler][] = [
       id: id('booking'), orderId: o.id, clientId: ME_ID, professionalId: p.id, status: 'SCHEDULED', scheduledStart: q.proposedStartDate, startedAt: null, completedByProAt: null, confirmedByClientAt: null,
       order: { description: o.description, category: o.category, address: addresses[0] }, quote: { amountCents: q.amountCents, message: q.message },
       client: { id: ME_ID, name: me.name, phone: me.phone }, professional: { userId: p.id, user: { name: p.name, phone: '+5511977776666' } }, reviews: [],
+      conversationId: conversationFor(p.id, o.id),
     };
     bookings.unshift(b);
+    pushMessage(b.conversationId!, { authorId: ME_ID, orderId: o.id, bookingId: b.id, text: `Orçamento de ${(q.amountCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} aceito` });
     return b;
   }],
   ['POST', /^\/quotes\/([^/]+)\/reject$/, (m) => { const q = quotes.find((x) => x.id === m[1])!; q.status = 'REJECTED'; return q; }],
@@ -261,13 +307,10 @@ const routes: [string, RegExp, Handler][] = [
     return booking;
   }],
   ['POST', /^\/bookings\/([^/]+)\/reviews$/, (m, b) => { bookings.find((x) => x.id === m[1])?.reviews.push({ authorId: ME_ID, stars: b.stars }); return {}; }],
-  ['GET', /^\/conversations$/, () => conversations.map((c) => ({ ...c, messages: (messages[c.id] ?? []).slice(-1) }))],
+  ['GET', /^\/conversations$/, () => conversations.map((c) => ({ ...c, messages: (messages[c.id] ?? []).slice(-1), activeDeal: activeDeal(c.professionalId) }))],
   ['GET', /^\/conversations\/([^/]+)\/messages$/, (m) => messages[m[1]] ?? []],
-  ['POST', /^\/conversations\/([^/]+)\/messages$/, (m, b) => {
-    const msg: Message = { id: id('m'), conversationId: m[1], authorId: ME_ID, text: b.text ?? null, photoPath: b.photoPath ?? null, readAt: null, createdAt: new Date().toISOString() };
-    (messages[m[1]] ??= []).push(msg);
-    return msg;
-  }],
+  ['POST', /^\/conversations$/, (_m, b) => ({ id: conversationFor(b.professionalId as string) })],
+  ['POST', /^\/conversations\/([^/]+)\/messages$/, (m, b) => pushMessage(m[1], { authorId: ME_ID, text: b.text ?? null, photoPath: b.photoPath ?? null, orderId: null })],
   ['GET', /^\/subscriptions\/me$/, () => subscription],
   ['POST', /^\/subscriptions\/me\/activate$/, () => Object.assign(subscription, { status: 'ACTIVE', nextChargeAt: subscription.trialEndsAt })],
   ['PATCH', /^\/subscriptions\/me\/plan$/, (_m, b) => { subscription.plan = b.plan; if (me.professional) me.professional.plan = b.plan; return subscription; }],

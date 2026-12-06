@@ -3,6 +3,7 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RealtimeService } from '../../realtime/realtime.service';
+import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CapacityService } from '../professionals/capacity.service';
 import { CreateQuoteDto } from './dto/create-quote.dto';
@@ -19,6 +20,7 @@ export class QuotesService {
     private readonly capacity: CapacityService,
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeService,
+    private readonly conversations: ConversationsService,
   ) {}
 
   /** Max 5 active quotes per order, checked with a row lock so two professionals can't take the 5th slot. */
@@ -52,9 +54,9 @@ export class QuotesService {
         data: { status: 'NEGOTIATING', nextStageAt: null, expiresAt: order.type === 'DIRECT' ? null : undefined },
       });
       await tx.conversation.upsert({
-        where: { orderId_professionalId: { orderId, professionalId: pro.id } },
+        where: { clientId_professionalId: { clientId: order.clientId, professionalId: pro.id } },
         create: { orderId, clientId: order.clientId, professionalId: pro.id },
-        update: {},
+        update: { orderId },
       });
       const proUser = await tx.user.findUniqueOrThrow({ where: { id: pro.id }, select: { name: true } });
       await this.notifications.enqueue(
@@ -130,6 +132,14 @@ export class QuotesService {
         },
       });
       await this.capacity.recompute(quote.professionalId, tx);
+      // The accepted quote shows up in the chat as a service card that follows the booking status.
+      const chat = await this.conversations.postBookingMessage(tx, {
+        id: booking.id,
+        orderId: order.id,
+        clientId: client.id,
+        professionalId: quote.professionalId,
+        amountCents: quote.amountCents,
+      });
 
       await this.notifications.enqueue(
         [quote.professionalId],
@@ -141,10 +151,11 @@ export class QuotesService {
         { type: 'quote.rejected', title: 'Orçamento não escolhido', body: 'O cliente escolheu outro profissional', data: { orderId: order.id } },
         tx,
       );
-      return { booking, notify: [quote.professionalId, ...others.map((o) => o.professionalId)] };
+      return { booking, chat, notify: [quote.professionalId, ...others.map((o) => o.professionalId)] };
     });
 
     this.realtime.emitToUsers(result.notify, 'quote.updated', { bookingId: result.booking.id });
+    this.conversations.emitMessage(result.chat.users, result.chat.message);
     return result.booking;
   }
 

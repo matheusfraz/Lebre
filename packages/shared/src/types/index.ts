@@ -176,12 +176,16 @@ export interface BookingDetail {
   conversationId: string | null;
 }
 
+/** One per (client, professional). `order` is the latest order between them, if any. */
 export interface ConversationSummary {
   id: string;
-  orderId: string;
+  orderId: string | null;
   clientId: string;
   professionalId: string;
-  order: { id: string; status: OrderStatus; category: { name: string } };
+  lastMessageAt: string;
+  order: { id: string; status: OrderStatus; category: { name: string } } | null;
+  /** Order or service still running between the two. While set, the client cannot make another order. */
+  activeDeal: { orderId: string; bookingId: string | null } | null;
   client: { name: string | null };
   professional: { user: { name: string | null } };
   messages: Message[];
@@ -195,6 +199,10 @@ export interface Message {
   text: string | null;
   photoPath: string | null;
   photoUrl?: string | null;
+  /** Set when the message is the card of an order made from (or sent to) this chat. */
+  orderId: string | null;
+  /** Set when the message is the card of a quote the client accepted. */
+  bookingId: string | null;
   readAt: string | null;
   createdAt: string;
 }
