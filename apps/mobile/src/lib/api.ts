@@ -1,15 +1,9 @@
+import { ApiError } from './api-error';
 import { demoRequest } from './demo';
 import { env } from './env';
 import { getAccessToken } from './supabase';
 
-export class ApiError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { ApiError };
 
 type Query = Record<string, string | number | boolean | undefined | null>;
 

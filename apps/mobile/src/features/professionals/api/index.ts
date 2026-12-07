@@ -1,4 +1,4 @@
-import type { FavoriteProfessional, ProfessionalProfile, ProfessionalSearchResult } from '@lebre/shared';
+import type { Category, FavoriteProfessional, ProfessionalStatus, ProfessionalProfile, ProfessionalSearchResult } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keys, queryClient } from '@/lib/query';
@@ -18,6 +18,49 @@ export const useProfessionals = (params: SearchParams) =>
 
 export const useProfessional = (id: string | undefined) =>
   useQuery({ queryKey: keys.professional(id ?? ''), queryFn: () => api<ProfessionalProfile>(`/professionals/${id}`), enabled: !!id });
+
+/** My own professional profile, shown in the Perfil tab and changed in its edit screen. */
+export interface MyProfessional {
+  description: string | null;
+  city: string;
+  radiusKm: number;
+  baseLatitude: number;
+  baseLongitude: number;
+  status: ProfessionalStatus;
+  verifiedAt: string | null;
+  createdAt: string;
+  categories: { category: Category }[];
+  metrics: { adjustedRating: number; ratingCount: number } | null;
+  completedBookings: number;
+}
+
+export type ProfessionalChanges = Partial<Pick<MyProfessional, 'description' | 'city' | 'radiusKm' | 'baseLatitude' | 'baseLongitude'>>;
+
+export function useUpdateProfessional() {
+  return useMutation({
+    mutationFn: (body: ProfessionalChanges) => api('/professionals/me', { method: 'PATCH', body }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['professional'] });
+      // A new base or radius changes which orders reach me.
+      queryClient.invalidateQueries({ queryKey: keys.availableOrders });
+    },
+  });
+}
+
+export const useMyProfessional = (enabled = true) =>
+  useQuery({ queryKey: keys.myProfessional, queryFn: () => api<MyProfessional>('/professionals/me'), enabled });
+
+export function useSetCategories() {
+  return useMutation({
+    mutationFn: (categoryIds: string[]) => api<MyProfessional>('/professionals/me/categories', { method: 'PUT', body: { categoryIds } }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(keys.myProfessional, data);
+      // My public profile and the orders I can quote follow the categories.
+      queryClient.invalidateQueries({ queryKey: ['professional'] });
+      queryClient.invalidateQueries({ queryKey: keys.availableOrders });
+    },
+  });
+}
 
 export const useFavorites = () => useQuery({ queryKey: keys.favorites, queryFn: () => api<FavoriteProfessional[]>('/professionals/favorites') });
 

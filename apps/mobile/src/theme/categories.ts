@@ -1,5 +1,6 @@
 import {
   Brush,
+  Clapperboard,
   Droplet,
   Hammer,
   type LucideIcon,
@@ -7,6 +8,7 @@ import {
   PaintRoller,
   Sparkles,
   Sprout,
+  Toolbox,
   Wrench,
   Zap,
 } from 'lucide-react-native';
@@ -22,6 +24,8 @@ const map: Record<string, { icon: LucideIcon; color: string }> = {
   montagem: { icon: Wrench, color: colors.category.butter },
   limpeza: { icon: Sparkles, color: colors.category.pink },
   reformas: { icon: Brush, color: colors.category.sky },
+  'marido-de-aluguel': { icon: Toolbox, color: colors.category.coral },
+  'editor-de-video': { icon: Clapperboard, color: colors.category.lilac },
 };
 
 export function categoryStyle(slug: string): { icon: LucideIcon; color: string } {

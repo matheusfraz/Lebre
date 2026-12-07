@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
+import { BusinessRules } from '../../../config/business-rules';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsLatitude, IsLongitude, IsOptional, IsString, IsUUID, Length, Max, Min } from 'class-validator';
 
 export class CreateProfessionalDto {
@@ -31,10 +32,10 @@ export class CreateProfessionalDto {
   @Max(100)
   radiusKm: number;
 
-  @ApiProperty({ type: [String], description: 'Category ids this professional serves' })
+  @ApiProperty({ type: [String], description: `Category ids this professional serves, at most ${BusinessRules.MAX_CATEGORIES_PER_PROFESSIONAL}` })
   @IsArray()
   @ArrayMinSize(1)
-  @ArrayMaxSize(10)
+  @ArrayMaxSize(BusinessRules.MAX_CATEGORIES_PER_PROFESSIONAL)
   @IsUUID('4', { each: true })
   categoryIds: string[];
 }

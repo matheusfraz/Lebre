@@ -1,23 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { BadgeCheck, ClipboardPlus, Heart, MessageCircle, Star } from 'lucide-react-native';
+import { BadgeCheck, Briefcase, ClipboardPlus, Heart, MessageCircle } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Avatar, Badge, Button, ErrorState, Header, IconButton, Loading, Screen, SectionHeader, Sticker } from '@/components';
-import { formatRating, timeAgo } from '@/lib/format';
+import { formatRating } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { useSession } from '@/features/auth/session';
 import { useConversations, useStartConversation } from '@/features/conversations/api';
 import { useFavorites, useProfessional, useToggleFavorite } from '../api';
-
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <Sticker style={{ flex: 1 }} contentStyle={{ paddingVertical: spacing.md, alignItems: 'center' }}>
-      <AppText variant="h2">{value}</AppText>
-      <AppText variant="small" color={colors.muted} center numberOfLines={1}>
-        {label}
-      </AppText>
-    </Sticker>
-  );
-}
+import { CategoryIcons } from '../components/CategoryIcons';
+import { ProfileStat } from '../components/ProfileStat';
+import { ReviewCard } from '../components/ReviewCard';
 
 export function ProfessionalProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -96,11 +88,11 @@ export function ProfessionalProfileScreen() {
             </AppText>
             {pro.verifiedAt && <BadgeCheck size={26} color={colors.ink} fill={colors.yellow} strokeWidth={2} />}
           </View>
-          <AppText color={colors.purpleSoft}>
-            {pro.categories.map((c) => c.category.name).join(' · ')} · {pro.city}
-          </AppText>
+          <AppText color={colors.purpleSoft}>{pro.city}</AppText>
         </View>
+        {pro.categories.length > 0 && <CategoryIcons categories={pro.categories.map((c) => c.category)} labelColor={colors.white} center />}
         <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
+          <Badge label="Profissional" color={colors.yellowSoft} icon={Briefcase} />
           <Badge label={busy ? 'Ocupado' : 'Disponível'} color={busy ? colors.category.coral : colors.category.mint} dotColor={busy ? colors.danger : colors.success} />
           {isNew && <Badge label="Novo no Lebre" color={colors.yellow} />}
           {pro.verifiedAt && <Badge label="Documentos verificados" color={colors.white} />}
@@ -108,9 +100,9 @@ export function ProfessionalProfileScreen() {
       </Sticker>
 
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <Stat value={isNew ? '—' : formatRating(pro.metrics!.adjustedRating)} label={isNew ? 'Sem notas' : `${pro.metrics!.ratingCount} notas`} />
-        <Stat value={String(pro.completedBookings)} label="Serviços" />
-        <Stat value={String(since)} label="Desde" />
+        <ProfileStat value={isNew ? '—' : formatRating(pro.metrics!.adjustedRating)} label={isNew ? 'Sem notas' : `${pro.metrics!.ratingCount} notas`} />
+        <ProfileStat value={String(pro.completedBookings)} label="Serviços" />
+        <ProfileStat value={String(since)} label="Desde" />
       </View>
 
       {pro.description && (
@@ -124,22 +116,7 @@ export function ProfessionalProfileScreen() {
       {pro.reviews.length === 0 ? (
         <AppText color={colors.muted}>Ainda sem avaliações. Profissionais novos aparecem para você com o selo “Novo no Lebre”.</AppText>
       ) : (
-        pro.reviews.map((r, i) => (
-          <Sticker key={i} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <AppText variant="h3">{r.author.name ?? 'Cliente'}</AppText>
-              <AppText variant="small" color={colors.muted}>
-                {timeAgo(r.createdAt)}
-              </AppText>
-            </View>
-            <View style={{ flexDirection: 'row', gap: 2 }}>
-              {Array.from({ length: 5 }, (_, s) => (
-                <Star key={s} size={16} color={colors.ink} fill={s < r.stars ? colors.yellow : colors.white} strokeWidth={2} />
-              ))}
-            </View>
-            {r.comment && <AppText>{r.comment}</AppText>}
-          </Sticker>
-        ))
+        pro.reviews.map((r, i) => <ReviewCard key={i} review={r} />)
       )}
     </Screen>
   );

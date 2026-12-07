@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Ip, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Ip, Param, ParseUUIDPipe, Patch, PipeTransform, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -10,6 +10,14 @@ import { RegisterDeviceDto } from './dto/register-device.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
+
+/** 8 digits, with or without the dash. */
+class ParseCepPipe implements PipeTransform<string, string> {
+  transform(value: string): string {
+    if (!/^\d{5}-?\d{3}$/.test(value)) throw new BadRequestException('Invalid CEP');
+    return value.replace('-', '');
+  }
+}
 
 @ApiTags('users')
 @ApiBearerAuth()
@@ -33,6 +41,11 @@ export class UsersController {
     return this.users.deleteMe(user.id);
   }
 
+  @Get('reviews')
+  myReviews(@CurrentUser() user: AuthUser) {
+    return this.users.myReviews(user.id);
+  }
+
   @Get('export')
   exportMe(@CurrentUser() user: AuthUser) {
     return this.users.exportMe(user.id);
@@ -47,6 +60,13 @@ export class UsersController {
   @Get('addresses')
   listAddresses(@CurrentUser() user: AuthUser) {
     return this.users.listAddresses(user.id);
+  }
+
+  /** Fills street, neighborhood and city from a CEP, for the new address form. */
+  @Get('addresses/cep/:cep')
+  @RateLimit(BusinessRules.RATE_LIMITS.SEARCH)
+  lookupCep(@Param('cep', new ParseCepPipe()) cep: string) {
+    return this.users.lookupCep(cep);
   }
 
   @Post('addresses')

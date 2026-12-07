@@ -130,6 +130,15 @@ describe('Access control: orders and quotes', () => {
       expect(res.body.map((q: { id: string }) => q.id)).toEqual([rivalQuoteId]);
     });
 
+    it("a professional's own list shows the client's name, but not the phone or the address", async () => {
+      const owner = await t.prisma.user.update({ where: { id: c.owner }, data: { phone: '+5532999990000' } });
+      const res = await (await t.as(c.rivalPro)).get('/quotes/mine');
+      expect(res.status).toBe(200);
+      expect(res.body[0].order.client).toEqual({ name: owner.name });
+      expect(JSON.stringify(res.body)).not.toContain('999990000');
+      expect(JSON.stringify(res.body)).not.toContain('Rua do Dono');
+    });
+
     it.each(['accept', 'reject'])('another client cannot %s a quote', async (action) => {
       expectDenied(await (await t.as(c.stranger)).post(`/quotes/${quoteId}/${action}`));
       expect((await quote(quoteId)).status).toBe('SENT');

@@ -5,8 +5,10 @@ import request from 'supertest';
 import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/database/prisma.service';
 import { SupabaseStorageService } from '../../src/integrations/supabase/supabase-storage.service';
+import { CepService } from '../../src/integrations/cep/cep.service';
 import { AuthService } from '../../src/modules/auth/auth.service';
 import { SchedulerService } from '../../src/modules/jobs/scheduler.service';
+import { FakeCepService } from './fake-cep';
 import { FakeStorageService } from './fake-storage';
 import { TEST_SUPABASE_URL } from './test-env';
 
@@ -28,7 +30,7 @@ type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 export type AuthedAgent = Record<Method, (path: string) => request.Test>;
 
 /**
- * Boots the real AppModule with three test-only changes: Supabase Storage is faked, scheduled jobs are off
+ * Boots the real AppModule with these test-only changes: Supabase Storage and the CEP lookup are faked, scheduled jobs are off
  * (they would change orders and bookings under the tests) and the auth service trusts a local test key
  * instead of fetching Supabase's public keys. Everything else (guards, validation, services, Postgres) is real.
  */
@@ -36,6 +38,8 @@ export async function createTestApp(): Promise<TestApp> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(SupabaseStorageService)
     .useClass(FakeStorageService)
+    .overrideProvider(CepService)
+    .useClass(FakeCepService)
     .overrideProvider(SchedulerService)
     .useValue({})
     .compile();

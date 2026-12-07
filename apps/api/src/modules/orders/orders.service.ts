@@ -146,7 +146,7 @@ export class OrdersService {
       include: {
         category: true,
         targetProfessional: { select: { userId: true, user: { select: { name: true } } } },
-        address: { select: { text: true, neighborhood: true, city: true, latitude: true, longitude: true } },
+        address: { select: { text: true, complement: true, neighborhood: true, city: true, latitude: true, longitude: true } },
         photos: { orderBy: { position: 'asc' } },
         quotes: { where: { professionalId: user.id }, select: { id: true, status: true } },
         visibility: { where: { professionalId: user.id }, select: { wave: true } },

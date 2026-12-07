@@ -17,8 +17,9 @@ export function CategoryTile({ category, onPress, selected }: CategoryTileProps)
       <Sticker color={selected ? colors.purple : color} rounded={radius.md} shadow={!selected} contentStyle={{ width: 64, height: 64, alignItems: 'center', justifyContent: 'center' }}>
         <Icon size={28} color={selected ? colors.white : colors.ink} strokeWidth={2.5} />
       </Sticker>
-      <View style={{ paddingHorizontal: 2 }}>
-        <AppText variant="small" center numberOfLines={1} style={{ fontWeight: '700' }}>
+      <View style={{ paddingHorizontal: 2, alignSelf: 'stretch' }}>
+        {/* Long names ("Marido de aluguel") wrap to a second line instead of running into the next tile. */}
+        <AppText variant="small" center numberOfLines={2} style={{ fontWeight: '700' }}>
           {category.name}
         </AppText>
       </View>

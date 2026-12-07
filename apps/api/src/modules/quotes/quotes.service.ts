@@ -85,7 +85,17 @@ export class QuotesService {
       orderBy: { createdAt: 'desc' },
       take: 50,
       include: {
-        order: { select: { id: true, type: true, status: true, description: true, category: { select: { name: true, slug: true } } } },
+        order: {
+          select: {
+            id: true,
+            type: true,
+            status: true,
+            description: true,
+            category: { select: { name: true, slug: true } },
+            // Only the client's name: phone and full address stay hidden until a booking exists.
+            client: { select: { name: true } },
+          },
+        },
       },
     });
   }

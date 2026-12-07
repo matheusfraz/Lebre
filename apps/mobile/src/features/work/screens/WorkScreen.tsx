@@ -114,8 +114,8 @@ function SentQuoteRow({ quote: q }: { quote: MyQuote }) {
           </View>
           <View style={{ flex: 1 }}>
             <AppText variant="h3">{q.order.category.name}</AppText>
-            <AppText variant="small" color={colors.muted}>
-              Enviado {timeAgo(q.createdAt)} · início {formatWhen(q.proposedStartDate)}
+            <AppText variant="small" color={colors.muted} numberOfLines={1}>
+              Cliente: {q.order.client.name ?? 'Cliente do Lebre'}
             </AppText>
           </View>
           <AppText variant="h3" color={colors.purple}>
@@ -124,6 +124,13 @@ function SentQuoteRow({ quote: q }: { quote: MyQuote }) {
           <ChevronRight size={22} color={colors.ink} />
         </View>
         <AppText numberOfLines={2}>{q.order.description}</AppText>
+        <View style={{ gap: spacing.xs, padding: spacing.md, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink }}>
+          <AppText variant="small" color={colors.muted}>
+            Seu orçamento · enviado {formatWhen(q.createdAt)} ({timeAgo(q.createdAt)})
+          </AppText>
+          <AppText variant="small">Início proposto: {formatWhen(q.proposedStartDate)}</AppText>
+          {q.message ? <AppText numberOfLines={3}>“{q.message}”</AppText> : null}
+        </View>
         <Badge label={status.label} color={status.color} icon={status.icon} />
       </Sticker>
     </Pressable>

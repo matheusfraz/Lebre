@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { assertInServiceArea } from '../../common/geo/service-area';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService } from '../../database/prisma.service';
+import { CepService } from '../../integrations/cep/cep.service';
 import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
@@ -17,6 +18,7 @@ export class UsersService {
     private readonly prisma: PrismaService,
     private readonly storage: SupabaseStorageService,
     private readonly realtime: RealtimeService,
+    private readonly cep: CepService,
   ) {}
 
   async getMe(userId: string) {
@@ -42,10 +44,14 @@ export class UsersService {
     };
   }
 
-  updateMe(userId: string, dto: UpdateUserDto) {
+  async updateMe(userId: string, dto: UpdateUserDto) {
     // Only a photo uploaded through this user's own upload link.
     if (dto.photoPath && !isProfilePhotoPath(dto.photoPath, userId)) throw new BadRequestException('Invalid photo path');
-    return this.prisma.user.update({ where: { id: userId }, data: dto });
+    const before = dto.photoPath ? await this.prisma.user.findUnique({ where: { id: userId }, select: { photoPath: true } }) : null;
+    const user = await this.prisma.user.update({ where: { id: userId }, data: dto });
+    // The replaced photo is no longer shown anywhere. Best effort: a failure only leaves an orphan file.
+    if (before?.photoPath && before.photoPath !== user.photoPath) await this.storage.remove('public', [before.photoPath]).catch(() => undefined);
+    return user;
   }
 
   createPhotoUploadUrl(userId: string) {
@@ -74,6 +80,20 @@ export class UsersService {
     this.realtime.disconnectUser(userId);
   }
 
+  /** Reviews other people left about me (as a client or as a professional), newest first, with the average. */
+  async myReviews(userId: string) {
+    const [reviews, totals] = await Promise.all([
+      this.prisma.review.findMany({
+        where: { targetId: userId },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+        select: { stars: true, comment: true, createdAt: true, author: { select: { name: true } } },
+      }),
+      this.prisma.review.aggregate({ where: { targetId: userId }, _avg: { stars: true }, _count: true }),
+    ]);
+    return { average: totals._avg.stars, count: totals._count, reviews };
+  }
+
   /** LGPD data export: everything Lebre stores about the user. */
   exportMe(userId: string) {
     return this.prisma.user.findUniqueOrThrow({
@@ -95,21 +115,45 @@ export class UsersService {
     return this.prisma.address.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
   }
 
-  createAddress(userId: string, dto: CreateAddressDto) {
+  async lookupCep(cep: string) {
+    const found = await this.cep.lookup(cep);
+    if (!found) throw new NotFoundException('CEP not found');
+    return found;
+  }
+
+  /** Street, neighborhood and city come from the CEP; the user only adds the number and the complement. */
+  async createAddress(userId: string, dto: CreateAddressDto) {
+    const found = await this.cep.lookup(dto.zipCode);
+    if (!found) throw new BadRequestException('CEP not found');
+    // A CEP that covers a whole city has no street or neighborhood: those are the only ones typed.
+    const street = found.street ?? dto.street?.trim();
+    const neighborhood = found.neighborhood ?? dto.neighborhood?.trim();
+    if (!street || !neighborhood) throw new BadRequestException('This CEP covers the whole city: send the street and the neighborhood');
     assertInServiceArea(dto.latitude, dto.longitude);
-    return this.prisma.address.create({ data: { ...dto, userId } });
+    return this.prisma.address.create({
+      data: {
+        userId,
+        label: dto.label ?? null,
+        text: `${street}, ${dto.number.trim()}`,
+        complement: dto.complement?.trim() || null,
+        neighborhood,
+        city: found.city,
+        zipCode: found.zipCode,
+        latitude: dto.latitude,
+        longitude: dto.longitude,
+      },
+    });
   }
 
   async updateAddress(userId: string, id: string, dto: UpdateAddressDto) {
-    const address = await this.findOwnAddress(userId, id);
-    if (dto.latitude !== undefined || dto.longitude !== undefined) {
-      assertInServiceArea(dto.latitude ?? address.latitude, dto.longitude ?? address.longitude);
-    }
+    await this.findOwnAddress(userId, id);
     return this.prisma.address.update({ where: { id }, data: dto });
   }
 
   async deleteAddress(userId: string, id: string): Promise<void> {
     await this.findOwnAddress(userId, id);
+    // Orders keep pointing at their address (the professional goes there), so it stays.
+    if (await this.prisma.order.count({ where: { addressId: id } })) throw new ConflictException('This address is used by an order');
     await this.prisma.address.delete({ where: { id } });
   }
 

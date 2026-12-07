@@ -1,71 +1,217 @@
 import { router } from 'expo-router';
-import { Briefcase, ChevronRight, CreditCard, LogOut, MapPin, type LucideIcon } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
-import { AppText, Avatar, Badge, Screen, Sticker } from '@/components';
+import * as ImagePicker from 'expo-image-picker';
+import { BadgeCheck, Briefcase, Camera, ChevronRight, CreditCard, LogOut, MapPin, Pencil, Phone, Star, type LucideIcon } from 'lucide-react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
+import { AppText, Avatar, Badge, IconButton, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
+import { useMyProfessional } from '@/features/professionals/api';
+import { CategoryIcons } from '@/features/professionals/components/CategoryIcons';
+import { ReviewCard } from '@/features/professionals/components/ReviewCard';
 import { env } from '@/lib/env';
-import { colors, radius, spacing } from '@/theme';
-import { useAddresses } from '../api';
+import { formatRating } from '@/lib/format';
+import { border, colors, radius, shadowOffset, spacing } from '@/theme';
+import { useMyReviews, useUpdatePhoto } from '../api';
 
-function Row({ icon: Icon, label, detail, onPress, color = colors.white }: { icon: LucideIcon; label: string; detail?: string; onPress: () => void; color?: string }) {
+const AVATAR = 112;
+
+/** One figure of the stats strip; the strip itself is a single sticker split by thick lines. */
+function Stat({ value, label, icon: Icon, first }: { value: string; label: string; icon?: LucideIcon; first?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button">
-      <Sticker color={color} contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}>
-        <View style={{ width: 40, height: 40, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon size={20} color={colors.ink} strokeWidth={2.5} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <AppText variant="h3">{label}</AppText>
-          {detail && (
-            <AppText variant="small" color={colors.muted}>
-              {detail}
-            </AppText>
-          )}
-        </View>
-        <ChevronRight size={22} color={colors.ink} />
-      </Sticker>
+    <View style={{ flex: 1, alignItems: 'center', paddingVertical: spacing.md, borderLeftWidth: first ? 0 : border.width, borderColor: border.color }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        {Icon && <Icon size={18} color={colors.ink} fill={colors.yellow} strokeWidth={2.5} />}
+        <AppText variant="h2">{value}</AppText>
+      </View>
+      <AppText variant="small" color={colors.muted} numberOfLines={1}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+/** A line of the account list: rows share one sticker, split by thin rules. */
+function AccountRow({ icon: Icon, label, detail, onPress, first, tint = colors.yellow }: { icon: LucideIcon; label: string; detail?: string; onPress: () => void; first?: boolean; tint?: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderTopWidth: first ? 0 : 2, borderColor: colors.gridLine, backgroundColor: pressed ? colors.lavender : 'transparent' })}
+    >
+      <View style={{ width: 40, height: 40, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: tint, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon size={20} color={colors.ink} strokeWidth={2.5} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <AppText variant="h3">{label}</AppText>
+        {detail && (
+          <AppText variant="small" color={colors.muted}>
+            {detail}
+          </AppText>
+        )}
+      </View>
+      <ChevronRight size={22} color={colors.ink} />
     </Pressable>
   );
 }
 
+/** My own profile, laid out like the profile other people see, plus the account rows. */
 export function ProfileScreen() {
   const { me, signOut } = useSession();
-  const addresses = useAddresses();
   const pro = me?.professional;
   const working = !!pro?.subscriptionActive;
+  const updatePhoto = useUpdatePhoto();
+  const myPro = useMyProfessional(!!pro);
+  const reviews = useMyReviews();
+  const categories = myPro.data?.categories.map((c) => c.category) ?? [];
+  const busy = myPro.data?.status === 'BUSY';
+  // The gallery can take a moment to open: the spinner shows the tap was received.
+  const [opening, setOpening] = useState(false);
+
+  async function pickPhoto() {
+    if (opening || updatePhoto.isPending) return;
+    setOpening(true);
+    // No allowsEditing: on iOS the crop step uses the old system picker, much slower to open.
+    // The avatar is drawn with "cover", so any photo fits.
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 }).finally(() => setOpening(false));
+    if (result.canceled) return;
+    updatePhoto.mutate(result.assets[0].uri, {
+      onError: () => Alert.alert('Não foi possível trocar a foto', 'Tente de novo em instantes.'),
+    });
+  }
+
+  // Professionals show the ranking rating; clients the plain average of the reviews they got.
+  const ratingCount = pro ? (myPro.data?.metrics?.ratingCount ?? 0) : (reviews.data?.count ?? 0);
+  const ratingValue = pro ? myPro.data?.metrics?.adjustedRating : reviews.data?.average;
+  const reviewCount = reviews.data?.count ?? 0;
 
   return (
-    <Screen>
-      <AppText variant="h1">Perfil</AppText>
-      <Sticker color={colors.purple} contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
-        <Avatar name={me?.name} photoUrl={me?.photoUrl} size={72} round />
-        <View style={{ flex: 1, gap: 6 }}>
-          <AppText variant="h2" color={colors.white}>
-            {me?.name ?? 'Sem nome'}
-          </AppText>
-          <AppText color={colors.purpleSoft}>{me?.phone}</AppText>
-          {working && <Badge label="Profissional no Lebre" color={colors.yellow} />}
-        </View>
+    <Screen onRefresh={() => Promise.all([reviews.refetch(), pro ? myPro.refetch() : null])} refreshing={reviews.isRefetching || myPro.isRefetching}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <AppText variant="h1">Perfil</AppText>
+        <IconButton icon={Pencil} label="Editar perfil" size={48} onPress={() => router.push('/profile/edit')} />
+      </View>
+
+      {/* The photo sits half outside the card, stuck on its top edge. */}
+      <View style={{ paddingTop: AVATAR / 2 }}>
+        <Sticker color={colors.purple} contentStyle={{ paddingTop: AVATAR / 2 + spacing.md, paddingBottom: spacing.xl, paddingHorizontal: spacing.lg, alignItems: 'center', gap: spacing.md }}>
+          <View style={{ alignItems: 'center', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <AppText variant="display" color={colors.white} center numberOfLines={2} style={{ flexShrink: 1 }}>
+                {me?.name ?? 'Sem nome'}
+              </AppText>
+              {pro?.verifiedAt && <BadgeCheck size={28} color={colors.ink} fill={colors.yellow} strokeWidth={2} accessibilityLabel="Documentos verificados" />}
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: spacing.lg, rowGap: 4 }}>
+              {myPro.data?.city && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <MapPin size={15} color={colors.purpleSoft} strokeWidth={2.5} />
+                  <AppText variant="small" color={colors.purpleSoft} style={{ fontWeight: '700' }}>
+                    {myPro.data.city}
+                  </AppText>
+                </View>
+              )}
+              {me?.phone && (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <Phone size={15} color={colors.purpleSoft} strokeWidth={2.5} />
+                  <AppText variant="small" color={colors.purpleSoft} style={{ fontWeight: '700' }}>
+                    {me.phone}
+                  </AppText>
+                </View>
+              )}
+            </View>
+          </View>
+
+          {pro && (
+            <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'center', paddingVertical: 2 }}>
+              <Badge label="Profissional" color={colors.yellow} icon={Briefcase} />
+              {myPro.data && <Badge label={busy ? 'Ocupado' : 'Disponível'} color={busy ? colors.category.coral : colors.category.mint} dotColor={busy ? colors.danger : colors.success} />}
+            </View>
+          )}
+
+          {categories.length > 0 && (
+            <View style={{ alignSelf: 'stretch', borderTopWidth: 2, borderColor: colors.purpleDark, paddingTop: spacing.md }}>
+              <CategoryIcons categories={categories} labelColor={colors.white} center />
+            </View>
+          )}
+        </Sticker>
+
+        <Pressable
+          onPress={pickPhoto}
+          accessibilityRole="button"
+          accessibilityLabel={me?.photoUrl ? 'Trocar foto de perfil' : 'Adicionar foto de perfil'}
+          style={{ position: 'absolute', top: 0, alignSelf: 'center' }}
+        >
+          <View style={{ position: 'absolute', top: shadowOffset, left: shadowOffset, width: AVATAR, height: AVATAR, borderRadius: radius.lg, backgroundColor: colors.ink }} />
+          <Avatar name={me?.name} photoUrl={me?.photoUrl} size={AVATAR} />
+          <View
+            style={{ position: 'absolute', right: -10, bottom: -10, width: 40, height: 40, borderRadius: 20, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}
+          >
+            {opening || updatePhoto.isPending ? <ActivityIndicator size="small" color={colors.ink} /> : <Camera size={19} color={colors.ink} strokeWidth={2.5} />}
+          </View>
+        </Pressable>
+      </View>
+
+      <Sticker contentStyle={{ flexDirection: 'row' }}>
+        <Stat first icon={ratingCount ? Star : undefined} value={ratingCount && ratingValue != null ? formatRating(ratingValue) : '—'} label={ratingCount ? `${ratingCount} ${ratingCount === 1 ? 'nota' : 'notas'}` : 'Sem notas'} />
+        {pro ? (
+          <>
+            <Stat value={String(myPro.data?.completedBookings ?? '—')} label="Serviços" />
+            <Stat value={myPro.data ? String(new Date(myPro.data.createdAt).getFullYear()) : '—'} label="No Lebre desde" />
+          </>
+        ) : (
+          <Stat value={String(reviews.data?.count ?? '—')} label="Avaliações" />
+        )}
       </Sticker>
 
-      {working ? (
-        <Row icon={Briefcase} label="Trabalho" detail="Pedidos da região, orçamentos e agenda" color={colors.yellowSoft} onPress={() => router.navigate('/work')} />
-      ) : pro ? (
-        <Row icon={Briefcase} label="Assinatura inativa" detail="Reative para voltar a receber pedidos" color={colors.yellowSoft} onPress={() => router.push('/pro/subscription')} />
-      ) : (
-        <Row icon={Briefcase} label="Quero trabalhar no Lebre" detail="4 meses grátis para profissionais" color={colors.yellowSoft} onPress={() => router.push('/pro/become')} />
+      {pro && (
+        <>
+          <SectionHeader title="Sobre" />
+          {myPro.data?.description ? (
+            <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg }}>
+              <AppText>{myPro.data.description}</AppText>
+            </Sticker>
+          ) : (
+            <Pressable onPress={() => router.push('/profile/edit')} accessibilityRole="button">
+              <View style={{ borderWidth: 2, borderStyle: 'dashed', borderColor: colors.ink, borderRadius: radius.lg, padding: spacing.lg, gap: 4 }}>
+                <AppText variant="h3">Conte sobre o seu trabalho</AppText>
+                <AppText variant="small" color={colors.muted}>
+                  Clientes escolhem melhor quando sabem há quanto tempo você trabalha e o que mais faz.
+                </AppText>
+              </View>
+            </Pressable>
+          )}
+        </>
       )}
 
-      <Row icon={MapPin} label="Endereços" detail={addresses.data?.map((a) => a.label).join(', ') || 'Nenhum cadastrado'} onPress={() => router.push('/addresses/new')} />
-      {working && <Row icon={CreditCard} label="Assinatura" detail={`Plano ${pro.plan === 'PLUS' ? 'Plus' : 'Padrão'}`} onPress={() => router.push('/pro/subscription')} />}
-      <Row
-        icon={LogOut}
-        label="Sair"
-        onPress={async () => {
-          await signOut();
-          router.replace('/welcome');
-        }}
-      />
+      <SectionHeader title={reviewCount ? `Avaliações (${reviewCount})` : 'Avaliações'} />
+      {reviews.data?.reviews.length ? (
+        reviews.data.reviews.map((r, i) => <ReviewCard key={i} review={r} />)
+      ) : (
+        <AppText color={colors.muted}>
+          {pro ? 'Suas avaliações aparecem aqui depois dos primeiros serviços.' : 'As avaliações dos profissionais que atenderem você aparecem aqui.'}
+        </AppText>
+      )}
+
+      <SectionHeader title="Conta" />
+      <Sticker>
+        {/* "Trabalho" has its own tab, so it is not repeated here. */}
+        {working ? (
+          <AccountRow first icon={CreditCard} label="Assinatura" detail={`Plano ${pro.plan === 'PLUS' ? 'Plus' : 'Padrão'}`} onPress={() => router.push('/pro/subscription')} />
+        ) : pro ? (
+          <AccountRow first icon={Briefcase} label="Assinatura inativa" detail="Reative para voltar a receber pedidos" onPress={() => router.push('/pro/subscription')} />
+        ) : (
+          <AccountRow first icon={Briefcase} label="Quero trabalhar no Lebre" detail="4 meses grátis para profissionais" onPress={() => router.push('/pro/become')} />
+        )}
+        <AccountRow
+          icon={LogOut}
+          label="Sair"
+          tint={colors.white}
+          onPress={async () => {
+            await signOut();
+            router.replace('/welcome');
+          }}
+        />
+      </Sticker>
       {env.demo && (
         <AppText variant="small" color={colors.muted} center>
           Modo demonstração: dados de exemplo, nada é salvo.

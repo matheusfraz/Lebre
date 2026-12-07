@@ -4,7 +4,7 @@ import { buildCast, expectDenied } from '../support/scenario';
 /** A valid CPF (check digits) used only in tests. */
 const TEST_CPF = '529.982.247-25';
 
-describe('Access control: addresses and verification documents', () => {
+describe('Access control: addresses, profile photo and verification documents', () => {
   let t: TestApp;
   let c: Awaited<ReturnType<typeof buildCast>>;
 
@@ -25,8 +25,8 @@ describe('Access control: addresses and verification documents', () => {
     });
 
     it('another user cannot change the address', async () => {
-      expectDenied(await (await t.as(c.stranger)).patch(`/users/me/addresses/${c.ownerAddress}`).send({ text: 'Rua Trocada, 1' }));
-      expect((await address())?.text).toBe('Rua do Dono, 10');
+      expectDenied(await (await t.as(c.stranger)).patch(`/users/me/addresses/${c.ownerAddress}`).send({ complement: 'Fundos' }));
+      expect((await address())?.complement).toBeNull();
     });
 
     it('another user cannot delete the address', async () => {
@@ -37,9 +37,59 @@ describe('Access control: addresses and verification documents', () => {
     it('a new address always belongs to whoever creates it', async () => {
       const res = await (await t.as(c.stranger))
         .post('/users/me/addresses')
-        .send({ label: 'Casa', text: 'Rua Nova, 5', neighborhood: 'Centro', city: 'Leopoldina', latitude: -21.53, longitude: -42.64, userId: c.owner });
+        .send({ label: 'Casa', zipCode: '36700-100', number: '5', latitude: -21.53, longitude: -42.64, userId: c.owner });
       // userId is not a field of the body: validation refuses it.
       expect(res.status).toBe(400);
+    });
+
+    it('the classification ("Casa", "Trabalho") is optional: the address is named by its street', async () => {
+      const res = await (await t.as(c.stranger))
+        .post('/users/me/addresses')
+        .send({ zipCode: '36700100', number: '9', latitude: -21.53, longitude: -42.64 });
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ text: 'Rua do Teste, 9', label: null, userId: c.stranger });
+    });
+  });
+
+  describe('new address from the CEP', () => {
+    const post = async (body: object) =>
+      (await t.as(c.stranger)).post('/users/me/addresses').send({ latitude: -21.53, longitude: -42.64, ...body });
+
+    it('the CEP lookup gives street, neighborhood and city', async () => {
+      const res = await (await t.as(c.stranger)).get('/users/me/addresses/cep/36700-100');
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ zipCode: '36700-100', street: 'Rua do Teste', neighborhood: 'Centro', city: 'Leopoldina', state: 'MG' });
+      expect((await (await t.as(c.stranger)).get('/users/me/addresses/cep/99999999')).status).toBe(404);
+      expect((await (await t.as(c.stranger)).get('/users/me/addresses/cep/123')).status).toBe(400);
+    });
+
+    it('street, neighborhood and city come from the CEP, not from the body', async () => {
+      const res = await post({ zipCode: '36700100', number: '42', complement: 'Apto 3', street: 'Rua Inventada', neighborhood: 'Outro', city: 'São Paulo' });
+      // A city is not a field of the body: validation refuses it.
+      expect(res.status).toBe(400);
+
+      const ok = await post({ zipCode: '36700100', number: '42', complement: 'Apto 3', street: 'Rua Inventada', neighborhood: 'Outro' });
+      expect(ok.status).toBe(201);
+      expect(ok.body).toMatchObject({ text: 'Rua do Teste, 42', complement: 'Apto 3', neighborhood: 'Centro', city: 'Leopoldina', zipCode: '36700-100' });
+    });
+
+    it('a CEP for the whole city needs the street and the neighborhood, and keeps its city', async () => {
+      expect((await post({ zipCode: '36700000', number: '10' })).status).toBe(400);
+      const res = await post({ zipCode: '36700000', number: '10', street: 'Rua das Palmeiras', neighborhood: 'Bela Vista' });
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ text: 'Rua das Palmeiras, 10', neighborhood: 'Bela Vista', city: 'Leopoldina' });
+    });
+
+    it('an unknown CEP or a point outside the cities Lebre serves is refused', async () => {
+      expect((await post({ zipCode: '99999999', number: '1' })).status).toBe(400);
+      expect((await post({ zipCode: '36700100', number: '1', latitude: -23.56, longitude: -46.65 })).status).toBe(400);
+    });
+
+    it('only the classification and the complement can change later', async () => {
+      const owner = await t.as(c.owner);
+      expect((await owner.patch(`/users/me/addresses/${c.ownerAddress}`).send({ complement: 'Casa 2' })).status).toBe(200);
+      expect((await owner.patch(`/users/me/addresses/${c.ownerAddress}`).send({ city: 'São Paulo' })).status).toBe(400);
+      expect((await t.prisma.address.findUniqueOrThrow({ where: { id: c.ownerAddress } })).city).toBe('Leopoldina');
     });
 
     it('the owner can change and delete their own address', async () => {
@@ -49,6 +99,73 @@ describe('Access control: addresses and verification documents', () => {
         data: { userId: c.owner, label: 'Outro', text: 'Rua Extra, 3', neighborhood: 'Centro', city: 'Leopoldina', latitude: -21.53, longitude: -42.64 },
       });
       expect((await owner.delete(`/users/me/addresses/${extra.id}`)).status).toBe(204);
+    });
+  });
+
+  describe('address used by an order', () => {
+    it('cannot be deleted, so the order keeps its address', async () => {
+      const address = await t.prisma.address.create({
+        data: { userId: c.stranger, label: 'Pedido', text: 'Rua do Pedido, 7', neighborhood: 'Centro', city: 'Leopoldina', latitude: -21.53, longitude: -42.64 },
+      });
+      await c.flow.openOrder(c.stranger, c.category, address.id);
+      expect((await (await t.as(c.stranger)).delete(`/users/me/addresses/${address.id}`)).status).toBe(409);
+      expect(await t.prisma.address.count({ where: { id: address.id } })).toBe(1);
+    });
+  });
+
+  describe('reviews I received', () => {
+    beforeAll(async () => {
+      const { booking } = await c.flow.booking(c.owner, c.pro, c.category, c.ownerAddress);
+      await t.prisma.review.createMany({
+        data: [
+          { bookingId: booking.id, authorId: c.owner, targetId: c.pro, stars: 4, comment: 'Bom serviço' },
+          { bookingId: booking.id, authorId: c.pro, targetId: c.owner, stars: 5, comment: 'Cliente atencioso' },
+        ],
+      });
+    });
+
+    it('each user sees only the reviews about them, with the author name only', async () => {
+      const res = await (await t.as(c.pro)).get('/users/me/reviews');
+      expect(res.status).toBe(200);
+      expect(res.body.count).toBe(1);
+      expect(res.body.average).toBe(4);
+      expect(res.body.reviews).toEqual([{ stars: 4, comment: 'Bom serviço', createdAt: expect.any(String), author: { name: expect.any(String) } }]);
+
+      const owner = await (await t.as(c.owner)).get('/users/me/reviews');
+      expect(owner.body.reviews.map((r: { comment: string }) => r.comment)).toEqual(['Cliente atencioso']);
+    });
+
+    it('someone with no reviews gets an empty list', async () => {
+      const res = await (await t.as(c.rivalPro)).get('/users/me/reviews');
+      expect(res.body).toEqual({ average: null, count: 0, reviews: [] });
+    });
+  });
+
+  describe('profile photo', () => {
+    const photoPath = async (userId: string) => (await t.prisma.user.findUniqueOrThrow({ where: { id: userId } })).photoPath;
+
+    it("a user cannot use a photo uploaded by someone else's link", async () => {
+      const upload = await (await t.as(c.stranger)).post('/users/me/photo/upload-url');
+      expect(upload.status).toBe(201);
+      const res = await (await t.as(c.owner)).patch('/users/me').send({ photoPath: upload.body.path });
+      expect(res.status).toBe(400);
+      expect(await photoPath(c.owner)).toBeNull();
+    });
+
+    it('a user cannot point the photo at any other file', async () => {
+      const res = await (await t.as(c.owner)).patch('/users/me').send({ photoPath: `orders/${c.owner}/00000000-0000-4000-8000-000000000000.jpg` });
+      expect(res.status).toBe(400);
+      expect(await photoPath(c.owner)).toBeNull();
+    });
+
+    it('a user can set and replace their own photo', async () => {
+      const owner = await t.as(c.owner);
+      for (let i = 0; i < 2; i++) {
+        const upload = await owner.post('/users/me/photo/upload-url');
+        expect((await owner.patch('/users/me').send({ photoPath: upload.body.path })).status).toBe(200);
+        const me = await owner.get('/users/me');
+        expect(me.body.photoUrl).toContain(upload.body.path);
+      }
     });
   });
 

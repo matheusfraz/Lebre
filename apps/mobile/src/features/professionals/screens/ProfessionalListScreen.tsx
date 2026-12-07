@@ -1,15 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import { AppText, Button, EmptyState, ErrorState, Header, Loading, Screen } from '@/components';
-import { useAddresses } from '@/features/profile/api';
+import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
 import { colors } from '@/theme';
 import { useProfessionals } from '../api';
 import { ProfessionalCard } from '../components/ProfessionalCard';
 
 export function ProfessionalListScreen() {
   const { categoryId, name } = useLocalSearchParams<{ categoryId: string; name?: string }>();
-  const addresses = useAddresses();
-  const address = addresses.data?.[0];
+  const { address, addresses } = useSelectedAddress();
   const list = useProfessionals({ categoryId, latitude: address?.latitude, longitude: address?.longitude });
 
   return (

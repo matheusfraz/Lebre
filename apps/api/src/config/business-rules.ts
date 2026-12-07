@@ -29,6 +29,8 @@ export const BusinessRules = {
   OVERDUE_GRACE_DAYS: 5,
   /** Warn the professional this many days before the free trial ends. */
   TRIAL_WARNING_DAYS: 7,
+  /** Categories a professional can serve: a specialist, not someone in every order. */
+  MAX_CATEGORIES_PER_PROFESSIONAL: 3,
   /** Photo limits. */
   MAX_ORDER_PHOTOS: 6,
   MAX_PORTFOLIO_PHOTOS: 10,

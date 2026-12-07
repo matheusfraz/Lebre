@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Button, Chip, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
 import { useProfessional } from '@/features/professionals/api';
-import { useAddresses } from '@/features/profile/api';
+import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
 import { urgencyLabel } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
 import { colors, radius, spacing } from '@/theme';
@@ -22,7 +22,7 @@ export function NewOrderScreen() {
   const fromChat = params.from === 'chat' && !!params.professionalId;
   const categories = useCategories();
   const target = useProfessional(params.professionalId);
-  const addresses = useAddresses();
+  const { address: current, addresses } = useSelectedAddress();
   const create = useCreateOrder();
 
   const [pickedCategory, setCategoryId] = useState(params.categoryId);
@@ -37,7 +37,8 @@ export function NewOrderScreen() {
   const proCategories = target.data?.categories.map((c) => c.category);
   const options = direct ? proCategories : categories.data;
   const categoryId = options?.some((c) => c.id === pickedCategory) ? pickedCategory : options?.length === 1 ? options[0].id : undefined;
-  const selectedAddress = addressId ?? addresses.data?.[0]?.id;
+  // Starts on the address chosen on the home screen.
+  const selectedAddress = addressId ?? current?.id;
   const canSubmit = !!categoryId && description.trim().length >= 10 && !!selectedAddress;
 
   async function pickPhoto() {
@@ -152,7 +153,7 @@ export function NewOrderScreen() {
       {addresses.data?.length ? (
         <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
           {addresses.data.map((a) => (
-            <Chip key={a.id} label={`${a.label} · ${a.neighborhood}`} selected={a.id === selectedAddress} onPress={() => setAddressId(a.id)} />
+            <Chip key={a.id} label={a.text} selected={a.id === selectedAddress} onPress={() => setAddressId(a.id)} />
           ))}
         </View>
       ) : (

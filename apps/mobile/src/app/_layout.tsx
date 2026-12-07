@@ -45,10 +45,13 @@ function RootStack() {
         <Stack.Screen name="bookings/[id]" />
         <Stack.Screen name="chats/[id]" />
         <Stack.Screen name="reviews/[bookingId]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="addresses/pick" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="addresses/new" />
         <Stack.Screen name="pro/become" />
         <Stack.Screen name="pro/quote/[orderId]" />
         <Stack.Screen name="pro/subscription" />
+        <Stack.Screen name="pro/categories" />
+        <Stack.Screen name="profile/edit" />
       </Stack.Protected>
     </Stack>
   );

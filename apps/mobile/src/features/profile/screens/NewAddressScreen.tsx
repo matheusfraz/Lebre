@@ -1,97 +1,225 @@
+import type { CepAddress } from '@lebre/shared';
 import * as Location from 'expo-location';
-import { Check, LocateFixed } from 'lucide-react-native';
-import { useState } from 'react';
-import { View } from 'react-native';
-import { AppText, Button, Chip, Header, Screen, SectionHeader, TextField } from '@/components';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Check, LocateFixed, MapPin, Pencil, Search } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Linking, Pressable, TextInput, View } from 'react-native';
+import { AppText, Button, Chip, Header, IconButton, Screen, Sticker, TextField } from '@/components';
+import { ApiError } from '@/lib/api';
 import { env } from '@/lib/env';
 import { goBack } from '@/lib/navigation';
 import { colors, spacing } from '@/theme';
-import { useAddresses, useCreateAddress } from '../api';
+import { lookupCep, useCreateAddress } from '../api';
+import { useSelectedAddress } from '../hooks/useSelectedAddress';
 
-const LABELS = ['Casa', 'Trabalho', 'Outro'];
+/** Optional classification: the address itself is named by its street and number. */
+const LABELS = ['Casa', 'Trabalho'];
+const CORREIOS_SEARCH = 'https://buscacepinter.correios.com.br/app/endereco/index.php';
+const NO_NUMBER = 'S/N';
 
+/** "36700526" → "36700-526", as it is typed. */
+const maskCep = (digits: string) => (digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits);
+
+/**
+ * New address, as in delivery apps: the CEP fills street, neighborhood and city, and the user only
+ * types the number and the complement. A CEP for a whole city also asks for the street and neighborhood.
+ */
 export function NewAddressScreen() {
-  const addresses = useAddresses();
+  // Opened from the address picker of the home screen: back to home once saved.
+  const { select: fromPicker } = useLocalSearchParams<{ select?: string }>();
   const create = useCreateAddress();
-  const [label, setLabel] = useState('Casa');
-  const [text, setText] = useState('');
+  const { select } = useSelectedAddress();
+  const numberRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+
+  const [cep, setCep] = useState('');
+  const [found, setFound] = useState<CepAddress | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [cepError, setCepError] = useState<string>();
+  const [street, setStreet] = useState('');
   const [neighborhood, setNeighborhood] = useState('');
-  const [city, setCity] = useState('');
-  const [zipCode, setZipCode] = useState('');
+  const [number, setNumber] = useState('');
+  const [complement, setComplement] = useState('');
+  const [label, setLabel] = useState<string | null>(null);
+  // Set by "Usar minha localização": the exact point, so no geocoding is needed.
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [error, setError] = useState<string>();
 
-  async function useMyLocation() {
-    setLocating(true);
+  async function search(digits: string) {
+    setSearching(true);
+    setCepError(undefined);
+    try {
+      const result = await lookupCep(digits);
+      if (!result) return setCepError('CEP não encontrado. Confira os números.');
+      setFound(result);
+      setStreet('');
+      setNeighborhood('');
+      // Street and neighborhood come filled: the number is the next thing to type.
+      if (result.street) setTimeout(() => numberRef.current?.focus(), 100);
+    } catch {
+      setCepError('Não foi possível buscar o CEP agora. Tente de novo.');
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function changeCep(value: string) {
+    const digits = value.replace(/\D/g, '').slice(0, 8);
+    setCep(digits);
+    setCepError(undefined);
+    setCoords(null);
+    if (digits.length === 8) search(digits);
+  }
+
+  function changeAddress() {
+    setFound(null);
+    setCep('');
+    setCoords(null);
     setError(undefined);
+  }
+
+  async function fillFromLocation() {
+    setLocating(true);
+    setCepError(undefined);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') throw new Error('Sem permissão de localização. Digite o endereço.');
+      if (status !== 'granted') throw new Error('Sem permissão de localização. Digite o CEP.');
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
       const [place] = await Location.reverseGeocodeAsync(pos.coords).catch(() => []);
-      if (place) {
-        setText([place.street, place.streetNumber].filter(Boolean).join(', '));
-        setNeighborhood(place.district ?? '');
-        setCity(place.city ?? place.subregion ?? '');
-        setZipCode(place.postalCode ?? '');
-      }
+      const digits = place?.postalCode?.replace(/\D/g, '') ?? '';
+      if (digits.length !== 8) throw new Error('Não achamos o CEP de onde você está. Digite o CEP.');
+      setCep(digits);
+      if (place.streetNumber) setNumber(place.streetNumber);
+      await search(digits);
+      setCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
     } catch (e) {
-      setError((e as Error).message);
+      setCepError((e as Error).message);
     } finally {
       setLocating(false);
     }
   }
 
+  const finalStreet = found?.street ?? street.trim();
+  const finalNeighborhood = found?.neighborhood ?? neighborhood.trim();
+  const valid = !!found && !!number.trim() && finalStreet.length >= 2 && finalNeighborhood.length >= 2;
+
   async function submit() {
+    if (!found) return;
     setError(undefined);
     try {
       let point = coords;
       if (!point) {
-        const [found] = env.demo
-          ? [{ latitude: -23.5617, longitude: -46.6559 }]
-          : await Location.geocodeAsync(`${text}, ${neighborhood}, ${city}, Brasil`).catch(() => []);
-        if (!found) throw new Error('Não encontramos esse endereço. Confira os dados ou use sua localização.');
-        point = { latitude: found.latitude, longitude: found.longitude };
+        const where = [finalStreet, number === NO_NUMBER ? null : number.trim(), finalNeighborhood, `${found.city} - ${found.state}`, found.zipCode, 'Brasil'];
+        const [hit] = env.demo
+          ? [{ latitude: -21.5297, longitude: -42.6432 }]
+          : await Location.geocodeAsync(where.filter(Boolean).join(', ')).catch(() => []);
+        if (!hit) throw new Error('Não conseguimos achar esse endereço no mapa. Confira o número ou use sua localização.');
+        point = { latitude: hit.latitude, longitude: hit.longitude };
       }
-      await create.mutateAsync({ label, text, neighborhood, city, zipCode: zipCode || undefined, ...point });
-      goBack();
+      const created = await create.mutateAsync({
+        zipCode: found.zipCode,
+        number: number.trim(),
+        complement: complement.trim() || undefined,
+        // Sent only for a CEP that covers the whole city; otherwise the API takes them from the CEP.
+        street: found.street ? undefined : finalStreet,
+        neighborhood: found.neighborhood ? undefined : finalNeighborhood,
+        label: label ?? undefined,
+        ...point,
+      });
+      // A new address becomes the one in use, as in delivery apps.
+      await select(created.id);
+      if (fromPicker) router.dismissTo('/home');
+      else goBack();
     } catch (e) {
-      setError((e as Error).message);
+      setError(
+        e instanceof ApiError && e.status === 400 && /area/i.test(e.message)
+          ? `O Lebre ainda não atende esse endereço. Por enquanto estamos em Leopoldina e Juiz de Fora.`
+          : (e as Error).message,
+      );
     }
   }
 
-  const valid = text.trim() && neighborhood.trim() && city.trim();
-
   return (
-    <Screen footer={<Button label="Salvar endereço" icon={Check} onPress={submit} disabled={!valid} loading={create.isPending} />}>
-      <Header title="Endereço" />
-      {!!addresses.data?.length && (
-        <AppText color={colors.muted}>Cadastrados: {addresses.data.map((a) => `${a.label} (${a.neighborhood})`).join(', ')}</AppText>
-      )}
-      <Button label="Usar minha localização" icon={LocateFixed} variant="outline" compact loading={locating} onPress={useMyLocation} />
+    <Screen footer={found ? <Button label="Salvar endereço" icon={Check} onPress={submit} disabled={!valid} loading={create.isPending} /> : undefined}>
+      <Header title="Novo endereço" />
 
-      <SectionHeader title="Nome" />
-      <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        {LABELS.map((l) => (
-          <Chip key={l} label={l} selected={label === l} onPress={() => setLabel(l)} />
-        ))}
-      </View>
-      <TextField label="Rua e número" placeholder="Rua das Flores, 120" value={text} onChangeText={(v) => { setText(v); setCoords(null); }} />
-      <TextField label="Bairro" placeholder="Jardim Paulista" value={neighborhood} onChangeText={setNeighborhood} />
-      <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <View style={{ flex: 2 }}>
-          <TextField label="Cidade" placeholder="São Paulo" value={city} onChangeText={setCity} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <TextField label="CEP" placeholder="00000-000" keyboardType="number-pad" value={zipCode} onChangeText={setZipCode} />
-        </View>
-      </View>
-      <AppText variant="small" color={colors.muted}>
-        Os profissionais só veem o bairro até você aceitar um orçamento.
-      </AppText>
-      {error && <AppText color={colors.danger}>{error}</AppText>}
+      {!found ? (
+        <>
+          <TextField
+            label="CEP"
+            placeholder="00000-000"
+            icon={Search}
+            keyboardType="number-pad"
+            autoFocus
+            maxLength={9}
+            value={maskCep(cep)}
+            onChangeText={changeCep}
+            error={cepError}
+            hint="Rua, bairro e cidade são preenchidos pelo CEP."
+            right={searching ? <ActivityIndicator color={colors.ink} /> : undefined}
+          />
+          <Pressable onPress={() => Linking.openURL(CORREIOS_SEARCH)} accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'flex-start' }}>
+            <AppText variant="small" color={colors.purple} style={{ fontWeight: '700', textDecorationLine: 'underline' }}>
+              Não sei meu CEP
+            </AppText>
+          </Pressable>
+          <Button label="Usar minha localização" icon={LocateFixed} variant="outline" compact loading={locating} onPress={fillFromLocation} />
+        </>
+      ) : (
+        <>
+          <Sticker color={colors.yellowSoft} contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}>
+            <MapPin size={24} color={colors.ink} strokeWidth={2.5} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="h3">{found.street ?? 'CEP geral da cidade'}</AppText>
+              <AppText variant="small" color={colors.muted}>
+                {[found.neighborhood, `${found.city} - ${found.state}`].filter(Boolean).join(', ')}
+              </AppText>
+              <AppText variant="small" color={colors.muted}>
+                CEP {found.zipCode}
+              </AppText>
+            </View>
+            <IconButton icon={Pencil} label="Trocar CEP" onPress={changeAddress} />
+          </Sticker>
+
+          {!found.street && <TextField label="Rua" placeholder="Rua das Flores" value={street} onChangeText={setStreet} maxLength={120} />}
+          {!found.neighborhood && <TextField label="Bairro" placeholder="Centro" value={neighborhood} onChangeText={setNeighborhood} maxLength={80} />}
+
+          <View style={{ flexDirection: 'row', gap: spacing.md }}>
+            <View style={{ flex: 1 }}>
+              <TextField
+                ref={numberRef}
+                label="Número"
+                placeholder="120"
+                keyboardType="number-pad"
+                maxLength={10}
+                value={number}
+                editable={number !== NO_NUMBER}
+                onChangeText={(v) => {
+                  setNumber(v);
+                  setCoords(null);
+                }}
+              />
+            </View>
+            <View style={{ flex: 2 }}>
+              <TextField label="Complemento" placeholder="Apto, bloco, casa 2" value={complement} onChangeText={setComplement} maxLength={60} />
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row' }}>
+            <Chip label="Sem número" selected={number === NO_NUMBER} onPress={() => setNumber(number === NO_NUMBER ? '' : NO_NUMBER)} />
+          </View>
+
+          <AppText variant="h3">Classificar como (opcional)</AppText>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            {LABELS.map((l) => (
+              <Chip key={l} label={l} selected={label === l} onPress={() => setLabel(label === l ? null : l)} />
+            ))}
+          </View>
+          <AppText variant="small" color={colors.muted}>
+            Os profissionais só veem o bairro até você aceitar um orçamento.
+          </AppText>
+          {error && <AppText color={colors.danger}>{error}</AppText>}
+        </>
+      )}
     </Screen>
   );
 }

@@ -1,5 +1,4 @@
-import { SUBSCRIPTION_PRICE_STANDARD } from '@lebre/shared';
-import * as Location from 'expo-location';
+import { MAX_CATEGORIES_PER_PROFESSIONAL, SUBSCRIPTION_PRICE_STANDARD } from '@lebre/shared';
 import { router } from 'expo-router';
 import { Check, MapPin } from 'lucide-react-native';
 import { useState } from 'react';
@@ -10,6 +9,7 @@ import { useCategories } from '@/features/orders/api';
 import { useAddresses } from '@/features/profile/api';
 import { colors, spacing } from '@/theme';
 import { useBecomeProfessional } from '../api';
+import { useLocate } from '../hooks/useLocate';
 
 const RADII = [5, 10, 15, 25];
 
@@ -22,30 +22,24 @@ export function BecomeProfessionalScreen() {
   const [city, setCity] = useState('');
   const [radiusKm, setRadiusKm] = useState(15);
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [locating, setLocating] = useState(false);
+  const { locating, locate: locatePhone } = useLocate();
   const [error, setError] = useState<string>();
 
   const base = coords ?? (addresses.data?.[0] ? { latitude: addresses.data[0].latitude, longitude: addresses.data[0].longitude } : null);
   const cityValue = city || addresses.data?.[0]?.city || '';
 
   async function locate() {
-    setLocating(true);
     try {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') throw new Error('Sem permissão de localização.');
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
-      const [place] = await Location.reverseGeocodeAsync(pos.coords).catch(() => []);
-      if (place?.city || place?.subregion) setCity(place.city ?? place.subregion ?? '');
+      const place = await locatePhone();
+      setCoords({ latitude: place.latitude, longitude: place.longitude });
+      if (place.city) setCity(place.city);
     } catch (e) {
       setError((e as Error).message);
-    } finally {
-      setLocating(false);
     }
   }
 
   function toggle(id: string) {
-    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= MAX_CATEGORIES_PER_PROFESSIONAL ? s : [...s, id]));
   }
 
   async function submit() {
@@ -71,6 +65,9 @@ export function BecomeProfessionalScreen() {
       </Sticker>
 
       <SectionHeader title="O que você faz?" />
+      <AppText variant="small" color={colors.muted}>
+        Até {MAX_CATEGORIES_PER_PROFESSIONAL} categorias ({selected.length} de {MAX_CATEGORIES_PER_PROFESSIONAL}).
+      </AppText>
       {categories.isLoading ? (
         <Loading />
       ) : (

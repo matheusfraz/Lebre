@@ -23,7 +23,7 @@ export function OrderInfo({ order: o, quoteCount, viewer = 'client' }: OrderInfo
   const target = pro ? 'Você' : firstName(o.targetProfessional?.user.name) || 'O profissional';
   const deadline = deadlineText(o, target, open);
   const address = o.address.text
-    ? `${o.address.text}\n${o.address.neighborhood}, ${o.address.city}`
+    ? `${o.address.text}${o.address.complement ? ` (${o.address.complement})` : ''}\n${o.address.neighborhood}, ${o.address.city}`
     : `${o.address.neighborhood}, ${o.address.city}`;
 
   return (

@@ -29,13 +29,25 @@ export interface Category {
 
 export interface Address {
   id: string;
-  label: string;
+  /** Optional classification ("Casa", "Trabalho"). The address itself is named by `text` (street and number). */
+  label: string | null;
   text: string;
   neighborhood: string;
   city: string;
   zipCode: string | null;
+  /** Apartment, block, reference point. */
+  complement: string | null;
   latitude: number;
   longitude: number;
+}
+
+/** What a CEP tells about a place. Street and neighborhood are null for a CEP that covers a whole city. */
+export interface CepAddress {
+  zipCode: string;
+  street: string | null;
+  neighborhood: string | null;
+  city: string;
+  state: string;
 }
 
 export interface Me {
@@ -66,6 +78,13 @@ export interface ReviewItem {
   comment: string | null;
   createdAt: string;
   author: { name: string | null };
+}
+
+/** Reviews other people left about me, with the plain average of the stars. */
+export interface MyReviews {
+  average: number | null;
+  count: number;
+  reviews: ReviewItem[];
 }
 
 export interface ProfessionalProfile {
@@ -133,7 +152,7 @@ export interface OrderDetail {
   myQuote: { id: string; status: QuoteStatus } | null;
   /** For professionals: booked services this client cancelled before. Null for the client. */
   clientCancellations?: number | null;
-  address: Partial<Pick<Address, 'text' | 'latitude' | 'longitude'>> & Pick<Address, 'neighborhood' | 'city'>;
+  address: Partial<Pick<Address, 'text' | 'complement' | 'latitude' | 'longitude'>> & Pick<Address, 'neighborhood' | 'city'>;
 }
 
 export interface Quote {
@@ -162,7 +181,15 @@ export interface MyQuote {
   proposedStartDate: string;
   status: QuoteStatus;
   createdAt: string;
-  order: { id: string; type: OrderType; status: OrderStatus; description: string; category: { name: string; slug: string } };
+  order: {
+    id: string;
+    type: OrderType;
+    status: OrderStatus;
+    description: string;
+    category: { name: string; slug: string };
+    /** Only the name: no phone or full address before a booking. */
+    client: { name: string | null };
+  };
 }
 
 export interface BookingSummary {

@@ -7,15 +7,14 @@ import { CategoryTile } from '@/features/orders/components/CategoryTile';
 import { useCategories } from '@/features/orders/api';
 import { ProfessionalCard } from '@/features/professionals/components/ProfessionalCard';
 import { useFavorites, useProfessionals } from '@/features/professionals/api';
-import { useAddresses } from '@/features/profile/api';
+import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
 import { firstName } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
 
 export function ClientHomeScreen() {
   const { me } = useSession();
   const categories = useCategories();
-  const addresses = useAddresses();
-  const address = addresses.data?.[0];
+  const { address } = useSelectedAddress();
   const featured = categories.data?.[0];
   const favorites = useFavorites();
   const nearby = useProfessionals({ categoryId: featured?.id, latitude: address?.latitude, longitude: address?.longitude });
@@ -30,7 +29,7 @@ export function ClientHomeScreen() {
           <AppText variant="small" color={colors.muted}>
             Olá{me?.name ? `, ${firstName(me.name)}` : ''} 👋
           </AppText>
-          <Pressable onPress={() => router.push('/addresses/new')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} accessibilityRole="button">
+          <Pressable onPress={() => router.push('/addresses/pick')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} accessibilityRole="button" accessibilityLabel={address ? `Endereço: ${address.text}. Trocar endereço` : 'Adicionar endereço'}>
             <MapPin size={16} color={colors.purple} strokeWidth={2.75} />
             <AppText variant="h3" numberOfLines={1} style={{ flexShrink: 1 }}>
               {address ? address.text : 'Adicionar endereço'}

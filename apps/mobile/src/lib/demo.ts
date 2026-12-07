@@ -4,6 +4,7 @@ import type {
   BookingDetail,
   BookingSummary,
   Category,
+  CepAddress,
   ConversationSummary,
   Me,
   MyQuote,
@@ -15,6 +16,7 @@ import type {
   Quote,
   Subscription,
 } from '@lebre/shared';
+import { ApiError } from './api-error';
 
 /**
  * Local sample data so the app can be opened and reviewed without the API or Supabase
@@ -34,6 +36,8 @@ const categories: Category[] = [
   ['Montagem', 'montagem'],
   ['Limpeza', 'limpeza'],
   ['Reformas', 'reformas'],
+  ['Marido de aluguel', 'marido-de-aluguel'],
+  ['Editor de vídeo', 'editor-de-video'],
 ].map(([name, slug], i) => ({ id: `cat-${i + 1}`, name, slug, icon: null }));
 
 const cat = (slug: string) => categories.find((c) => c.slug === slug)!;
@@ -48,7 +52,8 @@ const demoPhotos = {
 };
 
 const addresses: Address[] = [
-  { id: 'addr-1', label: 'Casa', text: 'Rua das Flores, 120', neighborhood: 'Jardim Paulista', city: 'São Paulo', zipCode: '01400-000', latitude: -23.5689, longitude: -46.6559 },
+  { id: 'addr-1', label: 'Casa', text: 'Rua das Flores, 120', neighborhood: 'Jardim Paulista', city: 'São Paulo', zipCode: '01400-000', complement: 'Apto 42', latitude: -23.5689, longitude: -46.6559 },
+  { id: 'addr-2', label: 'Trabalho', text: 'Avenida Paulista, 1000', neighborhood: 'Bela Vista', city: 'São Paulo', zipCode: '01310-100', complement: null, latitude: -23.5649, longitude: -46.6524 },
 ];
 
 const pros = [
@@ -189,6 +194,23 @@ const summaries = (): OrderSummary[] =>
 
 const bookingSummary = (b: BookingDetail): BookingSummary => ({ id: b.id, orderId: b.orderId, status: b.status, scheduledStart: b.scheduledStart, order: { description: b.order.description, category: { name: b.order.category.name } }, quote: { amountCents: b.quote.amountCents } });
 
+/** The demo user as a professional: what they serve, their "Sobre" and where they work. */
+let myCategories = ['eletrica', 'reformas'];
+const myPro = { description: 'Eletricista há 8 anos. Instalações, troca de quadro e pequenos reparos.', city: 'São Paulo', radiusKm: 15, baseLatitude: -23.5689, baseLongitude: -46.6559 };
+const myProfessional = () => ({
+  ...myPro,
+  status: me.professional?.status ?? 'AVAILABLE',
+  verifiedAt: me.professional?.verifiedAt ?? null,
+  createdAt: hours(-24 * 400),
+  categories: myCategories.map((s) => ({ category: cat(s) })),
+  metrics: { adjustedRating: 4.8, ratingCount: 2 },
+  completedBookings: 14,
+});
+const myReviews = [
+  { stars: 5, comment: 'Resolveu o curto na cozinha em meia hora. Muito educado.', createdAt: hours(-50), author: { name: 'Juliana R.' } },
+  { stars: 4, comment: 'Bom serviço, chegou no horário.', createdAt: hours(-300), author: { name: 'Marcos P.' } },
+];
+
 /** Professionals saved with the heart, oldest first. */
 const favorites = new Set<string>();
 
@@ -216,7 +238,7 @@ const quotedByMe = new Set<string>(['avail-1']);
 const myQuotes: MyQuote[] = [
   {
     id: 'my-quote-1', orderId: 'avail-1', amountCents: 26000, message: 'Instalo hoje à tarde.', proposedStartDate: hours(6), status: 'SENT', createdAt: hours(-0.5),
-    order: { id: 'avail-1', type: 'OPEN', status: 'OPEN', description: available[0].description, category: { name: 'Elétrica', slug: 'eletrica' } },
+    order: { id: 'avail-1', type: 'OPEN', status: 'OPEN', description: available[0].description, category: { name: 'Elétrica', slug: 'eletrica' }, client: { name: 'Paula Lima' } },
   },
 ];
 
@@ -224,12 +246,53 @@ let seq = 100;
 const id = (prefix: string) => `${prefix}-${++seq}`;
 const delay = () => new Promise((r) => setTimeout(r, 250));
 
+/** CEPs that work offline in the demo. Any other CEP is looked up in ViaCEP, as the API does. */
+const demoCeps: Record<string, CepAddress> = {
+  '36700526': { zipCode: '36700-526', street: 'Rua C', neighborhood: 'Jardim Imperial', city: 'Leopoldina', state: 'MG' },
+  '36010010': { zipCode: '36010-010', street: 'Avenida Barão do Rio Branco', neighborhood: 'Centro', city: 'Juiz de Fora', state: 'MG' },
+  // A CEP for a whole city, with no street or neighborhood.
+  '36700000': { zipCode: '36700-000', street: null, neighborhood: null, city: 'Leopoldina', state: 'MG' },
+};
+
+async function viaCep(digits: string): Promise<CepAddress | null> {
+  const json = await fetch(`https://viacep.com.br/ws/${digits}/json/`)
+    .then((r) => r.json())
+    .catch(() => ({ erro: true }));
+  if (json.erro) return null;
+  return { zipCode: json.cep, street: json.logradouro || null, neighborhood: json.bairro || null, city: json.localidade, state: json.uf };
+}
+
 type Handler = (match: RegExpMatchArray, body: any, query: Record<string, unknown>) => unknown;
 const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/users\/me$/, () => me],
-  ['PATCH', /^\/users\/me$/, (_m, b) => Object.assign(me, b)],
+  ['PATCH', /^\/users\/me$/, (_m, { photoPath: _path, demoPhotoUri, ...b }) => Object.assign(me, b, demoPhotoUri ? { photoUrl: demoPhotoUri } : {})],
+  ['POST', /^\/users\/me\/photo\/upload-url$/, () => ({ path: `demo/${id('photo')}.jpg`, uploadUrl: '' })],
   ['GET', /^\/users\/me\/addresses$/, () => addresses],
-  ['POST', /^\/users\/me\/addresses$/, (_m, b) => { const a = { id: id('addr'), zipCode: null, ...b }; addresses.push(a); return a; }],
+  ['DELETE', /^\/users\/me\/addresses\/([^/]+)$/, (m) => {
+    // As in the API: an address used by an order stays. The demo orders all use the first one.
+    if (m[1] === 'addr-1') throw new ApiError(409, 'Esse endereço está em um pedido seu.');
+    addresses.splice(addresses.findIndex((a) => a.id === m[1]), 1);
+    return null;
+  }],
+  ['GET', /^\/users\/me\/reviews$/, () => ({ average: 4.8, count: myReviews.length, reviews: myReviews })],
+  ['GET', /^\/users\/me\/addresses\/cep\/(\d{8})$/, async (m) => {
+    const found = demoCeps[m[1]] ?? (await viaCep(m[1]));
+    if (!found) throw new ApiError(404, 'CEP não encontrado.');
+    return found;
+  }],
+  ['POST', /^\/users\/me\/addresses$/, async (_m, b) => {
+    // As in the API: street, neighborhood and city come from the CEP.
+    const digits = String(b.zipCode).replace(/\D/g, '');
+    const cep = demoCeps[digits] ?? (await viaCep(digits));
+    if (!cep) throw new ApiError(400, 'CEP não encontrado.');
+    const a: Address = {
+      id: id('addr'), label: (b.label as string | undefined) ?? null, zipCode: cep.zipCode, city: cep.city,
+      text: `${cep.street ?? b.street}, ${b.number}`, neighborhood: cep.neighborhood ?? (b.neighborhood as string),
+      complement: (b.complement as string | undefined) ?? null, latitude: b.latitude as number, longitude: b.longitude as number,
+    };
+    addresses.push(a);
+    return a;
+  }],
   ['POST', /^\/users\/me\/devices$/, () => ({})],
   ['GET', /^\/categories$/, () => categories],
   ['GET', /^\/professionals$/, (_m, _b, q) => {
@@ -243,6 +306,12 @@ const routes: [string, RegExp, Handler][] = [
     [...favorites].reverse().map((fid) => pros.find((p) => p.id === fid)!).map((p) => ({ id: p.id, name: p.name, photoUrl: null, description: p.description, rating: p.rating, ratingCount: p.count }))],
   ['PUT', /^\/professionals\/([^/]+)\/favorite$/, (m) => { profile(m[1]); favorites.delete(m[1]); favorites.add(m[1]); return { favorite: true }; }],
   ['DELETE', /^\/professionals\/([^/]+)\/favorite$/, (m) => { favorites.delete(m[1]); return { favorite: false }; }],
+  ['GET', /^\/professionals\/me$/, () => myProfessional()],
+  ['PATCH', /^\/professionals\/me$/, (_m, b) => { Object.assign(myPro, b); return myProfessional(); }],
+  ['PUT', /^\/professionals\/me\/categories$/, (_m, b) => {
+    myCategories = categories.filter((c) => b.categoryIds.includes(c.id)).map((c) => c.slug);
+    return myProfessional();
+  }],
   ['GET', /^\/professionals\/([^/]+)$/, (m) => profile(m[1])],
   ['GET', /^\/orders$/, () => summaries()],
   // Orders I already quoted leave the list, as in the API: one quote per professional per order.
@@ -283,7 +352,7 @@ const routes: [string, RegExp, Handler][] = [
     const a = available.find((x) => x.id === m[1]);
     if (a) a.quote_count += 1;
     const quote = { id: id('quote'), orderId: m[1], amountCents: b.amountCents, message: b.message ?? null, proposedStartDate: b.proposedStartDate, status: 'SENT' as const, createdAt: new Date().toISOString() };
-    if (a) myQuotes.unshift({ ...quote, order: { id: a.id, type: a.type, status: 'OPEN', description: a.description, category: { name: a.category, slug: categories.find((c) => c.name === a.category)!.slug } } });
+    if (a) myQuotes.unshift({ ...quote, order: { id: a.id, type: a.type, status: 'OPEN', description: a.description, category: { name: a.category, slug: categories.find((c) => c.name === a.category)!.slug }, client: { name: 'Cliente do Lebre' } } });
     return quote;
   }],
   ['POST', /^\/quotes\/([^/]+)\/accept$/, (m) => {
@@ -338,7 +407,7 @@ export async function demoRequest<T>(method: string, path: string, body: unknown
   for (const [m, pattern, handler] of routes) {
     if (m !== method) continue;
     const match = path.match(pattern);
-    if (match) return structuredClone(handler(match, body, query)) as T;
+    if (match) return structuredClone(await handler(match, body, query)) as T;
   }
   throw new Error(`Modo demonstração: ${method} ${path} não está disponível.`);
 }

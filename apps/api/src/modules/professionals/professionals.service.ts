@@ -39,8 +39,9 @@ export class ProfessionalsService {
   }
 
   /** Same account becomes a professional: profile, metrics and a free-trial subscription. */
-  async create(userId: string, { categoryIds, ...data }: CreateProfessionalDto) {
+  async create(userId: string, { categoryIds: picked, ...data }: CreateProfessionalDto) {
     assertInServiceArea(data.baseLatitude, data.baseLongitude);
+    const categoryIds = await this.activeCategoryIds(picked);
     const existing = await this.prisma.professionalProfile.findUnique({ where: { userId } });
     if (existing) throw new ConflictException('You already have a professional profile');
 
@@ -59,16 +60,21 @@ export class ProfessionalsService {
     });
   }
 
-  getMine(userId: string) {
-    return this.prisma.professionalProfile.findUniqueOrThrow({
-      where: { userId },
-      include: {
-        categories: { include: { category: true } },
-        metrics: true,
-        subscription: true,
-        verifications: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, reason: true, createdAt: true } },
-      },
-    });
+  /** My own profile, for the Perfil tab and its edit screen. */
+  async getMine(userId: string) {
+    const [profile, completedBookings] = await Promise.all([
+      this.prisma.professionalProfile.findUniqueOrThrow({
+        where: { userId },
+        include: {
+          categories: { include: { category: true } },
+          metrics: true,
+          subscription: true,
+          verifications: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, reason: true, createdAt: true } },
+        },
+      }),
+      this.prisma.booking.count({ where: { professionalId: userId, status: 'COMPLETED' } }),
+    ]);
+    return { ...profile, completedBookings };
   }
 
   async updateMine(userId: string, dto: UpdateProfessionalDto) {
@@ -79,7 +85,9 @@ export class ProfessionalsService {
     return this.prisma.professionalProfile.update({ where: { userId }, data: dto });
   }
 
-  async setCategories(userId: string, categoryIds: string[]) {
+  /** Replaces the categories the professional serves: the orders they see and the icons on their profile follow them. */
+  async setCategories(userId: string, picked: string[]) {
+    const categoryIds = await this.activeCategoryIds(picked);
     await this.prisma.$transaction([
       this.prisma.professionalCategory.deleteMany({ where: { professionalId: userId } }),
       this.prisma.professionalCategory.createMany({
@@ -87,6 +95,14 @@ export class ProfessionalsService {
       }),
     ]);
     return this.getMine(userId);
+  }
+
+  /** The picked ids without repeats, refusing any that is not an active category (instead of a foreign key error). */
+  private async activeCategoryIds(picked: string[]): Promise<string[]> {
+    const ids = [...new Set(picked)];
+    const found = await this.prisma.category.count({ where: { id: { in: ids }, active: true } });
+    if (found !== ids.length) throw new BadRequestException('Unknown or inactive category');
+    return ids;
   }
 
   /** Client showcase: eligible professionals of a category whose radius covers the client, best score first. */
