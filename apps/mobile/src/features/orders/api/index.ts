@@ -44,7 +44,7 @@ export function useCreateOrder() {
   });
 }
 
-function orderAction(action: 'cancel' | 'renew' | 'demand-alert' | 'open-to-all') {
+function orderAction(action: 'renew' | 'demand-alert' | 'open-to-all') {
   return () =>
     useMutation({
       mutationFn: (id: string) => api<OrderDetail>(`/orders/${id}/${action}`, { method: 'POST' }),
@@ -56,7 +56,30 @@ function orderAction(action: 'cancel' | 'renew' | 'demand-alert' | 'open-to-all'
     });
 }
 
-export const useCancelOrder = orderAction('cancel');
+/** The reason stays in the chat with the professionals of the order. */
+export function useCancelOrder() {
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api<OrderDetail>(`/orders/${id}/cancel`, { method: 'POST', body: { reason } }),
+    onSuccess: (_data, { id }) => {
+      queryClient.invalidateQueries({ queryKey: keys.order(id) });
+      queryClient.invalidateQueries({ queryKey: keys.myOrders });
+      queryClient.invalidateQueries({ queryKey: keys.conversations });
+      queryClient.invalidateQueries({ queryKey: ['messages'] });
+    },
+  });
+}
+/** The professional a direct order was sent to refuses it; the reason stays in the chat with the client. */
+export function useDeclineOrder() {
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => api<OrderDetail>(`/orders/${id}/decline`, { method: 'POST', body: { reason } }),
+    onSuccess: (_data, { id }) => {
+      queryClient.invalidateQueries({ queryKey: keys.order(id) });
+      queryClient.invalidateQueries({ queryKey: keys.availableOrders });
+      queryClient.invalidateQueries({ queryKey: keys.conversations });
+      queryClient.invalidateQueries({ queryKey: ['messages'] });
+    },
+  });
+}
 export const useRenewOrder = orderAction('renew');
 export const useDemandAlert = orderAction('demand-alert');
 /** Direct order not answered in time: send it to every professional. */

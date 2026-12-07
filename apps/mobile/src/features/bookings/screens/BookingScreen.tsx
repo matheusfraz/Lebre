@@ -1,6 +1,6 @@
 import { formatBRL } from '@lebre/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarClock, CheckCircle2, CircleX, MapPin, MessageCircle, Phone, Play, Star, TriangleAlert } from 'lucide-react-native';
+import { CalendarClock, CheckCircle2, CircleX, MapPin, MessageCircle, Phone, Play, Quote, Send, Star, TriangleAlert } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { AppText, Avatar, Badge, Button, ErrorState, Header, IconButton, Loading, Screen, SectionHeader, StatusSteps, Sticker, TextField } from '@/components';
@@ -83,10 +83,39 @@ export function BookingScreen() {
             {b.order.address.complement ? ` (${b.order.address.complement})` : ''} · {b.order.address.neighborhood}
           </AppText>
         </View>
-        <AppText variant="small" color={colors.muted}>
-          {b.order.description}
-        </AppText>
       </Sticker>
+
+      {/* The accepted quote as the professional sent it, so both sides can check what was agreed. */}
+      <SectionHeader title={isPro ? 'Seu orçamento' : `Orçamento de ${firstName(other.name) || 'o profissional'}`} />
+      <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+        {b.quote.message ? (
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Quote size={20} color={colors.ink} fill={colors.yellow} strokeWidth={2} />
+            <AppText style={{ flex: 1 }}>{b.quote.message}</AppText>
+          </View>
+        ) : (
+          <AppText color={colors.muted}>{isPro ? 'Você não escreveu uma mensagem neste orçamento.' : `${firstName(other.name) || 'O profissional'} não escreveu uma mensagem neste orçamento.`}</AppText>
+        )}
+        <View style={{ borderTopWidth: 2, borderColor: colors.ink, borderStyle: 'dashed', paddingTop: spacing.md, gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Send size={16} color={colors.ink} strokeWidth={2.5} />
+            <AppText variant="small">Enviado {formatWhen(b.quote.createdAt)}</AppText>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <CheckCircle2 size={16} color={colors.ink} strokeWidth={2.5} />
+            <AppText variant="small">Aceito {formatWhen(b.createdAt)}</AppText>
+          </View>
+          {b.quote.proposedStartDate !== b.scheduledStart && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <CalendarClock size={16} color={colors.ink} strokeWidth={2.5} />
+              <AppText variant="small">Início proposto {formatWhen(b.quote.proposedStartDate)}</AppText>
+            </View>
+          )}
+        </View>
+      </Sticker>
+
+      <SectionHeader title={isPro ? 'Pedido do cliente' : 'Seu pedido'} />
+      <AppText color={colors.muted}>{b.order.description}</AppText>
 
       {!ended && (
         <AppText variant="small" color={colors.muted}>

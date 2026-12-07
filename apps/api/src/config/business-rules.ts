@@ -36,6 +36,11 @@ export const BusinessRules = {
   MAX_PORTFOLIO_PHOTOS: 10,
   /** Max new-order pushes per professional per hour. */
   MAX_NEW_ORDER_PUSHES_PER_HOUR: 10,
+  /**
+   * Response time a direct order left without an answer counts as in the ranking (the slowest answer
+   * the score still tells apart). Refusing with a reason counts as a normal answer instead. Never touches stars.
+   */
+  MISSED_DIRECT_DEADLINE_MINUTES: 240,
   /** Ranking weights (sum = 100). */
   RANKING_WEIGHTS: { distance: 30, rating: 30, responseSpeed: 20, opportunity: 20 } as const,
   /**

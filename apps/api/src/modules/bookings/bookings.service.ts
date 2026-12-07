@@ -4,6 +4,7 @@ import { BusinessRules } from '../../config/business-rules';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
 import { RealtimeService } from '../../realtime/realtime.service';
+import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CapacityService } from '../professionals/capacity.service';
 import { RankingService } from '../ranking/ranking.service';
@@ -20,6 +21,7 @@ export class BookingsService {
     private readonly ranking: RankingService,
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeService,
+    private readonly conversations: ConversationsService,
   ) {}
 
   listMine(user: AuthUser, query: ListBookingsDto) {
@@ -142,7 +144,8 @@ export class BookingsService {
   async cancel(user: AuthUser, id: string, reason: string) {
     const booking = await this.find(id);
     this.assertParticipant(user, booking);
-    return this.update(booking, ['SCHEDULED'], async (tx) => {
+    let note: { users: string[]; message: unknown } | undefined;
+    const cancelled = await this.update(booking, ['SCHEDULED'], async (tx) => {
       const updated = await tx.booking.update({
         where: { id },
         data: { status: 'CANCELLED', cancelledById: user.id, cancelReason: reason.trim(), cancelledAt: new Date() },
@@ -158,8 +161,20 @@ export class BookingsService {
       } else {
         await this.reopenOrder(booking.orderId, tx);
       }
+      // Who cancelled and why stay in the chat between both sides.
+      note = await this.conversations.postEvent(tx, {
+        clientId: booking.clientId,
+        professionalId: booking.professionalId,
+        authorId: user.id,
+        event: 'BOOKING_CANCELLED',
+        text: `Serviço cancelado por ${await this.conversations.firstName(tx, user.id)}. Motivo: ${reason.trim()}`,
+        orderId: booking.orderId,
+        bookingId: id,
+      });
       return updated;
     });
+    if (note) this.conversations.emitMessage(note.users, note.message);
+    return cancelled;
   }
 
   // ---------------------------------------------------------------------------

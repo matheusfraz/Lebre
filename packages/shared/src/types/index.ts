@@ -116,6 +116,8 @@ export interface OrderSummary {
   urgency: Urgency;
   createdAt: string;
   expiresAt: string | null;
+  /** Direct order the professional refused. */
+  declinedAt?: string | null;
   category: { name: string; slug: string };
   targetProfessional: OrderTarget | null;
   _count: { quotes: number };
@@ -146,6 +148,12 @@ export interface OrderDetail {
   createdAt: string;
   expiresAt: string | null;
   renewed: boolean;
+  /** Why the client cancelled the order, when they said. */
+  cancelReason?: string | null;
+  cancelledAt?: string | null;
+  /** Direct order: the professional refused it, and why. */
+  declinedAt?: string | null;
+  declineReason?: string | null;
   category: Category;
   targetProfessional: OrderTarget | null;
   photoUrls: string[];
@@ -214,8 +222,11 @@ export interface BookingDetail {
   cancelledById?: string | null;
   cancelReason?: string | null;
   cancelledAt?: string | null;
+  /** When the client accepted the quote. */
+  createdAt: string;
   order: { description: string; category: Category; address: Address };
-  quote: { amountCents: number; message: string | null };
+  /** The accepted quote, as the professional sent it. */
+  quote: { amountCents: number; message: string | null; proposedStartDate: string; createdAt: string };
   client: { id: string; name: string | null; phone: string | null };
   professional: { userId: string; user: { name: string | null; phone: string | null } };
   reviews: { authorId: string; stars: number }[];
@@ -239,6 +250,8 @@ export interface ConversationSummary {
   _count: { messages: number };
 }
 
+export type MessageEvent = 'QUOTE_SENT' | 'QUOTE_REJECTED' | 'QUOTE_WITHDRAWN' | 'ORDER_EXPIRED' | 'ORDER_DECLINED' | 'ORDER_CANCELLED' | 'BOOKING_CANCELLED';
+
 export interface Message {
   id: string;
   conversationId: string;
@@ -250,6 +263,8 @@ export interface Message {
   orderId: string | null;
   /** Set when the message is the card of a quote the client accepted. */
   bookingId: string | null;
+  /** Set on a system note: a step of an order kept in the chat. The author is who did it. */
+  event?: MessageEvent | null;
   readAt: string | null;
   createdAt: string;
 }

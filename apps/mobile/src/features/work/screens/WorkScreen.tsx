@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { ChevronRight, CreditCard } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { AppText, Badge, Button, Chip, EmptyState, ErrorState, IconButton, Loading, Screen, Sticker } from '@/components';
+import { AppText, Badge, Button, Chip, EmptyState, ErrorState, IconButton, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useBookings } from '@/features/bookings/api';
 import { BookingRow } from '@/features/bookings/components/BookingRow';
@@ -48,8 +48,10 @@ function Work() {
   const busy = pro?.status === 'BUSY';
   const active = bookings.data?.filter((b) => ACTIVE.includes(b.status)).length ?? 0;
   const cap = BOOKING_CAP[pro?.plan ?? 'STANDARD'];
-  // Upcoming services first, then the past ones.
-  const schedule = [...(bookings.data ?? [])].sort((a, b) => Number(ACTIVE.includes(b.status)) - Number(ACTIVE.includes(a.status)));
+  // Every service a client confirmed: the next ones first (soonest on top), then the past ones (latest on top).
+  const all = bookings.data ?? [];
+  const upcoming = all.filter((b) => ACTIVE.includes(b.status)).sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart));
+  const past = all.filter((b) => !ACTIVE.includes(b.status)).sort((a, b) => b.scheduledStart.localeCompare(a.scheduledStart));
   const current = section === 'received' ? orders : section === 'quotes' ? quotes : bookings;
 
   return (
@@ -93,8 +95,19 @@ function Work() {
         ) : (
           <EmptyState title="Nenhum orçamento enviado" message="Os orçamentos que você mandar aparecem aqui, com a resposta do cliente." />
         )
-      ) : schedule.length ? (
-        schedule.map((b) => <BookingRow key={b.id} booking={b} />)
+      ) : all.length ? (
+        <>
+          <SectionHeader title={`Próximos (${upcoming.length})`} />
+          {upcoming.length ? upcoming.map((b) => <BookingRow key={b.id} booking={b} />) : <AppText color={colors.muted}>Nenhum serviço marcado agora.</AppText>}
+          {past.length > 0 && (
+            <>
+              <SectionHeader title={`Anteriores (${past.length})`} />
+              {past.map((b) => (
+                <BookingRow key={b.id} booking={b} />
+              ))}
+            </>
+          )}
+        </>
       ) : (
         <EmptyState title="Agenda vazia" message="Quando um cliente aceitar seu orçamento, o serviço aparece aqui." />
       )}

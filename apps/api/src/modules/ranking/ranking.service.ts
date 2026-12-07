@@ -104,10 +104,24 @@ export class RankingService {
       FROM professional_profiles p
       LEFT JOIN reviews r ON r.target_id = p.user_id
       LEFT JOIN LATERAL (
-        SELECT AVG(EXTRACT(EPOCH FROM (q.created_at - v.released_at)) / 60.0) AS avg_minutes
-        FROM quotes q
-        JOIN order_visibility v ON v.order_id = q.order_id AND v.professional_id = q.professional_id
-        WHERE q.professional_id = p.user_id AND q.created_at > now() - interval '90 days'
+        -- Response time: a quote and a refused direct order both count as an answer, from when the order
+        -- reached the professional. A direct order left without an answer counts as the slowest answer.
+        -- None of this touches the stars.
+        SELECT AVG(answers.minutes) AS avg_minutes FROM (
+          SELECT EXTRACT(EPOCH FROM (q.created_at - v.released_at)) / 60.0 AS minutes
+          FROM quotes q
+          JOIN order_visibility v ON v.order_id = q.order_id AND v.professional_id = q.professional_id
+          WHERE q.professional_id = p.user_id AND q.created_at > now() - interval '90 days'
+          UNION ALL
+          SELECT EXTRACT(EPOCH FROM (o.declined_at - v.released_at)) / 60.0
+          FROM orders o
+          JOIN order_visibility v ON v.order_id = o.id AND v.professional_id = o.target_professional_id
+          WHERE o.target_professional_id = p.user_id AND o.declined_at > now() - interval '90 days'
+          UNION ALL
+          SELECT ${BusinessRules.MISSED_DIRECT_DEADLINE_MINUTES}::numeric
+          FROM orders o
+          WHERE o.target_professional_id = p.user_id AND o.deadline_missed_at > now() - interval '90 days'
+        ) answers
       ) resp ON true
       LEFT JOIN LATERAL (
         SELECT COUNT(*) AS month_count FROM bookings bk

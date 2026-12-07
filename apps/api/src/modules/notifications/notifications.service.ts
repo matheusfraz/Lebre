@@ -9,6 +9,7 @@ export type NotificationType =
   | 'order.available'
   | 'order.direct'
   | 'order.direct_expiring'
+  | 'order.direct_declined'
   | 'order.no_quotes'
   | 'quote.created'
   | 'quote.accepted'

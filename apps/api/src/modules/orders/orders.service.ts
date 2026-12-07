@@ -133,6 +133,7 @@ export class OrdersService {
         AND o.status IN ('OPEN', 'NEGOTIATING')
         AND (o.type = 'DIRECT' OR ${pro.suspended} = false)
         AND NOT EXISTS (SELECT 1 FROM quotes q WHERE q.order_id = o.id AND q.professional_id = ${pro.id}::uuid)
+        AND NOT (o.declined_at IS NOT NULL AND o.target_professional_id = ${pro.id}::uuid)
       ORDER BY v.released_at DESC
       LIMIT ${query.pageSize} OFFSET ${query.skip}
     `;
@@ -176,17 +177,77 @@ export class OrdersService {
     };
   }
 
-  async cancel(client: AuthUser, id: string) {
-    return this.prisma.$transaction(async (tx) => {
+  async cancel(client: AuthUser, id: string, reason?: string) {
+    const result = await this.prisma.$transaction(async (tx) => {
       // Locked like quote creation and acceptance, so a quote accepted at the same moment cannot be cancelled under it.
       const order = await this.lockOwn(client.id, id, tx);
       const expiredDirect = order.type === 'DIRECT' && order.status === 'EXPIRED';
       if (!expiredDirect && !ACTIVE_ORDER.includes(order.status as (typeof ACTIVE_ORDER)[number])) {
         throw new BadRequestException('Only open orders can be cancelled');
       }
+      const quoted = await tx.quote.findMany({ where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } }, select: { professionalId: true } });
       await tx.quote.updateMany({ where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } }, data: { status: 'REJECTED' } });
-      return tx.order.update({ where: { id }, data: { status: 'CANCELLED', nextStageAt: null, expiresAt: null } });
+      const cancelReason = reason?.trim() || null;
+      const cancelled = await tx.order.update({
+        where: { id },
+        data: { status: 'CANCELLED', nextStageAt: null, expiresAt: null, cancelReason, cancelledAt: new Date() },
+      });
+      // Kept in the chat with the professional the order was sent to and with each one who had quoted it.
+      const professionals = new Set([...(order.targetProfessionalId ? [order.targetProfessionalId] : []), ...quoted.map((q) => q.professionalId)]);
+      const name = await this.conversations.firstName(tx, client.id);
+      const text = `Pedido cancelado por ${name}.${cancelReason ? ` Motivo: ${cancelReason}` : ''}`;
+      const notes = [];
+      for (const professionalId of professionals) {
+        notes.push(await this.conversations.postEvent(tx, { clientId: client.id, professionalId, authorId: client.id, event: 'ORDER_CANCELLED', text, orderId: id }));
+      }
+      return { cancelled, notes };
     });
+    this.conversations.emitMessages(result.notes);
+    return result.cancelled;
+  }
+
+  /**
+   * The professional a direct order was sent to refuses it, with a reason. The reason stays in the chat,
+   * and the client is free at once to open the order to everyone or cancel it (same choice as a missed
+   * deadline). Refusing does not touch the stars, and counts as an answer for the response time.
+   */
+  async decline(pro: AuthUser, id: string, reason: string) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      await RowLocks.order(tx, id);
+      const order = await tx.order.findFirst({ where: { id, type: 'DIRECT', targetProfessionalId: pro.id } });
+      if (!order) throw new NotFoundException('Order not found');
+      if (order.status !== 'OPEN') throw new BadRequestException('Only a direct order waiting for your answer can be refused');
+      if (await tx.quote.count({ where: { orderId: id, professionalId: pro.id } })) {
+        throw new BadRequestException('You already sent a quote for this order');
+      }
+      const declineReason = reason.trim();
+      const declined = await tx.order.update({
+        where: { id },
+        data: { status: 'EXPIRED', expiresAt: null, declinedAt: new Date(), declineReason },
+      });
+      const name = await this.conversations.firstName(tx, pro.id);
+      await this.notifications.enqueue(
+        [order.clientId],
+        {
+          type: 'order.direct_declined',
+          title: `${name} não pode atender este pedido`,
+          body: 'Abra o pedido para todos os profissionais ou cancele',
+          data: { orderId: id },
+        },
+        tx,
+      );
+      const note = await this.conversations.postEvent(tx, {
+        clientId: order.clientId,
+        professionalId: pro.id,
+        authorId: pro.id,
+        event: 'ORDER_DECLINED',
+        text: `${name} recusou o pedido. Motivo: ${declineReason}`,
+        orderId: id,
+      });
+      return { declined, note };
+    });
+    this.conversations.emitMessage(result.note.users, result.note.message);
+    return result.declined;
   }
 
   /**
@@ -278,8 +339,8 @@ export class OrdersService {
       take: 200,
     });
     for (const order of due) {
-      await this.prisma.$transaction(async (tx) => {
-        await tx.order.update({ where: { id: order.id }, data: { status: 'EXPIRED' } });
+      const note = await this.prisma.$transaction(async (tx) => {
+        await tx.order.update({ where: { id: order.id }, data: { status: 'EXPIRED', deadlineMissedAt: new Date() } });
         await this.notifications.enqueue(
           [order.clientId],
           {
@@ -290,7 +351,18 @@ export class OrdersService {
           },
           tx,
         );
+        if (!order.targetProfessionalId) return null;
+        const name = await this.conversations.firstName(tx, order.targetProfessionalId);
+        return this.conversations.postEvent(tx, {
+          clientId: order.clientId,
+          professionalId: order.targetProfessionalId,
+          authorId: order.clientId,
+          event: 'ORDER_EXPIRED',
+          text: `O prazo acabou sem resposta de ${name}.`,
+          orderId: order.id,
+        });
       });
+      if (note) this.conversations.emitMessage(note.users, note.message);
     }
     return due.length;
   }

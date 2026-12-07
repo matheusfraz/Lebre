@@ -4,7 +4,7 @@ import { api } from '@/lib/api';
 import { keys, queryClient } from '@/lib/query';
 
 export const useBookings = (as: 'client' | 'professional') =>
-  useQuery({ queryKey: keys.bookings(as), queryFn: () => api<BookingSummary[]>('/bookings', { query: { as } }) });
+  useQuery({ queryKey: keys.bookings(as), queryFn: () => api<BookingSummary[]>('/bookings', { query: { as, pageSize: 100 } }) });
 
 export const useBooking = (id: string) => useQuery({ queryKey: keys.booking(id), queryFn: () => api<BookingDetail>(`/bookings/${id}`) });
 

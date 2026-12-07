@@ -32,6 +32,8 @@ describe('Access control: bookings (services) and reviews', () => {
         const res = await (await t.as(user)).get(`/bookings/${bookingId}`);
         expect(res.status).toBe(200);
         expect(res.body.order.address.text).toBe('Rua do Dono, 10');
+        // The accepted quote as the professional sent it: price, message, proposed start and when it was sent.
+        expect(res.body.quote).toMatchObject({ amountCents: 35_000, message: 'Levo o material.', proposedStartDate: expect.any(String), createdAt: expect.any(String) });
       }
     });
 

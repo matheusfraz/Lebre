@@ -1,28 +1,19 @@
 import { DIRECT_ORDER_DEADLINE_HOURS, MAX_QUOTES_PER_ORDER } from '@lebre/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Bell, RefreshCw, Send, Users, XCircle } from 'lucide-react-native';
-import { Alert, Platform, View } from 'react-native';
+import { Bell, RefreshCw, Send, Users } from 'lucide-react-native';
+import { Alert, View } from 'react-native';
 import { AppText, Avatar, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useAcceptQuote, useQuotes, useRejectQuote } from '@/features/quotes/api';
 import { ClientCancellations } from '@/features/quotes/components/AvailableOrderCard';
 import { QuoteCard } from '@/features/quotes/components/QuoteCard';
-import { orderStatusFor, orderStatusForPro, timeAgo, timeLeft } from '@/lib/format';
+import { formatWhen, orderStatusFor, orderStatusForPro, timeAgo, timeLeft } from '@/lib/format';
 import { colors, spacing } from '@/theme';
-import { useCancelOrder, useDemandAlert, useOpenToAll, useOrder, useRenewOrder } from '../api';
+import { useDemandAlert, useOpenToAll, useOrder, useRenewOrder } from '../api';
+import { CancelOrderBox } from '../components/CancelOrderBox';
+import { DeclineOrderBox } from '../components/DeclineOrderBox';
 import { OrderInfo } from '../components/OrderInfo';
 import { PhotoGallery } from '../components/PhotoGallery';
-
-function confirm(title: string, message: string, onConfirm: () => void) {
-  if (Platform.OS === 'web') {
-    if (globalThis.confirm?.(`${title}\n\n${message}`)) onConfirm();
-    return;
-  }
-  Alert.alert(title, message, [
-    { text: 'Voltar', style: 'cancel' },
-    { text: 'Confirmar', style: 'destructive', onPress: onConfirm },
-  ]);
-}
 
 export function OrderDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -32,7 +23,6 @@ export function OrderDetailScreen() {
   const quotes = useQuotes(id, isOwner);
   const accept = useAcceptQuote(id);
   const reject = useRejectQuote(id);
-  const cancel = useCancelOrder();
   const renew = useRenewOrder();
   const alert = useDemandAlert();
   const openToAll = useOpenToAll();
@@ -116,6 +106,8 @@ export function OrderDetailScreen() {
       {!isOwner && (
         <>
           {!o.myQuote && openish && <Button label="Enviar orçamento" icon={Send} variant="secondary" onPress={() => router.push(`/pro/quote/${o.id}`)} />}
+          {/* A direct order can also be refused, with a reason, so the client does not wait for the deadline. */}
+          {directWaiting && !o.myQuote && o.targetProfessional?.userId === me?.id && <DeclineOrderBox orderId={o.id} />}
         </>
       )}
 
@@ -156,18 +148,20 @@ export function OrderDetailScreen() {
         </Sticker>
       )}
 
+      {o.declinedAt && o.declineReason && (
+        <Sticker color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
+          <AppText variant="h3">{isOwner ? `${targetName.split(' ')[0]} recusou o pedido` : 'Você recusou este pedido'}</AppText>
+          <AppText>Motivo: {o.declineReason}</AppText>
+          <AppText variant="small">{formatWhen(o.declinedAt)}</AppText>
+        </Sticker>
+      )}
+
       {isOwner && directExpired && (
         <>
-          <SectionHeader title={`${targetName.split(' ')[0]} não respondeu a tempo`} />
+          <SectionHeader title={o.declinedAt ? 'Mande para outros profissionais' : `${targetName.split(' ')[0]} não respondeu a tempo`} />
           <AppText color={colors.muted}>O que você quer fazer com o pedido?</AppText>
           <Button label="Abrir para todos os profissionais" icon={Users} variant="secondary" loading={openToAll.isPending} onPress={() => openToAll.mutate(o.id)} />
-          <Button
-            label="Cancelar pedido"
-            icon={XCircle}
-            variant="outline"
-            loading={cancel.isPending}
-            onPress={() => confirm('Cancelar pedido?', 'O pedido será encerrado.', () => cancel.mutate(o.id))}
-          />
+          <CancelOrderBox orderId={o.id} variant="outline" />
         </>
       )}
 
@@ -181,14 +175,13 @@ export function OrderDetailScreen() {
         </>
       )}
 
-      {isOwner && openish && !directWaiting && (
-        <Button
-          label="Cancelar pedido"
-          icon={XCircle}
-          variant="danger"
-          loading={cancel.isPending}
-          onPress={() => confirm('Cancelar pedido?', 'Os profissionais deixam de ver este pedido.', () => cancel.mutate(o.id))}
-        />
+      {isOwner && openish && !directWaiting && <CancelOrderBox orderId={o.id} variant="danger" />}
+
+      {o.status === 'CANCELLED' && o.cancelReason && (
+        <Sticker color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
+          <AppText variant="h3">{isOwner ? 'Você cancelou este pedido' : 'O cliente cancelou este pedido'}</AppText>
+          <AppText>Motivo: {o.cancelReason}</AppText>
+        </Sticker>
       )}
     </Screen>
   );

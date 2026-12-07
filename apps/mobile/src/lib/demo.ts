@@ -56,12 +56,68 @@ const addresses: Address[] = [
   { id: 'addr-2', label: 'Trabalho', text: 'Avenida Paulista, 1000', neighborhood: 'Bela Vista', city: 'São Paulo', zipCode: '01310-100', complement: null, latitude: -23.5649, longitude: -46.6524 },
 ];
 
-const pros = [
-  { id: 'pro-1', name: 'Carlos Mendes', description: 'Eletricista há 12 anos. Instalações, quadros de energia e reparos com garantia.', slugs: ['eletrica', 'reformas'], km: 0.8, rating: 4.9, count: 128, done: 312, verified: true, busy: false },
-  { id: 'pro-2', name: 'Ana Ribeiro', description: 'Pintura residencial e textura. Deixo tudo limpo no final.', slugs: ['pintura'], km: 1.6, rating: 4.8, count: 76, done: 140, verified: true, busy: false },
-  { id: 'pro-3', name: 'João Batista', description: 'Encanador. Vazamentos, desentupimento e instalação de aquecedor.', slugs: ['hidraulica'], km: 2.3, rating: 4.7, count: 54, done: 98, verified: true, busy: true },
-  { id: 'pro-4', name: 'Marina Costa', description: 'Montagem de móveis e pequenos reparos.', slugs: ['montagem', 'reformas'], km: 3.1, rating: null, count: 0, done: 0, verified: false, busy: false },
+interface DemoPro {
+  id: string;
+  name: string;
+  description: string;
+  slugs: string[];
+  city: string;
+  km: number;
+  rating: number | null;
+  count: number;
+  done: number;
+  verified: boolean;
+  busy: boolean;
+}
+
+const pros: DemoPro[] = [
+  { id: 'pro-1', name: 'Carlos Mendes', city: 'Leopoldina', description: 'Eletricista há 12 anos. Instalações, quadros de energia e reparos com garantia.', slugs: ['eletrica', 'reformas'], km: 0.8, rating: 4.9, count: 128, done: 312, verified: true, busy: false },
+  { id: 'pro-2', name: 'Ana Ribeiro', city: 'Leopoldina', description: 'Pintura residencial e textura. Deixo tudo limpo no final.', slugs: ['pintura'], km: 1.6, rating: 4.8, count: 76, done: 140, verified: true, busy: false },
+  { id: 'pro-3', name: 'João Batista', city: 'Leopoldina', description: 'Encanador. Vazamentos, desentupimento e instalação de aquecedor.', slugs: ['hidraulica'], km: 2.3, rating: 4.7, count: 54, done: 98, verified: true, busy: true },
+  { id: 'pro-4', name: 'Marina Costa', city: 'Leopoldina', description: 'Montagem de móveis e pequenos reparos.', slugs: ['montagem', 'reformas'], km: 3.1, rating: null, count: 0, done: 0, verified: false, busy: false },
 ];
+
+/** What each kind of professional says about their work; generated professionals take turns. */
+const DESCRIPTIONS: Record<string, string[]> = {
+  eletrica: ['Eletricista residencial. Tomadas, chuveiros, disjuntores e quadros de energia.', 'Instalações elétricas novas e reparos com garantia de 90 dias.', 'Eletricista predial. Atendo condomínios e comércios.'],
+  pintura: ['Pintura interna e externa, textura e grafiato.', 'Pintor há 15 anos. Massa corrida, lixamento e acabamento fino.', 'Pinto portões, grades e fachadas. Material por conta do cliente ou meu.'],
+  hidraulica: ["Encanador. Vazamentos, caixas d'água e descargas.", 'Desentupimento de pias, ralos e esgoto, sem quebrar.', 'Instalação de aquecedores, torneiras e registros.'],
+  alvenaria: ['Pedreiro. Muros, calçadas, contrapiso e reboco.', 'Assentamento de piso e revestimento. Trabalho caprichado.', 'Pequenas obras e reparos em alvenaria, com orçamento na hora.'],
+  jardim: ['Jardineiro. Corte de grama, poda e limpeza de quintal.', 'Paisagismo e manutenção de jardins residenciais.', 'Poda de árvores e retirada de entulho verde.'],
+  montagem: ['Montador de móveis de todas as marcas. Levo as ferramentas.', 'Montagem e desmontagem para mudança, com cuidado.', 'Instalo prateleiras, cortinas, quadros e suportes de TV.'],
+  limpeza: ['Faxina residencial completa, com produtos inclusos.', 'Limpeza pós-obra e pós-mudança.', 'Diarista com 8 anos de experiência e boas referências.'],
+  reformas: ['Reformas de banheiro e cozinha do início ao fim.', 'Coordeno a obra toda: alvenaria, elétrica, hidráulica e pintura.', 'Gesso, drywall e forro. Reformas rápidas e limpas.'],
+  'marido-de-aluguel': ['Pequenos consertos da casa: torneira, tomada, chuveiro e fechadura.', 'Faço aqueles reparos que vão ficando para depois.', 'Instalações rápidas e consertos gerais, no mesmo dia.'],
+  'editor-de-video': ['Edição de vídeos para redes sociais, com legenda e trilha.', 'Edito vídeos de casamento, aniversário e eventos.', 'Vídeos institucionais e para lojas, com motion simples.'],
+};
+const FIRST_NAMES = ['Lucas', 'Juliana', 'Rafael', 'Camila', 'Bruno', 'Patrícia', 'Diego', 'Fernanda', 'Thiago', 'Aline', 'Gustavo', 'Renata', 'Marcelo', 'Larissa', 'Eduardo', 'Beatriz', 'André', 'Vanessa', 'Paulo', 'Simone', 'Rodrigo', 'Letícia', 'Fábio', 'Carolina'];
+const LAST_NAMES = ['Silva', 'Souza', 'Oliveira', 'Pereira', 'Almeida', 'Ferreira', 'Rodrigues', 'Gomes', 'Martins', 'Araújo', 'Barbosa', 'Rocha', 'Cardoso', 'Teixeira', 'Moreira', 'Lopes', 'Nunes', 'Freitas', 'Campos', 'Pinto'];
+
+/** Fills every category up to this many professionals, so lists and filters can be tested. */
+const PROS_PER_CATEGORY = 10;
+let generated = 0;
+for (const { slug } of categories) {
+  const lines = DESCRIPTIONS[slug] ?? [];
+  for (let n = pros.filter((p) => p.slugs.includes(slug)).length; n < PROS_PER_CATEGORY; n++) {
+    const i = generated++;
+    // Fixed pattern instead of random numbers: the same demo every time it opens.
+    const isNew = i % 7 === 3;
+    const count = isNew ? 0 : 5 + ((i * 37) % 180);
+    pros.push({
+      id: `pro-g${i + 1}`,
+      name: `${FIRST_NAMES[i % FIRST_NAMES.length]} ${LAST_NAMES[(i * 7 + Math.floor(i / FIRST_NAMES.length)) % LAST_NAMES.length]}`,
+      description: lines[i % lines.length] ?? '',
+      slugs: [slug],
+      city: i % 3 === 2 ? 'Juiz de Fora' : 'Leopoldina',
+      km: Math.round((0.5 + ((i * 13) % 140) / 10) * 10) / 10,
+      rating: isNew ? null : Math.round((4.2 + ((i * 11) % 8) / 10) * 10) / 10,
+      count,
+      done: isNew ? 0 : count + ((i * 5) % 40),
+      verified: !isNew && i % 4 !== 1,
+      busy: i % 6 === 5,
+    });
+  }
+}
 
 const me: Me = { id: ME_ID, name: 'Matheus', phone: '+5511999990000', email: null, photoUrl: null, professional: { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: hours(-24 * 30), subscriptionActive: true } };
 
@@ -74,7 +130,7 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
     address: { ...addresses[0] }, _count: { quotes: 2 },
   },
   {
-    id: 'order-2', clientId: ME_ID, type: 'DIRECT', status: 'IN_PROGRESS', urgency: 'WITHIN_24H', createdAt: hours(-30), expiresAt: null, renewed: false,
+    id: 'order-2', clientId: ME_ID, type: 'DIRECT', status: 'IN_PROGRESS', urgency: 'WITHIN_24H', createdAt: hours(-4), expiresAt: null, renewed: false,
     description: 'Vazamento embaixo da pia da cozinha.', category: cat('hidraulica'), targetProfessional: target('pro-3'), photoUrls: [], myQuote: null,
     address: { ...addresses[0] }, _count: { quotes: 1 },
   },
@@ -83,7 +139,18 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
     description: 'Pintar a parede da sala (uns 12 m²) de branco gelo.', category: cat('pintura'), targetProfessional: target('pro-2'), photoUrls: [demoPhotos.wall], myQuote: null,
     address: { ...addresses[0] }, _count: { quotes: 0 },
   },
+  // A direct order Marina refused with a reason: the client can open it to everyone or cancel at once.
+  {
+    id: 'order-4', clientId: ME_ID, type: 'DIRECT', status: 'EXPIRED', urgency: 'WITHIN_7D', createdAt: hours(-3), expiresAt: null, renewed: false,
+    declinedAt: hours(-2.8), declineReason: 'Estou sem horário esta semana, só consigo daqui a 15 dias.',
+    description: 'Montar um guarda-roupa de 6 portas e uma cômoda.', category: cat('montagem'), targetProfessional: target('pro-4'), photoUrls: [], myQuote: null,
+    address: { ...addresses[0] }, _count: { quotes: 0 },
+  },
 ];
+
+/** The message of the quote the demo user accepted: long enough to show how it reads on the service screen. */
+const JOAO_MESSAGE =
+  'Olá! Pelo que você descreveu, deve ser a vedação da válvula ou o sifão. Já levo as peças e troco na hora. Se for preciso trocar o flexível também, são mais R$\u00a030. Chego em até 1 hora.';
 
 const quoteFor = (id: string, orderId: string, proId: string, cents: number, message: string, startIn: number, status: Quote['status'] = 'SENT'): Quote => {
   const p = pros.find((x) => x.id === proId)!;
@@ -96,14 +163,15 @@ const quoteFor = (id: string, orderId: string, proId: string, cents: number, mes
 const quotes: Quote[] = [
   quoteFor('quote-1', 'order-1', 'pro-1', 35000, 'Levo o material. Consigo ir amanhã de manhã.', 18),
   quoteFor('quote-2', 'order-1', 'pro-4', 28000, 'Posso fazer na quinta à tarde.', 70),
-  quoteFor('quote-3', 'order-2', 'pro-3', 18000, 'Chego em até 1 hora.', -2, 'ACCEPTED'),
+  quoteFor('quote-3', 'order-2', 'pro-3', 18000, JOAO_MESSAGE, -2, 'ACCEPTED'),
 ];
 
 const bookings: BookingDetail[] = [
   {
     id: 'booking-1', orderId: 'order-2', clientId: ME_ID, professionalId: 'pro-3', status: 'IN_PROGRESS', scheduledStart: hours(-2), startedAt: hours(-1), completedByProAt: null, confirmedByClientAt: null,
+    createdAt: hours(-2.5),
     order: { description: orders[1].description, category: cat('hidraulica'), address: addresses[0] },
-    quote: { amountCents: 18000, message: 'Chego em até 1 hora.' },
+    quote: { amountCents: 18000, message: JOAO_MESSAGE, proposedStartDate: hours(-2), createdAt: hours(-3.5) },
     client: { id: ME_ID, name: 'Matheus', phone: '+5511999990000' },
     professional: { userId: 'pro-3', user: { name: 'João Batista', phone: '+5511988887777' } },
     reviews: [], conversationId: 'conv-1',
@@ -112,8 +180,29 @@ const bookings: BookingDetail[] = [
   {
     id: 'booking-pro-1', orderId: 'work-1', clientId: 'client-2', professionalId: ME_ID, status: 'SCHEDULED', scheduledStart: hours(26), startedAt: null, completedByProAt: null, confirmedByClientAt: null,
     order: { description: 'Trocar tomadas da cozinha e instalar uma nova para o micro-ondas.', category: cat('eletrica'), address: { ...addresses[0], text: 'Rua Harmonia, 410', neighborhood: 'Vila Madalena' } },
-    quote: { amountCents: 22000, message: 'Levo as tomadas novas.' },
+    createdAt: hours(-20),
+    quote: { amountCents: 22000, message: 'Levo as tomadas novas e um disjuntor reserva.', proposedStartDate: hours(26), createdAt: hours(-22) },
     client: { id: 'client-2', name: 'Ana Souza', phone: '+5511966665555' },
+    professional: { userId: ME_ID, user: { name: 'Matheus', phone: '+5511999990000' } },
+    reviews: [], conversationId: null,
+  },
+  // Past jobs of the demo professional, so the Agenda shows its history too.
+  {
+    id: 'booking-pro-2', orderId: 'work-2', clientId: 'client-3', professionalId: ME_ID, status: 'COMPLETED', scheduledStart: hours(-24 * 6), startedAt: hours(-24 * 6), completedByProAt: hours(-24 * 6 + 3), confirmedByClientAt: hours(-24 * 5),
+    createdAt: hours(-24 * 8),
+    order: { description: 'Instalar 3 luminárias de LED na cozinha.', category: cat('eletrica'), address: { ...addresses[0], text: 'Rua Augusta, 500', neighborhood: 'Consolação', complement: null } },
+    quote: { amountCents: 15000, message: 'Instalo as três no mesmo dia.', proposedStartDate: hours(-24 * 6), createdAt: hours(-24 * 8.2) },
+    client: { id: 'client-3', name: 'Roberto Lima', phone: '+5511955554444' },
+    professional: { userId: ME_ID, user: { name: 'Matheus', phone: '+5511999990000' } },
+    reviews: [{ authorId: 'client-3', stars: 5 }], conversationId: null,
+  },
+  {
+    id: 'booking-pro-3', orderId: 'work-3', clientId: 'client-4', professionalId: ME_ID, status: 'CANCELLED', scheduledStart: hours(-24 * 2), startedAt: null, completedByProAt: null, confirmedByClientAt: null,
+    cancelledById: 'client-4', cancelReason: 'Consegui resolver com o síndico do prédio.', cancelledAt: hours(-24 * 3),
+    createdAt: hours(-24 * 4),
+    order: { description: 'Trocar o disjuntor geral do apartamento.', category: cat('eletrica'), address: { ...addresses[0], text: 'Rua Oscar Freire, 88', neighborhood: 'Jardins', complement: 'Apto 12' } },
+    quote: { amountCents: 32000, message: null, proposedStartDate: hours(-24 * 2), createdAt: hours(-24 * 4.5) },
+    client: { id: 'client-4', name: 'Beatriz Nunes', phone: '+5511944443333' },
     professional: { userId: ME_ID, user: { name: 'Matheus', phone: '+5511999990000' } },
     reviews: [], conversationId: null,
   },
@@ -135,6 +224,18 @@ const conversations: ConversationSummary[] = [
     id: 'conv-2', orderId: 'order-1', clientId: ME_ID, professionalId: 'pro-1', lastMessageAt: hours(-1.5),
     order: { id: 'order-1', status: 'NEGOTIATING', category: { name: 'Elétrica' } },
     client: { name: 'Matheus' }, professional: { user: { name: 'Carlos Mendes' } }, messages: [], _count: { messages: 0 }, activeDeal: null,
+  },
+  // The direct order to Ana that she did not answer in time: the chat keeps the order and the expiry.
+  {
+    id: 'conv-3', orderId: 'order-3', clientId: ME_ID, professionalId: 'pro-2', lastMessageAt: hours(-2),
+    order: { id: 'order-3', status: 'EXPIRED', category: { name: 'Pintura' } },
+    client: { name: 'Matheus' }, professional: { user: { name: 'Ana Ribeiro' } }, messages: [], _count: { messages: 0 }, activeDeal: null,
+  },
+  // The direct order Marina refused: the chat keeps the order and her reason.
+  {
+    id: 'conv-4', orderId: 'order-4', clientId: ME_ID, professionalId: 'pro-4', lastMessageAt: hours(-2.8),
+    order: { id: 'order-4', status: 'EXPIRED', category: { name: 'Montagem' } },
+    client: { name: 'Matheus' }, professional: { user: { name: 'Marina Costa' } }, messages: [], _count: { messages: 1 }, activeDeal: null,
   },
 ];
 
@@ -180,9 +281,19 @@ function pushMessage(convId: string, msg: Omit<Message, 'id' | 'conversationId' 
 
 const messages: Record<string, Message[]> = {
   'conv-1': [
+    { id: 'm0', conversationId: 'conv-1', authorId: ME_ID, text: 'Pedido de hidráulica', photoPath: null, orderId: 'order-2', bookingId: null, readAt: hours(-4), createdAt: hours(-4) },
+    { id: 'm0b', conversationId: 'conv-1', authorId: 'pro-3', text: 'João enviou um orçamento de R$ 180,00.', event: 'QUOTE_SENT', photoPath: null, orderId: 'order-2', bookingId: null, readAt: hours(-3.5), createdAt: hours(-3.5) },
     { id: 'm1', conversationId: 'conv-1', authorId: ME_ID, text: 'Oi João! O vazamento é embaixo da pia.', photoPath: null, orderId: null, bookingId: null, readAt: hours(-3), createdAt: hours(-3) },
     { id: 'm1b', conversationId: 'conv-1', authorId: ME_ID, text: 'Orçamento de R$ 180,00 aceito', photoPath: null, orderId: 'order-2', bookingId: 'booking-1', readAt: hours(-2.5), createdAt: hours(-2.5) },
     { id: 'm2', conversationId: 'conv-1', authorId: 'pro-3', text: 'Já estou a caminho, chego em uns 20 minutos.', photoPath: null, orderId: null, bookingId: null, readAt: null, createdAt: hours(-1.2) },
+  ],
+  'conv-3': [
+    { id: 'm4', conversationId: 'conv-3', authorId: ME_ID, text: 'Pedido de pintura', photoPath: null, orderId: 'order-3', bookingId: null, readAt: hours(-6), createdAt: hours(-6) },
+    { id: 'm5', conversationId: 'conv-3', authorId: ME_ID, text: 'O prazo acabou sem resposta de Ana.', event: 'ORDER_EXPIRED', photoPath: null, orderId: 'order-3', bookingId: null, readAt: hours(-2), createdAt: hours(-2) },
+  ],
+  'conv-4': [
+    { id: 'm6', conversationId: 'conv-4', authorId: ME_ID, text: 'Pedido de montagem', photoPath: null, orderId: 'order-4', bookingId: null, readAt: hours(-3), createdAt: hours(-3) },
+    { id: 'm7', conversationId: 'conv-4', authorId: 'pro-4', text: 'Marina recusou o pedido. Motivo: Estou sem horário esta semana, só consigo daqui a 15 dias.', event: 'ORDER_DECLINED', photoPath: null, orderId: 'order-4', bookingId: null, readAt: null, createdAt: hours(-2.8) },
   ],
   'conv-2': [{ id: 'm3', conversationId: 'conv-2', authorId: 'pro-1', text: 'Oi! As tomadas são de 10A ou 20A?', photoPath: null, orderId: null, bookingId: null, readAt: hours(-1), createdAt: hours(-1.5) }],
 };
@@ -190,7 +301,7 @@ const messages: Record<string, Message[]> = {
 const subscription: Subscription = { id: 'sub-1', plan: 'STANDARD', status: 'TRIAL', trialEndsAt: hours(24 * 96), nextChargeAt: null, payments: [] };
 
 const summaries = (): OrderSummary[] =>
-  orders.map((o) => ({ id: o.id, type: o.type, status: o.status, description: o.description, urgency: o.urgency, createdAt: o.createdAt, expiresAt: o.expiresAt, category: { name: o.category.name, slug: o.category.slug }, targetProfessional: o.targetProfessional, _count: { quotes: quotes.filter((q) => q.orderId === o.id && q.status !== 'WITHDRAWN').length } }));
+  orders.map((o) => ({ id: o.id, type: o.type, status: o.status, description: o.description, urgency: o.urgency, createdAt: o.createdAt, expiresAt: o.expiresAt, declinedAt: o.declinedAt ?? null, category: { name: o.category.name, slug: o.category.slug }, targetProfessional: o.targetProfessional, _count: { quotes: quotes.filter((q) => q.orderId === o.id && q.status !== 'WITHDRAWN').length } }));
 
 const bookingSummary = (b: BookingDetail): BookingSummary => ({ id: b.id, orderId: b.orderId, status: b.status, scheduledStart: b.scheduledStart, order: { description: b.order.description, category: { name: b.order.category.name } }, quote: { amountCents: b.quote.amountCents } });
 
@@ -218,7 +329,7 @@ function profile(id: string): ProfessionalProfile {
   const p = pros.find((x) => x.id === id);
   if (!p) throw new Error('Profissional não encontrado.');
   return {
-    userId: p.id, name: p.name, photoUrl: null, description: p.description, city: 'São Paulo', status: p.busy ? 'BUSY' : 'AVAILABLE',
+    userId: p.id, name: p.name, photoUrl: null, description: p.description, city: p.city, status: p.busy ? 'BUSY' : 'AVAILABLE',
     verifiedAt: p.verified ? hours(-500) : null, createdAt: hours(p.count ? -24 * 400 : -24 * 10),
     categories: p.slugs.map((s) => ({ category: cat(s) })),
     metrics: p.rating ? { adjustedRating: p.rating, ratingCount: p.count } : null,
@@ -235,6 +346,8 @@ function profile(id: string): ProfessionalProfile {
 
 /** Orders the demo professional already sent a quote for, and the quotes themselves. */
 const quotedByMe = new Set<string>(['avail-1']);
+/** Direct orders the demo user refused as a professional, with the reason. */
+const declinedByMe = new Map<string, { reason: string; at: string }>();
 const myQuotes: MyQuote[] = [
   {
     id: 'my-quote-1', orderId: 'avail-1', amountCents: 26000, message: 'Instalo hoje à tarde.', proposedStartDate: hours(6), status: 'SENT', createdAt: hours(-0.5),
@@ -297,8 +410,10 @@ const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/categories$/, () => categories],
   ['GET', /^\/professionals$/, (_m, _b, q) => {
     const slug = categories.find((c) => c.id === q.categoryId)?.slug;
-    return pros
+    // Nearest first, as a stand-in for the API ranking.
+    return [...pros]
       .filter((p) => !slug || p.slugs.includes(slug))
+      .sort((a, b) => a.km - b.km)
       .map<ProfessionalSearchResult>((p) => ({ id: p.id, name: p.name, photoUrl: null, description: p.description, distanceKm: p.km, rating: p.rating, ratingCount: p.count }));
   }],
   ['POST', /^\/professionals$/, () => { me.professional = { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: null, subscriptionActive: true }; return me.professional; }],
@@ -315,7 +430,7 @@ const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/professionals\/([^/]+)$/, (m) => profile(m[1])],
   ['GET', /^\/orders$/, () => summaries()],
   // Orders I already quoted leave the list, as in the API: one quote per professional per order.
-  ['GET', /^\/orders\/available$/, () => available.filter((a) => !quotedByMe.has(a.id))],
+  ['GET', /^\/orders\/available$/, () => available.filter((a) => !quotedByMe.has(a.id) && !declinedByMe.has(a.id))],
   ['POST', /^\/orders\/photos\/upload-url$/, () => ({ path: `demo/${id('photo')}.jpg`, uploadUrl: '' })],
   ['POST', /^\/orders$/, (_m, b) => {
     const category = categories.find((c) => c.id === b.categoryId) ?? categories[0];
@@ -334,9 +449,27 @@ const routes: [string, RegExp, Handler][] = [
     if (o) return o;
     const a = available.find((x) => x.id === m[1]);
     if (!a) throw new Error('Pedido não encontrado.');
-    return { id: a.id, clientId: 'other', type: a.type, status: 'OPEN', urgency: a.urgency, createdAt: a.created_at, expiresAt: a.expires_at, renewed: false, description: a.description, category: categories.find((c) => c.name === a.category)!, targetProfessional: null, photoUrls: [], myQuote: quotedByMe.has(a.id) ? { id: `quote-${a.id}`, status: 'SENT' } : null, clientCancellations: a.client_cancellations, address: { neighborhood: a.neighborhood, city: 'São Paulo' } } satisfies OrderDetail;
+    const declined = declinedByMe.get(a.id);
+    return { id: a.id, clientId: 'other', type: a.type, status: declined ? 'EXPIRED' : 'OPEN', declinedAt: declined?.at ?? null, declineReason: declined?.reason ?? null, urgency: a.urgency, createdAt: a.created_at, expiresAt: declined ? null : a.expires_at, renewed: false, description: a.description, category: categories.find((c) => c.name === a.category)!, targetProfessional: a.type === 'DIRECT' ? { userId: ME_ID, user: { name: me.name } } : null, photoUrls: [], myQuote: quotedByMe.has(a.id) ? { id: `quote-${a.id}`, status: 'SENT' } : null, clientCancellations: a.client_cancellations, address: { neighborhood: a.neighborhood, city: 'São Paulo' } } satisfies OrderDetail;
   }],
-  ['POST', /^\/orders\/([^/]+)\/cancel$/, (m) => { const o = orders.find((x) => x.id === m[1])!; o.status = 'CANCELLED'; return o; }],
+  ['POST', /^\/orders\/([^/]+)\/cancel$/, (m, b) => {
+    const o = orders.find((x) => x.id === m[1])!;
+    const cancelReason = (b?.reason as string | undefined)?.trim() || null;
+    Object.assign(o, { status: 'CANCELLED', cancelReason, cancelledAt: new Date().toISOString() });
+    // As in the API: kept in the chat with the professional it was sent to and with each one who quoted.
+    const professionals = new Set([...(o.targetProfessional ? [o.targetProfessional.userId] : []), ...quotes.filter((q) => q.orderId === o.id && q.status === 'SENT').map((q) => q.professionalId)]);
+    for (const q of quotes) if (q.orderId === o.id && q.status === 'SENT') q.status = 'REJECTED';
+    const text = `Pedido cancelado por ${me.name?.split(' ')[0] ?? 'você'}.${cancelReason ? ` Motivo: ${cancelReason}` : ''}`;
+    for (const proId of professionals) pushMessage(conversationFor(proId, o.id), { authorId: ME_ID, orderId: o.id, text, event: 'ORDER_CANCELLED' });
+    return o;
+  }],
+  // The demo user, as a professional, refuses a direct order sent to them.
+  ['POST', /^\/orders\/([^/]+)\/decline$/, (m, b) => {
+    const a = available.find((x) => x.id === m[1] && x.type === 'DIRECT');
+    if (!a || quotedByMe.has(a.id) || declinedByMe.has(a.id)) throw new Error('Este pedido não pode mais ser recusado.');
+    declinedByMe.set(a.id, { reason: String(b?.reason ?? '').trim(), at: new Date().toISOString() });
+    return {};
+  }],
   ['POST', /^\/orders\/([^/]+)\/open-to-all$/, (m) => {
     const o = orders.find((x) => x.id === m[1])!;
     if (o.type !== 'DIRECT' || o.status !== 'EXPIRED') throw new Error('Este pedido não pode ser aberto para todos.');
@@ -363,7 +496,8 @@ const routes: [string, RegExp, Handler][] = [
     const p = pros.find((x) => x.id === q.professionalId)!;
     const b: BookingDetail = {
       id: id('booking'), orderId: o.id, clientId: ME_ID, professionalId: p.id, status: 'SCHEDULED', scheduledStart: q.proposedStartDate, startedAt: null, completedByProAt: null, confirmedByClientAt: null,
-      order: { description: o.description, category: o.category, address: addresses[0] }, quote: { amountCents: q.amountCents, message: q.message },
+      order: { description: o.description, category: o.category, address: addresses[0] }, quote: { amountCents: q.amountCents, message: q.message, proposedStartDate: q.proposedStartDate, createdAt: q.createdAt },
+      createdAt: new Date().toISOString(),
       client: { id: ME_ID, name: me.name, phone: me.phone }, professional: { userId: p.id, user: { name: p.name, phone: '+5511977776666' } }, reviews: [],
       conversationId: conversationFor(p.id, o.id),
     };
@@ -382,7 +516,13 @@ const routes: [string, RegExp, Handler][] = [
     if (m[2] === 'start') Object.assign(booking, { status: 'IN_PROGRESS', startedAt: t });
     if (m[2] === 'done') Object.assign(booking, { completedByProAt: t });
     if (m[2] === 'confirm') Object.assign(booking, { status: 'COMPLETED', confirmedByClientAt: t });
-    if (m[2] === 'cancel') Object.assign(booking, { status: 'CANCELLED', cancelledById: ME_ID, cancelReason: b?.reason ?? null, cancelledAt: t });
+    if (m[2] === 'cancel') {
+      Object.assign(booking, { status: 'CANCELLED', cancelledById: ME_ID, cancelReason: b?.reason ?? null, cancelledAt: t });
+      // Who cancelled and why stay in the chat (the demo chats are the ones where the demo user is the client).
+      if (booking.clientId === ME_ID) {
+        pushMessage(conversationFor(booking.professionalId), { authorId: ME_ID, orderId: booking.orderId, bookingId: booking.id, text: `Serviço cancelado por ${me.name?.split(' ')[0] ?? 'você'}. Motivo: ${b?.reason}`, event: 'BOOKING_CANCELLED' });
+      }
+    }
     if (m[2] === 'incidents' && b?.type === 'NO_SHOW') Object.assign(booking, { status: 'NO_SHOW' });
     const order = orders.find((o) => o.id === booking.orderId);
     const orderStatus = { IN_PROGRESS: 'IN_PROGRESS', COMPLETED: 'COMPLETED', CANCELLED: 'CANCELLED' } as const;

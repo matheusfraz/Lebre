@@ -5,7 +5,9 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
+import { CancelOrderDto } from './dto/cancel-order.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
+import { DeclineOrderDto } from './dto/decline-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
 import { OrdersService } from './orders.service';
 
@@ -46,8 +48,15 @@ export class OrdersController {
   }
 
   @Post(':id/cancel')
-  cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.orders.cancel(user, id);
+  cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelOrderDto) {
+    return this.orders.cancel(user, id, dto.reason);
+  }
+
+  @Post(':id/decline')
+  @Roles('professional')
+  @ApiOperation({ summary: 'Professional refuses a direct order, with a reason; the client can open it to everyone or cancel at once' })
+  decline(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DeclineOrderDto) {
+    return this.orders.decline(user, id, dto.reason);
   }
 
   @Post(':id/open-to-all')

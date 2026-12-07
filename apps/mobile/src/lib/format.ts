@@ -29,11 +29,13 @@ export function orderStatusFor(order: {
   type: 'OPEN' | 'DIRECT';
   status: OrderStatus;
   targetProfessional: { user: { name: string | null } } | null;
+  declinedAt?: string | null;
 }): StatusStyle {
   if (order.type === 'DIRECT') {
     const name = firstName(order.targetProfessional?.user.name) || 'o profissional';
     if (order.status === 'OPEN') return { label: `Aguardando ${name} responder`, color: colors.yellow };
     if (order.status === 'NEGOTIATING') return { label: `${name} enviou um orçamento`, color: colors.yellow };
+    if (order.status === 'EXPIRED' && order.declinedAt) return { label: `${name} não pode atender`, color: colors.category.coral };
     if (order.status === 'EXPIRED') return { label: `${name} não respondeu a tempo`, color: colors.category.coral };
   }
   return orderStatus[order.status];
@@ -82,7 +84,8 @@ export function quoteStatusFor(q: { status: QuoteStatus; order: { status: OrderS
  * An order as the professional sees it: about their own quote ("Aguardando resposta do cliente", "Orçamento aceito"...),
  * never the client's "Aguardando orçamentos".
  */
-export function orderStatusForPro(o: { status: OrderStatus; myQuote: { status: QuoteStatus } | null }): StatusStyle {
+export function orderStatusForPro(o: { status: OrderStatus; myQuote: { status: QuoteStatus } | null; declinedAt?: string | null }): StatusStyle {
+  if (o.declinedAt) return { label: 'Você recusou este pedido', color: colors.category.coral, icon: CircleX };
   if (o.myQuote) return quoteStatusFor({ status: o.myQuote.status, order: { status: o.status } });
   if (o.status === 'OPEN' || o.status === 'NEGOTIATING') return { label: 'Aberto para orçamentos', color: colors.yellow };
   if (o.status === 'EXPIRED') return { label: 'Pedido expirado', color: colors.category.coral, icon: CircleX };

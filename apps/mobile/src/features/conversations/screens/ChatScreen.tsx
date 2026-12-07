@@ -1,7 +1,7 @@
-import type { Message } from '@lebre/shared';
+import type { Message, MessageEvent } from '@lebre/shared';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChevronRight, ClipboardList, ClipboardPlus, Handshake, Info, SendHorizontal, UserRound } from 'lucide-react-native';
+import { Ban, ChevronRight, CircleX, ClipboardList, ClipboardPlus, Clock, Handshake, Info, Receipt, SendHorizontal, Undo2, UserRound, XCircle, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -86,7 +86,9 @@ export function ChatScreen() {
                 </AppText>
               }
               renderItem={({ item }) =>
-                item.bookingId ? (
+                item.event ? (
+                  <EventNote message={item} onPress={item.bookingId ? () => router.push(`/bookings/${item.bookingId}`) : item.orderId ? () => setOpenOrder(item.orderId) : undefined} />
+                ) : item.bookingId ? (
                   <BookingBubble message={item} bookingId={item.bookingId} />
                 ) : item.orderId ? (
                   <OrderBubble message={item} mine={item.authorId === me?.id} onPress={() => setOpenOrder(item.orderId)} />
@@ -150,6 +152,37 @@ function TextBubble({ message: m, mine }: { message: Message; mine: boolean }) {
         {time(m.createdAt)}
       </AppText>
     </View>
+  );
+}
+
+const EVENT_STYLE: Record<MessageEvent, { icon: LucideIcon; color: string }> = {
+  QUOTE_SENT: { icon: Receipt, color: colors.lavender },
+  QUOTE_REJECTED: { icon: XCircle, color: colors.white },
+  QUOTE_WITHDRAWN: { icon: Undo2, color: colors.white },
+  ORDER_EXPIRED: { icon: Clock, color: colors.yellowSoft },
+  ORDER_DECLINED: { icon: Ban, color: colors.category.coral },
+  ORDER_CANCELLED: { icon: CircleX, color: colors.category.coral },
+  BOOKING_CANCELLED: { icon: CircleX, color: colors.category.coral },
+};
+
+/**
+ * A step of an order kept in the chat (quote sent, order expired or cancelled...), centered so it reads
+ * as a record and not as someone's message. The text already says who did it and why.
+ */
+function EventNote({ message: m, onPress }: { message: Message; onPress?: () => void }) {
+  const { icon: Icon, color } = EVENT_STYLE[m.event!];
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : 'text'} style={{ alignSelf: 'center', maxWidth: '92%', marginVertical: 2 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: color, borderWidth: 2, borderColor: colors.ink, borderRadius: radius.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.md }}>
+        <Icon size={18} color={colors.ink} strokeWidth={2.5} style={{ flexShrink: 0 }} />
+        <AppText variant="small" style={{ flexShrink: 1, fontWeight: '700' }}>
+          {m.text}
+        </AppText>
+        <AppText variant="caption" style={{ fontWeight: '500' }}>
+          {time(m.createdAt)}
+        </AppText>
+      </View>
+    </Pressable>
   );
 }
 

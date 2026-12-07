@@ -35,6 +35,8 @@ export class QuotesService {
         where: { orderId_professionalId: { orderId, professionalId: pro.id } },
       });
       if (!visible) throw new ForbiddenException('This order is not available to you');
+      // Who refused a direct order does not quote it after the client opens it to everyone.
+      if (order.declinedAt && order.targetProfessionalId === pro.id) throw new ForbiddenException('You refused this order');
       if (order.type === 'OPEN' && pro.suspended) throw new ForbiddenException('You are suspended from open orders');
 
       const profile = await tx.professionalProfile.findUniqueOrThrow({ where: { userId: pro.id } });
@@ -60,6 +62,14 @@ export class QuotesService {
         update: { orderId },
       });
       const proUser = await tx.user.findUniqueOrThrow({ where: { id: pro.id }, select: { name: true } });
+      const note = await this.conversations.postEvent(tx, {
+        clientId: order.clientId,
+        professionalId: pro.id,
+        authorId: pro.id,
+        event: 'QUOTE_SENT',
+        text: `${await this.conversations.firstName(tx, pro.id)} enviou um orçamento de ${formatBRL(dto.amountCents)}.`,
+        orderId,
+      });
       await this.notifications.enqueue(
         [order.clientId],
         {
@@ -70,10 +80,11 @@ export class QuotesService {
         },
         tx,
       );
-      return { ...created, clientId: order.clientId };
+      return { ...created, clientId: order.clientId, note };
     });
 
-    const { clientId, ...result } = quote;
+    const { clientId, note, ...result } = quote;
+    this.conversations.emitMessage(note.users, note.message);
     this.realtime.emitToUsers([clientId], 'quote.created', { orderId, quoteId: result.id });
     return result;
   }
@@ -184,7 +195,7 @@ export class QuotesService {
   async reject(client: AuthUser, quoteId: string) {
     const quote = await this.findQuote(quoteId);
     if (quote.order.clientId !== client.id) throw new ForbiddenException('Not your order');
-    const updated = await this.closeQuote(quoteId, quote.orderId, 'REJECTED');
+    const updated = await this.closeQuote(quoteId, quote, 'REJECTED', client.id);
     this.realtime.emitToUsers([quote.professionalId], 'quote.updated', { quoteId });
     return updated;
   }
@@ -192,7 +203,7 @@ export class QuotesService {
   async withdraw(pro: AuthUser, quoteId: string) {
     const quote = await this.findQuote(quoteId);
     if (quote.professionalId !== pro.id) throw new ForbiddenException('Not your quote');
-    const updated = await this.closeQuote(quoteId, quote.orderId, 'WITHDRAWN');
+    const updated = await this.closeQuote(quoteId, quote, 'WITHDRAWN', pro.id);
     this.realtime.emitToUsers([quote.order.clientId], 'quote.updated', { quoteId });
     return updated;
   }
@@ -201,14 +212,30 @@ export class QuotesService {
    * Rejects or withdraws a quote under the same order lock that accept uses, and only while it is
    * still active: a quote accepted at the same moment can no longer be turned into REJECTED.
    */
-  private async closeQuote(quoteId: string, orderId: string, status: 'REJECTED' | 'WITHDRAWN') {
-    return this.prisma.$transaction(async (tx) => {
-      await this.lockOrder(orderId, tx);
+  private async closeQuote(
+    quoteId: string,
+    quote: { orderId: string; professionalId: string; order: { clientId: string } },
+    status: 'REJECTED' | 'WITHDRAWN',
+    byId: string,
+  ) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      await this.lockOrder(quote.orderId, tx);
       const changed = await tx.quote.updateMany({ where: { id: quoteId, status: { in: [...ACTIVE_QUOTE] } }, data: { status } });
       if (changed.count === 0) throw new BadRequestException('Quote is not active');
-      await this.reopenIfEmpty(orderId, tx);
-      return tx.quote.findUniqueOrThrow({ where: { id: quoteId } });
+      await this.reopenIfEmpty(quote.orderId, tx);
+      const name = await this.conversations.firstName(tx, byId);
+      const note = await this.conversations.postEvent(tx, {
+        clientId: quote.order.clientId,
+        professionalId: quote.professionalId,
+        authorId: byId,
+        event: status === 'REJECTED' ? 'QUOTE_REJECTED' : 'QUOTE_WITHDRAWN',
+        text: status === 'REJECTED' ? `${name} recusou o orçamento.` : `${name} retirou o orçamento.`,
+        orderId: quote.orderId,
+      });
+      return { quote: await tx.quote.findUniqueOrThrow({ where: { id: quoteId } }), note };
     });
+    this.conversations.emitMessage(result.note.users, result.note.message);
+    return result.quote;
   }
 
   /** Back to OPEN when the last active quote is gone. */

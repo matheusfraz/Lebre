@@ -64,6 +64,17 @@ enum BookingStatus {
   CANCELLED
 }
 
+/// What a system note in the chat records. Every step of an order between a client and a professional is kept there.
+enum MessageEvent {
+  QUOTE_SENT
+  QUOTE_REJECTED
+  QUOTE_WITHDRAWN
+  ORDER_EXPIRED
+  ORDER_DECLINED
+  ORDER_CANCELLED
+  BOOKING_CANCELLED
+}
+
 enum IncidentType {
   NO_SHOW
   LATE
@@ -362,6 +373,14 @@ model Order {
   noQuoteStage         Int         @default(0) @map("no_quote_stage")
   nextStageAt          DateTime?   @map("next_stage_at")
   renewed              Boolean     @default(false)
+  /// The client cancelled the order (before any booking), and why.
+  cancelReason         String?     @map("cancel_reason")
+  cancelledAt          DateTime?   @map("cancelled_at")
+  /// Direct order: the professional refused it, and why. The client is free at once to open it to everyone or cancel.
+  declinedAt           DateTime?   @map("declined_at")
+  declineReason        String?     @map("decline_reason")
+  /// Direct order: the deadline ran out without an answer. Weighs on the professional's response time, never on stars.
+  deadlineMissedAt     DateTime?   @map("deadline_missed_at")
   createdAt            DateTime    @default(now()) @map("created_at")
   updatedAt            DateTime    @updatedAt @map("updated_at")
 
@@ -516,6 +535,8 @@ model Message {
   orderId        String?   @map("order_id") @db.Uuid
   /// Set on the card posted when the client accepts the professional's quote.
   bookingId      String?   @map("booking_id") @db.Uuid
+  /// Set on a system note (quote sent, order expired or cancelled...). The author is who did it; the text says what happened.
+  event          MessageEvent?
   readAt         DateTime? @map("read_at")
   createdAt      DateTime  @default(now()) @map("created_at")
 

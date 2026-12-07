@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import type { AuthUser } from '../../common/types/auth-user';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { PrismaService, type Tx } from '../../database/prisma.service';
+import type { MessageEvent } from '../../generated/prisma/enums.js';
 import { StoragePaths, isChatPhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
@@ -157,6 +158,51 @@ export class ConversationsService {
       },
     });
     return { users: [booking.clientId, booking.professionalId], message };
+  }
+
+  /**
+   * Keeps a step of an order in the chat between the client and the professional, as a system note:
+   * a quote sent, rejected or withdrawn, an order that expired or was cancelled, a cancelled service.
+   * The author is who did it. Called inside the transaction; returns what to emit once it commits.
+   */
+  async postEvent(
+    tx: Tx,
+    note: {
+      clientId: string;
+      professionalId: string;
+      authorId: string;
+      event: MessageEvent;
+      text: string;
+      orderId?: string;
+      bookingId?: string;
+    },
+  ): Promise<{ users: string[]; message: unknown }> {
+    const conversation = await tx.conversation.upsert({
+      where: { clientId_professionalId: { clientId: note.clientId, professionalId: note.professionalId } },
+      create: { clientId: note.clientId, professionalId: note.professionalId, orderId: note.orderId },
+      update: { lastMessageAt: new Date() },
+    });
+    const message = await tx.message.create({
+      data: {
+        conversationId: conversation.id,
+        authorId: note.authorId,
+        event: note.event,
+        text: note.text,
+        orderId: note.orderId,
+        bookingId: note.bookingId,
+      },
+    });
+    return { users: [note.clientId, note.professionalId], message };
+  }
+
+  /** First name of a user, for the system notes ("Pedido cancelado por Ana"). */
+  async firstName(tx: Tx, userId: string): Promise<string> {
+    const user = await tx.user.findUnique({ where: { id: userId }, select: { name: true } });
+    return user?.name?.trim().split(/\s+/)[0] || 'Usuário';
+  }
+
+  emitMessages(notes: { users: string[]; message: unknown }[]): void {
+    for (const n of notes) this.emitMessage(n.users, n.message);
   }
 
   emitMessage(users: string[], message: unknown): void {
