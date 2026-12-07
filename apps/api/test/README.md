@@ -1,3 +1,19 @@
 # test
 
-End-to-end API tests. Every route gets an access-control test (for example, a professional trying to read another professional's quote, or a client trying to accept someone else's order).
+End-to-end API tests: the real `AppModule` (guards, validation, services, Postgres) answering HTTP requests.
+
+- `access-control/`: every route checks who is asking. A user never reads or changes another user's order, quote, booking, conversation, message, review, address or verification documents, and every route refuses requests without a valid token.
+- `e2e/`: the whole order flow, order → quotes → accept → service → completion → reviews, plus each way to cancel.
+
+## Running
+
+```powershell
+pnpm db:up
+pnpm --filter @lebre/api test
+```
+
+The tests use their own database on the same Postgres server: the `DATABASE_URL` database from `apps/api/.env` with a `_test` suffix (`lebre_test`), or `TEST_DATABASE_URL` if set. It is dropped, created and migrated before every run, so the development data is never touched. The setup refuses any database whose name does not end in `_test`.
+
+Only three things differ from production (see `support/app.ts`): Supabase Storage is replaced by a fake that returns fake URLs, the scheduled jobs are off, and the API trusts a test signing key instead of Supabase's public keys, so the tests can sign in as any user.
+
+Jest runs with `--experimental-vm-modules` because NestJS and jose ship as ES modules only.
