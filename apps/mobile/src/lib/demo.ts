@@ -38,6 +38,8 @@ const categories: Category[] = [
   ['Reformas', 'reformas'],
   ['Marido de aluguel', 'marido-de-aluguel'],
   ['Editor de vídeo', 'editor-de-video'],
+  ['Reforço escolar', 'reforco-escolar'],
+  ['Psicólogo', 'psicologo'],
 ].map(([name, slug], i) => ({ id: `cat-${i + 1}`, name, slug, icon: null }));
 
 const cat = (slug: string) => categories.find((c) => c.slug === slug)!;
@@ -89,6 +91,8 @@ const DESCRIPTIONS: Record<string, string[]> = {
   reformas: ['Reformas de banheiro e cozinha do início ao fim.', 'Coordeno a obra toda: alvenaria, elétrica, hidráulica e pintura.', 'Gesso, drywall e forro. Reformas rápidas e limpas.'],
   'marido-de-aluguel': ['Pequenos consertos da casa: torneira, tomada, chuveiro e fechadura.', 'Faço aqueles reparos que vão ficando para depois.', 'Instalações rápidas e consertos gerais, no mesmo dia.'],
   'editor-de-video': ['Edição de vídeos para redes sociais, com legenda e trilha.', 'Edito vídeos de casamento, aniversário e eventos.', 'Vídeos institucionais e para lojas, com motion simples.'],
+  'reforco-escolar': ['Reforço do 1º ao 5º ano: leitura, escrita e matemática.', 'Aulas de matemática e física para o ensino fundamental II e médio.', 'Reforço escolar e ajuda com tarefas, em casa ou online. Preparo para provas.'],
+  psicologo: ['Psicologia clínica, CRP ativo. Terapia para adultos, presencial ou online.', 'Atendimento a crianças e adolescentes, com orientação aos pais.', 'Terapia cognitivo-comportamental para ansiedade e estresse.'],
 };
 const FIRST_NAMES = ['Lucas', 'Juliana', 'Rafael', 'Camila', 'Bruno', 'Patrícia', 'Diego', 'Fernanda', 'Thiago', 'Aline', 'Gustavo', 'Renata', 'Marcelo', 'Larissa', 'Eduardo', 'Beatriz', 'André', 'Vanessa', 'Paulo', 'Simone', 'Rodrigo', 'Letícia', 'Fábio', 'Carolina'];
 const LAST_NAMES = ['Silva', 'Souza', 'Oliveira', 'Pereira', 'Almeida', 'Ferreira', 'Rodrigues', 'Gomes', 'Martins', 'Araújo', 'Barbosa', 'Rocha', 'Cardoso', 'Teixeira', 'Moreira', 'Lopes', 'Nunes', 'Freitas', 'Campos', 'Pinto'];
