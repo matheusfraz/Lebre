@@ -2,6 +2,8 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/commo
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
+import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 import { QuotesService } from './quotes.service';
@@ -14,6 +16,7 @@ export class QuotesController {
 
   @Post('orders/:orderId/quotes')
   @Roles('professional')
+  @RateLimit(BusinessRules.RATE_LIMITS.CREATE_QUOTE)
   create(@CurrentUser() user: AuthUser, @Param('orderId', ParseUUIDPipe) orderId: string, @Body() dto: CreateQuoteDto) {
     return this.quotes.create(user, orderId, dto);
   }

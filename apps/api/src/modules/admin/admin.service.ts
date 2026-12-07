@@ -1,5 +1,6 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user';
+import { BusinessRules } from '../../config/business-rules';
 import { PrismaService } from '../../database/prisma.service';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -78,7 +79,7 @@ export class AdminService {
     if (v.filesDeletedAt) throw new BadRequestException('Files were already deleted');
     this.logger.log(`Admin ${admin.id} opened verification files ${id}`);
     const [documentFront, documentBack, selfie] = await Promise.all(
-      [v.documentFrontPath, v.documentBackPath, v.selfiePath].map((p) => this.storage.createDownloadUrl(p, 600)),
+      [v.documentFrontPath, v.documentBackPath, v.selfiePath].map((p) => this.storage.createDownloadUrl(p, BusinessRules.DOCUMENT_URL_TTL_SECONDS)),
     );
     return { documentFront, documentBack, selfie };
   }
@@ -89,10 +90,13 @@ export class AdminService {
     if (v.status !== 'PENDING') throw new BadRequestException('Already reviewed');
 
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.verification.update({
-        where: { id },
+      // Only a PENDING verification changes, so two admins reviewing at once cannot both decide.
+      const claimed = await tx.verification.updateMany({
+        where: { id, status: 'PENDING' },
         data: { status: dto.decision, reason: dto.reason, reviewerId: admin.id, reviewedAt: new Date() },
       });
+      if (claimed.count === 0) throw new ConflictException('Already reviewed');
+      const updated = await tx.verification.findUniqueOrThrow({ where: { id } });
       if (dto.decision === 'APPROVED') {
         await tx.professionalProfile.update({ where: { userId: v.professionalId }, data: { verifiedAt: new Date() } });
         // Clients who asked to be told when a professional of this category is available nearby.

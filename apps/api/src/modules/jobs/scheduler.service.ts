@@ -6,6 +6,7 @@ import { BookingsService } from '../bookings/bookings.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { OrdersService } from '../orders/orders.service';
 import { RankingService } from '../ranking/ranking.service';
+import { AsaasWebhookService } from '../subscriptions/asaas-webhook.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 
 /** Advisory lock keys: one per cycle, so a second API instance skips a cycle already running. */
@@ -26,6 +27,7 @@ export class SchedulerService {
     private readonly bookings: BookingsService,
     private readonly ranking: RankingService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly asaasWebhook: AsaasWebhookService,
     private readonly notifications: NotificationsService,
     private readonly admin: AdminService,
   ) {}
@@ -37,6 +39,7 @@ export class SchedulerService {
       await this.orders.processSecondWave();
       await this.orders.processNoQuoteStages();
       await this.notifications.processQueue();
+      await this.asaasWebhook.processPending();
     });
   }
 

@@ -1,8 +1,8 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
 import type { AuthUser } from '../../common/types/auth-user';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { PrismaService, type Tx } from '../../database/prisma.service';
+import { StoragePaths, isChatPhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -95,12 +95,12 @@ export class ConversationsService {
 
   async createPhotoUploadUrl(user: AuthUser, id: string) {
     await this.findParticipant(user, id);
-    return this.storage.createUploadUrl('private', `conversations/${id}/${randomUUID()}.jpg`);
+    return this.storage.createUploadUrl('private', StoragePaths.chatPhoto(id));
   }
 
   async send(user: AuthUser, id: string, dto: SendMessageDto) {
     const conversation = await this.findParticipant(user, id);
-    if (dto.photoPath && !dto.photoPath.startsWith(`conversations/${id}/`)) throw new BadRequestException('Invalid photo path');
+    if (dto.photoPath && !isChatPhotoPath(dto.photoPath, id)) throw new BadRequestException('Invalid photo path');
 
     const [message] = await this.prisma.$transaction([
       this.prisma.message.create({ data: { conversationId: id, authorId: user.id, text: dto.text, photoPath: dto.photoPath } }),

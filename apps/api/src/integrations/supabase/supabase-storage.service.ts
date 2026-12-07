@@ -1,5 +1,6 @@
 import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { BusinessRules } from '../../config/business-rules';
 
 export type BucketKind = 'public' | 'private';
 
@@ -29,8 +30,12 @@ export class SupabaseStorageService {
     return { path, uploadUrl: `${this.baseUrl}${body.url}` };
   }
 
-  /** Temporary download URL for private files (order photos, chat, documents). */
-  async createDownloadUrl(path: string, expiresInSeconds = 3600): Promise<string> {
+  /**
+   * Temporary download URL for private files (order photos, chat, documents). Short-lived:
+   * the app asks for the screen again when it needs the files.
+   * File type and size are enforced by the bucket settings (infra/supabase/storage-buckets.sql).
+   */
+  async createDownloadUrl(path: string, expiresInSeconds: number = BusinessRules.DOWNLOAD_URL_TTL_SECONDS): Promise<string> {
     const body = await this.request<{ signedURL: string }>('POST', `/object/sign/${this.buckets.private}/${path}`, {
       expiresIn: expiresInSeconds,
     });

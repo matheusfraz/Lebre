@@ -17,4 +17,9 @@ export class RealtimeService {
     if (!this.gateway.server || userIds.length === 0) return;
     this.gateway.server.to(userIds.map(userRoom)).emit(event, payload);
   }
+
+  /** Closes every open socket of a user (account deleted). */
+  disconnectUser(userId: string): void {
+    this.gateway.server?.in(userRoom(userId)).disconnectSockets(true);
+  }
 }

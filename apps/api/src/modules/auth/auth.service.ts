@@ -33,6 +33,13 @@ export class AuthService {
     return this.loadUser(claims);
   }
 
+  /** Same as authenticate, plus when the token expires (used by the socket gateway to drop stale connections). */
+  async authenticateSession(token: string): Promise<{ user: AuthUser; expiresAt: Date }> {
+    const claims = await this.verify(token);
+    if (!claims.exp) throw new UnauthorizedException('Invalid or expired session');
+    return { user: await this.loadUser(claims), expiresAt: new Date(claims.exp * 1000) };
+  }
+
   private async verify(token: string): Promise<SupabaseClaims> {
     try {
       const { payload } = await jwtVerify<SupabaseClaims>(token, this.jwks, {

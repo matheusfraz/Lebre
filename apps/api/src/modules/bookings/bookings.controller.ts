@@ -2,6 +2,8 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestj
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
+import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
 import { BookingsService } from './bookings.service';
 import { ListBookingsDto } from './dto/list-bookings.dto';
@@ -42,6 +44,7 @@ export class BookingsController {
   }
 
   @Post(':id/incidents')
+  @RateLimit(BusinessRules.RATE_LIMITS.REVIEW_OR_INCIDENT)
   reportIncident(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReportIncidentDto) {
     return this.bookings.reportIncident(user, id, dto);
   }

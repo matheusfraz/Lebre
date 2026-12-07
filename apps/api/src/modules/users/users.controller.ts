@@ -1,7 +1,9 @@
 import { Body, Controller, Delete, Get, HttpCode, Ip, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import type { AuthUser } from '../../common/types/auth-user';
+import { BusinessRules } from '../../config/business-rules';
 import { CreateAddressDto } from './dto/create-address.dto';
 import { CreateConsentDto } from './dto/create-consent.dto';
 import { RegisterDeviceDto } from './dto/register-device.dto';
@@ -37,6 +39,7 @@ export class UsersController {
   }
 
   @Post('photo/upload-url')
+  @RateLimit(BusinessRules.RATE_LIMITS.UPLOAD_URL)
   photoUploadUrl(@CurrentUser() user: AuthUser) {
     return this.users.createPhotoUploadUrl(user.id);
   }

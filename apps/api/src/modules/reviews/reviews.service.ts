@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import type { AuthUser } from '../../common/types/auth-user';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { PrismaService } from '../../database/prisma.service';
+import { isUniqueViolation } from '../../database/prisma-errors';
 import { CreateReviewDto } from './dto/create-review.dto';
 
 @Injectable()
@@ -23,7 +24,13 @@ export class ReviewsService {
     const exists = await this.prisma.review.findUnique({ where: { bookingId_authorId: { bookingId, authorId: user.id } } });
     if (exists) throw new ConflictException('You already reviewed this job');
 
-    return this.prisma.review.create({ data: { ...dto, bookingId, authorId: user.id, targetId } });
+    // Two taps at once both pass the check above; the unique index stops the second one.
+    return this.prisma.review.create({ data: { ...dto, bookingId, authorId: user.id, targetId } }).catch((error: unknown) => {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('You already reviewed this job');
+      }
+      throw error;
+    });
   }
 
   listForUser(targetId: string, query: PaginationQueryDto) {

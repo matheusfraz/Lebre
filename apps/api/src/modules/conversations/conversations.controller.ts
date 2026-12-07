@@ -2,7 +2,9 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestj
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import type { AuthUser } from '../../common/types/auth-user';
+import { BusinessRules } from '../../config/business-rules';
 import { ConversationsService } from './conversations.service';
 import { SendMessageDto } from './dto/send-message.dto';
 import { StartConversationDto } from './dto/start-conversation.dto';
@@ -20,6 +22,7 @@ export class ConversationsController {
 
   /** Open the chat with a professional from their profile (no order needed). */
   @Post()
+  @RateLimit(BusinessRules.RATE_LIMITS.START_CONVERSATION)
   start(@CurrentUser() user: AuthUser, @Body() dto: StartConversationDto) {
     return this.conversations.start(user, dto.professionalId);
   }
@@ -30,11 +33,13 @@ export class ConversationsController {
   }
 
   @Post(':id/messages')
+  @RateLimit(BusinessRules.RATE_LIMITS.SEND_MESSAGE)
   send(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SendMessageDto) {
     return this.conversations.send(user, id, dto);
   }
 
   @Post(':id/photos/upload-url')
+  @RateLimit(BusinessRules.RATE_LIMITS.UPLOAD_URL)
   photoUploadUrl(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.conversations.createPhotoUploadUrl(user, id);
   }

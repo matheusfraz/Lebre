@@ -36,4 +36,35 @@ export const BusinessRules = {
   MAX_NEW_ORDER_PUSHES_PER_HOUR: 10,
   /** Ranking weights (sum = 100). */
   RANKING_WEIGHTS: { distance: 30, rating: 30, responseSpeed: 20, opportunity: 20 } as const,
+  /**
+   * Cities Lebre serves: center and radius. Addresses, professional bases and searches outside
+   * every circle are refused (searches return nothing). Add a city here to open it.
+   */
+  SERVICE_AREAS: [
+    { city: 'Leopoldina', latitude: -21.5297, longitude: -42.6432, radiusKm: 30 },
+    { city: 'Juiz de Fora', latitude: -21.7642, longitude: -43.3496, radiusKm: 30 },
+  ] as const,
+  /**
+   * Request limits per user (or per IP when signed out), per API instance.
+   * DEFAULT applies to every route; the others are added on top for specific routes.
+   */
+  RATE_LIMITS: {
+    DEFAULT: { limit: 120, windowMs: 60_000 },
+    SEARCH: { limit: 30, windowMs: 60_000 },
+    SEND_MESSAGE: { limit: 30, windowMs: 60_000 },
+    START_CONVERSATION: { limit: 20, windowMs: 3_600_000 },
+    CREATE_ORDER: { limit: 10, windowMs: 3_600_000 },
+    CREATE_QUOTE: { limit: 30, windowMs: 3_600_000 },
+    UPLOAD_URL: { limit: 30, windowMs: 600_000 },
+    VERIFICATION: { limit: 5, windowMs: 3_600_000 },
+    REVIEW_OR_INCIDENT: { limit: 20, windowMs: 3_600_000 },
+    BILLING: { limit: 10, windowMs: 3_600_000 },
+    SOCKET_HANDSHAKE: { limit: 20, windowMs: 60_000 },
+  },
+  /** Lifetime of signed download links for private files (seconds). The app asks again when it needs them. */
+  DOWNLOAD_URL_TTL_SECONDS: 600,
+  /** Lifetime of the admin links to verification documents (seconds). */
+  DOCUMENT_URL_TTL_SECONDS: 300,
+  /** Asaas webhook events that keep failing are retried by the minute job up to this many times. */
+  WEBHOOK_MAX_ATTEMPTS: 10,
 } as const;

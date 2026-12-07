@@ -1,5 +1,6 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 export interface AsaasCustomerInput {
   name: string;
@@ -58,7 +59,10 @@ export class AsaasService {
 
   /** Asaas sends the token configured on the webhook in the `asaas-access-token` header. */
   isValidWebhookToken(token: string | undefined): boolean {
-    return !!this.webhookToken && token === this.webhookToken;
+    if (!this.webhookToken || !token) return false;
+    // Constant-time comparison of fixed-length digests, so the response time says nothing about the token.
+    const digest = (value: string) => createHash('sha256').update(value).digest();
+    return timingSafeEqual(digest(token), digest(this.webhookToken));
   }
 
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -69,7 +73,12 @@ export class AsaasService {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!response.ok) {
-      this.logger.error(`Asaas ${method} ${path} failed: ${response.status} ${await response.text()}`);
+      // Only the status and Asaas error codes are logged: the body could echo personal data (CPF, name).
+      const codes = await response
+        .json()
+        .then((body) => ((body as { errors?: { code?: string }[] }).errors ?? []).map((e) => e.code).join(','))
+        .catch(() => '');
+      this.logger.error(`Asaas ${method} ${path.replace(/\/[a-z]+_\w+/g, '/:id')} failed: ${response.status} ${codes}`);
       throw new BadGatewayException('Billing provider request failed');
     }
     return (await response.json()) as T;

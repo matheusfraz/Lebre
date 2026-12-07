@@ -1,8 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { assertInServiceArea } from '../../common/geo/service-area';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService } from '../../database/prisma.service';
+import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
+import { RealtimeService } from '../../realtime/realtime.service';
 import { CreateAddressDto } from './dto/create-address.dto';
 import { CreateConsentDto } from './dto/create-consent.dto';
 import { RegisterDeviceDto } from './dto/register-device.dto';
@@ -14,6 +16,7 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: SupabaseStorageService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   async getMe(userId: string) {
@@ -40,11 +43,13 @@ export class UsersService {
   }
 
   updateMe(userId: string, dto: UpdateUserDto) {
+    // Only a photo uploaded through this user's own upload link.
+    if (dto.photoPath && !isProfilePhotoPath(dto.photoPath, userId)) throw new BadRequestException('Invalid photo path');
     return this.prisma.user.update({ where: { id: userId }, data: dto });
   }
 
   createPhotoUploadUrl(userId: string) {
-    return this.storage.createUploadUrl('public', `profiles/${userId}/${randomUUID()}.jpg`);
+    return this.storage.createUploadUrl('public', StoragePaths.profilePhoto(userId));
   }
 
   /**
@@ -58,13 +63,15 @@ export class UsersService {
       await tx.demandAlert.deleteMany({ where: { clientId: userId } });
       await tx.professionalProfile.updateMany({
         where: { userId },
-        data: { status: 'SUSPENDED', description: null, cpfEncrypted: null },
+        data: { status: 'SUSPENDED', description: null, cpfEncrypted: null, cpfHash: null },
       });
       await tx.user.update({
         where: { id: userId },
         data: { name: null, phone: null, email: null, photoPath: null, deletedAt: new Date() },
       });
     });
+    // Open sockets would keep receiving events until their token expires.
+    this.realtime.disconnectUser(userId);
   }
 
   /** LGPD data export: everything Lebre stores about the user. */
@@ -89,11 +96,15 @@ export class UsersService {
   }
 
   createAddress(userId: string, dto: CreateAddressDto) {
+    assertInServiceArea(dto.latitude, dto.longitude);
     return this.prisma.address.create({ data: { ...dto, userId } });
   }
 
   async updateAddress(userId: string, id: string, dto: UpdateAddressDto) {
-    await this.findOwnAddress(userId, id);
+    const address = await this.findOwnAddress(userId, id);
+    if (dto.latitude !== undefined || dto.longitude !== undefined) {
+      assertInServiceArea(dto.latitude ?? address.latitude, dto.longitude ?? address.longitude);
+    }
     return this.prisma.address.update({ where: { id }, data: dto });
   }
 

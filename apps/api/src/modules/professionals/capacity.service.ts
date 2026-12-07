@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { BusinessRules } from '../../config/business-rules';
 import type { Tx } from '../../database/prisma.service';
+import { RowLocks } from '../../database/row-locks';
 
 /**
  * Keeps the "Busy" status in sync with the booking cap (3, or 6 on the PLUS plan).
@@ -10,7 +11,7 @@ import type { Tx } from '../../database/prisma.service';
 export class CapacityService {
   /** Locks the profile row so two accepts cannot take the last slot at the same time. */
   async lock(professionalId: string, tx: Tx): Promise<void> {
-    await tx.$executeRaw`SELECT 1 FROM professional_profiles WHERE user_id = ${professionalId}::uuid FOR UPDATE`;
+    await RowLocks.professional(tx, professionalId);
   }
 
   async activeBookings(professionalId: string, tx: Tx): Promise<number> {

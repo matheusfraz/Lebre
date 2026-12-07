@@ -2,6 +2,8 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestj
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
+import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
@@ -14,11 +16,13 @@ export class OrdersController {
   constructor(private readonly orders: OrdersService) {}
 
   @Post('photos/upload-url')
+  @RateLimit(BusinessRules.RATE_LIMITS.UPLOAD_URL)
   photoUploadUrl(@CurrentUser() user: AuthUser) {
     return this.orders.createPhotoUploadUrl(user.id);
   }
 
   @Post()
+  @RateLimit(BusinessRules.RATE_LIMITS.CREATE_ORDER)
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateOrderDto) {
     return this.orders.create(user, dto);
   }
@@ -58,6 +62,7 @@ export class OrdersController {
   }
 
   @Post(':id/demand-alert')
+  @RateLimit(BusinessRules.RATE_LIMITS.CREATE_ORDER)
   demandAlert(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.orders.createDemandAlert(user, id);
   }

@@ -2,6 +2,8 @@ import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, 
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
+import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
 import { SearchProfessionalsDto } from './dto/search-professionals.dto';
@@ -23,6 +25,7 @@ export class ProfessionalsController {
   }
 
   @Get()
+  @RateLimit(BusinessRules.RATE_LIMITS.SEARCH)
   search(@Query() query: SearchProfessionalsDto) {
     return this.professionals.search(query);
   }
@@ -46,12 +49,14 @@ export class ProfessionalsController {
   }
 
   @Post('me/verification/upload-urls')
+  @RateLimit(BusinessRules.RATE_LIMITS.VERIFICATION)
   @Roles('professional')
   verificationUploadUrls(@CurrentUser() user: AuthUser) {
     return this.professionals.createVerificationUploadUrls(user.id);
   }
 
   @Post('me/verification')
+  @RateLimit(BusinessRules.RATE_LIMITS.VERIFICATION)
   @Roles('professional')
   submitVerification(@CurrentUser() user: AuthUser, @Body() dto: SubmitVerificationDto) {
     return this.professionals.submitVerification(user.id, dto);

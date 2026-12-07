@@ -8,7 +8,11 @@ export type Tx = Prisma.TransactionClient;
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor(config: ConfigService) {
-    super({ adapter: new PrismaPg({ connectionString: config.getOrThrow<string>('DATABASE_URL') }) });
+    super({
+      adapter: new PrismaPg({ connectionString: config.getOrThrow<string>('DATABASE_URL') }),
+      // Never sent to anyone, not even the owner. Code that needs them asks with `omit: { cpfEncrypted: false }`.
+      omit: { professionalProfile: { cpfEncrypted: true, cpfHash: true } },
+    });
   }
 
   async onModuleInit(): Promise<void> {

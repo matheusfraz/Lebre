@@ -1,7 +1,8 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService, type Tx } from '../../database/prisma.service';
+import { RowLocks } from '../../database/row-locks';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CapacityService } from '../professionals/capacity.service';
@@ -9,6 +10,7 @@ import { RankingService } from '../ranking/ranking.service';
 import { ListBookingsDto } from './dto/list-bookings.dto';
 import { ReportIncidentDto } from './dto/report-incident.dto';
 import type { Booking } from '../../generated/prisma/client.js';
+import type { BookingStatus } from '../../generated/prisma/enums.js';
 
 @Injectable()
 export class BookingsService {
@@ -61,8 +63,7 @@ export class BookingsService {
   async start(pro: AuthUser, id: string) {
     const booking = await this.find(id);
     if (booking.professionalId !== pro.id) throw new ForbiddenException('Not your booking');
-    if (booking.status !== 'SCHEDULED') throw new BadRequestException('Booking cannot be started');
-    return this.update(booking, async (tx) => {
+    return this.update(booking, ['SCHEDULED'], async (tx) => {
       await tx.order.update({ where: { id: booking.orderId }, data: { status: 'IN_PROGRESS' } });
       return tx.booking.update({ where: { id }, data: { status: 'IN_PROGRESS', startedAt: new Date() } });
     });
@@ -72,8 +73,8 @@ export class BookingsService {
   async markDone(pro: AuthUser, id: string) {
     const booking = await this.find(id);
     if (booking.professionalId !== pro.id) throw new ForbiddenException('Not your booking');
-    if (booking.status !== 'IN_PROGRESS') throw new BadRequestException('Start the booking first');
-    return this.update(booking, async (tx) => {
+    return this.update(booking, ['IN_PROGRESS'], async (tx, current) => {
+      if (current.completedByProAt) return current;
       await this.notifications.enqueue(
         [booking.clientId],
         { type: 'booking.completed', title: 'Serviço concluído?', body: 'Confirme se o serviço foi feito', data: { bookingId: id } },
@@ -86,8 +87,7 @@ export class BookingsService {
   async confirm(client: AuthUser, id: string) {
     const booking = await this.find(id);
     if (booking.clientId !== client.id) throw new ForbiddenException('Not your booking');
-    if (!['SCHEDULED', 'IN_PROGRESS'].includes(booking.status)) throw new BadRequestException('Booking is already closed');
-    return this.update(booking, (tx) => this.complete(booking, tx));
+    return this.update(booking, ['SCHEDULED', 'IN_PROGRESS'], (tx) => this.complete(booking, tx));
   }
 
   /**
@@ -97,11 +97,15 @@ export class BookingsService {
   async reportIncident(client: AuthUser, id: string, dto: ReportIncidentDto) {
     const booking = await this.find(id);
     if (booking.clientId !== client.id) throw new ForbiddenException('Not your booking');
-    if (dto.type === 'NO_SHOW' && (booking.status !== 'SCHEDULED' || booking.scheduledStart > new Date())) {
+    if (dto.type === 'NO_SHOW' && booking.scheduledStart > new Date()) {
       throw new BadRequestException('A no-show can only be reported after the scheduled start');
     }
 
-    return this.update(booking, async (tx) => {
+    const allowed: BookingStatus[] = dto.type === 'NO_SHOW' ? ['SCHEDULED'] : ['SCHEDULED', 'IN_PROGRESS'];
+    return this.update(booking, allowed, async (tx) => {
+      // One report of each type per booking (also a unique index).
+      const reported = await tx.incident.count({ where: { bookingId: id, type: dto.type } });
+      if (reported) throw new ConflictException('This problem was already reported');
       await tx.incident.create({ data: { professionalId: booking.professionalId, bookingId: id, type: dto.type } });
       if (dto.type === 'LATE') return tx.booking.findUniqueOrThrow({ where: { id } });
 
@@ -138,8 +142,7 @@ export class BookingsService {
   async cancel(user: AuthUser, id: string, reason: string) {
     const booking = await this.find(id);
     this.assertParticipant(user, booking);
-    if (booking.status !== 'SCHEDULED') throw new BadRequestException('Only scheduled bookings can be cancelled');
-    return this.update(booking, async (tx) => {
+    return this.update(booking, ['SCHEDULED'], async (tx) => {
       const updated = await tx.booking.update({
         where: { id },
         data: { status: 'CANCELLED', cancelledById: user.id, cancelReason: reason.trim(), cancelledAt: new Date() },
@@ -174,7 +177,14 @@ export class BookingsService {
       take: 500,
     });
     for (const booking of due) {
-      await this.prisma.$transaction((tx) => this.complete(booking, tx, false));
+      await this.prisma.$transaction(async (tx) => {
+        // The client may have confirmed or reported a problem since the query above.
+        // Same lock order as update(): professional first, then booking.
+        await this.capacity.lock(booking.professionalId, tx);
+        const current = await this.lockBooking(booking.id, tx);
+        if (current.status !== 'IN_PROGRESS' || current.confirmedByClientAt) return;
+        await this.complete(current, tx, false);
+      });
     }
     return due.length;
   }
@@ -229,16 +239,27 @@ export class BookingsService {
     await this.ranking.releaseFirstWave(orderId, tx);
   }
 
-  /** Runs a change in a transaction, recomputes the professional's capacity and notifies both sides in real time. */
-  private async update<T>(booking: Booking, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  /**
+   * Runs a change in a transaction, recomputes the professional's capacity and notifies both sides in real time.
+   * The booking row is locked and its status checked again inside the transaction, so two actions at the same
+   * moment (confirm and cancel, or a double tap) cannot both apply.
+   */
+  private async update<T>(booking: Booking, allowed: BookingStatus[], fn: (tx: Tx, current: Booking) => Promise<T>): Promise<T> {
     const result = await this.prisma.$transaction(async (tx) => {
       await this.capacity.lock(booking.professionalId, tx);
-      const r = await fn(tx);
+      const current = await this.lockBooking(booking.id, tx);
+      if (!allowed.includes(current.status)) throw new ConflictException('This service changed in the meantime, refresh and try again');
+      const r = await fn(tx, current);
       await this.capacity.recompute(booking.professionalId, tx);
       return r;
     });
     this.realtime.emitToUsers([booking.clientId, booking.professionalId], 'booking.updated', { bookingId: booking.id });
     return result;
+  }
+
+  private async lockBooking(id: string, tx: Tx): Promise<Booking> {
+    await RowLocks.booking(tx, id);
+    return tx.booking.findUniqueOrThrow({ where: { id } });
   }
 
   private async find(id: string): Promise<Booking> {

@@ -1,3 +1,3 @@
 # integrations/asaas
 
-Customers, subscriptions and webhook token check for Asaas.
+Customers, subscriptions and webhook token check (constant-time) for Asaas, plus the Asaas date format (`asaas-dates.ts`). Errors are logged with status and Asaas error codes only, never the response body.

@@ -1,9 +1,13 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { assertInServiceArea, isInServiceArea } from '../../common/geo/service-area';
 import { ConfigService } from '@nestjs/config';
-import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { EncryptionService } from '../../integrations/crypto/encryption.service';
+import { StoragePaths, VERIFICATION_FILES, isVerificationSet } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
+import { isUniqueViolation } from '../../database/prisma-errors';
+import { RowLocks } from '../../database/row-locks';
+import { CPF_HASH_PURPOSE, cpfContext, isValidCpf } from './cpf';
 import { eligibleProfessional, point, score, withinRadius } from '../ranking/ranking.sql';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
 import { SearchProfessionalsDto } from './dto/search-professionals.dto';
@@ -36,6 +40,7 @@ export class ProfessionalsService {
 
   /** Same account becomes a professional: profile, metrics and a free-trial subscription. */
   async create(userId: string, { categoryIds, ...data }: CreateProfessionalDto) {
+    assertInServiceArea(data.baseLatitude, data.baseLongitude);
     const existing = await this.prisma.professionalProfile.findUnique({ where: { userId } });
     if (existing) throw new ConflictException('You already have a professional profile');
 
@@ -66,7 +71,11 @@ export class ProfessionalsService {
     });
   }
 
-  updateMine(userId: string, dto: UpdateProfessionalDto) {
+  async updateMine(userId: string, dto: UpdateProfessionalDto) {
+    if (dto.baseLatitude !== undefined || dto.baseLongitude !== undefined) {
+      const current = await this.prisma.professionalProfile.findUniqueOrThrow({ where: { userId } });
+      assertInServiceArea(dto.baseLatitude ?? current.baseLatitude, dto.baseLongitude ?? current.baseLongitude);
+    }
     return this.prisma.professionalProfile.update({ where: { userId }, data: dto });
   }
 
@@ -82,6 +91,8 @@ export class ProfessionalsService {
 
   /** Client showcase: eligible professionals of a category whose radius covers the client, best score first. */
   async search(query: SearchProfessionalsDto) {
+    // Outside the cities Lebre serves there is nobody to show (the app shows "em breve").
+    if (!isInServiceArea(query.latitude, query.longitude)) return [];
     const target = point(query.latitude, query.longitude);
     const rows = await this.prisma.$queryRaw<SearchRow[]>`
       SELECT p.user_id AS professional_id, u.name, u.photo_path, p.description,
@@ -180,28 +191,48 @@ export class ProfessionalsService {
     };
   }
 
+  /** The professional's CPF in clear text, for the billing provider. Only this module knows how it is stored. */
+  async getCpf(userId: string): Promise<string | null> {
+    const profile = await this.prisma.professionalProfile.findUniqueOrThrow({
+      where: { userId },
+      select: { cpfEncrypted: true },
+    });
+    return profile.cpfEncrypted ? this.encryption.decrypt(profile.cpfEncrypted, cpfContext(userId)) : null;
+  }
+
   /** Signed upload URLs for the verification files (private bucket). */
   async createVerificationUploadUrls(userId: string) {
-    const base = `verifications/${userId}/${randomUUID()}`;
+    const folder = StoragePaths.verificationFolder(userId);
     const [documentFront, documentBack, selfie] = await Promise.all(
-      ['document-front', 'document-back', 'selfie'].map((name) => this.storage.createUploadUrl('private', `${base}/${name}.jpg`)),
+      VERIFICATION_FILES.map((file) => this.storage.createUploadUrl('private', StoragePaths.verificationFile(folder, file))),
     );
     return { documentFront, documentBack, selfie };
   }
 
   async submitVerification(userId: string, dto: SubmitVerificationDto) {
-    const prefix = `verifications/${userId}/`;
-    if (![dto.documentFrontPath, dto.documentBackPath, dto.selfiePath].every((p) => p.startsWith(prefix))) {
-      throw new BadRequestException('Invalid file paths');
-    }
+    const files = { 'document-front': dto.documentFrontPath, 'document-back': dto.documentBackPath, selfie: dto.selfiePath };
+    if (!isVerificationSet(userId, files)) throw new BadRequestException('Invalid file paths');
     const cpf = dto.cpf.replace(/\D/g, '');
     if (!isValidCpf(cpf)) throw new BadRequestException('Invalid CPF');
-
-    const pending = await this.prisma.verification.findFirst({ where: { professionalId: userId, status: 'PENDING' } });
-    if (pending) throw new ConflictException('A verification is already under review');
+    const cpfHash = this.encryption.lookupHash(cpf, CPF_HASH_PURPOSE);
 
     return this.prisma.$transaction(async (tx) => {
-      await tx.professionalProfile.update({ where: { userId }, data: { cpfEncrypted: this.encryption.encrypt(cpf) } });
+      // Row lock on the profile: two submissions at once cannot both pass the "already under review" check.
+      await RowLocks.professional(tx, userId);
+      const pending = await tx.verification.findFirst({ where: { professionalId: userId, status: 'PENDING' } });
+      if (pending) throw new ConflictException('A verification is already under review');
+
+      const otherAccount = await tx.professionalProfile.count({ where: { cpfHash, userId: { not: userId } } });
+      if (otherAccount) throw new ConflictException('This CPF is already linked to another account');
+
+      await tx.professionalProfile
+        .update({ where: { userId }, data: { cpfEncrypted: this.encryption.encrypt(cpf, cpfContext(userId)), cpfHash } })
+        .catch((error: unknown) => {
+          if (isUniqueViolation(error)) {
+            throw new ConflictException('This CPF is already linked to another account');
+          }
+          throw error;
+        });
       return tx.verification.create({
         data: {
           professionalId: userId,
@@ -213,18 +244,4 @@ export class ProfessionalsService {
       });
     });
   }
-}
-
-/** CPF check digits. */
-export function isValidCpf(cpf: string): boolean {
-  if (!/^\d{11}$/.test(cpf) || /^(\d)\1{10}$/.test(cpf)) return false;
-  const digit = (length: number) => {
-    const sum = cpf
-      .slice(0, length)
-      .split('')
-      .reduce((acc, d, i) => acc + Number(d) * (length + 1 - i), 0);
-    const rest = (sum * 10) % 11;
-    return rest === 10 ? 0 : rest;
-  };
-  return digit(9) === Number(cpf[9]) && digit(10) === Number(cpf[10]);
 }

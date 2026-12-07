@@ -89,6 +89,16 @@ enum PaymentStatus {
   OVERDUE
   REFUNDED
   FAILED
+  /// Removed in Asaas.
+  DELETED
+  /// The card holder disputed the charge.
+  CHARGEBACK
+}
+
+enum WebhookEventStatus {
+  PENDING
+  DONE
+  FAILED
 }
 
 enum NotificationStatus {
@@ -241,7 +251,10 @@ model ProfessionalProfile {
   suspendedUntil  DateTime?                              @map("suspended_until")
   onLeave         Boolean                                @default(false) @map("on_leave")
   verifiedAt      DateTime?                              @map("verified_at")
+  /// Encrypted by EncryptionService. Never returned by the API (omitted in PrismaService).
   cpfEncrypted    String?                                @map("cpf_encrypted")
+  /// Keyed hash of the CPF, to refuse the same CPF on two accounts. Never returned by the API.
+  cpfHash         String?                                @unique @map("cpf_hash")
   notifyNewOrders Boolean                                @default(true) @map("notify_new_orders")
   createdAt       DateTime                               @default(now()) @map("created_at")
   updatedAt       DateTime                               @updatedAt @map("updated_at")
@@ -460,6 +473,7 @@ model Incident {
   professional ProfessionalProfile @relation(fields: [professionalId], references: [userId])
   booking      Booking             @relation(fields: [bookingId], references: [id])
 
+  @@unique([bookingId, type])
   @@index([professionalId, createdAt])
   @@map("incidents")
 }
@@ -565,6 +579,8 @@ model Subscription {
   trialEndsAt         DateTime           @map("trial_ends_at")
   nextChargeAt        DateTime?          @map("next_charge_at")
   overdueSince        DateTime?          @map("overdue_since")
+  /// Set while the card registration talks to Asaas, so a second tap cannot create a second subscription.
+  activationStartedAt DateTime?          @map("activation_started_at")
   createdAt           DateTime           @default(now()) @map("created_at")
   updatedAt           DateTime           @updatedAt @map("updated_at")
 
@@ -590,6 +606,23 @@ model Payment {
   subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
 
   @@map("payments")
+}
+
+/// Every Asaas webhook event, stored before it is processed (the event id makes repeats harmless).
+/// Events that fail are retried by the minute job.
+model WebhookEvent {
+  /// Asaas event id (evt_...), the same when Asaas sends an event again.
+  id          String             @id
+  event       String
+  payload     Json
+  status      WebhookEventStatus @default(PENDING)
+  attempts    Int                @default(0)
+  lastError   String?            @map("last_error")
+  receivedAt  DateTime           @default(now()) @map("received_at")
+  processedAt DateTime?          @map("processed_at")
+
+  @@index([status, receivedAt])
+  @@map("webhook_events")
 }
 
 // ---------------------------------------------------------------------------

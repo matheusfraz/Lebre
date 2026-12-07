@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
 import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService, type Tx } from '../../database/prisma.service';
+import { RowLocks } from '../../database/row-locks';
 import { Urgency } from '../../generated/prisma/enums.js';
+import { StoragePaths, isOrderPhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -31,7 +32,7 @@ export class OrdersService {
   ) {}
 
   createPhotoUploadUrl(userId: string) {
-    return this.storage.createUploadUrl('private', `orders/${userId}/${randomUUID()}.jpg`);
+    return this.storage.createUploadUrl('private', StoragePaths.orderPhoto(userId));
   }
 
   async create(client: AuthUser, dto: CreateOrderDto) {
@@ -39,7 +40,7 @@ export class OrdersService {
     if (!address) throw new NotFoundException('Address not found');
     const category = await this.prisma.category.findFirst({ where: { id: dto.categoryId, active: true } });
     if (!category) throw new NotFoundException('Category not found');
-    if (dto.photoPaths?.some((p) => !p.startsWith(`orders/${client.id}/`))) {
+    if (dto.photoPaths?.some((p) => !isOrderPhotoPath(p, client.id)) || new Set(dto.photoPaths).size !== (dto.photoPaths?.length ?? 0)) {
       throw new BadRequestException('Invalid photo paths');
     }
 
@@ -175,12 +176,13 @@ export class OrdersService {
   }
 
   async cancel(client: AuthUser, id: string) {
-    const order = await this.findOwn(client.id, id);
-    const expiredDirect = order.type === 'DIRECT' && order.status === 'EXPIRED';
-    if (!expiredDirect && !ACTIVE_ORDER.includes(order.status as (typeof ACTIVE_ORDER)[number])) {
-      throw new BadRequestException('Only open orders can be cancelled');
-    }
     return this.prisma.$transaction(async (tx) => {
+      // Locked like quote creation and acceptance, so a quote accepted at the same moment cannot be cancelled under it.
+      const order = await this.lockOwn(client.id, id, tx);
+      const expiredDirect = order.type === 'DIRECT' && order.status === 'EXPIRED';
+      if (!expiredDirect && !ACTIVE_ORDER.includes(order.status as (typeof ACTIVE_ORDER)[number])) {
+        throw new BadRequestException('Only open orders can be cancelled');
+      }
       await tx.quote.updateMany({ where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } }, data: { status: 'REJECTED' } });
       return tx.order.update({ where: { id }, data: { status: 'CANCELLED', nextStageAt: null, expiresAt: null } });
     });
@@ -191,11 +193,11 @@ export class OrdersService {
    * send it to every professional (it becomes an open order) or cancel it.
    */
   async openToAll(client: AuthUser, id: string) {
-    const order = await this.findOwn(client.id, id);
-    if (order.type !== 'DIRECT' || order.status !== 'EXPIRED') {
-      throw new BadRequestException('Only a direct order that was not answered in time can be opened to everyone');
-    }
     return this.prisma.$transaction(async (tx) => {
+      const order = await this.lockOwn(client.id, id, tx);
+      if (order.type !== 'DIRECT' || order.status !== 'EXPIRED') {
+        throw new BadRequestException('Only a direct order that was not answered in time can be opened to everyone');
+      }
       const opened = await tx.order.update({
         where: { id },
         data: { type: 'OPEN', status: 'OPEN', expiresAt: null, noQuoteStage: 0, currentWave: 1, nextStageAt: this.firstStageAt(order.urgency) },
@@ -207,9 +209,9 @@ export class OrdersService {
 
   /** An expired open order can be renewed once: it goes back to stage 0. */
   async renew(client: AuthUser, id: string) {
-    const order = await this.findOwn(client.id, id);
-    if (order.type !== 'OPEN' || order.status !== 'EXPIRED' || order.renewed) throw new BadRequestException('This order cannot be renewed');
     return this.prisma.$transaction(async (tx) => {
+      const order = await this.lockOwn(client.id, id, tx);
+      if (order.type !== 'OPEN' || order.status !== 'EXPIRED' || order.renewed) throw new BadRequestException('This order cannot be renewed');
       const renewed = await tx.order.update({
         where: { id },
         data: {
@@ -376,6 +378,14 @@ export class OrdersService {
       },
     });
     if (!pro) throw new BadRequestException('This professional cannot take this order right now');
+  }
+
+  /** The client's own order, with its row locked until the transaction ends. */
+  private async lockOwn(clientId: string, id: string, tx: Tx) {
+    await RowLocks.order(tx, id);
+    const order = await tx.order.findFirst({ where: { id, clientId } });
+    if (!order) throw new NotFoundException('Order not found');
+    return order;
   }
 
   private async findOwn(clientId: string, id: string) {

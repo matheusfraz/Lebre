@@ -14,9 +14,27 @@ export function useRealtime(enabled: boolean) {
     let active = true;
     let socket: ReturnType<typeof io> | null = null;
 
+    // The server closes the socket when the token expires. A function here makes every
+    // (re)connection send the current token, which Supabase keeps refreshed.
+    let serverCloses: number[] = [];
+
     getAccessToken().then((token) => {
       if (!active || !token) return;
-      socket = io(env.apiUrl, { auth: { token }, transports: ['websocket'] });
+      socket = io(env.apiUrl, {
+        auth: (cb) => {
+          getAccessToken().then((fresh) => cb({ token: fresh ?? '' }));
+        },
+        transports: ['websocket'],
+      });
+
+      // Socket.IO does not reconnect by itself after a server-side close: reconnect,
+      // but give up after 3 closes in a minute (account deleted or session revoked).
+      socket.on('disconnect', (reason) => {
+        if (!active || reason !== 'io server disconnect') return;
+        const now = Date.now();
+        serverCloses = [...serverCloses.filter((t) => now - t < 60_000), now];
+        if (serverCloses.length <= 3) setTimeout(() => active && socket?.connect(), 1000 * serverCloses.length);
+      });
 
       socket.on('quote.created', ({ orderId }: { orderId: string }) => {
         queryClient.invalidateQueries({ queryKey: keys.quotes(orderId) });

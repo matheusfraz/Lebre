@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService, type Tx } from '../../database/prisma.service';
+import { RowLocks } from '../../database/row-locks';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -173,12 +174,7 @@ export class QuotesService {
   async reject(client: AuthUser, quoteId: string) {
     const quote = await this.findQuote(quoteId);
     if (quote.order.clientId !== client.id) throw new ForbiddenException('Not your order');
-    if (!ACTIVE_QUOTE.includes(quote.status as (typeof ACTIVE_QUOTE)[number])) throw new BadRequestException('Quote is not active');
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const q = await tx.quote.update({ where: { id: quoteId }, data: { status: 'REJECTED' } });
-      await this.reopenIfEmpty(quote.orderId, tx);
-      return q;
-    });
+    const updated = await this.closeQuote(quoteId, quote.orderId, 'REJECTED');
     this.realtime.emitToUsers([quote.professionalId], 'quote.updated', { quoteId });
     return updated;
   }
@@ -186,14 +182,23 @@ export class QuotesService {
   async withdraw(pro: AuthUser, quoteId: string) {
     const quote = await this.findQuote(quoteId);
     if (quote.professionalId !== pro.id) throw new ForbiddenException('Not your quote');
-    if (!ACTIVE_QUOTE.includes(quote.status as (typeof ACTIVE_QUOTE)[number])) throw new BadRequestException('Quote is not active');
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const q = await tx.quote.update({ where: { id: quoteId }, data: { status: 'WITHDRAWN' } });
-      await this.reopenIfEmpty(quote.orderId, tx);
-      return q;
-    });
+    const updated = await this.closeQuote(quoteId, quote.orderId, 'WITHDRAWN');
     this.realtime.emitToUsers([quote.order.clientId], 'quote.updated', { quoteId });
     return updated;
+  }
+
+  /**
+   * Rejects or withdraws a quote under the same order lock that accept uses, and only while it is
+   * still active: a quote accepted at the same moment can no longer be turned into REJECTED.
+   */
+  private async closeQuote(quoteId: string, orderId: string, status: 'REJECTED' | 'WITHDRAWN') {
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockOrder(orderId, tx);
+      const changed = await tx.quote.updateMany({ where: { id: quoteId, status: { in: [...ACTIVE_QUOTE] } }, data: { status } });
+      if (changed.count === 0) throw new BadRequestException('Quote is not active');
+      await this.reopenIfEmpty(orderId, tx);
+      return tx.quote.findUniqueOrThrow({ where: { id: quoteId } });
+    });
   }
 
   /** Back to OPEN when the last active quote is gone. */
@@ -205,7 +210,7 @@ export class QuotesService {
   }
 
   private async lockOrder(orderId: string, tx: Tx) {
-    await tx.$executeRaw`SELECT 1 FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`;
+    await RowLocks.order(tx, orderId);
     const order = await tx.order.findUnique({ where: { id: orderId } });
     if (!order) throw new NotFoundException('Order not found');
     return order;
