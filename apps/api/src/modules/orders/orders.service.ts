@@ -150,7 +150,8 @@ export class OrdersService {
         photos: { orderBy: { position: 'asc' } },
         quotes: { where: { professionalId: user.id }, select: { id: true, status: true } },
         visibility: { where: { professionalId: user.id }, select: { wave: true } },
-        bookings: { where: { professionalId: user.id }, select: { id: true } },
+        // A cancelled or no-show booking no longer gives the professional the full address.
+        bookings: { where: { professionalId: user.id, status: { in: ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED'] } }, select: { id: true } },
       },
     });
     if (!order) throw new NotFoundException('Order not found');

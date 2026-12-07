@@ -139,6 +139,11 @@ describe('Order flow', () => {
       expect((await db().order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('CANCELLED');
       expect(await db().notification.count({ where: { userId: pro, data: { path: ['type'], equals: 'booking.cancelled' } } })).toBe(1);
 
+      // The professional no longer sees the client's full address.
+      const afterCancel = await (await t.as(pro)).get(`/orders/${order.id}`);
+      expect(afterCancel.status).toBe(200);
+      expect(afterCancel.body.address).toEqual({ neighborhood: 'Centro', city: 'Leopoldina' });
+
       // The slot is free again and the professional can be booked once more.
       expect((await db().professionalProfile.findUniqueOrThrow({ where: { userId: pro } })).status).toBe('AVAILABLE');
 
@@ -170,6 +175,9 @@ describe('Order flow', () => {
       expect(res.body.cancelledById).toBe(pro);
       const reopened = await db().order.findUniqueOrThrow({ where: { id: order.id } });
       expect(reopened).toMatchObject({ status: 'OPEN', type: 'OPEN' });
+      // The order is open again: the professional who cancelled is back to the neighborhood only.
+      const afterCancel = await (await t.as(pro)).get(`/orders/${order.id}`);
+      expect(afterCancel.body.address).toEqual({ neighborhood: 'Centro', city: 'Leopoldina' });
       expect(await db().notification.count({ where: { userId: client, data: { path: ['type'], equals: 'booking.cancelled' } } })).toBe(1);
 
       for (const user of [client, pro]) {
