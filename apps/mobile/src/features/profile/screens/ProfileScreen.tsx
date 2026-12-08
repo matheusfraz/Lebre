@@ -1,6 +1,7 @@
+import { CLIENT_RATING_MIN_REVIEWS, REVIEW_WINDOW_DAYS } from '@lebre/shared';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { BadgeCheck, Briefcase, Camera, ChevronRight, CreditCard, LogOut, MapPin, Pencil, Phone, Star, type LucideIcon } from 'lucide-react-native';
+import { BadgeCheck, Briefcase, Camera, ChevronRight, EyeOff, Sparkles, CreditCard, LogOut, MapPin, Pencil, Phone, Star, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { AppText, Avatar, Badge, IconButton, Screen, SectionHeader, Sticker } from '@/components';
@@ -12,6 +13,7 @@ import { env } from '@/lib/env';
 import { formatRating } from '@/lib/format';
 import { border, colors, radius, shadowOffset, spacing } from '@/theme';
 import { useMyReviews, useUpdatePhoto } from '../api';
+import { useSelectedAddress } from '../hooks/useSelectedAddress';
 
 const AVATAR = 112;
 
@@ -62,6 +64,9 @@ export function ProfileScreen() {
   const updatePhoto = useUpdatePhoto();
   const myPro = useMyProfessional(!!pro);
   const reviews = useMyReviews();
+  // Only the city of the address in use (picked on the home screen), never the street: others see this profile.
+  const { address } = useSelectedAddress();
+  const city = address?.city ?? myPro.data?.city;
   const categories = myPro.data?.categories.map((c) => c.category) ?? [];
   const busy = myPro.data?.status === 'BUSY';
   // The gallery can take a moment to open: the spinner shows the tap was received.
@@ -79,10 +84,13 @@ export function ProfileScreen() {
     });
   }
 
-  // Professionals show the ranking rating; clients the plain average of the reviews they got.
-  const ratingCount = pro ? (myPro.data?.metrics?.ratingCount ?? 0) : (reviews.data?.count ?? 0);
-  const ratingValue = pro ? myPro.data?.metrics?.adjustedRating : reviews.data?.average;
-  const reviewCount = reviews.data?.count ?? 0;
+  // Professionals show the ranking rating of their work; clients their rating as a client (stars only, shown from 3 ratings).
+  const asClient = reviews.data?.asClient;
+  const ratingCount = pro ? (myPro.data?.metrics?.ratingCount ?? 0) : (asClient?.count ?? 0);
+  const ratingValue = pro ? myPro.data?.metrics?.adjustedRating : asClient?.average;
+  const workReviews = reviews.data?.reviews.filter((r) => r.about !== 'CLIENT') ?? [];
+  const clientReviews = reviews.data?.reviews.filter((r) => r.about === 'CLIENT') ?? [];
+  const waiting = reviews.data?.waiting ?? 0;
 
   return (
     <Screen onRefresh={() => Promise.all([reviews.refetch(), pro ? myPro.refetch() : null])} refreshing={reviews.isRefetching || myPro.isRefetching}>
@@ -102,11 +110,11 @@ export function ProfileScreen() {
               {pro?.verifiedAt && <BadgeCheck size={28} color={colors.ink} fill={colors.yellow} strokeWidth={2} accessibilityLabel="Documentos verificados" />}
             </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: spacing.lg, rowGap: 4 }}>
-              {myPro.data?.city && (
+              {city && (
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <MapPin size={15} color={colors.purpleSoft} strokeWidth={2.5} />
                   <AppText variant="small" color={colors.purpleSoft} style={{ fontWeight: '700' }}>
-                    {myPro.data.city}
+                    {city}
                   </AppText>
                 </View>
               )}
@@ -152,14 +160,18 @@ export function ProfileScreen() {
       </View>
 
       <Sticker contentStyle={{ flexDirection: 'row' }}>
-        <Stat first icon={ratingCount ? Star : undefined} value={ratingCount && ratingValue != null ? formatRating(ratingValue) : '—'} label={ratingCount ? `${ratingCount} ${ratingCount === 1 ? 'nota' : 'notas'}` : 'Sem notas'} />
+        {pro ? (
+          <Stat first icon={ratingCount ? Star : undefined} value={ratingCount && ratingValue != null ? formatRating(ratingValue) : '—'} label={ratingCount ? `${ratingCount} ${ratingCount === 1 ? 'nota' : 'notas'}` : 'Sem notas'} />
+        ) : (
+          <Stat first icon={ratingValue != null ? Star : Sparkles} value={ratingValue != null ? formatRating(ratingValue) : 'Novo'} label={ratingValue != null ? 'Sua nota' : 'no Lebre'} />
+        )}
         {pro ? (
           <>
             <Stat value={String(myPro.data?.completedBookings ?? '—')} label="Serviços" />
             <Stat value={myPro.data ? String(new Date(myPro.data.createdAt).getFullYear()) : '—'} label="No Lebre desde" />
           </>
         ) : (
-          <Stat value={String(reviews.data?.count ?? '—')} label="Avaliações" />
+          <Stat value={String(asClient?.count ?? '—')} label="Avaliações" />
         )}
       </Sticker>
 
@@ -183,14 +195,52 @@ export function ProfileScreen() {
         </>
       )}
 
-      <SectionHeader title={reviewCount ? `Avaliações (${reviewCount})` : 'Avaliações'} />
-      {reviews.data?.reviews.length ? (
-        reviews.data.reviews.map((r, i) => <ReviewCard key={i} review={r} />)
-      ) : (
-        <AppText color={colors.muted}>
-          {pro ? 'Suas avaliações aparecem aqui depois dos primeiros serviços.' : 'As avaliações dos profissionais que atenderem você aparecem aqui.'}
-        </AppText>
+      {pro && (
+        <>
+          <SectionHeader title={workReviews.length ? `Avaliações (${reviews.data?.count ?? workReviews.length})` : 'Avaliações'} />
+          {workReviews.length ? (
+            workReviews.map((r, i) => <ReviewCard key={i} review={r} />)
+          ) : (
+            <AppText color={colors.muted}>Suas avaliações aparecem aqui depois dos primeiros serviços.</AppText>
+          )}
+        </>
       )}
+
+      {waiting > 0 && (
+        <Sticker color={colors.purpleSoft} contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
+          <EyeOff size={22} color={colors.ink} strokeWidth={2.5} />
+          <AppText variant="small" style={{ flex: 1 }}>
+            {waiting === 1 ? 'Uma avaliação sobre você aparece' : `${waiting} avaliações sobre você aparecem`} quando você avaliar também, ou em até {REVIEW_WINDOW_DAYS} dias.
+          </AppText>
+        </Sticker>
+      )}
+
+      {/* Everyone is also rated as a client, with stars only. */}
+      <SectionHeader title="Sua nota como cliente" />
+      <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          {asClient?.average != null ? (
+            <>
+              <View style={{ flexDirection: 'row', gap: 2 }}>
+                {Array.from({ length: 5 }, (_, s) => (
+                  <Star key={s} size={20} color={colors.ink} fill={s < Math.round(asClient.average!) ? colors.yellow : colors.white} strokeWidth={2} />
+                ))}
+              </View>
+              <AppText variant="h3">
+                {formatRating(asClient.average)} ({asClient.count} {asClient.count === 1 ? 'nota' : 'notas'})
+              </AppText>
+            </>
+          ) : (
+            <Badge label="Novo no Lebre" color={colors.purpleSoft} icon={Sparkles} />
+          )}
+        </View>
+        <AppText variant="small">
+          {asClient?.average != null
+            ? 'Os profissionais veem essa média antes de mandar um orçamento. Eles dão só estrelas, sem comentário.'
+            : `Depois de ${CLIENT_RATING_MIN_REVIEWS} serviços avaliados, os profissionais passam a ver a sua média. Até lá aparece "Novo no Lebre".`}
+        </AppText>
+      </Sticker>
+      {!pro && clientReviews.map((r, i) => <ReviewCard key={i} review={r} />)}
 
       <SectionHeader title="Conta" />
       <Sticker>

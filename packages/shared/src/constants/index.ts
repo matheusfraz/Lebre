@@ -5,3 +5,7 @@ export const DIRECT_ORDER_DEADLINE_HOURS = 4;
 export const MAX_ORDER_PHOTOS = 6;
 export const MAX_CATEGORIES_PER_PROFESSIONAL = 3;
 export const SUBSCRIPTION_PRICE_STANDARD = 20;
+/** Days to review the other side after a job; reviews stay hidden until both review or this ends. */
+export const REVIEW_WINDOW_DAYS = 7;
+/** A client's average shows only from this many ratings; before that, "Novo no Lebre". */
+export const CLIENT_RATING_MIN_REVIEWS = 3;

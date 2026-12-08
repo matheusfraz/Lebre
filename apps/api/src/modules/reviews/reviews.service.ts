@@ -1,45 +1,98 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { BusinessRules } from '../../config/business-rules';
 import { PrismaService } from '../../database/prisma.service';
 import { isUniqueViolation } from '../../database/prisma-errors';
+import { RowLocks } from '../../database/row-locks';
+import type { Booking } from '../../generated/prisma/client.js';
 import { CreateReviewDto } from './dto/create-review.dto';
+
+/** Reviews anyone can see: both sides reviewed, or the review window ended. */
+export const visibleReview = () => ({ revealAt: { lte: new Date() } });
+
+/** End of the window to review a booking: 7 days after the job was completed or the client cancelled it. */
+export function reviewWindowEnd(booking: Pick<Booking, 'status' | 'completedAt' | 'cancelledAt'>): Date | null {
+  const end = booking.status === 'COMPLETED' ? booking.completedAt : booking.status === 'CANCELLED' ? booking.cancelledAt : null;
+  return end ? new Date(end.getTime() + BusinessRules.REVIEW_WINDOW_MS) : null;
+}
+
+/**
+ * Client average shown to professionals, from the stars professionals gave them. Below the minimum
+ * number of ratings the average is null and the app shows "Novo no Lebre", so one bad rating does not mark anyone.
+ */
+export function clientRating(stars: { avg: number | null; count: number }) {
+  return { average: stars.count >= BusinessRules.CLIENT_RATING_MIN_REVIEWS ? stars.avg : null, count: stars.count };
+}
 
 @Injectable()
 export class ReviewsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** After a completed booking, one review per side. If the client cancelled a booked service, the professional can review them. */
+  /**
+   * One review per side, within 7 days of the job. The client rates the professional (stars and an
+   * optional comment); the professional rates the client with stars only. Reviews are blind: each
+   * stays hidden until the other side also reviews or the window ends, so nobody answers a bad
+   * rating with another. If the client cancelled a booked service, the professional can rate them.
+   */
   async create(user: AuthUser, bookingId: string, dto: CreateReviewDto) {
-    const booking = await this.prisma.booking.findUnique({ where: { id: bookingId } });
-    if (!booking) throw new NotFoundException('Booking not found');
-    const clientCancelled = booking.status === 'CANCELLED' && booking.cancelledById === booking.clientId && user.id === booking.professionalId;
-    if (booking.status !== 'COMPLETED' && !clientCancelled) throw new BadRequestException('Reviews open after the job is completed');
+    return this.prisma.$transaction(async (tx) => {
+      // Locked so two reviews of the same booking at the same moment both see each other.
+      await RowLocks.booking(tx, bookingId);
+      const booking = await tx.booking.findUnique({ where: { id: bookingId } });
+      if (!booking) throw new NotFoundException('Booking not found');
+      if (booking.clientId !== user.id && booking.professionalId !== user.id) throw new ForbiddenException('Not your booking');
+      const byClient = booking.clientId === user.id;
 
-    let targetId: string;
-    if (booking.clientId === user.id) targetId = booking.professionalId;
-    else if (booking.professionalId === user.id) targetId = booking.clientId;
-    else throw new ForbiddenException('Not your booking');
+      const clientCancelled = booking.status === 'CANCELLED' && booking.cancelledById === booking.clientId;
+      if (booking.status !== 'COMPLETED' && !(clientCancelled && !byClient)) throw new BadRequestException('Reviews open after the job is completed');
+      const windowEnd = reviewWindowEnd(booking)!;
+      if (windowEnd <= new Date()) throw new BadRequestException('The time to review this job has ended');
+      if (!byClient && dto.comment?.trim()) throw new BadRequestException('Clients are rated with stars only');
 
-    const exists = await this.prisma.review.findUnique({ where: { bookingId_authorId: { bookingId, authorId: user.id } } });
-    if (exists) throw new ConflictException('You already reviewed this job');
+      const exists = await tx.review.findUnique({ where: { bookingId_authorId: { bookingId, authorId: user.id } } });
+      if (exists) throw new ConflictException('You already reviewed this job');
 
-    // Two taps at once both pass the check above; the unique index stops the second one.
-    return this.prisma.review.create({ data: { ...dto, bookingId, authorId: user.id, targetId } }).catch((error: unknown) => {
-      if (isUniqueViolation(error)) {
-        throw new ConflictException('You already reviewed this job');
-      }
-      throw error;
+      // The other side already reviewed: both show now. A cancelled booking has no review from the client.
+      const other = await tx.review.findFirst({ where: { bookingId, authorId: { not: user.id } } });
+      const now = new Date();
+      const revealAt = other || booking.status === 'CANCELLED' ? now : windowEnd;
+      if (other) await tx.review.update({ where: { id: other.id }, data: { revealAt: now } });
+
+      return tx.review
+        .create({
+          data: {
+            bookingId,
+            authorId: user.id,
+            targetId: byClient ? booking.professionalId : booking.clientId,
+            about: byClient ? 'PROFESSIONAL' : 'CLIENT',
+            stars: dto.stars,
+            comment: byClient ? dto.comment?.trim() || null : null,
+            revealAt,
+          },
+        })
+        .catch((error: unknown) => {
+          // Two taps at once both pass the check above; the unique index stops the second one.
+          if (isUniqueViolation(error)) throw new ConflictException('You already reviewed this job');
+          throw error;
+        });
     });
   }
 
+  /** Public reviews of a professional's work. */
   listForUser(targetId: string, query: PaginationQueryDto) {
     return this.prisma.review.findMany({
-      where: { targetId },
+      where: { targetId, about: 'PROFESSIONAL', ...visibleReview() },
       orderBy: { createdAt: 'desc' },
       skip: query.skip,
       take: query.pageSize,
       select: { id: true, stars: true, comment: true, createdAt: true, author: { select: { name: true } } },
     });
+  }
+
+  /** Average and count of the stars a client received, as shown to professionals. */
+  async clientRatingOf(clientId: string) {
+    const totals = await this.prisma.review.aggregate({ where: { targetId: clientId, about: 'CLIENT', ...visibleReview() }, _avg: { stars: true }, _count: true });
+    return clientRating({ avg: totals._avg.stars, count: totals._count });
   }
 }

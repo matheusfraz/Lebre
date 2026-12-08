@@ -31,7 +31,11 @@ export async function lookupCep(digits: string): Promise<CepAddress | null> {
 export function useCreateAddress() {
   return useMutation({
     mutationFn: (body: NewAddress) => api<Address>('/users/me/addresses', { method: 'POST', body }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.addresses }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: keys.addresses });
+      // The first address completes the sign-up (`me.onboarded`).
+      queryClient.invalidateQueries({ queryKey: keys.me });
+    },
   });
 }
 
@@ -47,7 +51,7 @@ export const useMyReviews = () => useQuery({ queryKey: keys.myReviews, queryFn: 
 
 export function useUpdateMe() {
   return useMutation({
-    mutationFn: (body: { name?: string }) => api('/users/me', { method: 'PATCH', body }),
+    mutationFn: (body: { name?: string; email?: string }) => api('/users/me', { method: 'PATCH', body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.me }),
   });
 }

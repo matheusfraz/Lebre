@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
+import { reviewWindowEnd, visibleReview } from '../reviews/reviews.service';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
 import { RealtimeService } from '../../realtime/realtime.service';
@@ -34,7 +35,7 @@ export class BookingsService {
       skip: query.skip,
       take: query.pageSize,
       include: {
-        order: { select: { description: true, category: { select: { name: true } } } },
+        order: { select: { description: true, category: { select: { name: true, slug: true } } } },
         quote: { select: { amountCents: true } },
       },
     });
@@ -49,7 +50,8 @@ export class BookingsService {
         quote: true,
         client: { select: { id: true, name: true, phone: true, photoPath: true } },
         professional: { select: { userId: true, user: { select: { name: true, phone: true, photoPath: true } } } },
-        reviews: { select: { authorId: true, stars: true } },
+        // Blind reviews: each side sees its own, and the other one only once it is revealed.
+        reviews: { where: { OR: [{ authorId: user.id }, visibleReview()] }, select: { authorId: true, stars: true } },
       },
     });
     if (!booking) throw new NotFoundException('Booking not found');
@@ -59,7 +61,9 @@ export class BookingsService {
       where: { clientId_professionalId: { clientId: booking.clientId, professionalId: booking.professionalId } },
       select: { id: true },
     });
-    return { ...booking, conversationId: conversation?.id ?? null };
+    // Whether the other side already reviewed (without its stars), so the app can say "it shows when you review too".
+    const otherReviewed = !!(await this.prisma.review.count({ where: { bookingId: id, authorId: { not: user.id } } }));
+    return { ...booking, conversationId: conversation?.id ?? null, reviewUntil: reviewWindowEnd(booking), otherReviewed };
   }
 
   async start(pro: AuthUser, id: string) {
@@ -234,7 +238,7 @@ export class BookingsService {
   private async complete(booking: Booking, tx: Tx, byClient = true) {
     const updated = await tx.booking.update({
       where: { id: booking.id },
-      data: { status: 'COMPLETED', confirmedByClientAt: byClient ? new Date() : null },
+      data: { status: 'COMPLETED', confirmedByClientAt: byClient ? new Date() : null, completedAt: new Date() },
     });
     await tx.order.update({ where: { id: booking.orderId }, data: { status: 'COMPLETED' } });
     await this.capacity.recompute(booking.professionalId, tx);

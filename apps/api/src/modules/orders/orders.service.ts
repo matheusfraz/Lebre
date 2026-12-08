@@ -14,6 +14,7 @@ import { eligibleProfessional, withinRadius } from '../ranking/ranking.sql';
 import { Prisma } from '../../generated/prisma/client.js';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
+import { clientRating, visibleReview } from '../reviews/reviews.service';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
@@ -118,17 +119,24 @@ export class OrdersService {
   /** Orders a professional can see right now. Only neighborhood and rounded distance, never the address. */
   async listAvailable(pro: AuthUser, query: ListOrdersDto) {
     const rows = await this.prisma.$queryRaw<
-      { id: string; type: string; description: string; urgency: string; created_at: Date; category: string; neighborhood: string; distance_km: number; quote_count: number; client_cancellations: number; expires_at: Date | null }[]
+      { id: string; type: string; description: string; urgency: string; created_at: Date; category: string; category_slug: string; neighborhood: string; distance_km: number; quote_count: number; client_cancellations: number; client_rating_avg: number | null; client_rating_count: number; expires_at: Date | null; client_name: string | null; client_photo_path: string | null }[]
     >`
-      SELECT o.id, o.type, o.description, o.urgency, o.created_at, o.expires_at, c.name AS category, a.neighborhood,
+      SELECT o.id, o.type, o.description, o.urgency, o.created_at, o.expires_at, c.name AS category, c.slug AS category_slug, a.neighborhood,
              round((ST_Distance(p.base_location, a.location) / 1000.0)::numeric, 1)::float AS distance_km,
              (SELECT COUNT(*)::int FROM quotes q WHERE q.order_id = o.id AND q.status IN ('SENT', 'PAUSED')) AS quote_count,
-             (SELECT COUNT(*)::int FROM bookings b WHERE b.client_id = o.client_id AND b.cancelled_by_id = o.client_id) AS client_cancellations
+             (SELECT COUNT(*)::int FROM bookings b WHERE b.client_id = o.client_id AND b.cancelled_by_id = o.client_id) AS client_cancellations,
+             cr.avg AS client_rating_avg, cr.count AS client_rating_count,
+             cu.name AS client_name, cu.photo_path AS client_photo_path
       FROM order_visibility v
       JOIN orders o ON o.id = v.order_id
+      JOIN users cu ON cu.id = o.client_id
       JOIN categories c ON c.id = o.category_id
       JOIN addresses a ON a.id = o.address_id
       JOIN professional_profiles p ON p.user_id = v.professional_id
+      CROSS JOIN LATERAL (
+        SELECT AVG(r.stars)::float AS avg, COUNT(*)::int AS count FROM reviews r
+        WHERE r.target_id = o.client_id AND r.about = 'CLIENT' AND r.reveal_at <= (now() AT TIME ZONE 'UTC')
+      ) cr
       WHERE v.professional_id = ${pro.id}::uuid
         AND o.status IN ('OPEN', 'NEGOTIATING')
         AND (o.type = 'DIRECT' OR ${pro.suspended} = false)
@@ -137,7 +145,18 @@ export class OrdersService {
       ORDER BY v.released_at DESC
       LIMIT ${query.pageSize} OFFSET ${query.skip}
     `;
-    return rows.map(({ distance_km, ...r }) => ({ ...r, distanceKm: Math.max(1, Math.round(distance_km)) }));
+    return rows.map(({ distance_km, category_slug, client_rating_avg, client_rating_count, client_name, client_photo_path, ...r }) => ({
+      ...r,
+      categorySlug: category_slug,
+      // Like ride apps: the professional sees who asked (first name and photo) before quoting, never the full name.
+      client: this.clientCard(client_name, client_photo_path),
+      distanceKm: Math.max(1, Math.round(distance_km)),
+      clientRating: clientRating({ avg: client_rating_avg, count: client_rating_count }),
+    }));
+  }
+
+  private clientCard(name: string | null, photoPath: string | null) {
+    return { firstName: name?.trim().split(/\s+/)[0] ?? null, photoUrl: photoPath ? this.storage.publicUrl(photoPath) : null };
   }
 
   /** Clients see everything; professionals see the full address only after their quote is accepted. */
@@ -146,6 +165,7 @@ export class OrdersService {
       where: { id },
       include: {
         category: true,
+        client: { select: { name: true, photoPath: true } },
         targetProfessional: { select: { userId: true, user: { select: { name: true } } } },
         address: { select: { text: true, complement: true, neighborhood: true, city: true, latitude: true, longitude: true } },
         photos: { orderBy: { position: 'asc' } },
@@ -163,14 +183,20 @@ export class OrdersService {
 
     const photos = await Promise.all(order.photos.map((p) => this.storage.createDownloadUrl(p.path)));
     const fullAddress = isClient || order.bookings.length > 0;
-    const { visibility, bookings, quotes, address, ...rest } = order;
+    const { visibility, bookings, quotes, address, client, ...rest } = order;
     // Professionals see how many booked services this client cancelled before.
     const clientCancellations = isClient
       ? null
       : await this.prisma.booking.count({ where: { clientId: order.clientId, cancelledById: order.clientId } });
+    // ...and the stars professionals gave this client ("Novo no Lebre" below the minimum).
+    const ratingTotals = isClient
+      ? null
+      : await this.prisma.review.aggregate({ where: { targetId: order.clientId, about: 'CLIENT', ...visibleReview() }, _avg: { stars: true }, _count: true });
     return {
       ...rest,
       clientCancellations,
+      client: isClient ? null : this.clientCard(client.name, client.photoPath),
+      clientRating: ratingTotals ? clientRating({ avg: ratingTotals._avg.stars, count: ratingTotals._count }) : null,
       photoUrls: photos,
       myQuote: quotes[0] ?? null,
       address: fullAddress ? address : { neighborhood: address.neighborhood, city: address.city },

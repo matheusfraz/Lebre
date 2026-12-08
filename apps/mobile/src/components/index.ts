@@ -11,5 +11,6 @@ export { SectionHeader } from './SectionHeader';
 export { EmptyState, ErrorState, Loading } from './States';
 export { StatusSteps } from './StatusSteps';
 export { Sticker } from './Sticker';
+export { TicketCard } from './TicketCard';
 export { TextField } from './TextField';
 export { TabBar } from './TabBar';

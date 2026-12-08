@@ -65,6 +65,11 @@ enum BookingStatus {
 }
 
 /// What a system note in the chat records. Every step of an order between a client and a professional is kept there.
+enum ReviewAbout {
+  PROFESSIONAL
+  CLIENT
+}
+
 enum MessageEvent {
   QUOTE_SENT
   QUOTE_REJECTED
@@ -463,6 +468,8 @@ model Booking {
   startedAt           DateTime?     @map("started_at")
   completedByProAt    DateTime?     @map("completed_by_pro_at")
   confirmedByClientAt DateTime?     @map("confirmed_by_client_at")
+  /// When the job was completed (confirmed by the client or automatically). Reviews are open for 7 days after it.
+  completedAt         DateTime?     @map("completed_at")
   /// Who cancelled and why. A client cancelling a booked service counts in their history.
   cancelledById       String?       @map("cancelled_by_id") @db.Uuid
   cancelReason        String?       @map("cancel_reason")
@@ -562,7 +569,12 @@ model Review {
   authorId  String   @map("author_id") @db.Uuid
   targetId  String   @map("target_id") @db.Uuid
   stars     Int
+  /// Only for reviews about a professional: a client is rated with stars alone.
   comment   String?
+  /// Whether the review is about the professional or about the client of the booking.
+  about     ReviewAbout
+  /// Blind reviews: hidden from everyone but the author until both sides reviewed or the 7-day window ended.
+  revealAt  DateTime @map("reveal_at")
   createdAt DateTime @default(now()) @map("created_at")
 
   booking Booking @relation(fields: [bookingId], references: [id])
@@ -570,7 +582,7 @@ model Review {
   target  User    @relation("ReviewTarget", fields: [targetId], references: [id])
 
   @@unique([bookingId, authorId])
-  @@index([targetId])
+  @@index([targetId, about, revealAt])
   @@map("reviews")
 }
 

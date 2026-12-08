@@ -21,6 +21,10 @@ export const BusinessRules = {
   NO_QUOTE_SUGGESTIONS: 3,
   /** A completed booking is confirmed automatically if the client does not answer. */
   AUTO_CONFIRM_AFTER_MS: 7 * 24 * 3600_000,
+  /** Days after the job (or the client's cancellation) to review the other side. Reviews stay blind until both review or it ends. */
+  REVIEW_WINDOW_MS: 7 * 24 * 3600_000,
+  /** A client's average shows to professionals only from this many ratings; before that, "Novo no Lebre". */
+  CLIENT_RATING_MIN_REVIEWS: 3,
   /** Two no-shows in this window suspend the professional from open orders. */
   NO_SHOW_WINDOW_MS: 30 * 24 * 3600_000,
   NO_SHOWS_TO_SUSPEND: 2,

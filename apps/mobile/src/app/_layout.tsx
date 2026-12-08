@@ -13,8 +13,11 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 const PUBLIC_ROUTES = new Set<string>(['welcome', 'sign-in', 'verify']);
 
 function RootStack() {
-  const { status } = useSession();
+  const { status, me } = useSession();
   const signedIn = status === 'signedIn';
+  // After the SMS code, a new account fills in name, e-mail and address before anything else.
+  // While `me` is still loading, the app screens stay available and the index route waits for it.
+  const signingUp = signedIn && !!me && !me.onboarded;
 
   const segments = useSegments();
 
@@ -36,8 +39,16 @@ function RootStack() {
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="verify" />
       </Stack.Protected>
+      <Stack.Protected guard={signingUp}>
+        <Stack.Screen name="onboarding" />
+      </Stack.Protected>
+      {/* The first address is part of the sign-up; later ones come from the address picker. */}
       <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="addresses/new" />
+      </Stack.Protected>
+      <Stack.Protected guard={signedIn && !signingUp}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="offer-services" options={{ gestureEnabled: false }} />
         <Stack.Screen name="orders/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="orders/[id]" />
         <Stack.Screen name="professionals/index" />
@@ -46,7 +57,6 @@ function RootStack() {
         <Stack.Screen name="chats/[id]" />
         <Stack.Screen name="reviews/[bookingId]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="addresses/pick" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
-        <Stack.Screen name="addresses/new" />
         <Stack.Screen name="pro/become" />
         <Stack.Screen name="pro/quote/[orderId]" />
         <Stack.Screen name="pro/subscription" />

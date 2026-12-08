@@ -50,6 +50,10 @@ export function useReportIncident(id: string) {
 export function useSendReview(bookingId: string) {
   return useMutation({
     mutationFn: (body: { stars: number; comment?: string }) => api(`/bookings/${bookingId}/reviews`, { method: 'POST', body }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.booking(bookingId) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: keys.booking(bookingId) });
+      // A blind review about me may show now that I reviewed too.
+      queryClient.invalidateQueries({ queryKey: keys.myReviews });
+    },
   });
 }

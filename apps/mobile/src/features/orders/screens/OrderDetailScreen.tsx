@@ -5,7 +5,7 @@ import { Alert, View } from 'react-native';
 import { AppText, Avatar, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useAcceptQuote, useQuotes, useRejectQuote } from '@/features/quotes/api';
-import { ClientCancellations } from '@/features/quotes/components/AvailableOrderCard';
+import { ClientCancellations, ClientHeader } from '@/features/quotes/components/AvailableOrderCard';
 import { QuoteCard } from '@/features/quotes/components/QuoteCard';
 import { formatWhen, orderStatusFor, orderStatusForPro, timeAgo, timeLeft } from '@/lib/format';
 import { colors, spacing } from '@/theme';
@@ -82,6 +82,12 @@ export function OrderDetailScreen() {
             <AppText variant="h3">{o.targetProfessional.user.name}</AppText>
           </View>
           <Button label="Perfil" compact variant="outline" onPress={() => router.push(`/professionals/${o.targetProfessional!.userId}`)} />
+        </Sticker>
+      )}
+
+      {!isOwner && o.client && (
+        <Sticker contentStyle={{ padding: spacing.lg }}>
+          <ClientHeader client={o.client} rating={o.clientRating} />
         </Sticker>
       )}
 

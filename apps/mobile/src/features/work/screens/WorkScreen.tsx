@@ -1,16 +1,16 @@
 import { BOOKING_CAP, formatBRL, type MyQuote } from '@lebre/shared';
 import { router } from 'expo-router';
-import { ChevronRight, CreditCard } from 'lucide-react-native';
+import { CreditCard } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { AppText, Badge, Button, Chip, EmptyState, ErrorState, IconButton, Loading, Screen, SectionHeader, Sticker } from '@/components';
+import { View } from 'react-native';
+import { AppText, Avatar, Badge, Button, Chip, EmptyState, ErrorState, IconButton, Loading, Screen, SectionHeader, Sticker, TicketCard } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useBookings } from '@/features/bookings/api';
 import { BookingRow } from '@/features/bookings/components/BookingRow';
 import { useAvailableOrders, useMyQuotes } from '@/features/quotes/api';
 import { AvailableOrderCard } from '@/features/quotes/components/AvailableOrderCard';
-import { formatWhen, quoteStatusFor, timeAgo } from '@/lib/format';
-import { categoryStyle, colors, radius, spacing } from '@/theme';
+import { firstName, formatWhen, quoteStatusFor, timeAgo } from '@/lib/format';
+import { colors, radius, spacing } from '@/theme';
 
 type Section = 'received' | 'quotes' | 'schedule';
 
@@ -116,36 +116,32 @@ function Work() {
 }
 
 function SentQuoteRow({ quote: q }: { quote: MyQuote }) {
-  const { icon: Icon, color } = categoryStyle(q.order.category.slug);
   const status = quoteStatusFor(q);
   return (
-    <Pressable onPress={() => router.push(`/orders/${q.orderId}`)} accessibilityRole="button">
-      <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <View style={{ width: 44, height: 44, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon size={22} color={colors.ink} strokeWidth={2.5} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppText variant="h3">{q.order.category.name}</AppText>
-            <AppText variant="small" color={colors.muted} numberOfLines={1}>
-              Cliente: {q.order.client.name ?? 'Cliente do Lebre'}
-            </AppText>
-          </View>
-          <AppText variant="h3" color={colors.purple}>
-            {formatBRL(q.amountCents)}
+    <TicketCard
+      category={q.order.category}
+      subtitle={`Enviado ${timeAgo(q.createdAt)}`}
+      right={<AppText variant="h3">{formatBRL(q.amountCents)}</AppText>}
+      onPress={() => router.push(`/orders/${q.orderId}`)}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <Avatar name={q.order.client.name} size={32} />
+        <AppText variant="h3" numberOfLines={1} style={{ flex: 1 }}>
+          {firstName(q.order.client.name) || 'Cliente do Lebre'}
+        </AppText>
+      </View>
+      <AppText numberOfLines={2}>{q.order.description}</AppText>
+      <View style={{ gap: spacing.xs, padding: spacing.md, borderRadius: radius.sm, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.ink }}>
+        <AppText variant="small" style={{ fontWeight: '700' }}>
+          Início proposto: {formatWhen(q.proposedStartDate)}
+        </AppText>
+        {q.message ? (
+          <AppText variant="small" numberOfLines={3}>
+            “{q.message}”
           </AppText>
-          <ChevronRight size={22} color={colors.ink} />
-        </View>
-        <AppText numberOfLines={2}>{q.order.description}</AppText>
-        <View style={{ gap: spacing.xs, padding: spacing.md, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink }}>
-          <AppText variant="small" color={colors.muted}>
-            Seu orçamento · enviado {formatWhen(q.createdAt)} ({timeAgo(q.createdAt)})
-          </AppText>
-          <AppText variant="small">Início proposto: {formatWhen(q.proposedStartDate)}</AppText>
-          {q.message ? <AppText numberOfLines={3}>“{q.message}”</AppText> : null}
-        </View>
-        <Badge label={status.label} color={status.color} icon={status.icon} />
-      </Sticker>
-    </Pressable>
+        ) : null}
+      </View>
+      <Badge label={status.label} color={status.color} icon={status.icon} />
+    </TicketCard>
   );
 }

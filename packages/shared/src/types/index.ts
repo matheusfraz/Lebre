@@ -56,6 +56,8 @@ export interface Me {
   phone: string | null;
   email: string | null;
   photoUrl: string | null;
+  /** Has a name, an e-mail and an address. Until then the app shows the sign-up steps after the SMS code. */
+  onboarded: boolean;
   /** `subscriptionActive`: trial running, paid, or within the grace days of a late payment. Unlocks the "Trabalho" tab. */
   professional: { status: ProfessionalStatus; plan: Plan; verifiedAt: string | null; subscriptionActive: boolean } | null;
 }
@@ -73,9 +75,23 @@ export interface ProfessionalSearchResult {
 /** A professional the client saved with the heart. Same card as search, without distance. */
 export type FavoriteProfessional = Omit<ProfessionalSearchResult, 'distanceKm'>;
 
+/** Average stars professionals gave a client. `average` is null below 3 ratings: the app shows "Novo no Lebre". */
+export interface ClientRating {
+  average: number | null;
+  count: number;
+}
+
+/** The client of an order as a professional sees it before quoting. */
+export interface ClientCard {
+  firstName: string | null;
+  photoUrl: string | null;
+}
+
 export interface ReviewItem {
   stars: number;
   comment: string | null;
+  /** Whether it rates my work as a professional or me as a client (stars only). Only in my own reviews. */
+  about?: 'PROFESSIONAL' | 'CLIENT';
   createdAt: string;
   author: { name: string | null };
 }
@@ -85,6 +101,10 @@ export interface MyReviews {
   average: number | null;
   count: number;
   reviews: ReviewItem[];
+  /** My rating as a client, as professionals see it. */
+  asClient: ClientRating;
+  /** Blind reviews about me still hidden: they show when I review too, or when the 7 days end. */
+  waiting: number;
 }
 
 export interface ProfessionalProfile {
@@ -136,6 +156,11 @@ export interface AvailableOrder {
   quote_count: number;
   /** Booked services this client cancelled before. */
   client_cancellations: number;
+  /** For the category icon and color. */
+  categorySlug: string;
+  clientRating: ClientRating;
+  /** Who asked, as in ride apps: first name and photo only. */
+  client: ClientCard;
 }
 
 export interface OrderDetail {
@@ -160,6 +185,10 @@ export interface OrderDetail {
   myQuote: { id: string; status: QuoteStatus } | null;
   /** For professionals: booked services this client cancelled before. Null for the client. */
   clientCancellations?: number | null;
+  /** For professionals: who asked (first name and photo). Null for the client. */
+  client?: ClientCard | null;
+  /** For professionals: the client's rating. Null for the client. */
+  clientRating?: ClientRating | null;
   address: Partial<Pick<Address, 'text' | 'complement' | 'latitude' | 'longitude'>> & Pick<Address, 'neighborhood' | 'city'>;
 }
 
@@ -205,7 +234,7 @@ export interface BookingSummary {
   orderId: string;
   status: BookingStatus;
   scheduledStart: string;
-  order: { description: string; category: { name: string } };
+  order: { description: string; category: { name: string; slug: string } };
   quote: { amountCents: number };
 }
 
@@ -229,7 +258,12 @@ export interface BookingDetail {
   quote: { amountCents: number; message: string | null; proposedStartDate: string; createdAt: string };
   client: { id: string; name: string | null; phone: string | null };
   professional: { userId: string; user: { name: string | null; phone: string | null } };
+  /** My review, and the other side's once revealed (blind until both review or the window ends). */
   reviews: { authorId: string; stars: number }[];
+  /** Last moment to review (7 days after the job or the client's cancellation); null while it is not open. */
+  reviewUntil?: string | null;
+  /** The other side already reviewed (its stars stay hidden until I review too). */
+  otherReviewed?: boolean;
   /** Chat between client and professional for this order. */
   conversationId: string | null;
 }

@@ -118,8 +118,8 @@ describe('Access control: addresses, profile photo and verification documents', 
       const { booking } = await c.flow.booking(c.owner, c.pro, c.category, c.ownerAddress);
       await t.prisma.review.createMany({
         data: [
-          { bookingId: booking.id, authorId: c.owner, targetId: c.pro, stars: 4, comment: 'Bom serviço' },
-          { bookingId: booking.id, authorId: c.pro, targetId: c.owner, stars: 5, comment: 'Cliente atencioso' },
+          { bookingId: booking.id, authorId: c.owner, targetId: c.pro, stars: 4, comment: 'Bom serviço', about: 'PROFESSIONAL', revealAt: new Date() },
+          { bookingId: booking.id, authorId: c.pro, targetId: c.owner, stars: 5, comment: null, about: 'CLIENT', revealAt: new Date() },
         ],
       });
     });
@@ -129,15 +129,17 @@ describe('Access control: addresses, profile photo and verification documents', 
       expect(res.status).toBe(200);
       expect(res.body.count).toBe(1);
       expect(res.body.average).toBe(4);
-      expect(res.body.reviews).toEqual([{ stars: 4, comment: 'Bom serviço', createdAt: expect.any(String), author: { name: expect.any(String) } }]);
+      expect(res.body.reviews).toEqual([{ stars: 4, comment: 'Bom serviço', about: 'PROFESSIONAL', createdAt: expect.any(String), author: { name: expect.any(String) } }]);
 
       const owner = await (await t.as(c.owner)).get('/users/me/reviews');
-      expect(owner.body.reviews.map((r: { comment: string }) => r.comment)).toEqual(['Cliente atencioso']);
+      expect(owner.body.reviews.map((r: { stars: number; about: string }) => [r.stars, r.about])).toEqual([[5, 'CLIENT']]);
+      // One rating is not enough for a client average: professionals see "Novo no Lebre".
+      expect(owner.body.asClient).toEqual({ average: null, count: 1 });
     });
 
     it('someone with no reviews gets an empty list', async () => {
       const res = await (await t.as(c.rivalPro)).get('/users/me/reviews');
-      expect(res.body).toEqual({ average: null, count: 0, reviews: [] });
+      expect(res.body).toEqual({ average: null, count: 0, reviews: [], asClient: { average: null, count: 0 }, waiting: 0 });
     });
   });
 

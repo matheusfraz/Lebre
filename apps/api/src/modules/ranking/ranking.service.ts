@@ -102,7 +102,8 @@ export class RankingService {
              COALESCE(b.month_count::float / NULLIF(totals.total, 0), 0),
              now()
       FROM professional_profiles p
-      LEFT JOIN reviews r ON r.target_id = p.user_id
+      -- Only reviews of the professional's work, once revealed (blind until both sides reviewed).
+      LEFT JOIN reviews r ON r.target_id = p.user_id AND r.about = 'PROFESSIONAL' AND r.reveal_at <= (now() AT TIME ZONE 'UTC')
       LEFT JOIN LATERAL (
         -- Response time: a quote and a refused direct order both count as an answer, from when the order
         -- reached the professional. A direct order left without an answer counts as the slowest answer.

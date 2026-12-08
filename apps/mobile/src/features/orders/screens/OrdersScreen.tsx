@@ -1,58 +1,58 @@
-import type { OrderSummary } from '@lebre/shared';
+import { MAX_QUOTES_PER_ORDER, type OrderSummary } from '@lebre/shared';
 import { router } from 'expo-router';
 import { ChevronRight, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { AppText, Avatar, Badge, Button, Chip, EmptyState, ErrorState, Loading, Screen, Sticker } from '@/components';
+import { View } from 'react-native';
+import { AppText, Avatar, Badge, Button, Chip, EmptyState, ErrorState, Loading, Screen, TicketCard } from '@/components';
 import { useBookings } from '@/features/bookings/api';
 import { BookingRow } from '@/features/bookings/components/BookingRow';
 import { orderStatusFor, timeAgo, timeLeft } from '@/lib/format';
-import { categoryStyle, colors, radius, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 import { useMyOrders } from '../api';
 
 function OrderRow({ order }: { order: OrderSummary }) {
-  const { icon: Icon, color } = categoryStyle(order.category.slug);
   const status = orderStatusFor(order);
   const direct = order.type === 'DIRECT';
+  const openish = order.status === 'OPEN' || order.status === 'NEGOTIATING';
+  const received = Math.min(order._count.quotes, MAX_QUOTES_PER_ORDER);
   return (
-    <Pressable onPress={() => router.push(`/orders/${order.id}`)} accessibilityRole="button">
-      <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <View style={{ width: 44, height: 44, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon size={22} color={colors.ink} strokeWidth={2.5} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppText variant="h3">{order.category.name}</AppText>
-            <AppText variant="small" color={colors.muted}>
-              {direct ? 'Pedido direto' : `${order._count.quotes} orçamento${order._count.quotes === 1 ? '' : 's'}`} · {timeAgo(order.createdAt)}
-            </AppText>
-          </View>
-          <ChevronRight size={22} color={colors.ink} />
+    <TicketCard
+      category={order.category}
+      subtitle={`${direct ? 'Pedido direto' : 'Para todos da região'} · ${timeAgo(order.createdAt)}`}
+      right={<ChevronRight size={22} color={colors.ink} strokeWidth={2.5} />}
+      onPress={() => router.push(`/orders/${order.id}`)}
+    >
+      {direct && order.targetProfessional && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <Avatar name={order.targetProfessional.user.name} size={32} round />
+          <AppText variant="small" style={{ flex: 1 }}>
+            Enviado para <AppText variant="small" style={{ fontWeight: '800' }}>{order.targetProfessional.user.name}</AppText>
+          </AppText>
         </View>
-        {direct && order.targetProfessional && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.purpleSoft, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, padding: spacing.sm }}>
-            <Avatar name={order.targetProfessional.user.name} size={32} round />
-            <View style={{ flex: 1 }}>
-              <AppText variant="caption" color={colors.muted}>
-                PEDIDO DIRETO PARA
-              </AppText>
-              <AppText variant="small" style={{ fontWeight: '800' }}>
-                {order.targetProfessional.user.name}
-              </AppText>
-            </View>
+      )}
+      <AppText numberOfLines={2}>{order.description}</AppText>
+      {/* While open to everyone, the client follows the quotes coming in, as the professionals see the slots. */}
+      {!direct && openish && (
+        <View style={{ gap: 6 }}>
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            {Array.from({ length: MAX_QUOTES_PER_ORDER }, (_, i) => (
+              <View key={i} style={{ flex: 1, height: 10, borderRadius: 5, borderWidth: 2, borderColor: colors.ink, backgroundColor: i < received ? colors.purple : colors.white }} />
+            ))}
           </View>
+          <AppText variant="small" style={{ fontWeight: '700' }}>
+            {received ? `${received} de ${MAX_QUOTES_PER_ORDER} orçamentos recebidos` : 'Aguardando os primeiros orçamentos'}
+          </AppText>
+        </View>
+      )}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+        <Badge label={status.label} color={status.color} icon={status.icon} />
+        {direct && order.status === 'OPEN' && order.expiresAt && (
+          <AppText variant="small" color={colors.muted}>
+            {timeLeft(order.expiresAt)}
+          </AppText>
         )}
-        <AppText numberOfLines={2}>{order.description}</AppText>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-          <Badge label={status.label} color={status.color} icon={status.icon} />
-          {direct && order.status === 'OPEN' && order.expiresAt && (
-            <AppText variant="small" color={colors.muted}>
-              {timeLeft(order.expiresAt)}
-            </AppText>
-          )}
-        </View>
-      </Sticker>
-    </Pressable>
+      </View>
+    </TicketCard>
   );
 }
 

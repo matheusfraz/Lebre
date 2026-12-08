@@ -33,7 +33,10 @@ export function BookingScreen() {
   const reviewed = b.reviews.some((r) => r.authorId === me?.id);
   const clientCancelled = b.status === 'CANCELLED' && b.cancelledById === b.clientId;
   // After a completed job both sides review; if the client cancelled a booked service, the professional can review them.
-  const canReview = b.status === 'COMPLETED' || (isPro && clientCancelled);
+  // Each side has 7 days (reviewUntil) to review; the stars stay hidden until both reviewed or the time ends.
+  const reviewOpen = !!b.reviewUntil && Date.now() < new Date(b.reviewUntil).getTime();
+  const canReview = (b.status === 'COMPLETED' || (isPro && clientCancelled)) && reviewOpen;
+  const theirReview = b.reviews.find((r) => r.authorId !== me?.id);
   const phoneDigits = other.phone?.replace(/\D/g, '');
 
   return (
@@ -180,9 +183,34 @@ export function BookingScreen() {
       )}
 
       {canReview && !reviewed && (
-        <Button label={isPro ? 'Avaliar o cliente' : 'Avaliar o serviço'} icon={Star} onPress={() => router.push(`/reviews/${b.id}`)} />
+        <>
+          {b.otherReviewed && (
+            <AppText variant="small" color={colors.muted}>
+              {firstName(other.name)} já avaliou. A nota aparece quando você avaliar também.
+            </AppText>
+          )}
+          <Button label={isPro ? 'Avaliar o cliente' : 'Avaliar o serviço'} icon={Star} onPress={() => router.push(`/reviews/${b.id}`)} />
+          <AppText variant="small" color={colors.muted}>
+            Prazo para avaliar: até {formatWhen(b.reviewUntil!)}
+          </AppText>
+        </>
       )}
-      {canReview && reviewed && <Badge label="Avaliação enviada. Obrigado!" color={colors.category.mint} />}
+      {reviewed && !theirReview && reviewOpen && (
+        <Badge label={`Avaliação enviada. A nota de ${firstName(other.name)} aparece quando avaliar também.`} color={colors.category.mint} />
+      )}
+      {reviewed && (theirReview || !reviewOpen) && <Badge label="Avaliação enviada. Obrigado!" color={colors.category.mint} />}
+      {theirReview && (
+        <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
+          <AppText variant="caption" color={colors.muted}>
+            {isPro ? 'NOTA QUE O CLIENTE DEU' : 'NOTA QUE O PROFISSIONAL DEU'}
+          </AppText>
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <Star key={n} size={22} color={colors.ink} fill={n <= theirReview.stars ? colors.yellow : colors.white} strokeWidth={2} />
+            ))}
+          </View>
+        </Sticker>
+      )}
     </Screen>
   );
 }

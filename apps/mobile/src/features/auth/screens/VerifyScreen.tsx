@@ -21,7 +21,8 @@ export function VerifyScreen() {
     setError(undefined);
     try {
       await verifyCode(phone, value);
-      router.replace(pro ? '/pro/become' : '/home');
+      // The index route sends a new account to the sign-up steps, and anyone else in.
+      router.replace({ pathname: '/', params: pro ? { pro } : {} });
     } catch (e) {
       setError((e as Error).message);
       setCode('');

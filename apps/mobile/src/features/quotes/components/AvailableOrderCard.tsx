@@ -1,42 +1,31 @@
-import { MAX_QUOTES_PER_ORDER, type AvailableOrder } from '@lebre/shared';
+import { MAX_QUOTES_PER_ORDER, type AvailableOrder, type ClientCard, type ClientRating as Rating } from '@lebre/shared';
 import { router } from 'expo-router';
-import { CircleX, Clock, MapPin } from 'lucide-react-native';
+import { CircleX, Clock, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star } from 'lucide-react-native';
 import { View } from 'react-native';
-import { AppText, Badge, Button, Sticker } from '@/components';
+import { AppText, Avatar, Badge, Button, TicketCard } from '@/components';
 import { formatKm, timeAgo, timeLeft, urgencyLabel } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
-/** An order released to the professional, with how many quote slots are taken. */
+/**
+ * An order released to the professional, with how many quote slots are taken. The header shows the
+ * category with its icon; the body opens with who asked, as in ride apps: first name, photo and stars.
+ */
 export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
   const direct = order.type === 'DIRECT';
   const filled = Math.min(order.quote_count, MAX_QUOTES_PER_ORDER);
+  const full = filled >= MAX_QUOTES_PER_ORDER;
   return (
-    <Sticker color={direct ? colors.yellowSoft : colors.white} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm }}>
-        <Badge label={order.category} color={colors.purpleSoft} />
-        {direct ? (
-          <Badge label={`Pedido direto · ${order.expires_at ? timeLeft(order.expires_at) : ''}`} color={colors.yellow} />
-        ) : (
-          <AppText variant="small" color={colors.muted}>
-            {timeAgo(order.created_at)}
-          </AppText>
-        )}
-      </View>
-      <AppText variant="h3">{order.description}</AppText>
-      {order.client_cancellations > 0 && <ClientCancellations count={order.client_cancellations} />}
-      <View style={{ flexDirection: 'row', gap: spacing.lg, flexWrap: 'wrap' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <MapPin size={15} color={colors.muted} strokeWidth={2.5} />
-          <AppText variant="small" color={colors.muted}>
-            {order.neighborhood} · {formatKm(order.distanceKm)}
-          </AppText>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-          <Clock size={15} color={colors.muted} strokeWidth={2.5} />
-          <AppText variant="small" color={colors.muted}>
-            {urgencyLabel[order.urgency]}
-          </AppText>
-        </View>
+    <TicketCard
+      category={{ name: order.category, slug: order.categorySlug }}
+      subtitle={direct ? 'Direto para você' : timeAgo(order.created_at)}
+      right={direct && order.expires_at ? <Badge label={timeLeft(order.expires_at)} color={colors.white} icon={Hourglass} /> : undefined}
+      bodyColor={direct ? colors.yellowSoft : colors.white}
+    >
+      <ClientHeader client={order.client} rating={order.clientRating} />
+      <AppText>{order.description}</AppText>
+      <View style={{ flexDirection: 'row', columnGap: spacing.lg, rowGap: 4, flexWrap: 'wrap' }}>
+        <Meta icon={MapPin} text={`${order.neighborhood} · ${formatKm(order.distanceKm)}`} />
+        <Meta icon={Clock} text={urgencyLabel[order.urgency]} />
       </View>
       {!direct && (
         <View style={{ gap: 6 }}>
@@ -50,18 +39,60 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
           </AppText>
         </View>
       )}
-      <Button
-        label={filled >= MAX_QUOTES_PER_ORDER ? 'Vagas esgotadas' : 'Enviar orçamento'}
-        compact
-        variant="secondary"
-        disabled={filled >= MAX_QUOTES_PER_ORDER}
-        onPress={() => router.push(`/pro/quote/${order.id}`)}
-      />
-    </Sticker>
+      <Button label={full ? 'Vagas esgotadas' : 'Enviar orçamento'} icon={full ? undefined : Send} compact variant="secondary" disabled={full} onPress={() => router.push(`/pro/quote/${order.id}`)} />
+    </TicketCard>
+  );
+}
+
+function Meta({ icon: Icon, text }: { icon: LucideIcon; text: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <Icon size={15} color={colors.muted} strokeWidth={2.5} />
+      <AppText variant="small" color={colors.muted}>
+        {text}
+      </AppText>
+    </View>
   );
 }
 
 /** How many booked services this client cancelled before, so the professional can decide. */
 export function ClientCancellations({ count }: { count: number }) {
   return <Badge label={`Cliente já cancelou ${count} ${count === 1 ? 'serviço agendado' : 'serviços agendados'}`} color={colors.category.coral} icon={CircleX} />;
+}
+
+/** Who asked: photo, first name and their stars as a client ("Novo no Lebre" below 3 ratings). */
+export function ClientHeader({ client, rating, right }: { client: ClientCard; rating: Rating | null | undefined; right?: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <Avatar name={client.firstName} photoUrl={client.photoUrl} size={44} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <AppText variant="h3" numberOfLines={1}>
+          {client.firstName ?? 'Cliente'}
+        </AppText>
+        {rating?.average != null ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Star size={15} color={colors.ink} fill={colors.yellow} strokeWidth={2} />
+            <AppText variant="small" style={{ fontWeight: '800' }}>
+              {rating.average.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+            </AppText>
+            <AppText variant="small" color={colors.muted}>
+              ({rating.count} {rating.count === 1 ? 'avaliação' : 'avaliações'})
+            </AppText>
+          </View>
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <Sparkles size={14} color={colors.purple} strokeWidth={2.5} />
+            <AppText variant="small" color={colors.purple} style={{ fontWeight: '700' }}>
+              Novo no Lebre
+            </AppText>
+          </View>
+        )}
+      </View>
+      {right && (
+        <AppText variant="small" color={colors.muted}>
+          {right}
+        </AppText>
+      )}
+    </View>
+  );
 }

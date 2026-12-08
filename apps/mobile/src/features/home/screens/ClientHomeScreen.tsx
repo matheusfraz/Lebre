@@ -1,15 +1,16 @@
 import { router } from 'expo-router';
-import { Bell, ChevronDown, Heart, MapPin, Search, Zap } from 'lucide-react-native';
+import { Bell, ChevronDown, Heart, MapPin, Search } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AppText, Avatar, IconButton, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { CategoryTile } from '@/features/orders/components/CategoryTile';
 import { useCategories } from '@/features/orders/api';
+import { HowItWorksCarousel } from '../components/HowItWorksCarousel';
 import { ProfessionalCard } from '@/features/professionals/components/ProfessionalCard';
 import { useFavorites, useProfessionals } from '@/features/professionals/api';
 import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
 import { firstName } from '@/lib/format';
-import { colors, radius, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 export function ClientHomeScreen() {
   const { me } = useSession();
@@ -51,17 +52,7 @@ export function ClientHomeScreen() {
         </Sticker>
       </Pressable>
 
-      <Pressable onPress={() => router.push({ pathname: '/orders/new', params: { urgent: '1' } })} accessibilityRole="button">
-        <Sticker color={colors.yellow} contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg, padding: spacing.lg }}>
-          <View style={{ width: 52, height: 52, borderRadius: radius.md, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' }}>
-            <Zap size={26} color={colors.yellow} fill={colors.yellow} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <AppText variant="h3">Precisa pra já?</AppText>
-            <AppText variant="small">Pedido urgente: os profissionais são avisados primeiro.</AppText>
-          </View>
-        </Sticker>
-      </Pressable>
+      <HowItWorksCarousel />
 
       <SectionHeader title="Categorias" />
       {categories.isLoading ? (

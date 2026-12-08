@@ -1,7 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { assertInServiceArea } from '../../common/geo/service-area';
 import { BusinessRules } from '../../config/business-rules';
+import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
+import { clientRating } from '../reviews/reviews.service';
 import { CepService } from '../../integrations/cep/cep.service';
 import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
@@ -28,11 +30,14 @@ export class UsersService {
         professional: {
           select: { status: true, plan: true, verifiedAt: true, subscription: { select: { status: true, trialEndsAt: true, overdueSince: true } } },
         },
+        _count: { select: { addresses: true } },
       },
     });
-    const { professional, ...rest } = user;
+    const { professional, _count, ...rest } = user;
     return {
       ...rest,
+      // Sign-up is only the phone and its SMS code; the app then asks for name, e-mail and a first address.
+      onboarded: !!user.name && !!user.email && _count.addresses > 0,
       photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
       professional: professional && {
         status: professional.status,
@@ -48,7 +53,10 @@ export class UsersService {
     // Only a photo uploaded through this user's own upload link.
     if (dto.photoPath && !isProfilePhotoPath(dto.photoPath, userId)) throw new BadRequestException('Invalid photo path');
     const before = dto.photoPath ? await this.prisma.user.findUnique({ where: { id: userId }, select: { photoPath: true } }) : null;
-    const user = await this.prisma.user.update({ where: { id: userId }, data: dto });
+    const user = await this.prisma.user.update({ where: { id: userId }, data: dto }).catch((error: unknown) => {
+      if (isUniqueViolation(error)) throw new ConflictException('This e-mail is already used by another account');
+      throw error;
+    });
     // The replaced photo is no longer shown anywhere. Best effort: a failure only leaves an orphan file.
     if (before?.photoPath && before.photoPath !== user.photoPath) await this.storage.remove('public', [before.photoPath]).catch(() => undefined);
     return user;
@@ -80,18 +88,32 @@ export class UsersService {
     this.realtime.disconnectUser(userId);
   }
 
-  /** Reviews other people left about me (as a client or as a professional), newest first, with the average. */
+  /**
+   * Reviews other people left about me (as a client or as a professional), newest first. Blind
+   * reviews still waiting for my own review (or the end of the window) only count in `waiting`.
+   * `asClient` is my rating as a client, as professionals see it.
+   */
   async myReviews(userId: string) {
-    const [reviews, totals] = await Promise.all([
+    const visible = { targetId: userId, revealAt: { lte: new Date() } };
+    const [reviews, totals, asClient, waiting] = await Promise.all([
       this.prisma.review.findMany({
-        where: { targetId: userId },
+        where: visible,
         orderBy: { createdAt: 'desc' },
         take: 20,
-        select: { stars: true, comment: true, createdAt: true, author: { select: { name: true } } },
+        select: { stars: true, comment: true, about: true, createdAt: true, author: { select: { name: true } } },
       }),
-      this.prisma.review.aggregate({ where: { targetId: userId }, _avg: { stars: true }, _count: true }),
+      // The work rating counts only reviews about my work; my rating as a client is apart (stars only).
+      this.prisma.review.aggregate({ where: { ...visible, about: 'PROFESSIONAL' }, _avg: { stars: true }, _count: true }),
+      this.prisma.review.aggregate({ where: { ...visible, about: 'CLIENT' }, _avg: { stars: true }, _count: true }),
+      this.prisma.review.count({ where: { targetId: userId, revealAt: { gt: new Date() } } }),
     ]);
-    return { average: totals._avg.stars, count: totals._count, reviews };
+    return {
+      average: totals._avg.stars,
+      count: totals._count,
+      reviews,
+      asClient: clientRating({ avg: asClient._avg.stars, count: asClient._count }),
+      waiting,
+    };
   }
 
   /** LGPD data export: everything Lebre stores about the user. */
@@ -154,6 +176,8 @@ export class UsersService {
     await this.findOwnAddress(userId, id);
     // Orders keep pointing at their address (the professional goes there), so it stays.
     if (await this.prisma.order.count({ where: { addressId: id } })) throw new ConflictException('This address is used by an order');
+    // The first address is part of the sign-up (`onboarded`): an account always keeps one.
+    if ((await this.prisma.address.count({ where: { userId } })) <= 1) throw new ConflictException('Keep at least one address');
     await this.prisma.address.delete({ where: { id } });
   }
 

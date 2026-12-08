@@ -25,7 +25,8 @@ export function Avatar({ name, photoUrl, size = 64, round }: AvatarProps) {
   if (photoUrl) return <Image source={{ uri: photoUrl }} style={shape} contentFit="cover" />;
   return (
     <View style={[shape, { backgroundColor: tintFor(name ?? '?'), alignItems: 'center', justifyContent: 'center' }]}>
-      <AppText style={{ fontSize: size * 0.34, fontWeight: '900' }}>{initials(name)}</AppText>
+      {/* The line height follows the font size: the body line height would cut the letters in half on iOS. */}
+      <AppText style={{ fontSize: Math.round(size * 0.34), lineHeight: Math.round(size * 0.34 * 1.2), fontWeight: '900', includeFontPadding: false }}>{initials(name)}</AppText>
     </View>
   );
 }

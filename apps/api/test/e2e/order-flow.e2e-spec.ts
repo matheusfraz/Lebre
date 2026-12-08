@@ -149,9 +149,11 @@ describe('Order flow', () => {
 
       // Reviews: the professional may review the client; the client may not review.
       expect((await (await t.as(client)).post(`/bookings/${booking.id}/reviews`).send({ stars: 1 })).status).toBe(400);
-      const proReview = await (await t.as(pro)).post(`/bookings/${booking.id}/reviews`).send({ stars: 2, comment: 'Cancelou em cima da hora' });
+      // A client is rated with stars only.
+      expect((await (await t.as(pro)).post(`/bookings/${booking.id}/reviews`).send({ stars: 2, comment: 'Cancelou em cima da hora' })).status).toBe(400);
+      const proReview = await (await t.as(pro)).post(`/bookings/${booking.id}/reviews`).send({ stars: 2 });
       expect(proReview.status).toBe(201);
-      expect(proReview.body.targetId).toBe(client);
+      expect(proReview.body).toMatchObject({ targetId: client, about: 'CLIENT', comment: null });
 
       // Professionals see the cancellation with the client's next order.
       const next = await flow.openOrder(client, category, address);

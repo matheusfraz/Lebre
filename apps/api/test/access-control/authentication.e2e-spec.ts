@@ -79,4 +79,31 @@ describe('Authentication', () => {
     expect((await (await t.as(userId)).get('/users/me')).status).toBe(200);
     expect(await t.prisma.user.count({ where: { id: userId } })).toBe(1);
   });
+
+  it('a new account is onboarded once it has a name, an e-mail and an address', async () => {
+    const userId = randomUUID();
+    const api = await t.as(userId);
+    const me = await api.get('/users/me');
+    expect(me.body).toMatchObject({ name: null, email: null, onboarded: false });
+
+    const email = `nova.${Date.now()}@email.com`;
+    const profile = await api.patch('/users/me').send({ name: '  Nova   Cliente ', email: `  ${email.toUpperCase()} ` });
+    expect(profile.status).toBe(200);
+    expect(profile.body).toMatchObject({ name: 'Nova Cliente', email });
+    expect((await api.get('/users/me')).body.onboarded).toBe(false);
+
+    const address = await api.post('/users/me/addresses').send({ zipCode: '36700100', number: '10', latitude: -21.5297, longitude: -42.6432 });
+    expect(address.status).toBe(201);
+    expect((await api.get('/users/me')).body.onboarded).toBe(true);
+
+    // The only address cannot be deleted, so the account stays onboarded.
+    expect((await api.delete(`/users/me/addresses/${address.body.id}`)).status).toBe(409);
+  });
+
+  it('an e-mail already used by another account is refused with 409', async () => {
+    const email = `repetido.${Date.now()}@email.com`;
+    expect((await (await t.as(randomUUID())).patch('/users/me').send({ email })).status).toBe(200);
+    const res = await (await t.as(randomUUID())).patch('/users/me').send({ email });
+    expect(res.status).toBe(409);
+  });
 });

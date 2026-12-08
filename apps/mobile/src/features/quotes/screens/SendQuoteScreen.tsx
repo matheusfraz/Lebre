@@ -9,6 +9,7 @@ import { formatWhen, urgencyLabel } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
 import { colors, spacing } from '@/theme';
 import { useSendQuote } from '../api';
+import { ClientHeader } from '../components/AvailableOrderCard';
 
 type Format = 'fixed' | 'range' | 'visit';
 const FORMATS: { key: Format; label: string; hint: string }[] = [
@@ -87,6 +88,7 @@ export function SendQuoteScreen() {
     <Screen footer={<Button label="Enviar orçamento" icon={Send} onPress={submit} disabled={!valid} loading={send.isPending} />}>
       <Header title="Orçamento" />
       <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
+        {o.client && <ClientHeader client={o.client} rating={o.clientRating} />}
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <Badge label={o.category.name} color={colors.purpleSoft} />
           <Badge label={urgencyLabel[o.urgency]} color={colors.white} />

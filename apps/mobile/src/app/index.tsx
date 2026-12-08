@@ -1,7 +1,16 @@
-import { Redirect } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
+import { ErrorState, Loading, Screen } from '@/components';
 import { useSession } from '@/features/auth/session';
 
+/**
+ * Where the app opens: the welcome screen when signed out, the sign-up steps for a new account
+ * (name, e-mail, address), otherwise home. `pro` keeps the "Quero trabalhar no Lebre" intent.
+ */
 export default function Index() {
-  const { status } = useSession();
-  return <Redirect href={status === 'signedIn' ? '/home' : '/welcome'} />;
+  const { status, me, meError, reloadMe } = useSession();
+  const { pro } = useLocalSearchParams<{ pro?: string }>();
+  if (status !== 'signedIn') return <Redirect href="/welcome" />;
+  if (!me) return <Screen>{meError ? <ErrorState error={meError} onRetry={reloadMe} /> : <Loading />}</Screen>;
+  if (!me.onboarded) return <Redirect href={{ pathname: '/onboarding', params: pro ? { pro } : {} }} />;
+  return <Redirect href={pro ? '/pro/become' : '/home'} />;
 }

@@ -8,6 +8,9 @@ import { AppText, Button, Chip, Header, IconButton, Screen, Sticker, TextField }
 import { ApiError } from '@/lib/api';
 import { env } from '@/lib/env';
 import { goBack } from '@/lib/navigation';
+import { queryClient } from '@/lib/query';
+import { meQueryOptions } from '@/features/auth/session';
+import { SignUpSteps } from '@/features/auth/components/SignUpSteps';
 import { colors, spacing } from '@/theme';
 import { lookupCep, useCreateAddress } from '../api';
 import { useSelectedAddress } from '../hooks/useSelectedAddress';
@@ -26,7 +29,8 @@ const maskCep = (digits: string) => (digits.length > 5 ? `${digits.slice(0, 5)}-
  */
 export function NewAddressScreen() {
   // Opened from the address picker of the home screen: back to home once saved.
-  const { select: fromPicker } = useLocalSearchParams<{ select?: string }>();
+  // `signup`: the last step of a new account's sign-up; once saved the app opens (`pro` keeps that intent).
+  const { select: fromPicker, signup, pro } = useLocalSearchParams<{ select?: string; signup?: string; pro?: string }>();
   const create = useCreateAddress();
   const { select } = useSelectedAddress();
   const numberRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -128,7 +132,15 @@ export function NewAddressScreen() {
       });
       // A new address becomes the one in use, as in delivery apps.
       await select(created.id);
-      if (fromPicker) router.dismissTo('/home');
+      if (signup) {
+        // Waits for `me.onboarded`, so the app screens are open when the index route sends us in.
+        const fresh = await queryClient.fetchQuery({ ...meQueryOptions, staleTime: 0 });
+        // Everyone is a client; the sign-up ends asking (optionally) whether they also offer services.
+        // Who came from "Quero trabalhar no Lebre" goes straight to the professional profile.
+        if (pro) router.replace('/pro/become');
+        else if (!fresh?.professional) router.replace('/offer-services');
+        else router.replace('/');
+      } else if (fromPicker) router.dismissTo('/home');
       else goBack();
     } catch (e) {
       setError(
@@ -141,7 +153,16 @@ export function NewAddressScreen() {
 
   return (
     <Screen footer={found ? <Button label="Salvar endereço" icon={Check} onPress={submit} disabled={!valid} loading={create.isPending} /> : undefined}>
-      <Header title="Novo endereço" />
+      {signup ? (
+        <>
+          <Header />
+          <SignUpSteps current={3} />
+          <AppText variant="h1">Onde você está?</AppText>
+          <AppText color={colors.muted}>Mostramos os profissionais que atendem perto desse endereço. O endereço completo só aparece para quem você contratar.</AppText>
+        </>
+      ) : (
+        <Header title="Novo endereço" />
+      )}
 
       {!found ? (
         <>

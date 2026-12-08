@@ -16,6 +16,8 @@ import type {
   Quote,
   Subscription,
 } from '@lebre/shared';
+import { CLIENT_RATING_MIN_REVIEWS, REVIEW_WINDOW_DAYS } from '@lebre/shared';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiError } from './api-error';
 
 /**
@@ -53,10 +55,11 @@ const demoPhotos = {
   wall: photo('#F7F3EA', '<rect x="40" y="40" width="320" height="200" fill="#EDE5D3" stroke="#111114" stroke-width="5"/><path d="M60 70 q40 30 10 70 M250 90 q30 40 -10 80 M150 180 q40 10 60 40" stroke="#B9A98A" stroke-width="6" fill="none"/><rect x="0" y="240" width="400" height="60" fill="#A88B66"/>'),
 };
 
-const addresses: Address[] = [
-  { id: 'addr-1', label: 'Casa', text: 'Rua das Flores, 120', neighborhood: 'Jardim Paulista', city: 'São Paulo', zipCode: '01400-000', complement: 'Apto 42', latitude: -23.5689, longitude: -46.6559 },
-  { id: 'addr-2', label: 'Trabalho', text: 'Avenida Paulista, 1000', neighborhood: 'Bela Vista', city: 'São Paulo', zipCode: '01310-100', complement: null, latitude: -23.5649, longitude: -46.6524 },
-];
+/** Where the sample orders and services happen. */
+const SAMPLE_ADDRESS: Address = { id: 'addr-1', label: 'Casa', text: 'Rua das Flores, 120', neighborhood: 'Jardim Paulista', city: 'São Paulo', zipCode: '01400-000', complement: 'Apto 42', latitude: -23.5689, longitude: -46.6559 };
+
+/** The demo user's own addresses: empty until the sign-up asks for the first one. */
+const addresses: Address[] = [];
 
 interface DemoPro {
   id: string;
@@ -123,7 +126,11 @@ for (const { slug } of categories) {
   }
 }
 
-const me: Me = { id: ME_ID, name: 'Matheus', phone: '+5511999990000', email: null, photoUrl: null, professional: { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: hours(-24 * 30), subscriptionActive: true } };
+/**
+ * A new account: name, e-mail and address come from the sign-up steps, the phone from the SMS screen.
+ * It becomes a professional (and sees the sample work) at the end of the sign-up or from the profile.
+ */
+const me: Omit<Me, 'onboarded'> = { id: ME_ID, name: null, phone: null, email: null, photoUrl: null, professional: null };
 
 const target = (proId: string) => ({ userId: proId, user: { name: pros.find((p) => p.id === proId)!.name } });
 
@@ -131,24 +138,24 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
   {
     id: 'order-1', clientId: ME_ID, type: 'OPEN', status: 'NEGOTIATING', urgency: 'WITHIN_7D', createdAt: hours(-5), expiresAt: hours(67), renewed: false,
     description: 'Trocar 4 tomadas da sala e instalar um ventilador de teto no quarto.', category: cat('eletrica'), targetProfessional: null, photoUrls: [demoPhotos.outlets, demoPhotos.ceiling], myQuote: null,
-    address: { ...addresses[0] }, _count: { quotes: 2 },
+    address: { ...SAMPLE_ADDRESS }, _count: { quotes: 2 },
   },
   {
     id: 'order-2', clientId: ME_ID, type: 'DIRECT', status: 'IN_PROGRESS', urgency: 'WITHIN_24H', createdAt: hours(-4), expiresAt: null, renewed: false,
     description: 'Vazamento embaixo da pia da cozinha.', category: cat('hidraulica'), targetProfessional: target('pro-3'), photoUrls: [], myQuote: null,
-    address: { ...addresses[0] }, _count: { quotes: 1 },
+    address: { ...SAMPLE_ADDRESS }, _count: { quotes: 1 },
   },
   {
     id: 'order-3', clientId: ME_ID, type: 'DIRECT', status: 'EXPIRED', urgency: 'WITHIN_7D', createdAt: hours(-6), expiresAt: hours(-2), renewed: false,
     description: 'Pintar a parede da sala (uns 12 m²) de branco gelo.', category: cat('pintura'), targetProfessional: target('pro-2'), photoUrls: [demoPhotos.wall], myQuote: null,
-    address: { ...addresses[0] }, _count: { quotes: 0 },
+    address: { ...SAMPLE_ADDRESS }, _count: { quotes: 0 },
   },
   // A direct order Marina refused with a reason: the client can open it to everyone or cancel at once.
   {
     id: 'order-4', clientId: ME_ID, type: 'DIRECT', status: 'EXPIRED', urgency: 'WITHIN_7D', createdAt: hours(-3), expiresAt: null, renewed: false,
     declinedAt: hours(-2.8), declineReason: 'Estou sem horário esta semana, só consigo daqui a 15 dias.',
     description: 'Montar um guarda-roupa de 6 portas e uma cômoda.', category: cat('montagem'), targetProfessional: target('pro-4'), photoUrls: [], myQuote: null,
-    address: { ...addresses[0] }, _count: { quotes: 0 },
+    address: { ...SAMPLE_ADDRESS }, _count: { quotes: 0 },
   },
 ];
 
@@ -174,7 +181,7 @@ const bookings: BookingDetail[] = [
   {
     id: 'booking-1', orderId: 'order-2', clientId: ME_ID, professionalId: 'pro-3', status: 'IN_PROGRESS', scheduledStart: hours(-2), startedAt: hours(-1), completedByProAt: null, confirmedByClientAt: null,
     createdAt: hours(-2.5),
-    order: { description: orders[1].description, category: cat('hidraulica'), address: addresses[0] },
+    order: { description: orders[1].description, category: cat('hidraulica'), address: SAMPLE_ADDRESS },
     quote: { amountCents: 18000, message: JOAO_MESSAGE, proposedStartDate: hours(-2), createdAt: hours(-3.5) },
     client: { id: ME_ID, name: 'Matheus', phone: '+5511999990000' },
     professional: { userId: 'pro-3', user: { name: 'João Batista', phone: '+5511988887777' } },
@@ -183,7 +190,7 @@ const bookings: BookingDetail[] = [
   // A job the demo user does as a professional, for another client: it shows in "Trabalho" and in Pedidos > "Para mim".
   {
     id: 'booking-pro-1', orderId: 'work-1', clientId: 'client-2', professionalId: ME_ID, status: 'SCHEDULED', scheduledStart: hours(26), startedAt: null, completedByProAt: null, confirmedByClientAt: null,
-    order: { description: 'Trocar tomadas da cozinha e instalar uma nova para o micro-ondas.', category: cat('eletrica'), address: { ...addresses[0], text: 'Rua Harmonia, 410', neighborhood: 'Vila Madalena' } },
+    order: { description: 'Trocar tomadas da cozinha e instalar uma nova para o micro-ondas.', category: cat('eletrica'), address: { ...SAMPLE_ADDRESS, text: 'Rua Harmonia, 410', neighborhood: 'Vila Madalena' } },
     createdAt: hours(-20),
     quote: { amountCents: 22000, message: 'Levo as tomadas novas e um disjuntor reserva.', proposedStartDate: hours(26), createdAt: hours(-22) },
     client: { id: 'client-2', name: 'Ana Souza', phone: '+5511966665555' },
@@ -194,17 +201,17 @@ const bookings: BookingDetail[] = [
   {
     id: 'booking-pro-2', orderId: 'work-2', clientId: 'client-3', professionalId: ME_ID, status: 'COMPLETED', scheduledStart: hours(-24 * 6), startedAt: hours(-24 * 6), completedByProAt: hours(-24 * 6 + 3), confirmedByClientAt: hours(-24 * 5),
     createdAt: hours(-24 * 8),
-    order: { description: 'Instalar 3 luminárias de LED na cozinha.', category: cat('eletrica'), address: { ...addresses[0], text: 'Rua Augusta, 500', neighborhood: 'Consolação', complement: null } },
+    order: { description: 'Instalar 3 luminárias de LED na cozinha.', category: cat('eletrica'), address: { ...SAMPLE_ADDRESS, text: 'Rua Augusta, 500', neighborhood: 'Consolação', complement: null } },
     quote: { amountCents: 15000, message: 'Instalo as três no mesmo dia.', proposedStartDate: hours(-24 * 6), createdAt: hours(-24 * 8.2) },
     client: { id: 'client-3', name: 'Roberto Lima', phone: '+5511955554444' },
     professional: { userId: ME_ID, user: { name: 'Matheus', phone: '+5511999990000' } },
-    reviews: [{ authorId: 'client-3', stars: 5 }], conversationId: null,
+    reviews: [], otherReviewed: true, conversationId: null,
   },
   {
     id: 'booking-pro-3', orderId: 'work-3', clientId: 'client-4', professionalId: ME_ID, status: 'CANCELLED', scheduledStart: hours(-24 * 2), startedAt: null, completedByProAt: null, confirmedByClientAt: null,
     cancelledById: 'client-4', cancelReason: 'Consegui resolver com o síndico do prédio.', cancelledAt: hours(-24 * 3),
     createdAt: hours(-24 * 4),
-    order: { description: 'Trocar o disjuntor geral do apartamento.', category: cat('eletrica'), address: { ...addresses[0], text: 'Rua Oscar Freire, 88', neighborhood: 'Jardins', complement: 'Apto 12' } },
+    order: { description: 'Trocar o disjuntor geral do apartamento.', category: cat('eletrica'), address: { ...SAMPLE_ADDRESS, text: 'Rua Oscar Freire, 88', neighborhood: 'Jardins', complement: 'Apto 12' } },
     quote: { amountCents: 32000, message: null, proposedStartDate: hours(-24 * 2), createdAt: hours(-24 * 4.5) },
     client: { id: 'client-4', name: 'Beatriz Nunes', phone: '+5511944443333' },
     professional: { userId: ME_ID, user: { name: 'Matheus', phone: '+5511999990000' } },
@@ -213,9 +220,9 @@ const bookings: BookingDetail[] = [
 ];
 
 const available: AvailableOrder[] = [
-  { id: 'avail-1', type: 'OPEN', description: 'Instalar chuveiro elétrico novo e trocar o disjuntor.', urgency: 'WITHIN_24H', created_at: hours(-1), expires_at: hours(71), category: 'Elétrica', neighborhood: 'Pinheiros', distanceKm: 1.2, quote_count: 3, client_cancellations: 0 },
-  { id: 'avail-2', type: 'DIRECT', description: 'Revisão da fiação de um apartamento de 2 quartos.', urgency: 'WITHIN_7D', created_at: hours(-0.5), expires_at: hours(3.5), category: 'Elétrica', neighborhood: 'Vila Madalena', distanceKm: 2.4, quote_count: 0, client_cancellations: 0 },
-  { id: 'avail-3', type: 'OPEN', description: 'Trocar luminárias do escritório (6 pontos).', urgency: 'WITHIN_30D', created_at: hours(-8), expires_at: hours(64), category: 'Reformas', neighborhood: 'Perdizes', distanceKm: 3.8, quote_count: 1, client_cancellations: 2 },
+  { id: 'avail-1', type: 'OPEN', description: 'Instalar chuveiro elétrico novo e trocar o disjuntor.', urgency: 'WITHIN_24H', created_at: hours(-1), expires_at: hours(71), categorySlug: 'eletrica', category: 'Elétrica', neighborhood: 'Pinheiros', distanceKm: 1.2, quote_count: 3, client_cancellations: 0, clientRating: { average: 4.7, count: 6 }, client: { firstName: 'Fernanda', photoUrl: null } },
+  { id: 'avail-2', type: 'DIRECT', description: 'Revisão da fiação de um apartamento de 2 quartos.', urgency: 'WITHIN_7D', created_at: hours(-0.5), expires_at: hours(3.5), categorySlug: 'eletrica', category: 'Elétrica', neighborhood: 'Vila Madalena', distanceKm: 2.4, quote_count: 0, client_cancellations: 0, clientRating: { average: null, count: 1 }, client: { firstName: 'Paulo', photoUrl: null } },
+  { id: 'avail-3', type: 'OPEN', description: 'Trocar luminárias do escritório (6 pontos).', urgency: 'WITHIN_30D', created_at: hours(-8), expires_at: hours(64), categorySlug: 'reformas', category: 'Reformas', neighborhood: 'Perdizes', distanceKm: 3.8, quote_count: 1, client_cancellations: 2, clientRating: { average: 3.8, count: 4 }, client: { firstName: 'Cláudia', photoUrl: null } },
 ];
 
 const conversations: ConversationSummary[] = [
@@ -307,7 +314,7 @@ const subscription: Subscription = { id: 'sub-1', plan: 'STANDARD', status: 'TRI
 const summaries = (): OrderSummary[] =>
   orders.map((o) => ({ id: o.id, type: o.type, status: o.status, description: o.description, urgency: o.urgency, createdAt: o.createdAt, expiresAt: o.expiresAt, declinedAt: o.declinedAt ?? null, category: { name: o.category.name, slug: o.category.slug }, targetProfessional: o.targetProfessional, _count: { quotes: quotes.filter((q) => q.orderId === o.id && q.status !== 'WITHDRAWN').length } }));
 
-const bookingSummary = (b: BookingDetail): BookingSummary => ({ id: b.id, orderId: b.orderId, status: b.status, scheduledStart: b.scheduledStart, order: { description: b.order.description, category: { name: b.order.category.name } }, quote: { amountCents: b.quote.amountCents } });
+const bookingSummary = (b: BookingDetail): BookingSummary => ({ id: b.id, orderId: b.orderId, status: b.status, scheduledStart: b.scheduledStart, order: { description: b.order.description, category: { name: b.order.category.name, slug: b.order.category.slug } }, quote: { amountCents: b.quote.amountCents } });
 
 /** The demo user as a professional: what they serve, their "Sobre" and where they work. */
 let myCategories = ['eletrica', 'reformas'];
@@ -322,9 +329,20 @@ const myProfessional = () => ({
   completedBookings: 14,
 });
 const myReviews = [
-  { stars: 5, comment: 'Resolveu o curto na cozinha em meia hora. Muito educado.', createdAt: hours(-50), author: { name: 'Juliana R.' } },
-  { stars: 4, comment: 'Bom serviço, chegou no horário.', createdAt: hours(-300), author: { name: 'Marcos P.' } },
+  { stars: 5, comment: 'Resolveu o curto na cozinha em meia hora. Muito educado.', about: 'PROFESSIONAL' as const, createdAt: hours(-50), author: { name: 'Juliana R.' } },
+  { stars: 4, comment: 'Bom serviço, chegou no horário.', about: 'PROFESSIONAL' as const, createdAt: hours(-300), author: { name: 'Marcos P.' } },
 ];
+/** Stars professionals gave the demo user as a client: below 3 the app shows "Novo no Lebre". */
+const myClientStars: number[] = [5];
+/** Blind reviews about the demo user that wait for their own review (Roberto's, on booking-pro-2). */
+const hiddenAboutMe = () => bookings.filter((b) => b.otherReviewed && !b.reviews.some((r) => r.authorId === ME_ID) && reviewWindowOpen(b)).length;
+
+/** As in the API: 7 days after the job is confirmed (or the client cancelled) to review; null while not open. */
+function reviewUntil(b: BookingDetail): string | null {
+  const from = b.status === 'COMPLETED' ? (b.confirmedByClientAt ?? b.completedByProAt) : b.status === 'CANCELLED' ? b.cancelledAt : null;
+  return from ? new Date(new Date(from).getTime() + REVIEW_WINDOW_DAYS * 86_400_000).toISOString() : null;
+}
+const reviewWindowOpen = (b: BookingDetail) => { const until = reviewUntil(b); return !!until && Date.now() < new Date(until).getTime(); };
 
 /** Professionals saved with the heart, oldest first. */
 const favorites = new Set<string>();
@@ -381,17 +399,27 @@ async function viaCep(digits: string): Promise<CepAddress | null> {
 
 type Handler = (match: RegExpMatchArray, body: any, query: Record<string, unknown>) => unknown;
 const routes: [string, RegExp, Handler][] = [
-  ['GET', /^\/users\/me$/, () => me],
-  ['PATCH', /^\/users\/me$/, (_m, { photoPath: _path, demoPhotoUri, ...b }) => Object.assign(me, b, demoPhotoUri ? { photoUrl: demoPhotoUri } : {})],
+  ['GET', /^\/users\/me$/, () => ({ ...me, onboarded: !!me.name && !!me.email && addresses.length > 0 })],
+  ['PATCH', /^\/users\/me$/, async (_m, { photoPath: _path, demoPhotoUri, ...b }) => {
+    Object.assign(me, b, demoPhotoUri ? { photoUrl: demoPhotoUri } : {});
+    await saveAccount();
+    return me;
+  }],
   ['POST', /^\/users\/me\/photo\/upload-url$/, () => ({ path: `demo/${id('photo')}.jpg`, uploadUrl: '' })],
   ['GET', /^\/users\/me\/addresses$/, () => addresses],
-  ['DELETE', /^\/users\/me\/addresses\/([^/]+)$/, (m) => {
-    // As in the API: an address used by an order stays. The demo orders all use the first one.
-    if (m[1] === 'addr-1') throw new ApiError(409, 'Esse endereço está em um pedido seu.');
+  ['DELETE', /^\/users\/me\/addresses\/([^/]+)$/, async (m) => {
+    if (addresses.length === 1) throw new ApiError(409, 'Você precisa de pelo menos um endereço.');
     addresses.splice(addresses.findIndex((a) => a.id === m[1]), 1);
+    await saveAccount();
     return null;
   }],
-  ['GET', /^\/users\/me\/reviews$/, () => ({ average: 4.8, count: myReviews.length, reviews: myReviews })],
+  // The sample reviews are about professional work: a new account that is only a client has none yet.
+  ['GET', /^\/users\/me\/reviews$/, () => {
+    const asClient = { average: myClientStars.length >= CLIENT_RATING_MIN_REVIEWS ? myClientStars.reduce((a, x) => a + x, 0) / myClientStars.length : null, count: myClientStars.length };
+    return me.professional
+      ? { average: 4.8, count: myReviews.length, reviews: myReviews, asClient, waiting: hiddenAboutMe() }
+      : { average: null, count: 0, reviews: myClientStars.map((stars) => ({ stars, comment: null, about: 'CLIENT' as const, createdAt: hours(-72), author: { name: 'João Batista' } })), asClient, waiting: 0 };
+  }],
   ['GET', /^\/users\/me\/addresses\/cep\/(\d{8})$/, async (m) => {
     const found = demoCeps[m[1]] ?? (await viaCep(m[1]));
     if (!found) throw new ApiError(404, 'CEP não encontrado.');
@@ -408,6 +436,7 @@ const routes: [string, RegExp, Handler][] = [
       complement: (b.complement as string | undefined) ?? null, latitude: b.latitude as number, longitude: b.longitude as number,
     };
     addresses.push(a);
+    await saveAccount();
     return a;
   }],
   ['POST', /^\/users\/me\/devices$/, () => ({})],
@@ -420,7 +449,7 @@ const routes: [string, RegExp, Handler][] = [
       .sort((a, b) => a.km - b.km)
       .map<ProfessionalSearchResult>((p) => ({ id: p.id, name: p.name, photoUrl: null, description: p.description, distanceKm: p.km, rating: p.rating, ratingCount: p.count }));
   }],
-  ['POST', /^\/professionals$/, () => { me.professional = { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: null, subscriptionActive: true }; return me.professional; }],
+  ['POST', /^\/professionals$/, async () => { me.professional = { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: null, subscriptionActive: true }; await saveAccount(); return me.professional; }],
   ['GET', /^\/professionals\/favorites$/, () =>
     [...favorites].reverse().map((fid) => pros.find((p) => p.id === fid)!).map((p) => ({ id: p.id, name: p.name, photoUrl: null, description: p.description, rating: p.rating, ratingCount: p.count }))],
   ['PUT', /^\/professionals\/([^/]+)\/favorite$/, (m) => { profile(m[1]); favorites.delete(m[1]); favorites.add(m[1]); return { favorite: true }; }],
@@ -441,7 +470,7 @@ const routes: [string, RegExp, Handler][] = [
     const pro = b.type === 'DIRECT' ? pros.find((p) => p.id === b.targetProfessionalId) : undefined;
     if (b.type === 'DIRECT' && (!pro || !pro.slugs.includes(category.slug))) throw new Error('Este profissional não atende essa categoria.');
     if (pro && activeDeal(pro.id)) throw new Error('Você já tem um pedido ativo com este profissional.');
-    const address = addresses.find((a) => a.id === b.addressId) ?? addresses[0];
+    const address = addresses.find((a) => a.id === b.addressId) ?? SAMPLE_ADDRESS;
     const order = { id: id('order'), clientId: ME_ID, type: b.type, status: 'OPEN' as const, urgency: b.urgency, createdAt: new Date().toISOString(), expiresAt: hours(b.type === 'DIRECT' ? 4 : 72), renewed: false, description: b.description, category, targetProfessional: pro ? target(pro.id) : null, photoUrls: (b.demoPhotoUris as string[] | undefined) ?? [], myQuote: null, address: { ...address }, _count: { quotes: 0 } };
     orders.unshift(order);
     // Like the API: a direct order is also posted as a card in the chat with the professional.
@@ -454,7 +483,7 @@ const routes: [string, RegExp, Handler][] = [
     const a = available.find((x) => x.id === m[1]);
     if (!a) throw new Error('Pedido não encontrado.');
     const declined = declinedByMe.get(a.id);
-    return { id: a.id, clientId: 'other', type: a.type, status: declined ? 'EXPIRED' : 'OPEN', declinedAt: declined?.at ?? null, declineReason: declined?.reason ?? null, urgency: a.urgency, createdAt: a.created_at, expiresAt: declined ? null : a.expires_at, renewed: false, description: a.description, category: categories.find((c) => c.name === a.category)!, targetProfessional: a.type === 'DIRECT' ? { userId: ME_ID, user: { name: me.name } } : null, photoUrls: [], myQuote: quotedByMe.has(a.id) ? { id: `quote-${a.id}`, status: 'SENT' } : null, clientCancellations: a.client_cancellations, address: { neighborhood: a.neighborhood, city: 'São Paulo' } } satisfies OrderDetail;
+    return { id: a.id, clientId: 'other', type: a.type, status: declined ? 'EXPIRED' : 'OPEN', declinedAt: declined?.at ?? null, declineReason: declined?.reason ?? null, urgency: a.urgency, createdAt: a.created_at, expiresAt: declined ? null : a.expires_at, renewed: false, description: a.description, category: categories.find((c) => c.name === a.category)!, targetProfessional: a.type === 'DIRECT' ? { userId: ME_ID, user: { name: me.name } } : null, photoUrls: [], myQuote: quotedByMe.has(a.id) ? { id: `quote-${a.id}`, status: 'SENT' } : null, clientCancellations: a.client_cancellations, clientRating: a.clientRating, client: a.client, address: { neighborhood: a.neighborhood, city: 'São Paulo' } } satisfies OrderDetail;
   }],
   ['POST', /^\/orders\/([^/]+)\/cancel$/, (m, b) => {
     const o = orders.find((x) => x.id === m[1])!;
@@ -500,7 +529,7 @@ const routes: [string, RegExp, Handler][] = [
     const p = pros.find((x) => x.id === q.professionalId)!;
     const b: BookingDetail = {
       id: id('booking'), orderId: o.id, clientId: ME_ID, professionalId: p.id, status: 'SCHEDULED', scheduledStart: q.proposedStartDate, startedAt: null, completedByProAt: null, confirmedByClientAt: null,
-      order: { description: o.description, category: o.category, address: addresses[0] }, quote: { amountCents: q.amountCents, message: q.message, proposedStartDate: q.proposedStartDate, createdAt: q.createdAt },
+      order: { description: o.description, category: o.category, address: SAMPLE_ADDRESS }, quote: { amountCents: q.amountCents, message: q.message, proposedStartDate: q.proposedStartDate, createdAt: q.createdAt },
       createdAt: new Date().toISOString(),
       client: { id: ME_ID, name: me.name, phone: me.phone }, professional: { userId: p.id, user: { name: p.name, phone: '+5511977776666' } }, reviews: [],
       conversationId: conversationFor(p.id, o.id),
@@ -513,7 +542,10 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^\/quotes\/([^/]+)\/reject$/, (m) => { const q = quotes.find((x) => x.id === m[1])!; q.status = 'REJECTED'; return q; }],
   ['GET', /^\/bookings$/, (_m, _b, q) =>
     bookings.filter((b) => (q.as === 'professional' ? b.professionalId === ME_ID : b.clientId === ME_ID)).map(bookingSummary)],
-  ['GET', /^\/bookings\/([^/]+)$/, (m) => bookings.find((b) => b.id === m[1])],
+  ['GET', /^\/bookings\/([^/]+)$/, (m) => {
+    const b = bookings.find((x) => x.id === m[1]);
+    return b && { ...b, reviewUntil: reviewUntil(b), otherReviewed: !!b.otherReviewed };
+  }],
   ['POST', /^\/bookings\/([^/]+)\/(start|done|confirm|cancel|incidents)$/, (m, b) => {
     const booking = bookings.find((x) => x.id === m[1])!;
     const t = new Date().toISOString();
@@ -533,7 +565,14 @@ const routes: [string, RegExp, Handler][] = [
     if (order && booking.status in orderStatus) order.status = orderStatus[booking.status as keyof typeof orderStatus];
     return booking;
   }],
-  ['POST', /^\/bookings\/([^/]+)\/reviews$/, (m, b) => { bookings.find((x) => x.id === m[1])?.reviews.push({ authorId: ME_ID, stars: b.stars }); return {}; }],
+  ['POST', /^\/bookings\/([^/]+)\/reviews$/, (m, b) => {
+    const booking = bookings.find((x) => x.id === m[1])!;
+    if (!reviewWindowOpen(booking)) throw new Error('O prazo para avaliar este serviço acabou.');
+    booking.reviews.push({ authorId: ME_ID, stars: b.stars });
+    // Blind: once both sides reviewed, each one sees the other's stars.
+    if (booking.otherReviewed) booking.reviews.push({ authorId: booking.clientId === ME_ID ? booking.professionalId : booking.clientId, stars: 5 });
+    return {};
+  }],
   ['GET', /^\/conversations$/, () => conversations.map((c) => ({ ...c, messages: (messages[c.id] ?? []).slice(-1), activeDeal: activeDeal(c.professionalId) }))],
   ['GET', /^\/conversations\/([^/]+)\/messages$/, (m) => messages[m[1]] ?? []],
   ['POST', /^\/conversations$/, (_m, b) => ({ id: conversationFor(b.professionalId as string) })],
@@ -546,7 +585,39 @@ const routes: [string, RegExp, Handler][] = [
 
 export const demoUserId = ME_ID;
 
+/**
+ * The demo account (phone, name, e-mail and addresses) survives a reload and a sign-out. As in the real
+ * app, signing in again with the same phone goes straight in; another phone is a new account.
+ */
+export const DEMO_ACCOUNT_KEY = 'lebre.demo.account';
+let accountLoaded = false;
+
+async function loadAccount(): Promise<void> {
+  if (accountLoaded) return;
+  accountLoaded = true;
+  const saved = await AsyncStorage.getItem(DEMO_ACCOUNT_KEY).catch(() => null);
+  if (!saved) return;
+  const account = JSON.parse(saved) as Partial<Pick<Me, 'name' | 'email' | 'phone' | 'photoUrl' | 'professional'>> & { addresses?: Address[] };
+  Object.assign(me, { name: account.name ?? null, email: account.email ?? null, phone: account.phone ?? null, photoUrl: account.photoUrl ?? null, professional: account.professional ?? null });
+  addresses.splice(0, addresses.length, ...(account.addresses ?? []));
+}
+
+async function saveAccount(): Promise<void> {
+  await AsyncStorage.setItem(DEMO_ACCOUNT_KEY, JSON.stringify({ name: me.name, email: me.email, phone: me.phone, photoUrl: me.photoUrl, professional: me.professional, addresses })).catch(() => {});
+}
+
+/** Sign-in in demo mode: the saved account if the phone is the same, otherwise a new one. */
+export async function startDemoAccount(phone: string): Promise<void> {
+  accountLoaded = false;
+  await loadAccount();
+  if (me.phone === phone) return;
+  Object.assign(me, { name: null, email: null, phone, photoUrl: null, professional: null });
+  addresses.splice(0, addresses.length);
+  await saveAccount();
+}
+
 export async function demoRequest<T>(method: string, path: string, body: unknown, query: Record<string, unknown> = {}): Promise<T> {
+  await loadAccount();
   await delay();
   for (const [m, pattern, handler] of routes) {
     if (m !== method) continue;
