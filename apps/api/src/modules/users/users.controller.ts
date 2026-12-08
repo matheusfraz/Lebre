@@ -35,6 +35,13 @@ export class UsersController {
     return this.users.updateMe(user.id, dto);
   }
 
+  /** After the professional typed the SMS code in the app (Supabase Auth phone change). */
+  @Post('phone/confirm')
+  @HttpCode(200)
+  confirmPhone(@CurrentUser() user: AuthUser) {
+    return this.users.confirmPhone(user);
+  }
+
   @Delete()
   @HttpCode(204)
   deleteMe(@CurrentUser() user: AuthUser) {

@@ -16,6 +16,7 @@ export interface SessionUser {
   id: string;
   phone: string | null;
   email: string | null;
+  confirmedPhone: string | null;
   roles: Role[];
   suspended: boolean;
 }
@@ -54,9 +55,12 @@ export interface Me {
   id: string;
   name: string | null;
   phone: string | null;
+  /** When a professional confirmed the phone by SMS. Needed to send the verification documents. */
+  phoneVerifiedAt: string | null;
+  /** The sign-in: a 6-digit code goes to it. */
   email: string | null;
   photoUrl: string | null;
-  /** Has a name, an e-mail and an address. Until then the app shows the sign-up steps after the SMS code. */
+  /** Has a name, a phone and an address. Until then the app shows the sign-up steps after the e-mail code. */
   onboarded: boolean;
   /** `subscriptionActive`: trial running, paid, or within the grace days of a late payment. Unlocks the "Trabalho" tab. */
   professional: { status: ProfessionalStatus; plan: Plan; verifiedAt: string | null; subscriptionActive: boolean } | null;

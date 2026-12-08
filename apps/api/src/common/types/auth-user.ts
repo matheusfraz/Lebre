@@ -5,6 +5,8 @@ export interface AuthUser {
   id: string;
   phone: string | null;
   email: string | null;
+  /** The phone Supabase Auth confirmed by SMS (in the token), only after a professional confirms theirs. */
+  confirmedPhone: string | null;
   roles: Role[];
   /** Professional profile is suspended from open orders. */
   suspended: boolean;

@@ -31,13 +31,13 @@ pnpm --filter @lebre/mobile dev       # Expo dev server (press w for web, a for 
 pnpm --filter @lebre/mobile typecheck
 ```
 
-**Demo mode.** With `EXPO_PUBLIC_DEMO_MODE=true` (or while the Supabase URL is empty) the app runs on local sample data from `src/lib/demo.ts`, with no API or Supabase. Any phone number works and the code is `123456`. Nothing is saved.
+**Demo mode.** With `EXPO_PUBLIC_DEMO_MODE=true` (or while the Supabase URL is empty) the app runs on local sample data from `src/lib/demo.ts`, with no API or Supabase. Any e-mail works and the code is `123456` (also for the professional's phone confirmation). Nothing is saved.
 
 ## Screens
 
 | Route | Screen |
 | --- | --- |
-| `/welcome`, `/sign-in`, `/verify` | Welcome and phone sign-in (SMS code) |
+| `/welcome`, `/sign-in`, `/verify` | Welcome and sign-in with a 6-digit code sent to the e-mail |
 | `/home` | Home: search, categories, favorites and professionals nearby (the same for everyone) |
 | `/orders` | What I ordered as a client: my orders and the services booked from them |
 | `/work` | "Trabalho" tab, only for professionals with the subscription active (or in the free trial): orders of the region, quotes sent and schedule |

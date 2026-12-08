@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 import { env } from './env';
 
 /**
- * Supabase is used only for authentication (phone OTP). All data goes through the Lebre API.
+ * Supabase is used only for authentication (e-mail code, and SMS for a professional's phone). All data goes through the Lebre API.
  * Null in demo mode.
  */
 export const supabase: SupabaseClient | null = env.demo

@@ -137,3 +137,28 @@ export function formatRating(rating: number): string {
 export function firstName(name?: string | null): string {
   return name?.trim().split(/\s+/)[0] ?? '';
 }
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export function isEmail(input: string): boolean {
+  return EMAIL.test(input.trim());
+}
+
+/** Local digits of a Brazilian number, without the +55: "+5532998765432" and "(32) 99876-5432" give "32998765432". */
+function localDigits(input: string): string {
+  const digits = input.replace(/\D/g, '');
+  return (digits.length > 11 && digits.startsWith('55') ? digits.slice(2) : digits).slice(0, 11);
+}
+
+/** As the person types, and to show a saved number: (32) 99876-5432. */
+export function maskPhoneBR(input: string): string {
+  const d = localDigits(input);
+  if (d.length <= 2) return d.length ? `(${d}` : '';
+  if (d.length <= 7) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+
+/** A mobile number with area code (11 digits, starting with 9), the only kind the API accepts. */
+export function isMobilePhoneBR(input: string): boolean {
+  return /^[1-9]{2}9\d{8}$/.test(localDigits(input));
+}

@@ -15,7 +15,7 @@ const PUBLIC_ROUTES = new Set<string>(['welcome', 'sign-in', 'verify']);
 function RootStack() {
   const { status, me } = useSession();
   const signedIn = status === 'signedIn';
-  // After the SMS code, a new account fills in name, e-mail and address before anything else.
+  // After the e-mail code, a new account fills in name, phone and address before anything else.
   // While `me` is still loading, the app screens stay available and the index route waits for it.
   const signingUp = signedIn && !!me && !me.onboarded;
 
@@ -61,6 +61,7 @@ function RootStack() {
         <Stack.Screen name="pro/quote/[orderId]" />
         <Stack.Screen name="pro/subscription" />
         <Stack.Screen name="pro/categories" />
+        <Stack.Screen name="pro/phone" />
         <Stack.Screen name="profile/edit" />
       </Stack.Protected>
     </Stack>

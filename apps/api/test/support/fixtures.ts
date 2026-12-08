@@ -25,9 +25,10 @@ export class Fixtures {
     return category.id;
   }
 
-  /** Verified professional on a free trial, available, serving the category around Leopoldina. */
+  /** Verified professional (phone confirmed by SMS) on a free trial, available, serving the category around Leopoldina. */
   async professional(categoryId: string, name = 'Profissional'): Promise<string> {
     const id = await this.user(name);
+    await this.t.prisma.user.update({ where: { id }, data: { phone: '+5532999990000', phoneVerifiedAt: new Date() } });
     const trialEndsAt = new Date(Date.now() + 90 * 86_400_000);
     await this.t.prisma.professionalProfile.create({
       data: {

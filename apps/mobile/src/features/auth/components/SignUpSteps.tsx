@@ -2,9 +2,9 @@ import { View } from 'react-native';
 import { AppText } from '@/components';
 import { colors, spacing } from '@/theme';
 
-const STEPS = ['Celular', 'Seus dados', 'Endereço'];
+const STEPS = ['E-mail', 'Seus dados', 'Endereço'];
 
-/** Where a new account is in the sign-up: the phone (SMS) is step 1, then name and e-mail, then the address. */
+/** Where a new account is in the sign-up: the e-mail code is step 1, then name and phone, then the address. */
 export function SignUpSteps({ current }: { current: 1 | 2 | 3 }) {
   return (
     <View style={{ gap: spacing.sm }}>

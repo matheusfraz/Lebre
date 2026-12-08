@@ -232,6 +232,10 @@ export class ProfessionalsService {
     if (!isValidCpf(cpf)) throw new BadRequestException('Invalid CPF');
     const cpfHash = this.encryption.lookupHash(cpf, CPF_HASH_PURPOSE);
 
+    // The client calls this number after a booking, so it must really be theirs.
+    const { phoneVerifiedAt } = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneVerifiedAt: true } });
+    if (!phoneVerifiedAt) throw new ConflictException('Confirm your phone by SMS first');
+
     return this.prisma.$transaction(async (tx) => {
       // Row lock on the profile: two submissions at once cannot both pass the "already under review" check.
       await RowLocks.professional(tx, userId);

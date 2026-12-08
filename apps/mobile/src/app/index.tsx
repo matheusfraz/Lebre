@@ -4,7 +4,7 @@ import { useSession } from '@/features/auth/session';
 
 /**
  * Where the app opens: the welcome screen when signed out, the sign-up steps for a new account
- * (name, e-mail, address), otherwise home. `pro` keeps the "Quero trabalhar no Lebre" intent.
+ * (name, phone, address), otherwise home. `pro` keeps the "Quero trabalhar no Lebre" intent.
  */
 export default function Index() {
   const { status, me, meError, reloadMe } = useSession();

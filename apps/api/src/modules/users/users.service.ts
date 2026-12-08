@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { assertInServiceArea } from '../../common/geo/service-area';
+import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
-import { isUniqueViolation } from '../../database/prisma-errors';
 import { PrismaService } from '../../database/prisma.service';
 import { clientRating } from '../reviews/reviews.service';
 import { CepService } from '../../integrations/cep/cep.service';
@@ -36,8 +36,8 @@ export class UsersService {
     const { professional, _count, ...rest } = user;
     return {
       ...rest,
-      // Sign-up is only the phone and its SMS code; the app then asks for name, e-mail and a first address.
-      onboarded: !!user.name && !!user.email && _count.addresses > 0,
+      // Sign-in is an e-mail code; the sign-up steps then ask for name, phone and a first address.
+      onboarded: !!user.name && !!user.phone && _count.addresses > 0,
       photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
       professional: professional && {
         status: professional.status,
@@ -52,14 +52,23 @@ export class UsersService {
   async updateMe(userId: string, dto: UpdateUserDto) {
     // Only a photo uploaded through this user's own upload link.
     if (dto.photoPath && !isProfilePhotoPath(dto.photoPath, userId)) throw new BadRequestException('Invalid photo path');
-    const before = dto.photoPath ? await this.prisma.user.findUnique({ where: { id: userId }, select: { photoPath: true } }) : null;
-    const user = await this.prisma.user.update({ where: { id: userId }, data: dto }).catch((error: unknown) => {
-      if (isUniqueViolation(error)) throw new ConflictException('This e-mail is already used by another account');
-      throw error;
-    });
+    const before = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true, phone: true } });
+    // Another number is no longer the one confirmed by SMS.
+    const phoneChanged = dto.phone !== undefined && dto.phone !== before.phone;
+    const user = await this.prisma.user.update({ where: { id: userId }, data: { ...dto, ...(phoneChanged ? { phoneVerifiedAt: null } : {}) } });
     // The replaced photo is no longer shown anywhere. Best effort: a failure only leaves an orphan file.
-    if (before?.photoPath && before.photoPath !== user.photoPath) await this.storage.remove('public', [before.photoPath]).catch(() => undefined);
+    if (dto.photoPath && before.photoPath && before.photoPath !== user.photoPath) await this.storage.remove('public', [before.photoPath]).catch(() => undefined);
     return user;
+  }
+
+  /**
+   * A professional confirms their phone with an SMS code through Supabase Auth (a phone change on the
+   * e-mail account). Once confirmed, the number is in the token: it becomes the account's phone.
+   */
+  async confirmPhone(user: AuthUser) {
+    if (!user.confirmedPhone) throw new BadRequestException('Confirm the SMS code first');
+    await this.prisma.user.update({ where: { id: user.id }, data: { phone: user.confirmedPhone, phoneVerifiedAt: new Date() } });
+    return this.getMe(user.id);
   }
 
   createPhotoUploadUrl(userId: string) {
@@ -81,7 +90,7 @@ export class UsersService {
       });
       await tx.user.update({
         where: { id: userId },
-        data: { name: null, phone: null, email: null, photoPath: null, deletedAt: new Date() },
+        data: { name: null, phone: null, phoneVerifiedAt: null, email: null, photoPath: null, deletedAt: new Date() },
       });
     });
     // Open sockets would keep receiving events until their token expires.

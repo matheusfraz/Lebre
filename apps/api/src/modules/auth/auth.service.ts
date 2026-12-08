@@ -53,10 +53,13 @@ export class AuthService {
     }
   }
 
-  /** The first request after sign-up creates the user row (same id as Supabase Auth). */
+  /**
+   * The first request after sign-up creates the user row (same id as Supabase Auth) with the e-mail used
+   * to sign in. The phone is typed in the sign-up steps; the one in the token is only there once confirmed by SMS.
+   */
   private async loadUser(claims: SupabaseClaims): Promise<AuthUser> {
-    const phone = claims.phone ? `+${claims.phone.replace(/^\+/, '')}` : null;
-    const email = claims.email || null;
+    const confirmedPhone = claims.phone ? `+${claims.phone.replace(/^\+/, '')}` : null;
+    const email = claims.email?.toLowerCase() || null;
 
     let user = await this.prisma.user.findUnique({
       where: { id: claims.sub },
@@ -64,7 +67,7 @@ export class AuthService {
     });
     if (!user) {
       user = await this.prisma.user.create({
-        data: { id: claims.sub, phone, email },
+        data: { id: claims.sub, email },
         include: { professional: { select: { status: true, suspendedUntil: true } } },
       });
     }
@@ -78,6 +81,6 @@ export class AuthService {
       user.professional?.status === 'SUSPENDED' ||
       (!!user.professional?.suspendedUntil && user.professional.suspendedUntil > new Date());
 
-    return { id: user.id, phone: user.phone, email: user.email, roles, suspended };
+    return { id: user.id, phone: user.phone, email: user.email, confirmedPhone, roles, suspended };
   }
 }

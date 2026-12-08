@@ -1,10 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Me } from '@lebre/shared';
-import { normalizePhoneBR } from '@lebre/shared';
 import { useQuery } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
-import { startDemoAccount } from '@/lib/demo';
+import { DEMO_CODE, startDemoAccount } from '@/lib/demo';
 import { env } from '@/lib/env';
 import { registerForPush } from '@/lib/push';
 import { keys, queryClient } from '@/lib/query';
@@ -26,8 +25,9 @@ interface SessionContextValue {
   /** Loading `me` failed (signed in): the app shows a retry instead of guessing the sign-up state. */
   meError: Error | null;
   reloadMe: () => void;
-  sendCode: (phone: string) => Promise<void>;
-  verifyCode: (phone: string, code: string) => Promise<void>;
+  /** Sign-in and sign-up are the same: a 6-digit code sent to the e-mail (Supabase Auth). */
+  sendCode: (email: string) => Promise<void>;
+  verifyCode: (email: string, code: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -55,16 +55,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (status === 'signedIn') registerForPush();
   }, [status]);
 
-  const sendCode = useCallback(async (phone: string) => {
+  const sendCode = useCallback(async (email: string) => {
     if (!supabase) return;
-    const { error } = await supabase.auth.signInWithOtp({ phone: normalizePhoneBR(phone) });
-    if (error) throw new Error('Não conseguimos enviar o código. Confira o número.');
+    const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+    if (error) throw new Error('Não conseguimos enviar o código. Confira o e-mail.');
   }, []);
 
-  const verifyCode = useCallback(async (phone: string, code: string) => {
+  const verifyCode = useCallback(async (email: string, code: string) => {
     if (!supabase) {
-      if (env.demo && code.length === 6) {
-        await startDemoAccount(normalizePhoneBR(phone));
+      if (env.demo && code === DEMO_CODE) {
+        await startDemoAccount(email);
         queryClient.removeQueries({ queryKey: keys.me });
         await AsyncStorage.setItem(DEMO_KEY, '1');
         setStatus('signedIn');
@@ -72,7 +72,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       throw new Error('Código inválido.');
     }
-    const { error } = await supabase.auth.verifyOtp({ phone: normalizePhoneBR(phone), token: code, type: 'sms' });
+    const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
     if (error) throw new Error('Código inválido ou expirado.');
   }, []);
 

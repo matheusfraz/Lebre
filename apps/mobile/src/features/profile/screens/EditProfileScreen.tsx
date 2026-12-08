@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Check, ChevronRight, LocateFixed, Plus, Trash2 } from 'lucide-react-native';
+import { normalizePhoneBR } from '@lebre/shared';
+import { Check, ChevronRight, LocateFixed, Phone, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { AppText, Button, Chip, Header, IconButton, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
@@ -8,13 +9,14 @@ import { useMyProfessional, useUpdateProfessional, type MyProfessional, type Pro
 import { CategoryIcons } from '@/features/professionals/components/CategoryIcons';
 import { useLocate } from '@/features/professionals/hooks/useLocate';
 import { ApiError } from '@/lib/api';
+import { isMobilePhoneBR, maskPhoneBR } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { useAddresses, useDeleteAddress, useUpdateMe } from '../api';
 import { AddressIcon } from '../components/AddressIcon';
 
 const RADII = [5, 10, 15, 25];
 
-/** Name, and for professionals what they do, the "Sobre" text and where they work. Client addresses change right away. */
+/** Name and phone, and for professionals what they do, the "Sobre" text and where they work. Client addresses change right away. */
 export function EditProfileScreen() {
   const { me } = useSession();
   const myPro = useMyProfessional(!!me?.professional);
@@ -38,6 +40,8 @@ function Form({ pro }: { pro: MyProfessional | null }) {
   const { locating, locate } = useLocate();
 
   const [name, setName] = useState(me?.name ?? '');
+  const [phone, setPhone] = useState(maskPhoneBR(me?.phone ?? ''));
+  const phoneChanged = normalizePhoneBR(phone) !== me?.phone;
   const [description, setDescription] = useState(pro?.description ?? '');
   const [city, setCity] = useState(pro?.city ?? '');
   const [radiusKm, setRadiusKm] = useState(pro?.radiusKm ?? 15);
@@ -60,9 +64,11 @@ function Form({ pro }: { pro: MyProfessional | null }) {
     setError(undefined);
     const trimmedName = name.trim();
     if (trimmedName.length < 2) return setError('Informe o seu nome.');
+    if (!isMobilePhoneBR(phone)) return setError('Informe um celular com DDD.');
     if (pro && city.trim().length < 2) return setError('Informe a cidade onde você atende.');
     try {
-      if (trimmedName !== (me?.name ?? '')) await updateMe.mutateAsync({ name: trimmedName });
+      const changes = { ...(trimmedName !== (me?.name ?? '') ? { name: trimmedName } : {}), ...(phoneChanged ? { phone: normalizePhoneBR(phone) } : {}) };
+      if (Object.keys(changes).length) await updateMe.mutateAsync(changes);
       if (pro) {
         const changes: ProfessionalChanges = {};
         if (description.trim() !== (pro.description ?? '')) changes.description = description.trim();
@@ -113,6 +119,21 @@ function Form({ pro }: { pro: MyProfessional | null }) {
       <Header title="Editar perfil" />
 
       <TextField label="Nome" value={name} onChangeText={setName} maxLength={80} />
+      <TextField
+        label="Celular"
+        icon={Phone}
+        placeholder="(32) 99876-5432"
+        keyboardType="phone-pad"
+        autoComplete="tel"
+        textContentType="telephoneNumber"
+        value={phone}
+        onChangeText={(t) => setPhone(maskPhoneBR(t))}
+        hint={
+          me?.phoneVerifiedAt && phoneChanged
+            ? 'O número novo precisa ser confirmado por SMS de novo, em Perfil > Confirmar celular.'
+            : 'Só aparece para o outro lado depois que um serviço é fechado.'
+        }
+      />
 
       {pro && (
         <>

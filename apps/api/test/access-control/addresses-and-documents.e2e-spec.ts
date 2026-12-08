@@ -195,6 +195,14 @@ describe('Access control: addresses, profile photo and verification documents', 
       expect(await t.prisma.verification.count({ where: { professionalId: c.rivalPro } })).toBe(0);
     });
 
+    it('a professional whose phone is not confirmed by SMS cannot submit documents yet', async () => {
+      await t.prisma.user.update({ where: { id: c.pro }, data: { phoneVerifiedAt: null } });
+      const res = await (await t.as(c.pro)).post('/professionals/me/verification').send({ cpf: TEST_CPF, ...ownerPaths });
+      await t.prisma.user.update({ where: { id: c.pro }, data: { phoneVerifiedAt: new Date() } });
+      expect(res.status).toBe(409);
+      expect(await t.prisma.verification.count({ where: { professionalId: c.pro } })).toBe(0);
+    });
+
     it('files from different upload folders cannot be mixed', async () => {
       const other = await (await t.as(c.pro)).post('/professionals/me/verification/upload-urls');
       const res = await (await t.as(c.pro))

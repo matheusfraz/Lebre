@@ -10,7 +10,7 @@ import { useMyProfessional } from '@/features/professionals/api';
 import { CategoryIcons } from '@/features/professionals/components/CategoryIcons';
 import { ReviewCard } from '@/features/professionals/components/ReviewCard';
 import { env } from '@/lib/env';
-import { formatRating } from '@/lib/format';
+import { formatRating, maskPhoneBR } from '@/lib/format';
 import { border, colors, radius, shadowOffset, spacing } from '@/theme';
 import { useMyReviews, useUpdatePhoto } from '../api';
 import { useSelectedAddress } from '../hooks/useSelectedAddress';
@@ -122,7 +122,7 @@ export function ProfileScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Phone size={15} color={colors.purpleSoft} strokeWidth={2.5} />
                   <AppText variant="small" color={colors.purpleSoft} style={{ fontWeight: '700' }}>
-                    {me.phone}
+                    {maskPhoneBR(me.phone)}
                   </AppText>
                 </View>
               )}
@@ -251,6 +251,15 @@ export function ProfileScreen() {
           <AccountRow first icon={Briefcase} label="Assinatura inativa" detail="Reative para voltar a receber pedidos" onPress={() => router.push('/pro/subscription')} />
         ) : (
           <AccountRow first icon={Briefcase} label="Quero trabalhar no Lebre" detail="4 meses grátis para profissionais" onPress={() => router.push('/pro/become')} />
+        )}
+        {/* The number clients call: professionals confirm it by SMS before verifying their documents. */}
+        {pro && (
+          <AccountRow
+            icon={me?.phoneVerifiedAt ? BadgeCheck : Phone}
+            label={me?.phoneVerifiedAt ? 'Celular confirmado' : 'Confirmar celular'}
+            detail={me?.phoneVerifiedAt ? maskPhoneBR(me.phone ?? '') : 'Por SMS, antes de verificar seus documentos'}
+            onPress={() => router.push('/pro/phone')}
+          />
         )}
         <AccountRow
           icon={LogOut}

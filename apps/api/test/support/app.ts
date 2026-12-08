@@ -17,13 +17,19 @@ const KEY_ID = 'lebre-test-key';
 export interface TestApp {
   app: INestApplication;
   prisma: PrismaService;
-  /** A Supabase-like access token for this user id, signed with the test key. */
-  tokenFor(userId: string): Promise<string>;
+  /** A Supabase-like access token for this user id, signed with the test key. `claims` adds e.g. the e-mail or a confirmed phone. */
+  tokenFor(userId: string, claims?: TokenClaims): Promise<string>;
   /** Same claims, signed with a key the API does not trust. */
   foreignToken(userId: string): Promise<string>;
   /** Request builder with the user's bearer token already set. */
-  as(userId: string): Promise<AuthedAgent>;
+  as(userId: string, claims?: TokenClaims): Promise<AuthedAgent>;
   close(): Promise<void>;
+}
+
+/** Claims Supabase Auth puts in the token: the sign-in e-mail, and the phone once confirmed by SMS (digits, no "+"). */
+export interface TokenClaims {
+  email?: string;
+  phone?: string;
 }
 
 type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
@@ -55,15 +61,15 @@ export async function createTestApp(): Promise<TestApp> {
   (app.get(AuthService) as unknown as { jwks: unknown }).jwks = createLocalJWKSet({ keys: [trusted.publicJwk] });
 
   const server = app.getHttpServer();
-  const tokenFor = (userId: string) => sign(userId, trusted.privateKey);
+  const tokenFor = (userId: string, claims?: TokenClaims) => sign(userId, trusted.privateKey, claims);
 
   return {
     app,
     prisma: app.get(PrismaService),
     tokenFor,
     foreignToken: (userId) => sign(userId, untrusted.privateKey),
-    async as(userId) {
-      const auth = `Bearer ${await tokenFor(userId)}`;
+    async as(userId, claims) {
+      const auth = `Bearer ${await tokenFor(userId, claims)}`;
       const agent = request(server);
       const methods: Method[] = ['get', 'post', 'patch', 'put', 'delete'];
       return Object.fromEntries(methods.map((m) => [m, (path: string) => agent[m](path).set('Authorization', auth)])) as AuthedAgent;
@@ -78,8 +84,8 @@ async function newKey(): Promise<{ privateKey: CryptoKey; publicJwk: JWK }> {
   return { privateKey, publicJwk };
 }
 
-function sign(userId: string, key: CryptoKey): Promise<string> {
-  return new SignJWT({ role: 'authenticated' })
+function sign(userId: string, key: CryptoKey, claims: TokenClaims = {}): Promise<string> {
+  return new SignJWT({ role: 'authenticated', ...claims })
     .setProtectedHeader({ alg: 'ES256', kid: KEY_ID })
     .setSubject(userId)
     .setIssuer(`${TEST_SUPABASE_URL}/auth/v1`)

@@ -9,6 +9,7 @@ const PROTECTED: [method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: str
   ['get', '/auth/session'],
   ['get', '/users/me'],
   ['patch', '/users/me'],
+  ['post', '/users/me/phone/confirm'],
   ['delete', '/users/me'],
   ['get', '/users/me/export'],
   ['get', '/users/me/addresses'],
@@ -80,16 +81,16 @@ describe('Authentication', () => {
     expect(await t.prisma.user.count({ where: { id: userId } })).toBe(1);
   });
 
-  it('a new account is onboarded once it has a name, an e-mail and an address', async () => {
+  it('a new account starts with the e-mail it signed in with, and is onboarded once it has a name, a phone and an address', async () => {
     const userId = randomUUID();
-    const api = await t.as(userId);
-    const me = await api.get('/users/me');
-    expect(me.body).toMatchObject({ name: null, email: null, onboarded: false });
-
     const email = `nova.${Date.now()}@email.com`;
-    const profile = await api.patch('/users/me').send({ name: '  Nova   Cliente ', email: `  ${email.toUpperCase()} ` });
+    const api = await t.as(userId, { email: email.toUpperCase() });
+    const me = await api.get('/users/me');
+    expect(me.body).toMatchObject({ name: null, email, phone: null, phoneVerifiedAt: null, onboarded: false });
+
+    const profile = await api.patch('/users/me').send({ name: '  Nova   Cliente ', phone: '(32) 99876-5432' });
     expect(profile.status).toBe(200);
-    expect(profile.body).toMatchObject({ name: 'Nova Cliente', email });
+    expect(profile.body).toMatchObject({ name: 'Nova Cliente', phone: '+5532998765432', phoneVerifiedAt: null });
     expect((await api.get('/users/me')).body.onboarded).toBe(false);
 
     const address = await api.post('/users/me/addresses').send({ zipCode: '36700100', number: '10', latitude: -21.5297, longitude: -42.6432 });
@@ -100,10 +101,42 @@ describe('Authentication', () => {
     expect((await api.delete(`/users/me/addresses/${address.body.id}`)).status).toBe(409);
   });
 
-  it('an e-mail already used by another account is refused with 409', async () => {
-    const email = `repetido.${Date.now()}@email.com`;
-    expect((await (await t.as(randomUUID())).patch('/users/me').send({ email })).status).toBe(200);
-    const res = await (await t.as(randomUUID())).patch('/users/me').send({ email });
-    expect(res.status).toBe(409);
+  it('the e-mail is the sign-in, so it cannot be changed through the profile', async () => {
+    const res = await (await t.as(randomUUID())).patch('/users/me').send({ email: `outro.${Date.now()}@email.com` });
+    expect(res.status).toBe(400);
+  });
+
+  it('only a Brazilian mobile number with area code is accepted', async () => {
+    const api = await t.as(randomUUID());
+    for (const phone of ['98765-4321', '(32) 3441-1234', '+1 415 555 0100']) {
+      expect((await api.patch('/users/me').send({ phone })).status).toBe(400);
+    }
+  });
+
+  it('a typed phone is not unique: a wrong or false number does not block the real owner', async () => {
+    const phone = '(32) 99111-2222';
+    expect((await (await t.as(randomUUID())).patch('/users/me').send({ phone })).status).toBe(200);
+    expect((await (await t.as(randomUUID())).patch('/users/me').send({ phone })).status).toBe(200);
+  });
+
+  describe('phone confirmed by SMS', () => {
+    it('is refused while the token has no confirmed phone', async () => {
+      expect((await (await t.as(randomUUID())).post('/users/me/phone/confirm')).status).toBe(400);
+    });
+
+    it('the phone in the token becomes the account phone, and changing it later drops the confirmation', async () => {
+      const userId = randomUUID();
+      await (await t.as(userId)).patch('/users/me').send({ phone: '(32) 99000-1111' });
+
+      const confirmed = await (await t.as(userId, { phone: '5532988887777' })).post('/users/me/phone/confirm');
+      expect(confirmed.status).toBe(200);
+      expect(confirmed.body.phone).toBe('+5532988887777');
+      expect(confirmed.body.phoneVerifiedAt).not.toBeNull();
+
+      const same = await (await t.as(userId)).patch('/users/me').send({ phone: '32 98888-7777' });
+      expect(same.body.phoneVerifiedAt).not.toBeNull();
+      const changed = await (await t.as(userId)).patch('/users/me').send({ phone: '(32) 99000-1111' });
+      expect(changed.body.phoneVerifiedAt).toBeNull();
+    });
   });
 });

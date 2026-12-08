@@ -127,10 +127,10 @@ for (const { slug } of categories) {
 }
 
 /**
- * A new account: name, e-mail and address come from the sign-up steps, the phone from the SMS screen.
+ * A new account: the e-mail comes from the sign-in, name, phone and address from the sign-up steps.
  * It becomes a professional (and sees the sample work) at the end of the sign-up or from the profile.
  */
-const me: Omit<Me, 'onboarded'> = { id: ME_ID, name: null, phone: null, email: null, photoUrl: null, professional: null };
+const me: Omit<Me, 'onboarded'> = { id: ME_ID, name: null, phone: null, phoneVerifiedAt: null, email: null, photoUrl: null, professional: null };
 
 const target = (proId: string) => ({ userId: proId, user: { name: pros.find((p) => p.id === proId)!.name } });
 
@@ -399,11 +399,18 @@ async function viaCep(digits: string): Promise<CepAddress | null> {
 
 type Handler = (match: RegExpMatchArray, body: any, query: Record<string, unknown>) => unknown;
 const routes: [string, RegExp, Handler][] = [
-  ['GET', /^\/users\/me$/, () => ({ ...me, onboarded: !!me.name && !!me.email && addresses.length > 0 })],
+  ['GET', /^\/users\/me$/, () => ({ ...me, onboarded: !!me.name && !!me.phone && addresses.length > 0 })],
   ['PATCH', /^\/users\/me$/, async (_m, { photoPath: _path, demoPhotoUri, ...b }) => {
+    // As in the API, another number is no longer the one confirmed by SMS.
+    if (b.phone && b.phone !== me.phone) me.phoneVerifiedAt = null;
     Object.assign(me, b, demoPhotoUri ? { photoUrl: demoPhotoUri } : {});
     await saveAccount();
     return me;
+  }],
+  ['POST', /^\/users\/me\/phone\/confirm$/, async () => {
+    me.phoneVerifiedAt = new Date().toISOString();
+    await saveAccount();
+    return { ...me, onboarded: true };
   }],
   ['POST', /^\/users\/me\/photo\/upload-url$/, () => ({ path: `demo/${id('photo')}.jpg`, uploadUrl: '' })],
   ['GET', /^\/users\/me\/addresses$/, () => addresses],
@@ -585,9 +592,12 @@ const routes: [string, RegExp, Handler][] = [
 
 export const demoUserId = ME_ID;
 
+/** The only code accepted in demo mode, for the e-mail sign-in and for the professional's phone. */
+export const DEMO_CODE = '123456';
+
 /**
- * The demo account (phone, name, e-mail and addresses) survives a reload and a sign-out. As in the real
- * app, signing in again with the same phone goes straight in; another phone is a new account.
+ * The demo account (e-mail, name, phone and addresses) survives a reload and a sign-out. As in the real
+ * app, signing in again with the same e-mail goes straight in; another e-mail is a new account.
  */
 export const DEMO_ACCOUNT_KEY = 'lebre.demo.account';
 let accountLoaded = false;
@@ -597,21 +607,28 @@ async function loadAccount(): Promise<void> {
   accountLoaded = true;
   const saved = await AsyncStorage.getItem(DEMO_ACCOUNT_KEY).catch(() => null);
   if (!saved) return;
-  const account = JSON.parse(saved) as Partial<Pick<Me, 'name' | 'email' | 'phone' | 'photoUrl' | 'professional'>> & { addresses?: Address[] };
-  Object.assign(me, { name: account.name ?? null, email: account.email ?? null, phone: account.phone ?? null, photoUrl: account.photoUrl ?? null, professional: account.professional ?? null });
+  const account = JSON.parse(saved) as Partial<Pick<Me, 'name' | 'email' | 'phone' | 'phoneVerifiedAt' | 'photoUrl' | 'professional'>> & { addresses?: Address[] };
+  Object.assign(me, {
+    name: account.name ?? null,
+    email: account.email ?? null,
+    phone: account.phone ?? null,
+    phoneVerifiedAt: account.phoneVerifiedAt ?? null,
+    photoUrl: account.photoUrl ?? null,
+    professional: account.professional ?? null,
+  });
   addresses.splice(0, addresses.length, ...(account.addresses ?? []));
 }
 
 async function saveAccount(): Promise<void> {
-  await AsyncStorage.setItem(DEMO_ACCOUNT_KEY, JSON.stringify({ name: me.name, email: me.email, phone: me.phone, photoUrl: me.photoUrl, professional: me.professional, addresses })).catch(() => {});
+  await AsyncStorage.setItem(DEMO_ACCOUNT_KEY, JSON.stringify({ name: me.name, email: me.email, phone: me.phone, phoneVerifiedAt: me.phoneVerifiedAt, photoUrl: me.photoUrl, professional: me.professional, addresses })).catch(() => {});
 }
 
-/** Sign-in in demo mode: the saved account if the phone is the same, otherwise a new one. */
-export async function startDemoAccount(phone: string): Promise<void> {
+/** Sign-in in demo mode: the saved account if the e-mail is the same, otherwise a new one. */
+export async function startDemoAccount(email: string): Promise<void> {
   accountLoaded = false;
   await loadAccount();
-  if (me.phone === phone) return;
-  Object.assign(me, { name: null, email: null, phone, photoUrl: null, professional: null });
+  if (me.email === email) return;
+  Object.assign(me, { name: null, email, phone: null, phoneVerifiedAt: null, photoUrl: null, professional: null });
   addresses.splice(0, addresses.length);
   await saveAccount();
 }

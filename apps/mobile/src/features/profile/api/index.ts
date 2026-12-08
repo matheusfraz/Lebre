@@ -1,8 +1,10 @@
-import type { Address, CepAddress, MyReviews, Plan, Subscription, UploadUrl } from '@lebre/shared';
+import type { Address, CepAddress, Me, MyReviews, Plan, Subscription, UploadUrl } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError, api, uploadToSignedUrl } from '@/lib/api';
 import { env } from '@/lib/env';
+import { DEMO_CODE } from '@/lib/demo';
 import { keys, queryClient } from '@/lib/query';
+import { supabase } from '@/lib/supabase';
 
 export const useAddresses = () => useQuery({ queryKey: keys.addresses, queryFn: () => api<Address[]>('/users/me/addresses') });
 
@@ -51,8 +53,34 @@ export const useMyReviews = () => useQuery({ queryKey: keys.myReviews, queryFn: 
 
 export function useUpdateMe() {
   return useMutation({
-    mutationFn: (body: { name?: string; email?: string }) => api('/users/me', { method: 'PATCH', body }),
+    mutationFn: (body: { name?: string; phone?: string }) => api('/users/me', { method: 'PATCH', body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.me }),
+  });
+}
+
+/**
+ * Only professionals confirm their phone, by SMS: Supabase Auth adds the number to the e-mail account
+ * ("phone change") and sends the code. `phone` is +55… In demo mode no SMS goes out.
+ */
+export async function sendPhoneCode(phone: string): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.auth.updateUser({ phone });
+  if (error) throw new Error('Não conseguimos mandar o SMS. Confira o número ou tente em alguns minutos.');
+}
+
+/** Checks the SMS code with Supabase Auth, then the API saves the number in the new token as confirmed. */
+export function useConfirmPhone() {
+  return useMutation({
+    mutationFn: async ({ phone, code }: { phone: string; code: string }) => {
+      if (supabase) {
+        const { error } = await supabase.auth.verifyOtp({ phone, token: code, type: 'phone_change' });
+        if (error) throw new Error('Código inválido ou expirado.');
+      } else if (code !== DEMO_CODE) {
+        throw new Error('Código inválido.');
+      }
+      return api<Me>('/users/me/phone/confirm', { method: 'POST' });
+    },
+    onSuccess: (me) => queryClient.setQueryData(keys.me, me),
   });
 }
 
