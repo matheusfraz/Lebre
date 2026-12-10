@@ -9,6 +9,7 @@ import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/st
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { CreateAddressDto } from './dto/create-address.dto';
+import type { FindCepDto } from './dto/find-cep.dto';
 import { CreateConsentDto } from './dto/create-consent.dto';
 import { RegisterDeviceDto } from './dto/register-device.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
@@ -144,6 +145,12 @@ export class UsersService {
 
   listAddresses(userId: string) {
     return this.prisma.address.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
+  }
+
+  async findCep(dto: FindCepDto) {
+    const found = await this.cep.findByStreet(dto.state.toUpperCase(), dto.city.trim(), dto.street.trim(), dto.number);
+    if (!found) throw new NotFoundException('CEP not found');
+    return found;
   }
 
   async lookupCep(cep: string) {

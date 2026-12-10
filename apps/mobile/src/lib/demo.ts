@@ -427,6 +427,10 @@ const routes: [string, RegExp, Handler][] = [
       ? { average: 4.8, count: myReviews.length, reviews: myReviews, asClient, waiting: hiddenAboutMe() }
       : { average: null, count: 0, reviews: myClientStars.map((stars) => ({ stars, comment: null, about: 'CLIENT' as const, createdAt: hours(-72), author: { name: 'João Batista' } })), asClient, waiting: 0 };
   }],
+  // The demo has no street search: the user types the CEP.
+  ['GET', /^\/users\/me\/addresses\/cep$/, () => {
+    throw new ApiError(404, 'CEP não encontrado.');
+  }],
   ['GET', /^\/users\/me\/addresses\/cep\/(\d{8})$/, async (m) => {
     const found = demoCeps[m[1]] ?? (await viaCep(m[1]));
     if (!found) throw new ApiError(404, 'CEP não encontrado.');

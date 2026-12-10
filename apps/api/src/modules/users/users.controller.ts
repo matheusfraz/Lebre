@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Ip, Param, ParseUUIDPipe, Patch, PipeTransform, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Ip, Param, ParseUUIDPipe, Patch, PipeTransform, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -6,6 +6,7 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
 import { CreateAddressDto } from './dto/create-address.dto';
 import { CreateConsentDto } from './dto/create-consent.dto';
+import { FindCepDto } from './dto/find-cep.dto';
 import { RegisterDeviceDto } from './dto/register-device.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
@@ -67,6 +68,13 @@ export class UsersController {
   @Get('addresses')
   listAddresses(@CurrentUser() user: AuthUser) {
     return this.users.listAddresses(user.id);
+  }
+
+  /** The CEP of a street, for "Usar minha localização" when the phone gives only the city's general CEP. */
+  @Get('addresses/cep')
+  @RateLimit(BusinessRules.RATE_LIMITS.SEARCH)
+  findCep(@Query() dto: FindCepDto) {
+    return this.users.findCep(dto);
   }
 
   /** Fills street, neighborhood and city from a CEP, for the new address form. */

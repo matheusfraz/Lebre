@@ -12,7 +12,7 @@ import { queryClient } from '@/lib/query';
 import { meQueryOptions } from '@/features/auth/session';
 import { SignUpSteps } from '@/features/auth/components/SignUpSteps';
 import { colors, spacing } from '@/theme';
-import { lookupCep, useCreateAddress } from '../api';
+import { findCepByStreet, lookupCep, useCreateAddress } from '../api';
 import { useSelectedAddress } from '../hooks/useSelectedAddress';
 
 /** Optional classification: the address itself is named by its street and number. */
@@ -22,6 +22,22 @@ const NO_NUMBER = 'S/N';
 
 /** "36700526" → "36700-526", as it is typed. */
 const maskCep = (digits: string) => (digits.length > 5 ? `${digits.slice(0, 5)}-${digits.slice(5)}` : digits);
+
+/** Android names the state ("Minas Gerais"), iOS gives its letters ("MG"). */
+const STATES: Record<string, string> = {
+  acre: 'AC', alagoas: 'AL', amapa: 'AP', amazonas: 'AM', bahia: 'BA', ceara: 'CE', 'distrito federal': 'DF',
+  'espirito santo': 'ES', goias: 'GO', maranhao: 'MA', 'mato grosso': 'MT', 'mato grosso do sul': 'MS',
+  'minas gerais': 'MG', para: 'PA', paraiba: 'PB', parana: 'PR', pernambuco: 'PE', piaui: 'PI', 'rio de janeiro': 'RJ',
+  'rio grande do norte': 'RN', 'rio grande do sul': 'RS', rondonia: 'RO', roraima: 'RR', 'santa catarina': 'SC',
+  'sao paulo': 'SP', sergipe: 'SE', tocantins: 'TO',
+};
+const stateLetters = (region?: string | null) => {
+  const name = (region ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/^(state of|estado de|estado do)\s+/, '').trim();
+  return /^[a-z]{2}$/.test(name) ? name.toUpperCase() : STATES[name];
+};
+
+/** A CEP ending in 000 is usually the one for the whole city, which the phone gives when it does not know the street's. */
+const isCityCep = (digits: string) => digits.length !== 8 || digits.endsWith('000');
 
 /**
  * New address, as in delivery apps: the CEP fills street, neighborhood and city, and the user only
@@ -91,11 +107,24 @@ export function NewAddressScreen() {
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const [place] = await Location.reverseGeocodeAsync(pos.coords).catch(() => []);
       const digits = place?.postalCode?.replace(/\D/g, '') ?? '';
-      if (digits.length !== 8) throw new Error('Não achamos o CEP de onde você está. Digite o CEP.');
-      setCep(digits);
-      if (place.streetNumber) setNumber(place.streetNumber);
-      await search(digits);
+      const state = stateLetters(place?.region);
+      const city = place?.city ?? place?.subregion;
+      // The phone often knows only the city's CEP: the street's own CEP is looked up by its name.
+      let result: CepAddress | null = null;
+      if (isCityCep(digits) && place?.street && city && state) {
+        result = await findCepByStreet({ state, city, street: place.street, number: place.streetNumber ?? undefined }).catch(() => null);
+      }
+      if (!result && digits.length === 8) result = await lookupCep(digits).catch(() => null);
+      // A CEP ViaCEP does not know (an old or made-up city CEP) is not offered: the user types theirs.
+      if (!result) throw new Error('Não achamos o CEP da sua rua. Digite o CEP.');
+      setCep(result.zipCode.replace(/\D/g, ''));
+      if (place?.streetNumber) setNumber(place.streetNumber);
+      setFound(result);
+      // A town with a single CEP has no street in it: the phone's street comes typed, to be checked.
+      setStreet(result.street ? '' : (place?.street ?? ''));
+      setNeighborhood('');
       setCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+      if (result.street) setTimeout(() => numberRef.current?.focus(), 100);
     } catch (e) {
       setCepError((e as Error).message);
     } finally {

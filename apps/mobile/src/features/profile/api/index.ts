@@ -30,6 +30,20 @@ export async function lookupCep(digits: string): Promise<CepAddress | null> {
   }
 }
 
+/**
+ * The CEP of a street (state as 2 letters), for "Usar minha localização" when the phone gives only the
+ * city's general CEP. With the number, picks the right CEP of a long street. Null when none is found.
+ */
+export async function findCepByStreet(place: { state: string; city: string; street: string; number?: string }): Promise<CepAddress | null> {
+  const number = place.number?.match(/^\d+/)?.[0];
+  try {
+    return await api<CepAddress>('/users/me/addresses/cep', { query: { state: place.state, city: place.city, street: place.street, number } });
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 404 || e.status === 400)) return null;
+    throw e;
+  }
+}
+
 export function useCreateAddress() {
   return useMutation({
     mutationFn: (body: NewAddress) => api<Address>('/users/me/addresses', { method: 'POST', body }),

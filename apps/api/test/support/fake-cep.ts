@@ -1,4 +1,4 @@
-import type { CepAddress } from '../../src/integrations/cep/cep.service';
+import { normalizeStreet, type CepAddress } from '../../src/integrations/cep/cep.service';
 
 /** The CEPs the tests use. Any other CEP does not exist. Nothing is sent to ViaCEP or BrasilAPI. */
 export const TEST_CEPS: Record<string, CepAddress> = {
@@ -10,5 +10,11 @@ export const TEST_CEPS: Record<string, CepAddress> = {
 export class FakeCepService {
   async lookup(cep: string): Promise<CepAddress | null> {
     return TEST_CEPS[cep.replace(/\D/g, '')] ?? null;
+  }
+
+  /** Only the streets above that have their own CEP. */
+  async findByStreet(state: string, city: string, street: string): Promise<CepAddress | null> {
+    const wanted = normalizeStreet(street);
+    return Object.values(TEST_CEPS).find((c) => c.street && normalizeStreet(c.street) === wanted && c.city === city && c.state === state) ?? null;
   }
 }

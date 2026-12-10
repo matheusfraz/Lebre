@@ -63,6 +63,15 @@ describe('Access control: addresses, profile photo and verification documents', 
       expect((await (await t.as(c.stranger)).get('/users/me/addresses/cep/123')).status).toBe(400);
     });
 
+    it('the CEP of a street, for a location that gave only the city CEP', async () => {
+      const find = async (query: string) => (await t.as(c.stranger)).get(`/users/me/addresses/cep?${query}`);
+      const res = await find('state=mg&city=Leopoldina&street=Rua%20do%20Teste&number=12');
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ zipCode: '36700-100', street: 'Rua do Teste', neighborhood: 'Centro', city: 'Leopoldina', state: 'MG' });
+      expect((await find('state=MG&city=Leopoldina&street=Rua%20Sem%20CEP')).status).toBe(404);
+      expect((await find('state=Minas&city=Leopoldina&street=Rua%20do%20Teste')).status).toBe(400);
+    });
+
     it('street, neighborhood, city and state come from the CEP, not from the body', async () => {
       const res = await post({ zipCode: '36700100', number: '42', complement: 'Apto 3', street: 'Rua Inventada', neighborhood: 'Outro', city: 'São Paulo' });
       // A city is not a field of the body: validation refuses it.
