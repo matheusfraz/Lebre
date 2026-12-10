@@ -12,7 +12,7 @@ pnpm db:up
 pnpm --filter @lebre/api test
 ```
 
-The tests use their own database on the same Postgres server: the `DATABASE_URL` database from `apps/api/.env` with a `_test` suffix (`lebre_test`), or `TEST_DATABASE_URL` if set. It is dropped, created and migrated before every run, so the development data is never touched. The setup refuses any database whose name does not end in `_test`.
+The tests use their own database: `TEST_DATABASE_URL` (environment or `apps/api/.env`, normally `lebre_test` on the local Docker Postgres), or else the `DATABASE_URL` database with a `_test` suffix. It is dropped, created and migrated before every run, so the development data is never touched. The setup refuses any database whose name does not end in `_test`, and any server that is not this machine (so a hosted database such as Supabase is never used); `ALLOW_REMOTE_TEST_DATABASE=1` lifts the host check for a CI database on purpose.
 
 Only three things differ from production (see `support/app.ts`): Supabase Storage is replaced by a fake that returns fake URLs, the scheduled jobs are off, and the API trusts a test signing key instead of Supabase's public keys, so the tests can sign in as any user.
 

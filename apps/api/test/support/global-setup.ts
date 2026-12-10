@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { Client } from 'pg';
-import { API_ROOT, assertTestDatabase, baseDatabaseUrl, databaseName, testDatabaseUrl } from './test-env';
+import { API_ROOT, assertTestDatabase, databaseName, testDatabaseUrl } from './test-env';
 
 /** Recreates the test database and applies every migration, so each run starts empty. */
 export default async function globalSetup(): Promise<void> {
@@ -9,8 +9,8 @@ export default async function globalSetup(): Promise<void> {
   assertTestDatabase(testUrl);
   const name = databaseName(testUrl).replace(/"/g, '""');
 
-  // Connect to the server's maintenance database to drop and create the test one.
-  const admin = new URL(process.env.TEST_DATABASE_URL ? testUrl : baseDatabaseUrl());
+  // Connect to the test server's maintenance database to drop and create the test one.
+  const admin = new URL(testUrl);
   admin.pathname = '/postgres';
   const client = new Client({ connectionString: admin.toString() });
   await client.connect();

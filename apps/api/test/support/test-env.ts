@@ -7,11 +7,11 @@ export const TEST_SUPABASE_URL = 'http://supabase.test';
 export const API_ROOT = resolve(__dirname, '../..');
 
 /**
- * Tests never touch the development database: they use `TEST_DATABASE_URL`, or the database of
- * DATABASE_URL (apps/api/.env) with a `_test` suffix, on the same server.
+ * Tests never touch the development database: they use `TEST_DATABASE_URL` (from the environment or
+ * apps/api/.env), or the database of DATABASE_URL with a `_test` suffix, on the same server.
  */
 export function testDatabaseUrl(): string {
-  const explicit = process.env.TEST_DATABASE_URL;
+  const explicit = process.env.TEST_DATABASE_URL ?? config({ path: resolve(API_ROOT, '.env'), quiet: true }).parsed?.TEST_DATABASE_URL;
   const url = explicit ? new URL(explicit) : withTestSuffix(baseDatabaseUrl());
   assertTestDatabase(url);
   return url.toString();
@@ -29,9 +29,22 @@ export function databaseName(url: URL): string {
   return decodeURIComponent(url.pathname.replace(/^\//, ''));
 }
 
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]', 'host.docker.internal'];
+
+/**
+ * The test database is dropped and recreated on every run: it must end with `_test` and live on this
+ * machine (the local Docker Postgres), never on a hosted server such as Supabase.
+ * `ALLOW_REMOTE_TEST_DATABASE=1` lifts the host check, for a CI database on purpose.
+ */
 export function assertTestDatabase(url: URL): void {
   if (!databaseName(url).endsWith('_test')) {
     throw new Error(`Refusing to run tests on "${databaseName(url)}": the test database name must end with _test`);
+  }
+  if (!LOCAL_HOSTS.includes(url.hostname) && process.env.ALLOW_REMOTE_TEST_DATABASE !== '1') {
+    throw new Error(
+      `Refusing to run tests on ${url.hostname}: tests drop and recreate their database, so it must be local. ` +
+        'Set TEST_DATABASE_URL in apps/api/.env to the local Docker Postgres (see .env.example).',
+    );
   }
 }
 
