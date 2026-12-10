@@ -330,8 +330,8 @@ const myProfessional = () => ({
   completedBookings: 14,
 });
 const myReviews = [
-  { stars: 5, comment: 'Resolveu o curto na cozinha em meia hora. Muito educado.', about: 'PROFESSIONAL' as const, createdAt: hours(-50), author: { id: 'demo-client-4', name: 'Juliana R.', photoUrl: null } },
-  { stars: 4, comment: 'Bom serviço, chegou no horário.', about: 'PROFESSIONAL' as const, createdAt: hours(-300), author: { id: 'demo-client-5', name: 'Marcos P.', photoUrl: null } },
+  { stars: 5, comment: 'Resolveu o curto na cozinha em meia hora. Muito educado.', about: 'PROFESSIONAL' as const, createdAt: hours(-50), author: { id: 'demo-client-4', name: 'Juliana R.', photoUrl: null, isProfessional: false } },
+  { stars: 4, comment: 'Bom serviço, chegou no horário.', about: 'PROFESSIONAL' as const, createdAt: hours(-300), author: { id: 'demo-client-5', name: 'Marcos P.', photoUrl: null, isProfessional: false } },
 ];
 /** Stars professionals gave the demo user as a client: below 3 the app shows "Novo no Lebre". */
 const myClientStars: number[] = [5];
@@ -345,10 +345,13 @@ function reviewUntil(b: BookingDetail): string | null {
 }
 const reviewWindowOpen = (b: BookingDetail) => { const until = reviewUntil(b); return !!until && Date.now() < new Date(until).getTime(); };
 
+/** Demo professionals as clients: the same few ratings for all of them. */
+const proAsClient = { stars: [5, 4, 5], done: 3 };
+const ratingOf = (stars: number[]) => ({ average: stars.length >= CLIENT_RATING_MIN_REVIEWS ? stars.reduce((a, x) => a + x, 0) / stars.length : null, count: stars.length });
+
 /** Clients who wrote the sample reviews, for their public profile. */
 const demoClients: Record<string, { name: string; city: string; stars: number[]; done: number }> = {
   'demo-client-1': { name: 'Fernanda L.', city: 'Leopoldina', stars: [5, 5, 4, 5], done: 6 },
-  'demo-client-2': { name: 'Ricardo M.', city: 'Leopoldina', stars: [4, 5], done: 2 },
   'demo-client-3': { name: 'Paula S.', city: 'Juiz de Fora', stars: [5, 4, 5], done: 3 },
   'demo-client-4': { name: 'Juliana R.', city: 'Leopoldina', stars: [5], done: 1 },
   'demo-client-5': { name: 'Marcos P.', city: 'Juiz de Fora', stars: [4, 4, 5, 5, 4], done: 7 },
@@ -356,13 +359,12 @@ const demoClients: Record<string, { name: string; city: string; stars: number[];
 
 function publicProfile(id: string): PublicUserProfile {
   const pro = pros.find((p) => p.id === id);
-  const c = demoClients[id] ?? (pro && { name: pro.name, city: pro.city, stars: [5], done: 1 });
+  const c = demoClients[id] ?? (pro && { name: pro.name, city: pro.city, ...proAsClient });
   if (!c) throw new ApiError(404, 'Usuário não encontrado.');
-  const average = c.stars.length >= CLIENT_RATING_MIN_REVIEWS ? c.stars.reduce((a, x) => a + x, 0) / c.stars.length : null;
   return {
     id, name: c.name, photoUrl: null, city: c.city, state: 'MG', createdAt: hours(-24 * 200),
-    asClient: { average, count: c.stars.length }, completedAsClient: c.done,
-    professional: pro ? { city: pro.city, verifiedAt: pro.verified ? hours(-500) : null, description: pro.description, rating: pro.rating ?? null, ratingCount: pro.count } : null,
+    asClient: ratingOf(c.stars), completedAsClient: c.done,
+    isProfessional: !!pro,
   };
 }
 
@@ -379,12 +381,13 @@ function profile(id: string): ProfessionalProfile {
     metrics: p.rating ? { adjustedRating: p.rating, ratingCount: p.count } : null,
     reviews: p.count
       ? [
-          { stars: 5, comment: 'Pontual, educado e resolveu tudo rápido. Recomendo!', createdAt: hours(-72), author: { id: 'demo-client-1', name: 'Fernanda L.', photoUrl: null } },
-          { stars: 5, comment: 'Explicou o problema e cobrou o combinado.', createdAt: hours(-240), author: { id: 'demo-client-2', name: 'Ricardo M.', photoUrl: null } },
-          { stars: 4, comment: 'Ótimo serviço, só atrasou um pouco.', createdAt: hours(-600), author: { id: 'demo-client-3', name: 'Paula S.', photoUrl: null } },
+          { stars: 5, comment: 'Pontual, educado e resolveu tudo rápido. Recomendo!', createdAt: hours(-72), author: { id: 'demo-client-1', name: 'Fernanda L.', photoUrl: null, isProfessional: false } },
+          { stars: 5, comment: 'Explicou o problema e cobrou o combinado.', createdAt: hours(-240), author: { id: 'pro-2', name: 'Ana Ribeiro', photoUrl: null, isProfessional: true } },
+          { stars: 4, comment: 'Ótimo serviço, só atrasou um pouco.', createdAt: hours(-600), author: { id: 'demo-client-3', name: 'Paula S.', photoUrl: null, isProfessional: false } },
         ]
       : [],
     completedBookings: p.done,
+    asClient: ratingOf(proAsClient.stars),
   };
 }
 
@@ -455,7 +458,7 @@ const routes: [string, RegExp, Handler][] = [
     const asClient = { average: myClientStars.length >= CLIENT_RATING_MIN_REVIEWS ? myClientStars.reduce((a, x) => a + x, 0) / myClientStars.length : null, count: myClientStars.length };
     return me.professional
       ? { average: 4.8, count: myReviews.length, reviews: myReviews, asClient, waiting: hiddenAboutMe() }
-      : { average: null, count: 0, reviews: myClientStars.map((stars) => ({ stars, comment: null, about: 'CLIENT' as const, createdAt: hours(-72), author: { id: 'pro-3', name: 'João Batista', photoUrl: null } })), asClient, waiting: 0 };
+      : { average: null, count: 0, reviews: myClientStars.map((stars) => ({ stars, comment: null, about: 'CLIENT' as const, createdAt: hours(-72), author: { id: 'pro-3', name: 'João Batista', photoUrl: null, isProfessional: true } })), asClient, waiting: 0 };
   }],
   // The demo has no street search: the user types the CEP.
   ['GET', /^\/users\/me\/addresses\/cep$/, () => {

@@ -8,7 +8,7 @@ import { StoragePaths, VERIFICATION_FILES, isVerificationSet } from '../../integ
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { RowLocks } from '../../database/row-locks';
-import { reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
+import { clientRatingOf, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
 import { CPF_HASH_PURPOSE, cpfContext, isValidCpf } from './cpf';
 import { eligibleProfessional, inCity, score } from '../ranking/ranking.sql';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
@@ -196,6 +196,8 @@ export class ProfessionalsService {
     const { user, _count, ...rest } = profile;
     return {
       ...rest,
+      // A professional hires services too: their rating as a client shows next to the one for their work.
+      asClient: await clientRatingOf(this.prisma, id),
       name: user.name,
       photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
       reviews: user.reviewsReceived.map((r) => ({ ...r, author: reviewAuthor(this.storage, r.author) })),

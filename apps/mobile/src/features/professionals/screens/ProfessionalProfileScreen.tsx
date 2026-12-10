@@ -2,13 +2,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { BadgeCheck, Briefcase, ClipboardPlus, Heart, MessageCircle } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Avatar, Badge, Button, ErrorState, Header, IconButton, Loading, Screen, SectionHeader, Sticker } from '@/components';
-import { formatRating } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { useSession } from '@/features/auth/session';
 import { useConversations, useStartConversation } from '@/features/conversations/api';
 import { useFavorites, useProfessional, useToggleFavorite } from '../api';
 import { CategoryIcons } from '../components/CategoryIcons';
-import { ProfileStat } from '../components/ProfileStat';
+import { ProfileStat, RatingStat } from '../components/ProfileStat';
 import { ReviewCard } from '../components/ReviewCard';
 
 export function ProfessionalProfileScreen() {
@@ -88,7 +87,9 @@ export function ProfessionalProfileScreen() {
             </AppText>
             {pro.verifiedAt && <BadgeCheck size={26} color={colors.ink} fill={colors.yellow} strokeWidth={2} />}
           </View>
-          <AppText color={colors.purpleSoft}>{pro.city}</AppText>
+          <AppText color={colors.purpleSoft}>
+            {pro.city} · no Lebre desde {since}
+          </AppText>
         </View>
         {pro.categories.length > 0 && <CategoryIcons categories={pro.categories.map((c) => c.category)} labelColor={colors.white} center />}
         <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -99,10 +100,11 @@ export function ProfessionalProfileScreen() {
         </View>
       </Sticker>
 
+      {/* A professional also hires services: both ratings side by side. */}
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <ProfileStat value={isNew ? '—' : formatRating(pro.metrics!.adjustedRating)} label={isNew ? 'Sem notas' : `${pro.metrics!.ratingCount} notas`} />
-        <ProfileStat value={String(pro.completedBookings)} label="Serviços" />
-        <ProfileStat value={String(since)} label="Desde" />
+        <RatingStat label="como profissional" average={isNew ? null : pro.metrics!.adjustedRating} count={pro.metrics?.ratingCount ?? 0} />
+        <RatingStat label="como cliente" average={pro.asClient.average} count={pro.asClient.count} />
+        <ProfileStat value={String(pro.completedBookings)} label="Serviços" detail="feitos" />
       </View>
 
       {pro.description && (

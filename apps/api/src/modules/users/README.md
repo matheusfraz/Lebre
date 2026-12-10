@@ -6,7 +6,7 @@ An address starts from its CEP: `GET /users/me/addresses/cep/:cep` returns stree
 
 One address is the default (`isDefault`): the first one saved, until the user picks another with `PATCH /users/me/addresses/:id/default` (Perfil > Endereços). Its city is the one on the profile. Deleting the default passes it to the oldest remaining address. The address picked on the app's home screen is only "where I am looking now" (it chooses the city of the professionals shown) and never changes the default.
 
-`GET /users/:id/profile` is anyone's public profile, opened by tapping the author of a review: name, photo, the city and state of the default address (never the street), the rating as a client (`clientRating`, average only from 3 ratings), completed services hired, and `professional` when they also work on Lebre (not suspended). A deleted account answers 404. Reviews carry `author.id` and `author.photoUrl` for this.
+One profile per person. Reviews carry `author.id`, `author.photoUrl` and `author.isProfessional`: the app opens a professional's profile (`GET /professionals/:id`, which also has their rating as a client, `asClient`) and, for someone who is only a client, `GET /users/:id/profile`: name, photo, the city and state of the default address (never the street), the rating as a client (`clientRating`, average only from 3 ratings) and completed services hired. A deleted account answers 404.
 
 `GET /users/me` also says whether the professional subscription is in good standing (`professional.subscriptionActive`): free trial running, paid, or a late payment within the grace days. The app shows the "Trabalho" tab only then.
 

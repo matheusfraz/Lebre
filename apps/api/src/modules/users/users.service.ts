@@ -4,7 +4,7 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
-import { clientRating, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
+import { clientRating, clientRatingOf, isActiveProfessional, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
 import { CepService } from '../../integrations/cep/cep.service';
 import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
@@ -142,16 +142,15 @@ export class UsersService {
         createdAt: true,
         // The default address, as the profile tab shows it (the oldest one if none is marked).
         addresses: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }], take: 1, select: { city: true, state: true } },
-        professional: { select: { city: true, status: true, verifiedAt: true, description: true, metrics: { select: { adjustedRating: true, ratingCount: true } } } },
+        professional: { select: { status: true } },
       },
     });
     if (!user) throw new NotFoundException('User not found');
     const [asClient, completedAsClient] = await Promise.all([
-      this.prisma.review.aggregate({ where: { targetId: id, about: 'CLIENT', revealAt: { lte: new Date() } }, _avg: { stars: true }, _count: true }),
+      clientRatingOf(this.prisma, id),
       this.prisma.booking.count({ where: { clientId: id, status: 'COMPLETED' } }),
     ]);
     const home = user.addresses[0];
-    const pro = user.professional;
     return {
       id: user.id,
       name: user.name,
@@ -159,13 +158,10 @@ export class UsersService {
       city: home?.city ?? null,
       state: home?.state ?? null,
       createdAt: user.createdAt,
-      asClient: clientRating({ avg: asClient._avg.stars, count: asClient._count }),
+      asClient,
       completedAsClient,
-      // Enough of the professional card for the heart (favorites list) without another request.
-      professional:
-        pro && pro.status !== 'SUSPENDED'
-          ? { city: pro.city, verifiedAt: pro.verifiedAt, description: pro.description, rating: pro.metrics?.adjustedRating ?? null, ratingCount: pro.metrics?.ratingCount ?? 0 }
-          : null,
+      // The app shows the professional profile instead (GET /professionals/:id), which has both ratings.
+      isProfessional: isActiveProfessional(user.professional),
     };
   }
 

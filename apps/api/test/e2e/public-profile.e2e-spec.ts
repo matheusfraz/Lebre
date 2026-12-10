@@ -27,17 +27,19 @@ describe('Public profile of a review author', () => {
 
     const visitor = await fx.user('Visitante');
     const proProfile = await (await t.as(visitor)).get(`/professionals/${pro}`);
-    expect(proProfile.body.reviews[0].author).toMatchObject({ id: client, photoUrl: null });
+    expect(proProfile.body.reviews[0].author).toMatchObject({ id: client, photoUrl: null, isProfessional: false });
+    // The professional profile carries their rating as a client too.
+    expect(proProfile.body.asClient).toEqual({ average: null, count: 0 });
 
     const res = await (await t.as(visitor)).get(`/users/${client}/profile`);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ id: client, city: 'Leopoldina', asClient: { average: null, count: 1 }, completedAsClient: 1, professional: null });
+    expect(res.body).toMatchObject({ id: client, city: 'Leopoldina', asClient: { average: null, count: 1 }, completedAsClient: 1, isProfessional: false });
     expect(JSON.stringify(res.body)).not.toContain('Rua Secreta');
     expect(res.body).not.toHaveProperty('email');
     expect(res.body).not.toHaveProperty('phone');
 
-    // The professional also shows as one, with a link to their professional profile.
-    expect((await (await t.as(visitor)).get(`/users/${pro}/profile`)).body.professional).toMatchObject({ city: 'Leopoldina' });
+    // The app opens the professional profile for them instead.
+    expect((await (await t.as(visitor)).get(`/users/${pro}/profile`)).body.isProfessional).toBe(true);
   });
 
   it('a deleted account is not found', async () => {

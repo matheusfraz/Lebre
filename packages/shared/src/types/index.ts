@@ -101,12 +101,12 @@ export interface ReviewItem {
   about?: 'PROFESSIONAL' | 'CLIENT';
   createdAt: string;
   /** Who wrote it: the app opens their public profile (`GET /users/:id/profile`). */
-  author: { id: string; name: string | null; photoUrl: string | null };
+  author: { id: string; name: string | null; photoUrl: string | null; isProfessional: boolean };
 }
 
 /**
- * Anyone's public profile, opened by tapping the author of a review. Only the city of the main
- * address, never the street; the rating as a client follows the same rule as `ClientRating`.
+ * The profile of someone who is only a client, opened by tapping the author of a review (a professional
+ * opens `ProfessionalProfile`). Only the city of the main address, never the street.
  */
 export interface PublicUserProfile {
   id: string;
@@ -119,8 +119,8 @@ export interface PublicUserProfile {
   asClient: ClientRating;
   /** Services hired through Lebre and completed. */
   completedAsClient: number;
-  /** Set when they also offer services: the app shows the heart and links to their professional profile. */
-  professional: { city: string; verifiedAt: string | null; description: string | null; rating: number | null; ratingCount: number } | null;
+  /** They work on Lebre: the app opens their professional profile instead. */
+  isProfessional: boolean;
 }
 
 /** Reviews other people left about me, with the plain average of the stars. */
@@ -147,6 +147,8 @@ export interface ProfessionalProfile {
   metrics: { adjustedRating: number; ratingCount: number } | null;
   reviews: ReviewItem[];
   completedBookings: number;
+  /** Their rating as a client (stars professionals gave them), shown next to the rating for their work. */
+  asClient: ClientRating;
 }
 
 /** The professional a direct order was sent to. */

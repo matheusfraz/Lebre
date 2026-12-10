@@ -6,7 +6,10 @@ import { AppText, Avatar, Sticker } from '@/components';
 import { timeAgo } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
-/** A review. Tapping its author opens their public profile; a deleted account has no name and does not open. */
+/**
+ * A review. Tapping its author opens their profile: the professional profile when they work on Lebre,
+ * otherwise the client profile. A deleted account has no name and does not open.
+ */
 export function ReviewCard({ review: r }: { review: ReviewItem }) {
   const { author } = r;
   const canOpen = !!author.id && !!author.name;
@@ -30,7 +33,9 @@ export function ReviewCard({ review: r }: { review: ReviewItem }) {
     <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
       {canOpen ? (
         <Pressable
-          onPress={() => router.push({ pathname: '/users/[id]', params: { id: author.id } })}
+          onPress={() =>
+            router.push(author.isProfessional ? { pathname: '/professionals/[id]', params: { id: author.id } } : { pathname: '/users/[id]', params: { id: author.id } })
+          }
           accessibilityRole="button"
           accessibilityLabel={`Ver o perfil de ${author.name}`}
           hitSlop={8}
