@@ -63,14 +63,14 @@ describe('Access control: addresses, profile photo and verification documents', 
       expect((await (await t.as(c.stranger)).get('/users/me/addresses/cep/123')).status).toBe(400);
     });
 
-    it('street, neighborhood and city come from the CEP, not from the body', async () => {
+    it('street, neighborhood, city and state come from the CEP, not from the body', async () => {
       const res = await post({ zipCode: '36700100', number: '42', complement: 'Apto 3', street: 'Rua Inventada', neighborhood: 'Outro', city: 'São Paulo' });
       // A city is not a field of the body: validation refuses it.
       expect(res.status).toBe(400);
 
       const ok = await post({ zipCode: '36700100', number: '42', complement: 'Apto 3', street: 'Rua Inventada', neighborhood: 'Outro' });
       expect(ok.status).toBe(201);
-      expect(ok.body).toMatchObject({ text: 'Rua do Teste, 42', complement: 'Apto 3', neighborhood: 'Centro', city: 'Leopoldina', zipCode: '36700-100' });
+      expect(ok.body).toMatchObject({ text: 'Rua do Teste, 42', complement: 'Apto 3', neighborhood: 'Centro', city: 'Leopoldina', state: 'MG', zipCode: '36700-100' });
     });
 
     it('a CEP for the whole city needs the street and the neighborhood, and keeps its city', async () => {

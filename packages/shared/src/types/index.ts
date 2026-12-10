@@ -35,6 +35,8 @@ export interface Address {
   text: string;
   neighborhood: string;
   city: string;
+  /** State abbreviation ("MG"), from the CEP. */
+  state: string | null;
   zipCode: string | null;
   /** Apartment, block, reference point. */
   complement: string | null;

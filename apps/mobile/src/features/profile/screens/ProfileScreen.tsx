@@ -64,9 +64,9 @@ export function ProfileScreen() {
   const updatePhoto = useUpdatePhoto();
   const myPro = useMyProfessional(!!pro);
   const reviews = useMyReviews();
-  // Only the city of the address in use (picked on the home screen), never the street: others see this profile.
+  // Only the city and state of the address in use (picked on the home screen), never the street: others see this profile.
   const { address } = useSelectedAddress();
-  const city = address?.city ?? myPro.data?.city;
+  const city = address ? [address.city, address.state].filter(Boolean).join(', ') : myPro.data?.city;
   const categories = myPro.data?.categories.map((c) => c.category) ?? [];
   const busy = myPro.data?.status === 'BUSY';
   // The gallery can take a moment to open: the spinner shows the tap was received.

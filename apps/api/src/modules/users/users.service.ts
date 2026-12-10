@@ -152,7 +152,7 @@ export class UsersService {
     return found;
   }
 
-  /** Street, neighborhood and city come from the CEP; the user only adds the number and the complement. */
+  /** Street, neighborhood, city and state come from the CEP; the user only adds the number and the complement. */
   async createAddress(userId: string, dto: CreateAddressDto) {
     const found = await this.cep.lookup(dto.zipCode);
     if (!found) throw new BadRequestException('CEP not found');
@@ -169,6 +169,7 @@ export class UsersService {
         complement: dto.complement?.trim() || null,
         neighborhood,
         city: found.city,
+        state: found.state,
         zipCode: found.zipCode,
         latitude: dto.latitude,
         longitude: dto.longitude,

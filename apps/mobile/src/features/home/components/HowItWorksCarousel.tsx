@@ -1,13 +1,13 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { Zap } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, View } from 'react-native';
 import { AppText, Sticker } from '@/components';
 import { colors, radius, spacing } from '@/theme';
 
 interface Slide {
-  /** Steps of how it works get "Passo N de 3"; the urgent slide has none. */
+  /** Steps of how it works get "Passo N de 3"; the categories and urgent-order slides have none. */
   step?: number;
   title: string;
   text: string;
@@ -45,11 +45,18 @@ const SLIDES: Slide[] = [
     image: require('../../../../assets/images/hare-gardener.png'),
   },
   {
+    title: 'Do cano ao jardim',
+    text: 'Encanador, eletricista, pintor, diarista e muito mais, perto de você.',
+    color: colors.category.sky,
+    textColor: colors.ink,
+    image: require('../../../../assets/images/hare-plumber.png'),
+  },
+  {
     title: 'Precisa pra já?',
-    text: 'No pedido urgente, os profissionais são avisados primeiro.',
+    text: 'No pedido urgente, quem está perto é avisado primeiro.',
     color: colors.category.coral,
     textColor: colors.ink,
-    image: require('../../../../assets/images/hare-hello.png'),
+    image: require('../../../../assets/images/hare-urgent.png'),
     onPress: () => router.push({ pathname: '/orders/new', params: { urgent: '1' } }),
     cta: 'Fazer pedido urgente',
   },
@@ -61,26 +68,57 @@ const GAP = spacing.md;
 const STAGE = 136;
 const DISC = 112;
 
-/** How Lebre works, told by the hares, one step per slide. Takes the place of the urgent-order card on the home screen. */
+/** Time each slide stays before the carousel moves on by itself. */
+const AUTOPLAY_MS = 5000;
+
+/**
+ * How Lebre works, told by the hares, one step per slide. Takes the place of the urgent-order card on the home screen.
+ * It moves on by itself every 5 seconds (back to the first after the last). Once the person drags it, it stays put
+ * until they leave the home screen and come back.
+ */
 export function HowItWorksCarousel() {
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
+  const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const current = useRef(0);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stop = useCallback(() => {
+    if (timer.current) clearInterval(timer.current);
+    timer.current = null;
+  }, []);
+
+  // Runs while the home screen is in front; leaving it stops it, coming back starts it again (even after a drag).
+  useFocusEffect(
+    useCallback(() => {
+      if (!width) return;
+      timer.current = setInterval(() => {
+        const next = (current.current + 1) % SLIDES.length;
+        scroller.current?.scrollTo({ x: next * (width + GAP), animated: true });
+      }, AUTOPLAY_MS);
+      return stop;
+    }, [width, stop]),
+  );
 
   function onScroll(e: NativeSyntheticEvent<NativeScrollEvent>) {
     if (!width) return;
-    setIndex(Math.round(e.nativeEvent.contentOffset.x / (width + GAP)));
+    const i = Math.min(SLIDES.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / (width + GAP))));
+    current.current = i;
+    setIndex(i);
   }
 
   return (
     <View style={{ gap: spacing.sm }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
       {width > 0 && (
         <ScrollView
+          ref={scroller}
           horizontal
           showsHorizontalScrollIndicator={false}
           snapToInterval={width + GAP}
           decelerationRate="fast"
           disableIntervalMomentum
           onScroll={onScroll}
+          onScrollBeginDrag={stop}
           scrollEventThrottle={32}
           contentContainerStyle={{ gap: GAP }}
         >
@@ -100,8 +138,12 @@ export function HowItWorksCarousel() {
 
 function SlideCard({ slide: s, width }: { slide: Slide; width: number }) {
   const steps = SLIDES.filter((x) => x.step).length;
+  // Small phones get a smaller stage, so the text keeps room.
+  const stage = width < 330 ? 108 : STAGE;
+  const disc = Math.round((stage * DISC) / STAGE);
+  // Every slide is as tall as the tallest one (the row stretches them); HEIGHT is the usual size.
   const body = (
-    <Sticker color={s.color} style={{ width }} contentStyle={{ height: HEIGHT, flexDirection: 'row', alignItems: 'stretch' }}>
+    <Sticker color={s.color} style={{ flex: 1 }} contentStyle={{ flex: 1, minHeight: HEIGHT, flexDirection: 'row', alignItems: 'stretch' }}>
       <View style={{ flex: 1, paddingVertical: spacing.lg, paddingLeft: spacing.lg, gap: 6, justifyContent: 'center' }}>
         {s.step && (
           <AppText variant="small" color={s.textColor} style={{ fontWeight: '800', opacity: 0.8 }}>
@@ -124,15 +166,15 @@ function SlideCard({ slide: s, width }: { slide: Slide; width: number }) {
         )}
       </View>
       {/* Same stage on every slide: a white disc with the hare standing on it, centered on the right. */}
-      <View style={{ width: STAGE, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ position: 'absolute', width: DISC, height: DISC, borderRadius: DISC / 2, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: colors.white }} />
-        <Image source={s.image} style={{ width: STAGE - spacing.sm, height: STAGE - spacing.sm }} contentFit="contain" />
+      <View style={{ width: stage, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ position: 'absolute', width: disc, height: disc, borderRadius: disc / 2, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: colors.white }} />
+        <Image source={s.image} style={{ width: stage - spacing.sm, height: stage - spacing.sm }} contentFit="contain" />
       </View>
     </Sticker>
   );
-  if (!s.onPress) return body;
+  if (!s.onPress) return <View style={{ width }}>{body}</View>;
   return (
-    <Pressable onPress={s.onPress} accessibilityRole="button" accessibilityLabel={`${s.title} ${s.cta}`}>
+    <Pressable onPress={s.onPress} accessibilityRole="button" accessibilityLabel={`${s.title} ${s.cta}`} style={{ width }}>
       {body}
     </Pressable>
   );

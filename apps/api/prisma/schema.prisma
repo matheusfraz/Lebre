@@ -181,6 +181,8 @@ model Address {
   text         String
   neighborhood String
   city         String
+  /// State abbreviation ("MG"), from the CEP.
+  state        String?                                @db.Char(2)
   zipCode      String?                                @map("zip_code")
   /// Apartment, block, reference point. Shown with the full address.
   complement   String?

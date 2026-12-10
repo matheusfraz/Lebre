@@ -56,7 +56,7 @@ const demoPhotos = {
 };
 
 /** Where the sample orders and services happen. */
-const SAMPLE_ADDRESS: Address = { id: 'addr-1', label: 'Casa', text: 'Rua das Flores, 120', neighborhood: 'Jardim Paulista', city: 'São Paulo', zipCode: '01400-000', complement: 'Apto 42', latitude: -23.5689, longitude: -46.6559 };
+const SAMPLE_ADDRESS: Address = { id: 'addr-1', label: 'Casa', text: 'Rua das Flores, 120', neighborhood: 'Jardim Paulista', city: 'São Paulo', state: 'SP', zipCode: '01400-000', complement: 'Apto 42', latitude: -23.5689, longitude: -46.6559 };
 
 /** The demo user's own addresses: empty until the sign-up asks for the first one. */
 const addresses: Address[] = [];
@@ -438,7 +438,7 @@ const routes: [string, RegExp, Handler][] = [
     const cep = demoCeps[digits] ?? (await viaCep(digits));
     if (!cep) throw new ApiError(400, 'CEP não encontrado.');
     const a: Address = {
-      id: id('addr'), label: (b.label as string | undefined) ?? null, zipCode: cep.zipCode, city: cep.city,
+      id: id('addr'), label: (b.label as string | undefined) ?? null, zipCode: cep.zipCode, city: cep.city, state: cep.state,
       text: `${cep.street ?? b.street}, ${b.number}`, neighborhood: cep.neighborhood ?? (b.neighborhood as string),
       complement: (b.complement as string | undefined) ?? null, latitude: b.latitude as number, longitude: b.longitude as number,
     };
