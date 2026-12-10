@@ -12,6 +12,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
     "db:seed": "prisma db seed",
+    "db:test-data": "node prisma/test-data.mts",
+    "db:test-data:remove": "node prisma/test-data.mts --remove",
     "postinstall": "prisma generate"
   },
   "dependencies": {
