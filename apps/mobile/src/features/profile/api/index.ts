@@ -1,6 +1,6 @@
-import type { Address, CepAddress, Me, MyReviews, Plan, Subscription, UploadUrl } from '@lebre/shared';
+import type { Address, CepAddress, Me, MyReviews, Plan, Subscription } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ApiError, api, uploadToSignedUrl } from '@/lib/api';
+import { ApiError, api, uploadPhoto } from '@/lib/api';
 import { env } from '@/lib/env';
 import { DEMO_CODE } from '@/lib/demo';
 import { keys, queryClient } from '@/lib/query';
@@ -102,8 +102,7 @@ export function useConfirmPhone() {
 export function useUpdatePhoto() {
   return useMutation({
     mutationFn: async (uri: string) => {
-      const { path, uploadUrl } = await api<UploadUrl>('/users/me/photo/upload-url', { method: 'POST' });
-      await uploadToSignedUrl(uploadUrl, uri);
+      const path = await uploadPhoto('/users/me/photo/upload-url', uri);
       // Demo mode has no storage, so it keeps the local pick to show it back.
       return api('/users/me', { method: 'PATCH', body: { photoPath: path, demoPhotoUri: env.demo ? uri : undefined } });
     },

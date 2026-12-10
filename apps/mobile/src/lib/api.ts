@@ -51,5 +51,25 @@ export async function uploadToSignedUrl(uploadUrl: string, fileUri: string, cont
   if (env.demo) return;
   const blob = await (await fetch(fileUri)).blob();
   const res = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body: blob });
-  if (!res.ok) throw new ApiError(res.status, 'Falha ao enviar a foto.');
+  if (!res.ok) {
+    if (__DEV__) console.warn(`Photo upload failed: ${res.status} ${await res.text().catch(() => '')}`);
+    throw new ApiError(res.status, 'Falha ao enviar a foto.');
+  }
+}
+
+const PHOTO_UPLOAD_ERROR = 'Não conseguimos enviar a foto. Tente de novo.';
+
+/**
+ * Asks the API for a one-time upload link (`uploadUrlPath`, e.g. `/orders/photos/upload-url`), sends the
+ * photo there and returns its storage path. Any failure on the way reads the same to the person.
+ */
+export async function uploadPhoto(uploadUrlPath: string, fileUri: string): Promise<string> {
+  try {
+    const { path, uploadUrl } = await api<{ path: string; uploadUrl: string }>(uploadUrlPath, { method: 'POST' });
+    await uploadToSignedUrl(uploadUrl, fileUri);
+    return path;
+  } catch (e) {
+    if (__DEV__) console.warn(`Photo upload failed (${uploadUrlPath}):`, e);
+    throw new Error(PHOTO_UPLOAD_ERROR);
+  }
 }

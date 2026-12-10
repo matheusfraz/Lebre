@@ -1,6 +1,6 @@
-import type { Category, OrderDetail, OrderSummary, OrderType, UploadUrl, Urgency } from '@lebre/shared';
+import type { Category, OrderDetail, OrderSummary, OrderType, Urgency } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { api, uploadToSignedUrl } from '@/lib/api';
+import { api, uploadPhoto } from '@/lib/api';
 import { env } from '@/lib/env';
 import { keys, queryClient } from '@/lib/query';
 
@@ -25,9 +25,7 @@ export function useCreateOrder() {
     mutationFn: async ({ photoUris, ...order }: NewOrder) => {
       const photoPaths: string[] = [];
       for (const uri of photoUris) {
-        const { path, uploadUrl } = await api<UploadUrl>('/orders/photos/upload-url', { method: 'POST' });
-        await uploadToSignedUrl(uploadUrl, uri);
-        photoPaths.push(path);
+        photoPaths.push(await uploadPhoto('/orders/photos/upload-url', uri));
       }
       // Demo mode has no storage, so it keeps the local picks to show them back.
       const demoPhotoUris = env.demo ? photoUris : undefined;

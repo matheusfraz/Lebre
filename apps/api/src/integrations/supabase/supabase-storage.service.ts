@@ -55,13 +55,12 @@ export class SupabaseStorageService {
     if (!this.serviceKey) {
       throw new InternalServerErrorException('Storage is not configured (SUPABASE_SERVICE_ROLE_KEY)');
     }
+    const headers: Record<string, string> = { Authorization: `Bearer ${this.serviceKey}`, apikey: this.serviceKey };
+    // Storage answers 400 to a JSON content type with an empty body (the upload link request has none).
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
     const response = await fetch(`${this.baseUrl}${path}`, {
       method,
-      headers: {
-        Authorization: `Bearer ${this.serviceKey}`,
-        apikey: this.serviceKey,
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!response.ok) {
