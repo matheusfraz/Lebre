@@ -100,7 +100,27 @@ export interface ReviewItem {
   /** Whether it rates my work as a professional or me as a client (stars only). Only in my own reviews. */
   about?: 'PROFESSIONAL' | 'CLIENT';
   createdAt: string;
-  author: { name: string | null };
+  /** Who wrote it: the app opens their public profile (`GET /users/:id/profile`). */
+  author: { id: string; name: string | null; photoUrl: string | null };
+}
+
+/**
+ * Anyone's public profile, opened by tapping the author of a review. Only the city of the main
+ * address, never the street; the rating as a client follows the same rule as `ClientRating`.
+ */
+export interface PublicUserProfile {
+  id: string;
+  name: string | null;
+  photoUrl: string | null;
+  /** City and state of the main address. */
+  city: string | null;
+  state: string | null;
+  createdAt: string;
+  asClient: ClientRating;
+  /** Services hired through Lebre and completed. */
+  completedAsClient: number;
+  /** Set when they also offer services: the app shows the heart and links to their professional profile. */
+  professional: { city: string; verifiedAt: string | null; description: string | null; rating: number | null; ratingCount: number } | null;
 }
 
 /** Reviews other people left about me, with the plain average of the stars. */

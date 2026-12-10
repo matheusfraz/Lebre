@@ -249,9 +249,14 @@ async function create() {
       clients[city].push({ id, addressId: await insertAddress(id, city) });
     }
 
+    // Professionals also hire other professionals: about 1 job in 4 is for one of them, so their profiles
+    // carry reviews as a client too and some reviews are written by professionals.
+    const prosAsClients: Record<City, Array<{ id: string; addressId: string }>> = { Leopoldina: [], 'Juiz de Fora': [] };
+
     // Professionals: 6 per category, 5 in Leopoldina and 1 in Juiz de Fora. The 5th of each has no jobs yet.
     let pros = 0;
     let jobs = 0;
+    let jobsForPros = 0;
     let clientReviews = 0;
     for (const slug of Object.keys(DESCRIPTIONS)) {
       for (let n = 0; n < 6; n++) {
@@ -259,7 +264,7 @@ async function create() {
         const isNew = n === 4;
         const createdAt = isNew ? now - int(3, 20) * DAY : now - int(200, 230) * DAY;
         const id = await insertUser(newName(), 'profissional', createdAt);
-        await insertAddress(id, city);
+        const homeId = await insertAddress(id, city);
         await q(
           `INSERT INTO professional_profiles (user_id, description, city, verified_at, created_at, updated_at)
            VALUES ($1, $2, $3, $4, $5, $5)`,
@@ -272,6 +277,7 @@ async function create() {
         const slugs = [slug, ...RELATED[slug].filter(() => chance(0.4))].slice(0, 3);
         for (const s of slugs) await q('INSERT INTO professional_categories (professional_id, category_id) VALUES ($1, $2)', [id, categoryId.get(s)]);
         pros++;
+        prosAsClients[city].push({ id, addressId: homeId });
 
         // Finished jobs, each with the client's review and usually the professional's stars for the client.
         if (isNew) continue;
@@ -279,7 +285,10 @@ async function create() {
         const quality = n === 3 ? 3.2 + rand() * 0.5 : 4.3 + rand() * 0.65;
         const total = int(3, 16);
         for (let j = 0; j < total; j++) {
-          const c = pick(clients[city]);
+          const otherPros = prosAsClients[city].filter((p) => p.id !== id);
+          const forPro = otherPros.length > 0 && chance(0.25);
+          const c = forPro ? pick(otherPros) : pick(clients[city]);
+          if (forPro) jobsForPros++;
           const jobSlug = chance(0.8) ? slug : pick(slugs);
           const completedAt = now - int(8, 190) * DAY - int(0, 600) * MIN;
           const orderAt = completedAt - int(2, 10) * DAY;
@@ -388,7 +397,7 @@ async function create() {
     await q('COMMIT');
     const clientsTotal = clients.Leopoldina.length + clients['Juiz de Fora'].length;
     console.log(`Created ${pros} professionals and ${clientsTotal} clients (e-mails @${TEST_EMAIL_DOMAIN}),`);
-    console.log(`${jobs} completed jobs with the client's review, ${clientReviews} with stars for the client.`);
+    console.log(`${jobs} completed jobs with the client's review (${jobsForPros} hired by another professional), ${clientReviews} with stars for the client.`);
   } catch (error) {
     await q('ROLLBACK');
     throw error;

@@ -1,4 +1,4 @@
-import type { Address, CepAddress, Me, MyReviews, Plan, Subscription } from '@lebre/shared';
+import type { Address, CepAddress, Me, MyReviews, Plan, PublicUserProfile, Subscription } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { ApiError, api, uploadPhoto } from '@/lib/api';
 import { env } from '@/lib/env';
@@ -74,6 +74,10 @@ export function useDeleteAddress() {
 }
 
 /** Reviews other people left about me, as a client or as a professional. */
+/** Someone else's public profile, opened by tapping the author of a review. */
+export const usePublicProfile = (id: string | undefined) =>
+  useQuery({ queryKey: keys.publicProfile(id ?? ''), queryFn: () => api<PublicUserProfile>(`/users/${id}/profile`), enabled: !!id });
+
 export const useMyReviews = () => useQuery({ queryKey: keys.myReviews, queryFn: () => api<MyReviews>('/users/me/reviews') });
 
 export function useUpdateMe() {

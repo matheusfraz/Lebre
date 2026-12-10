@@ -12,6 +12,7 @@ const PROTECTED: [method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: str
   ['post', '/users/me/phone/confirm'],
   ['delete', '/users/me'],
   ['get', '/users/me/export'],
+  ['get', `/users/${id}/profile`],
   ['get', '/users/me/addresses'],
   ['post', '/users/me/addresses'],
   ['get', '/users/me/addresses/cep/36700100'],

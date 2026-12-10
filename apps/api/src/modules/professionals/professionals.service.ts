@@ -8,6 +8,7 @@ import { StoragePaths, VERIFICATION_FILES, isVerificationSet } from '../../integ
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { RowLocks } from '../../database/row-locks';
+import { reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
 import { CPF_HASH_PURPOSE, cpfContext, isValidCpf } from './cpf';
 import { eligibleProfessional, inCity, score } from '../ranking/ranking.sql';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
@@ -185,7 +186,7 @@ export class ProfessionalsService {
         status: true,
         verifiedAt: true,
         createdAt: true,
-        user: { select: { name: true, photoPath: true, reviewsReceived: { where: { about: 'PROFESSIONAL', revealAt: { lte: new Date() } }, orderBy: { createdAt: 'desc' }, take: 10, select: { stars: true, comment: true, createdAt: true, author: { select: { name: true } } } } } },
+        user: { select: { name: true, photoPath: true, reviewsReceived: { where: { about: 'PROFESSIONAL', revealAt: { lte: new Date() } }, orderBy: { createdAt: 'desc' }, take: 10, select: { stars: true, comment: true, createdAt: true, author: { select: reviewAuthorSelect } } } } },
         categories: { select: { category: { select: { id: true, name: true, slug: true } } } },
         metrics: { select: { adjustedRating: true, ratingCount: true } },
         _count: { select: { bookings: { where: { status: 'COMPLETED' } } } },
@@ -197,7 +198,7 @@ export class ProfessionalsService {
       ...rest,
       name: user.name,
       photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
-      reviews: user.reviewsReceived,
+      reviews: user.reviewsReceived.map((r) => ({ ...r, author: reviewAuthor(this.storage, r.author) })),
       completedBookings: _count.bookings,
     };
   }

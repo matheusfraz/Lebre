@@ -53,6 +53,7 @@ function RootStack() {
         <Stack.Screen name="orders/[id]" />
         <Stack.Screen name="professionals/index" />
         <Stack.Screen name="professionals/[id]" />
+        <Stack.Screen name="users/[id]" />
         <Stack.Screen name="bookings/[id]" />
         <Stack.Screen name="chats/[id]" />
         <Stack.Screen name="reviews/[bookingId]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

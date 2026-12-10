@@ -3,6 +3,7 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService } from '../../database/prisma.service';
+import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { RowLocks } from '../../database/row-locks';
 import type { Booking } from '../../generated/prisma/client.js';
@@ -25,9 +26,19 @@ export function clientRating(stars: { avg: number | null; count: number }) {
   return { average: stars.count >= BusinessRules.CLIENT_RATING_MIN_REVIEWS ? stars.avg : null, count: stars.count };
 }
 
+/** The author of a review as lists show it: tapping them opens their public profile (`GET /users/:id/profile`). */
+export const reviewAuthorSelect = { id: true, name: true, photoPath: true } as const;
+
+export function reviewAuthor(storage: SupabaseStorageService, author: { id: string; name: string | null; photoPath: string | null }) {
+  return { id: author.id, name: author.name, photoUrl: author.photoPath ? storage.publicUrl(author.photoPath) : null };
+}
+
 @Injectable()
 export class ReviewsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: SupabaseStorageService,
+  ) {}
 
   /**
    * One review per side, within 7 days of the job. The client rates the professional (stars and an
@@ -80,14 +91,15 @@ export class ReviewsService {
   }
 
   /** Public reviews of a professional's work. */
-  listForUser(targetId: string, query: PaginationQueryDto) {
-    return this.prisma.review.findMany({
+  async listForUser(targetId: string, query: PaginationQueryDto) {
+    const reviews = await this.prisma.review.findMany({
       where: { targetId, about: 'PROFESSIONAL', ...visibleReview() },
       orderBy: { createdAt: 'desc' },
       skip: query.skip,
       take: query.pageSize,
-      select: { id: true, stars: true, comment: true, createdAt: true, author: { select: { name: true } } },
+      select: { id: true, stars: true, comment: true, createdAt: true, author: { select: reviewAuthorSelect } },
     });
+    return reviews.map((r) => ({ ...r, author: reviewAuthor(this.storage, r.author) }));
   }
 
   /** Average and count of the stars a client received, as shown to professionals. */

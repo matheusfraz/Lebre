@@ -4,7 +4,7 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
-import { clientRating } from '../reviews/reviews.service';
+import { clientRating, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
 import { CepService } from '../../integrations/cep/cep.service';
 import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
@@ -111,7 +111,7 @@ export class UsersService {
         where: visible,
         orderBy: { createdAt: 'desc' },
         take: 20,
-        select: { stars: true, comment: true, about: true, createdAt: true, author: { select: { name: true } } },
+        select: { stars: true, comment: true, about: true, createdAt: true, author: { select: reviewAuthorSelect } },
       }),
       // The work rating counts only reviews about my work; my rating as a client is apart (stars only).
       this.prisma.review.aggregate({ where: { ...visible, about: 'PROFESSIONAL' }, _avg: { stars: true }, _count: true }),
@@ -121,9 +121,51 @@ export class UsersService {
     return {
       average: totals._avg.stars,
       count: totals._count,
-      reviews,
+      reviews: reviews.map((r) => ({ ...r, author: reviewAuthor(this.storage, r.author) })),
       asClient: clientRating({ avg: asClient._avg.stars, count: asClient._count }),
       waiting,
+    };
+  }
+
+  /**
+   * Anyone's public profile, opened by tapping the author of a review: name, photo, the city of the
+   * main address (never the street), the rating as a client (shown from 3 ratings, like on orders),
+   * services hired, and whether they also work on Lebre. Deleted accounts are not found.
+   */
+  async publicProfile(id: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { id, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        photoPath: true,
+        createdAt: true,
+        // The default address, as the profile tab shows it (the oldest one if none is marked).
+        addresses: { orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }], take: 1, select: { city: true, state: true } },
+        professional: { select: { city: true, status: true, verifiedAt: true, description: true, metrics: { select: { adjustedRating: true, ratingCount: true } } } },
+      },
+    });
+    if (!user) throw new NotFoundException('User not found');
+    const [asClient, completedAsClient] = await Promise.all([
+      this.prisma.review.aggregate({ where: { targetId: id, about: 'CLIENT', revealAt: { lte: new Date() } }, _avg: { stars: true }, _count: true }),
+      this.prisma.booking.count({ where: { clientId: id, status: 'COMPLETED' } }),
+    ]);
+    const home = user.addresses[0];
+    const pro = user.professional;
+    return {
+      id: user.id,
+      name: user.name,
+      photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
+      city: home?.city ?? null,
+      state: home?.state ?? null,
+      createdAt: user.createdAt,
+      asClient: clientRating({ avg: asClient._avg.stars, count: asClient._count }),
+      completedAsClient,
+      // Enough of the professional card for the heart (favorites list) without another request.
+      professional:
+        pro && pro.status !== 'SUSPENDED'
+          ? { city: pro.city, verifiedAt: pro.verifiedAt, description: pro.description, rating: pro.metrics?.adjustedRating ?? null, ratingCount: pro.metrics?.ratingCount ?? 0 }
+          : null,
     };
   }
 

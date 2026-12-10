@@ -17,6 +17,7 @@ export const keys = {
   addresses: ['addresses'] as const,
   selectedAddress: (userId: string) => ['addresses', 'selected', userId] as const,
   myReviews: ['reviews', 'mine'] as const,
+  publicProfile: (id: string) => ['users', id, 'profile'] as const,
   professionals: (params: object) => ['professionals', params] as const,
   professional: (id: string) => ['professional', id] as const,
   myProfessional: ['professional', 'me'] as const,

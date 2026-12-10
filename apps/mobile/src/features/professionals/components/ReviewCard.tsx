@@ -1,19 +1,46 @@
 import type { ReviewItem } from '@lebre/shared';
-import { Star } from 'lucide-react-native';
-import { View } from 'react-native';
-import { AppText, Sticker } from '@/components';
+import { router } from 'expo-router';
+import { ChevronRight, Star } from 'lucide-react-native';
+import { Pressable, View } from 'react-native';
+import { AppText, Avatar, Sticker } from '@/components';
 import { timeAgo } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
+/** A review. Tapping its author opens their public profile; a deleted account has no name and does not open. */
 export function ReviewCard({ review: r }: { review: ReviewItem }) {
-  return (
-    <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <AppText variant="h3">{r.author.name ?? 'Usuário do Lebre'}</AppText>
+  const { author } = r;
+  const canOpen = !!author.id && !!author.name;
+
+  const who = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <Avatar name={author.name} photoUrl={author.photoUrl} size={40} round />
+      <View style={{ flex: 1 }}>
+        <AppText variant="h3" numberOfLines={1}>
+          {author.name ?? 'Usuário do Lebre'}
+        </AppText>
         <AppText variant="small" color={colors.muted}>
           {timeAgo(r.createdAt)}
         </AppText>
       </View>
+      {canOpen && <ChevronRight size={20} color={colors.ink} strokeWidth={2.5} />}
+    </View>
+  );
+
+  return (
+    <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
+      {canOpen ? (
+        <Pressable
+          onPress={() => router.push({ pathname: '/users/[id]', params: { id: author.id } })}
+          accessibilityRole="button"
+          accessibilityLabel={`Ver o perfil de ${author.name}`}
+          hitSlop={8}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        >
+          {who}
+        </Pressable>
+      ) : (
+        who
+      )}
       <View style={{ flexDirection: 'row', gap: 2 }}>
         {Array.from({ length: 5 }, (_, s) => (
           <Star key={s} size={16} color={colors.ink} fill={s < r.stars ? colors.yellow : colors.white} strokeWidth={2} />
