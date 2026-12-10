@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { CircleX, Clock, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Avatar, Badge, Button, TicketCard } from '@/components';
-import { formatKm, timeAgo, timeLeft, urgencyLabel } from '@/lib/format';
+import { timeAgo, timeLeft, urgencyLabel } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
 /**
@@ -24,7 +24,7 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
       <ClientHeader client={order.client} rating={order.clientRating} />
       <AppText>{order.description}</AppText>
       <View style={{ flexDirection: 'row', columnGap: spacing.lg, rowGap: 4, flexWrap: 'wrap' }}>
-        <Meta icon={MapPin} text={`${order.neighborhood} · ${formatKm(order.distanceKm)}`} />
+        <Meta icon={MapPin} text={order.neighborhood} />
         <Meta icon={Clock} text={urgencyLabel[order.urgency]} />
       </View>
       {!direct && (

@@ -94,6 +94,12 @@ export class UsersController {
     return this.users.updateAddress(user.id, id, dto);
   }
 
+  /** Makes this the default address, whose city shows on the profile. */
+  @Patch('addresses/:id/default')
+  setDefaultAddress(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.users.setDefaultAddress(user.id, id);
+  }
+
   @Delete('addresses/:id')
   @HttpCode(204)
   deleteAddress(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {

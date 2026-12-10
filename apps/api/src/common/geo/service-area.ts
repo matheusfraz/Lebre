@@ -18,3 +18,18 @@ export function isInServiceArea(latitude: number, longitude: number): boolean {
 export function assertInServiceArea(latitude: number, longitude: number): void {
   if (!isInServiceArea(latitude, longitude)) throw new BadRequestException('Lebre does not serve this area yet');
 }
+
+/** Lowercase, without accents or extra spaces, to compare city names typed or returned by a CEP. */
+const normalize = (name: string) => name.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** The served city with this name, spelled as in SERVICE_AREAS ("juiz de fora" → "Juiz de Fora"), or null. */
+export function servedCity(name: string): string | null {
+  const wanted = normalize(name);
+  return BusinessRules.SERVICE_AREAS.find((area) => normalize(area.city) === wanted)?.city ?? null;
+}
+
+export function assertServedCity(name: string): string {
+  const city = servedCity(name);
+  if (!city) throw new BadRequestException('Lebre does not serve this city yet');
+  return city;
+}

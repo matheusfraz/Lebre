@@ -3,6 +3,7 @@ import { assertInServiceArea } from '../../common/geo/service-area';
 import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService } from '../../database/prisma.service';
+import { RowLocks } from '../../database/row-locks';
 import { clientRating } from '../reviews/reviews.service';
 import { CepService } from '../../integrations/cep/cep.service';
 import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/storage-paths';
@@ -143,8 +144,9 @@ export class UsersService {
     });
   }
 
+  /** The default address first, then the others in the order they were saved. */
   listAddresses(userId: string) {
-    return this.prisma.address.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
+    return this.prisma.address.findMany({ where: { userId }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] });
   }
 
   async findCep(dto: FindCepDto) {
@@ -168,19 +170,35 @@ export class UsersService {
     const neighborhood = found.neighborhood ?? dto.neighborhood?.trim();
     if (!street || !neighborhood) throw new BadRequestException('This CEP covers the whole city: send the street and the neighborhood');
     assertInServiceArea(dto.latitude, dto.longitude);
-    return this.prisma.address.create({
-      data: {
-        userId,
-        label: dto.label ?? null,
-        text: `${street}, ${dto.number.trim()}`,
-        complement: dto.complement?.trim() || null,
-        neighborhood,
-        city: found.city,
-        state: found.state,
-        zipCode: found.zipCode,
-        latitude: dto.latitude,
-        longitude: dto.longitude,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      await RowLocks.userAddresses(tx, userId);
+      // The first address is the default one (the city on the profile) until the user picks another.
+      const isDefault = (await tx.address.count({ where: { userId, isDefault: true } })) === 0;
+      return tx.address.create({
+        data: {
+          userId,
+          isDefault,
+          label: dto.label ?? null,
+          text: `${street}, ${dto.number.trim()}`,
+          complement: dto.complement?.trim() || null,
+          neighborhood,
+          city: found.city,
+          state: found.state,
+          zipCode: found.zipCode,
+          latitude: dto.latitude,
+          longitude: dto.longitude,
+        },
+      });
+    });
+  }
+
+  /** Makes this the default address (Perfil > Endereços): the profile shows its city. The home screen pick never changes it. */
+  async setDefaultAddress(userId: string, id: string) {
+    await this.findOwnAddress(userId, id);
+    return this.prisma.$transaction(async (tx) => {
+      await RowLocks.userAddresses(tx, userId);
+      await tx.address.updateMany({ where: { userId, isDefault: true, id: { not: id } }, data: { isDefault: false } });
+      return tx.address.update({ where: { id }, data: { isDefault: true } });
     });
   }
 
@@ -195,7 +213,14 @@ export class UsersService {
     if (await this.prisma.order.count({ where: { addressId: id } })) throw new ConflictException('This address is used by an order');
     // The first address is part of the sign-up (`onboarded`): an account always keeps one.
     if ((await this.prisma.address.count({ where: { userId } })) <= 1) throw new ConflictException('Keep at least one address');
-    await this.prisma.address.delete({ where: { id } });
+    await this.prisma.$transaction(async (tx) => {
+      await RowLocks.userAddresses(tx, userId);
+      const removed = await tx.address.delete({ where: { id } });
+      if (!removed.isDefault) return;
+      // Without its default the account would have no city on the profile: the oldest remaining address takes over.
+      const next = await tx.address.findFirst({ where: { userId }, orderBy: { createdAt: 'asc' } });
+      if (next) await tx.address.update({ where: { id: next.id }, data: { isDefault: true } });
+    });
   }
 
   registerDevice(userId: string, dto: RegisterDeviceDto) {

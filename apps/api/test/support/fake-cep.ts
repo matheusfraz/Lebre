@@ -5,6 +5,7 @@ export const TEST_CEPS: Record<string, CepAddress> = {
   // One CEP for the whole city: no street, no neighborhood.
   '36700000': { zipCode: '36700-000', street: null, neighborhood: null, city: 'Leopoldina', state: 'MG' },
   '36700100': { zipCode: '36700-100', street: 'Rua do Teste', neighborhood: 'Centro', city: 'Leopoldina', state: 'MG' },
+  '36010000': { zipCode: '36010-000', street: 'Rua Halfeld', neighborhood: 'Centro', city: 'Juiz de Fora', state: 'MG' },
 };
 
 export class FakeCepService {

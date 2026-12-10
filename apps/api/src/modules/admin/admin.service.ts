@@ -99,18 +99,18 @@ export class AdminService {
       const updated = await tx.verification.findUniqueOrThrow({ where: { id } });
       if (dto.decision === 'APPROVED') {
         await tx.professionalProfile.update({ where: { userId: v.professionalId }, data: { verifiedAt: new Date() } });
-        // Clients who asked to be told when a professional of this category is available nearby.
+        // Clients who asked to be told when a professional of this category is available in their city.
         const alerts = await tx.$queryRaw<{ id: string; client_id: string }[]>`
           SELECT da.id, da.client_id
           FROM demand_alerts da
           JOIN professional_categories pc ON pc.category_id = da.category_id AND pc.professional_id = ${v.professionalId}::uuid
           JOIN professional_profiles p ON p.user_id = pc.professional_id
-          WHERE da.notified_at IS NULL AND ST_DWithin(p.base_location, da.location, p.radius_km * 1000)
+          WHERE da.notified_at IS NULL AND lower(p.city) = lower(da.city)
         `;
         if (alerts.length > 0) {
           await this.notifications.enqueue(
             [...new Set(alerts.map((a) => a.client_id))],
-            { type: 'demand.professional_available', title: 'Novo profissional perto de você', body: 'Já dá para fazer o seu pedido' },
+            { type: 'demand.professional_available', title: 'Novo profissional na sua cidade', body: 'Já dá para fazer o seu pedido' },
             tx,
           );
           await tx.demandAlert.updateMany({ where: { id: { in: alerts.map((a) => a.id) } }, data: { notifiedAt: new Date() } });

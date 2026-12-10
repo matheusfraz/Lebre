@@ -5,7 +5,7 @@ const W = BusinessRules.RANKING_WEIGHTS;
 
 /**
  * SQL fragments shared by the client search (showcase) and the order waves.
- * Prisma does not understand PostGIS, so these queries are written by hand.
+ * These queries are written by hand (raw SQL).
  * They expect the professional_profiles table aliased as `p`, professional_metrics as `m`
  * and subscriptions as `s`.
  */
@@ -23,24 +23,15 @@ export const eligibleProfessional = Prisma.sql`
   )
 `;
 
-/** Point from latitude/longitude parameters. */
-export const point = (latitude: number, longitude: number) =>
-  Prisma.sql`ST_SetSRID(ST_MakePoint(${longitude}, ${latitude}), 4326)::geography`;
-
-/** Distance in meters from the professional's base to the given point. */
-export const distanceMeters = (target: Prisma.Sql) => Prisma.sql`ST_Distance(p.base_location, ${target})`;
-
-/** Within the professional's own service radius. */
-export const withinRadius = (target: Prisma.Sql) =>
-  Prisma.sql`ST_DWithin(p.base_location, ${target}, p.radius_km * 1000)`;
+/** Serves the city of the given SQL text (an address's city, a city parameter): same name, case aside. */
+export const inCity = (city: Prisma.Sql) => Prisma.sql`lower(p.city) = lower(${city})`;
 
 /**
- * Ranking score from 0 to 100: distance (closer is better), adjusted rating,
- * response speed (up to 4 h) and opportunity share (fewer jobs this month is better).
+ * Ranking score from 0 to 100: adjusted rating, response speed (up to 4 h) and opportunity share
+ * (fewer jobs this month is better). Everyone ranked serves the same city, so distance is not part of it.
  */
-export const score = (target: Prisma.Sql) => Prisma.sql`(
-  ${W.distance} * GREATEST(0, 1 - ${distanceMeters(target)} / (p.radius_km * 1000.0))
-  + ${W.rating} * COALESCE(m.adjusted_rating, 0) / 5.0
+export const score = Prisma.sql`(
+  ${W.rating} * COALESCE(m.adjusted_rating, 0) / 5.0
   + ${W.responseSpeed} * (1 - LEAST(COALESCE(m.avg_response_minutes, 240), 240) / 240.0)
   + ${W.opportunity} * (1 - LEAST(COALESCE(m.opportunity_share, 0), 1))
 )`;

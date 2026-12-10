@@ -56,7 +56,7 @@ const demoPhotos = {
 };
 
 /** Where the sample orders and services happen. */
-const SAMPLE_ADDRESS: Address = { id: 'addr-1', label: 'Casa', text: 'Rua das Flores, 120', neighborhood: 'Jardim Paulista', city: 'São Paulo', state: 'SP', zipCode: '01400-000', complement: 'Apto 42', latitude: -23.5689, longitude: -46.6559 };
+const SAMPLE_ADDRESS: Address = { id: 'addr-1', label: 'Casa', text: 'Rua das Flores, 120', neighborhood: 'Jardim Paulista', city: 'São Paulo', state: 'SP', zipCode: '01400-000', complement: 'Apto 42', latitude: -23.5689, longitude: -46.6559, isDefault: true };
 
 /** The demo user's own addresses: empty until the sign-up asks for the first one. */
 const addresses: Address[] = [];
@@ -220,9 +220,9 @@ const bookings: BookingDetail[] = [
 ];
 
 const available: AvailableOrder[] = [
-  { id: 'avail-1', type: 'OPEN', description: 'Instalar chuveiro elétrico novo e trocar o disjuntor.', urgency: 'WITHIN_24H', created_at: hours(-1), expires_at: hours(71), categorySlug: 'eletrica', category: 'Elétrica', neighborhood: 'Pinheiros', distanceKm: 1.2, quote_count: 3, client_cancellations: 0, clientRating: { average: 4.7, count: 6 }, client: { firstName: 'Fernanda', photoUrl: null } },
-  { id: 'avail-2', type: 'DIRECT', description: 'Revisão da fiação de um apartamento de 2 quartos.', urgency: 'WITHIN_7D', created_at: hours(-0.5), expires_at: hours(3.5), categorySlug: 'eletrica', category: 'Elétrica', neighborhood: 'Vila Madalena', distanceKm: 2.4, quote_count: 0, client_cancellations: 0, clientRating: { average: null, count: 1 }, client: { firstName: 'Paulo', photoUrl: null } },
-  { id: 'avail-3', type: 'OPEN', description: 'Trocar luminárias do escritório (6 pontos).', urgency: 'WITHIN_30D', created_at: hours(-8), expires_at: hours(64), categorySlug: 'reformas', category: 'Reformas', neighborhood: 'Perdizes', distanceKm: 3.8, quote_count: 1, client_cancellations: 2, clientRating: { average: 3.8, count: 4 }, client: { firstName: 'Cláudia', photoUrl: null } },
+  { id: 'avail-1', type: 'OPEN', description: 'Instalar chuveiro elétrico novo e trocar o disjuntor.', urgency: 'WITHIN_24H', created_at: hours(-1), expires_at: hours(71), categorySlug: 'eletrica', category: 'Elétrica', neighborhood: 'Pinheiros', quote_count: 3, client_cancellations: 0, clientRating: { average: 4.7, count: 6 }, client: { firstName: 'Fernanda', photoUrl: null } },
+  { id: 'avail-2', type: 'DIRECT', description: 'Revisão da fiação de um apartamento de 2 quartos.', urgency: 'WITHIN_7D', created_at: hours(-0.5), expires_at: hours(3.5), categorySlug: 'eletrica', category: 'Elétrica', neighborhood: 'Vila Madalena', quote_count: 0, client_cancellations: 0, clientRating: { average: null, count: 1 }, client: { firstName: 'Paulo', photoUrl: null } },
+  { id: 'avail-3', type: 'OPEN', description: 'Trocar luminárias do escritório (6 pontos).', urgency: 'WITHIN_30D', created_at: hours(-8), expires_at: hours(64), categorySlug: 'reformas', category: 'Reformas', neighborhood: 'Perdizes', quote_count: 1, client_cancellations: 2, clientRating: { average: 3.8, count: 4 }, client: { firstName: 'Cláudia', photoUrl: null } },
 ];
 
 const conversations: ConversationSummary[] = [
@@ -318,7 +318,7 @@ const bookingSummary = (b: BookingDetail): BookingSummary => ({ id: b.id, orderI
 
 /** The demo user as a professional: what they serve, their "Sobre" and where they work. */
 let myCategories = ['eletrica', 'reformas'];
-const myPro = { description: 'Eletricista há 8 anos. Instalações, troca de quadro e pequenos reparos.', city: 'São Paulo', radiusKm: 15, baseLatitude: -23.5689, baseLongitude: -46.6559 };
+const myPro = { description: 'Eletricista há 8 anos. Instalações, troca de quadro e pequenos reparos.', city: 'Leopoldina' };
 const myProfessional = () => ({
   ...myPro,
   status: me.professional?.status ?? 'AVAILABLE',
@@ -416,9 +416,16 @@ const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/users\/me\/addresses$/, () => addresses],
   ['DELETE', /^\/users\/me\/addresses\/([^/]+)$/, async (m) => {
     if (addresses.length === 1) throw new ApiError(409, 'Você precisa de pelo menos um endereço.');
-    addresses.splice(addresses.findIndex((a) => a.id === m[1]), 1);
+    const [removed] = addresses.splice(addresses.findIndex((a) => a.id === m[1]), 1);
+    // As in the API: the oldest remaining address becomes the main one.
+    if (removed?.isDefault && addresses[0]) addresses[0].isDefault = true;
     await saveAccount();
     return null;
+  }],
+  ['PATCH', /^\/users\/me\/addresses\/([^/]+)\/default$/, async (m) => {
+    for (const a of addresses) a.isDefault = a.id === m[1];
+    await saveAccount();
+    return addresses.find((a) => a.id === m[1]);
   }],
   // The sample reviews are about professional work: a new account that is only a client has none yet.
   ['GET', /^\/users\/me\/reviews$/, () => {
@@ -445,6 +452,7 @@ const routes: [string, RegExp, Handler][] = [
       id: id('addr'), label: (b.label as string | undefined) ?? null, zipCode: cep.zipCode, city: cep.city, state: cep.state,
       text: `${cep.street ?? b.street}, ${b.number}`, neighborhood: cep.neighborhood ?? (b.neighborhood as string),
       complement: (b.complement as string | undefined) ?? null, latitude: b.latitude as number, longitude: b.longitude as number,
+      isDefault: !addresses.some((x) => x.isDefault),
     };
     addresses.push(a);
     await saveAccount();
@@ -454,11 +462,11 @@ const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/categories$/, () => categories],
   ['GET', /^\/professionals$/, (_m, _b, q) => {
     const slug = categories.find((c) => c.id === q.categoryId)?.slug;
-    // Nearest first, as a stand-in for the API ranking.
+    // A stand-in for the API ranking. The demo professionals show for any city, so the demo works wherever the user lives.
     return [...pros]
       .filter((p) => !slug || p.slugs.includes(slug))
       .sort((a, b) => a.km - b.km)
-      .map<ProfessionalSearchResult>((p) => ({ id: p.id, name: p.name, photoUrl: null, description: p.description, distanceKm: p.km, rating: p.rating, ratingCount: p.count }));
+      .map<ProfessionalSearchResult>((p) => ({ id: p.id, name: p.name, photoUrl: null, description: p.description, rating: p.rating, ratingCount: p.count }));
   }],
   ['POST', /^\/professionals$/, async () => { me.professional = { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: null, subscriptionActive: true }; await saveAccount(); return me.professional; }],
   ['GET', /^\/professionals\/favorites$/, () =>
@@ -621,6 +629,8 @@ async function loadAccount(): Promise<void> {
     professional: account.professional ?? null,
   });
   addresses.splice(0, addresses.length, ...(account.addresses ?? []));
+  // Accounts saved before the main address existed: the first one becomes it.
+  if (addresses.length && !addresses.some((a) => a.isDefault)) addresses[0].isDefault = true;
 }
 
 async function saveAccount(): Promise<void> {

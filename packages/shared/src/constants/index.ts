@@ -9,3 +9,9 @@ export const SUBSCRIPTION_PRICE_STANDARD = 20;
 export const REVIEW_WINDOW_DAYS = 7;
 /** A client's average shows only from this many ratings; before that, "Novo no Lebre". */
 export const CLIENT_RATING_MIN_REVIEWS = 3;
+/**
+ * Cities Lebre serves. A professional serves exactly one; clients see the professionals of the city of
+ * the address they picked. Same list as SERVICE_AREAS in apps/api/src/config/business-rules.ts.
+ */
+export const SERVICE_CITIES = ['Leopoldina', 'Juiz de Fora'] as const;
+export type ServiceCity = (typeof SERVICE_CITIES)[number];

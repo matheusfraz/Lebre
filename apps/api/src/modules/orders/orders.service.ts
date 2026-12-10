@@ -10,7 +10,7 @@ import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { RankingService } from '../ranking/ranking.service';
-import { eligibleProfessional, withinRadius } from '../ranking/ranking.sql';
+import { eligibleProfessional, inCity, score } from '../ranking/ranking.sql';
 import { Prisma } from '../../generated/prisma/client.js';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
@@ -116,13 +116,12 @@ export class OrdersService {
     });
   }
 
-  /** Orders a professional can see right now. Only neighborhood and rounded distance, never the address. */
+  /** Orders a professional can see right now. Only the neighborhood, never the address. */
   async listAvailable(pro: AuthUser, query: ListOrdersDto) {
     const rows = await this.prisma.$queryRaw<
-      { id: string; type: string; description: string; urgency: string; created_at: Date; category: string; category_slug: string; neighborhood: string; distance_km: number; quote_count: number; client_cancellations: number; client_rating_avg: number | null; client_rating_count: number; expires_at: Date | null; client_name: string | null; client_photo_path: string | null }[]
+      { id: string; type: string; description: string; urgency: string; created_at: Date; category: string; category_slug: string; neighborhood: string; quote_count: number; client_cancellations: number; client_rating_avg: number | null; client_rating_count: number; expires_at: Date | null; client_name: string | null; client_photo_path: string | null }[]
     >`
       SELECT o.id, o.type, o.description, o.urgency, o.created_at, o.expires_at, c.name AS category, c.slug AS category_slug, a.neighborhood,
-             round((ST_Distance(p.base_location, a.location) / 1000.0)::numeric, 1)::float AS distance_km,
              (SELECT COUNT(*)::int FROM quotes q WHERE q.order_id = o.id AND q.status IN ('SENT', 'PAUSED')) AS quote_count,
              (SELECT COUNT(*)::int FROM bookings b WHERE b.client_id = o.client_id AND b.cancelled_by_id = o.client_id) AS client_cancellations,
              cr.avg AS client_rating_avg, cr.count AS client_rating_count,
@@ -132,7 +131,6 @@ export class OrdersService {
       JOIN users cu ON cu.id = o.client_id
       JOIN categories c ON c.id = o.category_id
       JOIN addresses a ON a.id = o.address_id
-      JOIN professional_profiles p ON p.user_id = v.professional_id
       CROSS JOIN LATERAL (
         SELECT AVG(r.stars)::float AS avg, COUNT(*)::int AS count FROM reviews r
         WHERE r.target_id = o.client_id AND r.about = 'CLIENT' AND r.reveal_at <= (now() AT TIME ZONE 'UTC')
@@ -145,12 +143,11 @@ export class OrdersService {
       ORDER BY v.released_at DESC
       LIMIT ${query.pageSize} OFFSET ${query.skip}
     `;
-    return rows.map(({ distance_km, category_slug, client_rating_avg, client_rating_count, client_name, client_photo_path, ...r }) => ({
+    return rows.map(({ category_slug, client_rating_avg, client_rating_count, client_name, client_photo_path, ...r }) => ({
       ...r,
       categorySlug: category_slug,
       // Like ride apps: the professional sees who asked (first name and photo) before quoting, never the full name.
       client: this.clientCard(client_name, client_photo_path),
-      distanceKm: Math.max(1, Math.round(distance_km)),
       clientRating: clientRating({ avg: client_rating_avg, count: client_rating_count }),
     }));
   }
@@ -322,7 +319,7 @@ export class OrdersService {
     const order = await this.findOwn(client.id, id);
     const address = await this.prisma.address.findUniqueOrThrow({ where: { id: order.addressId } });
     return this.prisma.demandAlert.create({
-      data: { clientId: client.id, categoryId: order.categoryId, latitude: address.latitude, longitude: address.longitude },
+      data: { clientId: client.id, categoryId: order.categoryId, city: address.city, latitude: address.latitude, longitude: address.longitude },
     });
   }
 
@@ -439,11 +436,11 @@ export class OrdersService {
     return due.length;
   }
 
-  /** Closest eligible professionals for a direct order, including related categories. */
+  /** Best-ranked eligible professionals of the order's city for a direct order, including related categories. */
   private async suggestions(orderId: string, tx: Tx): Promise<string[]> {
-    const target = Prisma.sql`a.location`;
     const rows = await tx.$queryRaw<{ id: string }[]>`
-      SELECT DISTINCT ON (p.user_id) p.user_id AS id, ST_Distance(p.base_location, a.location) AS d
+      SELECT id FROM (
+      SELECT DISTINCT ON (p.user_id) p.user_id AS id, ${score} AS score
       FROM orders o
       JOIN addresses a ON a.id = o.address_id
       JOIN professional_categories pc
@@ -451,8 +448,11 @@ export class OrdersService {
         OR pc.category_id IN (SELECT related_category_id FROM related_categories WHERE category_id = o.category_id)
       JOIN professional_profiles p ON p.user_id = pc.professional_id
       JOIN subscriptions s ON s.professional_id = p.user_id
-      WHERE o.id = ${orderId}::uuid AND p.user_id <> o.client_id AND ${eligibleProfessional} AND ${withinRadius(target)}
-      ORDER BY p.user_id, d
+      LEFT JOIN professional_metrics m ON m.professional_id = p.user_id
+      WHERE o.id = ${orderId}::uuid AND p.user_id <> o.client_id AND ${eligibleProfessional} AND ${inCity(Prisma.sql`a.city`)}
+      ORDER BY p.user_id
+      ) ranked
+      ORDER BY score DESC
     `;
     return rows.slice(0, BusinessRules.NO_QUOTE_SUGGESTIONS).map((r) => r.id);
   }

@@ -12,8 +12,7 @@ import { ReviewCard } from '@/features/professionals/components/ReviewCard';
 import { env } from '@/lib/env';
 import { formatRating, maskPhoneBR } from '@/lib/format';
 import { border, colors, radius, shadowOffset, spacing } from '@/theme';
-import { useMyReviews, useUpdatePhoto } from '../api';
-import { useSelectedAddress } from '../hooks/useSelectedAddress';
+import { defaultAddressOf, useAddresses, useMyReviews, useUpdatePhoto } from '../api';
 
 const AVATAR = 112;
 
@@ -64,9 +63,10 @@ export function ProfileScreen() {
   const updatePhoto = useUpdatePhoto();
   const myPro = useMyProfessional(!!pro);
   const reviews = useMyReviews();
-  // Only the city and state of the address in use (picked on the home screen), never the street: others see this profile.
-  const { address } = useSelectedAddress();
-  const city = address ? [address.city, address.state].filter(Boolean).join(', ') : myPro.data?.city;
+  // Only the city and state of the default address, never the street: others see this profile.
+  // The address picked on the home screen is only where the person is looking now, so it does not change this.
+  const home = defaultAddressOf(useAddresses().data);
+  const city = home ? [home.city, home.state].filter(Boolean).join(', ') : myPro.data?.city;
   const categories = myPro.data?.categories.map((c) => c.category) ?? [];
   const busy = myPro.data?.status === 'BUSY';
   // The gallery can take a moment to open: the spinner shows the tap was received.

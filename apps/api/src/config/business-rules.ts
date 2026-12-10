@@ -45,15 +45,19 @@ export const BusinessRules = {
    * the score still tells apart). Refusing with a reason counts as a normal answer instead. Never touches stars.
    */
   MISSED_DIRECT_DEADLINE_MINUTES: 240,
-  /** Ranking weights (sum = 100). */
-  RANKING_WEIGHTS: { distance: 30, rating: 30, responseSpeed: 20, opportunity: 20 } as const,
   /**
-   * Cities Lebre serves: center and radius. Addresses, professional bases and searches outside
-   * every circle are refused (searches return nothing). Add a city here to open it.
+   * Ranking weights (sum = 100). Professionals serve a whole city, so distance is no longer part of it:
+   * its former 30 points were shared among the other three.
+   */
+  RANKING_WEIGHTS: { rating: 40, responseSpeed: 30, opportunity: 30 } as const,
+  /**
+   * Cities Lebre serves. A professional serves exactly one of them and clients see the professionals
+   * of the city of the address they picked. Center and radius only bound where addresses can be saved.
+   * Keep in step with SERVICE_CITIES in packages/shared. Add a city here to open it.
    */
   SERVICE_AREAS: [
-    { city: 'Leopoldina', latitude: -21.5297, longitude: -42.6432, radiusKm: 30 },
-    { city: 'Juiz de Fora', latitude: -21.7642, longitude: -43.3496, radiusKm: 30 },
+    { city: 'Leopoldina', state: 'MG', latitude: -21.5297, longitude: -42.6432, radiusKm: 30 },
+    { city: 'Juiz de Fora', state: 'MG', latitude: -21.7642, longitude: -43.3496, radiusKm: 30 },
   ] as const,
   /**
    * Request limits per user (or per IP when signed out), per API instance.

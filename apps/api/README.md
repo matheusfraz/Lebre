@@ -4,7 +4,7 @@ Lebre API in NestJS. All business rules live here; the app never talks to the da
 
 - Runs in a Docker container on **Fly.io**, São Paulo region (gru), close to Supabase.
 - Verifies the Supabase Auth token (JWT) on every request and on the WebSocket, using the project's public keys (JWKS).
-- Accesses Postgres with Prisma, and uses raw SQL where Prisma does not understand PostGIS (radius search, ranking).
+- Accesses Postgres with Prisma, and uses raw SQL for the search and ranking queries (and PostGIS for the address points).
 
 ## Layout
 

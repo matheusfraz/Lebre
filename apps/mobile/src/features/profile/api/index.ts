@@ -8,6 +8,9 @@ import { supabase } from '@/lib/supabase';
 
 export const useAddresses = () => useQuery({ queryKey: keys.addresses, queryFn: () => api<Address[]>('/users/me/addresses') });
 
+/** The main address (the API lists it first): its city is the one on the profile. */
+export const defaultAddressOf = (list: Address[] | undefined): Address | undefined => list?.find((a) => a.isDefault) ?? list?.[0];
+
 /** Street, neighborhood and city come from the CEP; street and neighborhood are sent only when the CEP has none. */
 export interface NewAddress {
   zipCode: string;
@@ -52,6 +55,14 @@ export function useCreateAddress() {
       // The first address completes the sign-up (`me.onboarded`).
       queryClient.invalidateQueries({ queryKey: keys.me });
     },
+  });
+}
+
+/** Perfil > Endereços: makes this the main address, whose city shows on the profile. */
+export function useSetDefaultAddress() {
+  return useMutation({
+    mutationFn: (id: string) => api<Address>(`/users/me/addresses/${id}/default`, { method: 'PATCH' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.addresses }),
   });
 }
 

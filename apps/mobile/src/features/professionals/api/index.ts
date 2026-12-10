@@ -3,17 +3,17 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keys, queryClient } from '@/lib/query';
 
+/** Professionals of a category in the city of the address picked on the home screen. */
 export interface SearchParams {
   categoryId?: string;
-  latitude?: number;
-  longitude?: number;
+  city?: string;
 }
 
 export const useProfessionals = (params: SearchParams) =>
   useQuery({
     queryKey: keys.professionals(params),
     queryFn: () => api<ProfessionalSearchResult[]>('/professionals', { query: { ...params } }),
-    enabled: !!params.categoryId && params.latitude !== undefined,
+    enabled: !!params.categoryId && !!params.city,
   });
 
 export const useProfessional = (id: string | undefined) =>
@@ -22,10 +22,8 @@ export const useProfessional = (id: string | undefined) =>
 /** My own professional profile, shown in the Perfil tab and changed in its edit screen. */
 export interface MyProfessional {
   description: string | null;
+  /** The one city served (SERVICE_CITIES). */
   city: string;
-  radiusKm: number;
-  baseLatitude: number;
-  baseLongitude: number;
   status: ProfessionalStatus;
   verifiedAt: string | null;
   createdAt: string;
@@ -34,14 +32,14 @@ export interface MyProfessional {
   completedBookings: number;
 }
 
-export type ProfessionalChanges = Partial<Pick<MyProfessional, 'description' | 'city' | 'radiusKm' | 'baseLatitude' | 'baseLongitude'>>;
+export type ProfessionalChanges = Partial<Pick<MyProfessional, 'description' | 'city'>>;
 
 export function useUpdateProfessional() {
   return useMutation({
     mutationFn: (body: ProfessionalChanges) => api('/professionals/me', { method: 'PATCH', body }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['professional'] });
-      // A new base or radius changes which orders reach me.
+      // Another city changes which orders reach me.
       queryClient.invalidateQueries({ queryKey: keys.availableOrders });
     },
   });
@@ -84,10 +82,8 @@ export function useToggleFavorite() {
 
 export interface BecomeProfessional {
   description?: string;
-  baseLatitude: number;
-  baseLongitude: number;
+  /** One of SERVICE_CITIES. */
   city: string;
-  radiusKm: number;
   categoryIds: string[];
 }
 

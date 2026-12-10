@@ -1,22 +1,21 @@
 import { router } from 'expo-router';
 import { normalizePhoneBR } from '@lebre/shared';
-import { Check, ChevronRight, LocateFixed, Phone, Plus, Trash2 } from 'lucide-react-native';
+import { Check, ChevronRight, Phone, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
-import { AppText, Button, Chip, Header, IconButton, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
+import { AppText, Badge, Button, Header, IconButton, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useMyProfessional, useUpdateProfessional, type MyProfessional, type ProfessionalChanges } from '@/features/professionals/api';
 import { CategoryIcons } from '@/features/professionals/components/CategoryIcons';
-import { useLocate } from '@/features/professionals/hooks/useLocate';
+import { CityChips } from '@/features/professionals/components/CityChips';
+import { servedCityOf } from '@/features/professionals/serviceCity';
 import { ApiError } from '@/lib/api';
 import { isMobilePhoneBR, maskPhoneBR } from '@/lib/format';
 import { colors, spacing } from '@/theme';
-import { useAddresses, useDeleteAddress, useUpdateMe } from '../api';
+import { useAddresses, useDeleteAddress, useSetDefaultAddress, useUpdateMe } from '../api';
 import { AddressIcon } from '../components/AddressIcon';
 
-const RADII = [5, 10, 15, 25];
-
-/** Name and phone, and for professionals what they do, the "Sobre" text and where they work. Client addresses change right away. */
+/** Name and phone, and for professionals what they do, the "Sobre" text and the city they serve. Addresses change right away. */
 export function EditProfileScreen() {
   const { me } = useSession();
   const myPro = useMyProfessional(!!me?.professional);
@@ -37,50 +36,43 @@ function Form({ pro }: { pro: MyProfessional | null }) {
   const updateMe = useUpdateMe();
   const updatePro = useUpdateProfessional();
   const deleteAddress = useDeleteAddress();
-  const { locating, locate } = useLocate();
+  const setDefault = useSetDefaultAddress();
 
   const [name, setName] = useState(me?.name ?? '');
   const [phone, setPhone] = useState(maskPhoneBR(me?.phone ?? ''));
   const phoneChanged = normalizePhoneBR(phone) !== me?.phone;
   const [description, setDescription] = useState(pro?.description ?? '');
-  const [city, setCity] = useState(pro?.city ?? '');
-  const [radiusKm, setRadiusKm] = useState(pro?.radiusKm ?? 15);
-  // Where the professional works from: kept as is unless they pick another point.
-  const [base, setBase] = useState<{ latitude: number; longitude: number; label: string } | null>(null);
+  // The one city the professional serves.
+  const [city, setCity] = useState<string | undefined>(servedCityOf(pro?.city) ?? pro?.city);
   const [error, setError] = useState<string>();
   const saving = updateMe.isPending || updatePro.isPending;
-
-  async function pickCurrentLocation() {
-    try {
-      const place = await locate();
-      setBase({ latitude: place.latitude, longitude: place.longitude, label: 'Localização atual' });
-      if (place.city) setCity(place.city);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
 
   async function save() {
     setError(undefined);
     const trimmedName = name.trim();
     if (trimmedName.length < 2) return setError('Informe o seu nome.');
     if (!isMobilePhoneBR(phone)) return setError('Informe um celular com DDD.');
-    if (pro && city.trim().length < 2) return setError('Informe a cidade onde você atende.');
+    if (pro && !servedCityOf(city)) return setError('Escolha a cidade onde você atende.');
     try {
       const changes = { ...(trimmedName !== (me?.name ?? '') ? { name: trimmedName } : {}), ...(phoneChanged ? { phone: normalizePhoneBR(phone) } : {}) };
       if (Object.keys(changes).length) await updateMe.mutateAsync(changes);
       if (pro) {
         const changes: ProfessionalChanges = {};
         if (description.trim() !== (pro.description ?? '')) changes.description = description.trim();
-        if (city.trim() !== pro.city) changes.city = city.trim();
-        if (radiusKm !== pro.radiusKm) changes.radiusKm = radiusKm;
-        if (base) Object.assign(changes, { baseLatitude: base.latitude, baseLongitude: base.longitude });
+        if (city && city !== pro.city) changes.city = city;
         if (Object.keys(changes).length) await updatePro.mutateAsync(changes);
       }
       router.back();
     } catch (e) {
-      setError(e instanceof ApiError && e.status === 400 && base ? 'Esse ponto fica fora das cidades atendidas pelo Lebre.' : (e as Error).message);
+      setError((e as Error).message);
     }
+  }
+
+  function confirmDefault(id: string, label: string) {
+    Alert.alert(`Usar "${label}" como endereço principal?`, 'A cidade dele aparece no seu perfil. Os pedidos continuam usando o endereço que você escolher em cada um.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Usar como principal', onPress: () => setDefault.mutate(id, { onError: () => Alert.alert('Não foi possível trocar', 'Tente de novo em instantes.') }) },
+    ]);
   }
 
   function confirmDelete(id: string, label: string) {
@@ -156,52 +148,41 @@ function Form({ pro }: { pro: MyProfessional | null }) {
             maxLength={600}
           />
 
-          <SectionHeader title="Onde você atende" />
+          <SectionHeader title="Cidade onde você atende" />
           <AppText variant="small" color={colors.muted}>
-            {base ? `Novo ponto de partida: ${base.label}.` : 'Os pedidos chegam a partir do seu ponto de partida, dentro do raio escolhido.'}
+            Você aparece para os clientes dessa cidade e recebe os pedidos feitos nela.
           </AppText>
-          <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-            <Button label="Usar minha localização" icon={LocateFixed} variant="outline" compact loading={locating} onPress={pickCurrentLocation} />
-            {addresses.data?.map((a) => (
-              <Chip
-                key={a.id}
-                label={a.text}
-                selected={base?.latitude === a.latitude && base?.longitude === a.longitude}
-                onPress={() => {
-                  setBase({ latitude: a.latitude, longitude: a.longitude, label: a.text });
-                  setCity(a.city);
-                }}
-              />
-            ))}
-          </View>
-          <TextField label="Cidade" placeholder="Leopoldina" value={city} onChangeText={setCity} maxLength={80} />
-          <AppText variant="h3">Raio de atendimento</AppText>
-          <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-            {RADII.map((r) => (
-              <Chip key={r} label={`${r} km`} selected={radiusKm === r} onPress={() => setRadiusKm(r)} />
-            ))}
-          </View>
+          <CityChips value={city} onChange={setCity} />
         </>
       )}
 
       <SectionHeader title="Seus endereços" />
       <AppText variant="small" color={colors.muted}>
-        Usados nos seus pedidos como cliente. Mudanças aqui valem na hora.
+        A cidade do endereço principal aparece no seu perfil. Toque em outro endereço para torná-lo o principal. Mudanças aqui valem na hora.
       </AppText>
       {addresses.data?.map((a) => (
-        <Sticker key={a.id} contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}>
-          <AddressIcon label={a.label} />
-          <View style={{ flex: 1 }}>
-            <AppText variant="h3" numberOfLines={1}>
-              {a.text}
-            </AppText>
-            <AppText variant="small" color={colors.muted} numberOfLines={1}>
-              {a.label ? `${a.label} · ` : ''}
-              {[a.complement, a.neighborhood, a.city].filter(Boolean).join(', ')}
-            </AppText>
-          </View>
-          <IconButton icon={Trash2} label={`Apagar ${a.text}`} onPress={() => confirmDelete(a.id, a.text)} />
-        </Sticker>
+        <Pressable
+          key={a.id}
+          disabled={a.isDefault}
+          onPress={() => confirmDefault(a.id, a.text)}
+          accessibilityRole="button"
+          accessibilityLabel={a.isDefault ? `${a.text}, endereço principal` : `Tornar ${a.text} o endereço principal`}
+        >
+          <Sticker color={a.isDefault ? colors.yellowSoft : colors.white} contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}>
+            <AddressIcon label={a.label} selected={a.isDefault} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <AppText variant="h3" numberOfLines={1}>
+                {a.text}
+              </AppText>
+              <AppText variant="small" color={colors.muted} numberOfLines={1}>
+                {a.label ? `${a.label} · ` : ''}
+                {[a.complement, a.neighborhood, a.city].filter(Boolean).join(', ')}
+              </AppText>
+              {a.isDefault && <Badge label="Principal" color={colors.yellow} />}
+            </View>
+            <IconButton icon={Trash2} label={`Apagar ${a.text}`} onPress={() => confirmDelete(a.id, a.text)} />
+          </Sticker>
+        </Pressable>
       ))}
       <Button label="Adicionar endereço" icon={Plus} variant="outline" compact onPress={() => router.push('/addresses/new')} />
     </Screen>

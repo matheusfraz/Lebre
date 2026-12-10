@@ -10,5 +10,7 @@ export const RowLocks = {
   professional: (tx: Tx, userId: string) =>
     tx.$executeRaw`SELECT 1 FROM professional_profiles WHERE user_id = ${userId}::uuid FOR UPDATE`,
   booking: (tx: Tx, bookingId: string) => tx.$executeRaw`SELECT 1 FROM bookings WHERE id = ${bookingId}::uuid FOR UPDATE`,
+  /** A user's addresses (which one is the default) change one request at a time. */
+  userAddresses: (tx: Tx, userId: string) => tx.$executeRaw`SELECT 1 FROM users WHERE id = ${userId}::uuid FOR UPDATE`,
   webhookEvent: (tx: Tx, eventId: string) => tx.$executeRaw`SELECT 1 FROM webhook_events WHERE id = ${eventId} FOR UPDATE`,
 };

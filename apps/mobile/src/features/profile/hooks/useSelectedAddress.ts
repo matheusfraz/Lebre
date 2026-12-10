@@ -3,13 +3,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from '@/features/auth/session';
 import { keys, queryClient } from '@/lib/query';
-import { useAddresses } from '../api';
+import { defaultAddressOf, useAddresses } from '../api';
 
 const storageKey = (userId: string) => `lebre.selectedAddress.${userId}`;
 
 /**
- * The address the person is using now ("Entregar em", as in delivery apps): picked on the home screen,
- * remembered on this phone for each account. Falls back to the first saved address.
+ * Where the person is looking now ("Entregar em", as in delivery apps): picked on the home screen,
+ * remembered on this phone for each account. Its city chooses the professionals shown, and new orders
+ * start on it. It never changes the default address or the profile. Falls back to the default address.
  */
 export function useSelectedAddress() {
   const { me } = useSession();
@@ -23,7 +24,7 @@ export function useSelectedAddress() {
   });
 
   const list = addresses.data ?? [];
-  const address: Address | undefined = list.find((a) => a.id === stored.data) ?? list[0];
+  const address: Address | undefined = list.find((a) => a.id === stored.data) ?? defaultAddressOf(list);
 
   async function select(id: string) {
     if (!userId) return;

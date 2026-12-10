@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { TestApp } from './app';
 
-/** Leopoldina, inside the service area. */
+/** Leopoldina and Juiz de Fora, the cities Lebre serves. */
 export const LEOPOLDINA = { latitude: -21.5297, longitude: -42.6432 };
+export const JUIZ_DE_FORA = { latitude: -21.7642, longitude: -43.3496 };
 
 /** Data set up straight in the database, so each test only goes through the API for what it checks. */
 export class Fixtures {
@@ -25,18 +26,15 @@ export class Fixtures {
     return category.id;
   }
 
-  /** Verified professional (phone confirmed by SMS) on a free trial, available, serving the category around Leopoldina. */
-  async professional(categoryId: string, name = 'Profissional'): Promise<string> {
+  /** Verified professional (phone confirmed by SMS) on a free trial, available, serving the category in a city (Leopoldina by default). */
+  async professional(categoryId: string, name = 'Profissional', city: 'Leopoldina' | 'Juiz de Fora' = 'Leopoldina'): Promise<string> {
     const id = await this.user(name);
     await this.t.prisma.user.update({ where: { id }, data: { phone: '+5532999990000', phoneVerifiedAt: new Date() } });
     const trialEndsAt = new Date(Date.now() + 90 * 86_400_000);
     await this.t.prisma.professionalProfile.create({
       data: {
         userId: id,
-        baseLatitude: LEOPOLDINA.latitude,
-        baseLongitude: LEOPOLDINA.longitude,
-        city: 'Leopoldina',
-        radiusKm: 30,
+        city,
         verifiedAt: new Date(),
         categories: { create: [{ categoryId }] },
         metrics: { create: {} },
@@ -46,9 +44,10 @@ export class Fixtures {
     return id;
   }
 
-  async address(userId: string, text = 'Rua das Flores, 120'): Promise<string> {
+  async address(userId: string, text = 'Rua das Flores, 120', city: 'Leopoldina' | 'Juiz de Fora' = 'Leopoldina'): Promise<string> {
+    const point = city === 'Leopoldina' ? LEOPOLDINA : JUIZ_DE_FORA;
     const address = await this.t.prisma.address.create({
-      data: { userId, label: 'Casa', text, neighborhood: 'Centro', city: 'Leopoldina', ...LEOPOLDINA },
+      data: { userId, label: 'Casa', text, neighborhood: 'Centro', city, ...point },
     });
     return address.id;
   }

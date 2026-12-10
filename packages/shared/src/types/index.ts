@@ -42,6 +42,8 @@ export interface Address {
   complement: string | null;
   latitude: number;
   longitude: number;
+  /** The main address: its city is the one on the profile. Changed only in Perfil > Endereços, never by the home screen pick. */
+  isDefault: boolean;
 }
 
 /** What a CEP tells about a place. Street and neighborhood are null for a CEP that covers a whole city. */
@@ -73,13 +75,12 @@ export interface ProfessionalSearchResult {
   name: string | null;
   photoUrl: string | null;
   description: string | null;
-  distanceKm: number;
   rating: number | null;
   ratingCount: number;
 }
 
-/** A professional the client saved with the heart. Same card as search, without distance. */
-export type FavoriteProfessional = Omit<ProfessionalSearchResult, 'distanceKm'>;
+/** A professional the client saved with the heart. Same card as search. */
+export type FavoriteProfessional = ProfessionalSearchResult;
 
 /** Average stars professionals gave a client. `average` is null below 3 ratings: the app shows "Novo no Lebre". */
 export interface ClientRating {
@@ -158,7 +159,6 @@ export interface AvailableOrder {
   expires_at: string | null;
   category: string;
   neighborhood: string;
-  distanceKm: number;
   quote_count: number;
   /** Booked services this client cancelled before. */
   client_cancellations: number;

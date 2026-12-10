@@ -9,7 +9,8 @@ import { ProfessionalCard } from '../components/ProfessionalCard';
 export function ProfessionalListScreen() {
   const { categoryId, name } = useLocalSearchParams<{ categoryId: string; name?: string }>();
   const { address, addresses } = useSelectedAddress();
-  const list = useProfessionals({ categoryId, latitude: address?.latitude, longitude: address?.longitude });
+  // Professionals serve a whole city: the city of the address picked on the home screen.
+  const list = useProfessionals({ categoryId, city: address?.city });
 
   return (
     <Screen
@@ -19,10 +20,10 @@ export function ProfessionalListScreen() {
     >
       <Header title={name ?? 'Profissionais'} />
       <AppText color={colors.muted}>
-        {address ? `Perto de ${address.neighborhood}. ` : ''}Escolha alguém para um pedido direto, ou peça orçamentos para até 5 profissionais de uma vez.
+        {address ? `Em ${address.city}. ` : ''}Escolha alguém para um pedido direto, ou peça orçamentos para até 5 profissionais de uma vez.
       </AppText>
       {!address && !addresses.isLoading ? (
-        <EmptyState title="Onde é o serviço?" message="Cadastre um endereço para ver quem atende perto de você." action="Adicionar endereço" onAction={() => router.push('/addresses/new')} />
+        <EmptyState title="Onde é o serviço?" message="Cadastre um endereço para ver quem atende na sua cidade." action="Adicionar endereço" onAction={() => router.push('/addresses/new')} />
       ) : list.isLoading ? (
         <Loading />
       ) : list.error ? (
@@ -30,7 +31,7 @@ export function ProfessionalListScreen() {
       ) : list.data?.length ? (
         list.data.map((p) => <ProfessionalCard key={p.id} pro={p} category={name} />)
       ) : (
-        <EmptyState title="Ninguém por aqui ainda" message="Faça um pedido mesmo assim: avisamos você quando um profissional chegar na sua região." />
+        <EmptyState title="Ninguém por aqui ainda" message="Faça um pedido mesmo assim: avisamos você quando um profissional chegar na sua cidade." />
       )}
     </Screen>
   );

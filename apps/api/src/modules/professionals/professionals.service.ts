@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { assertInServiceArea, isInServiceArea } from '../../common/geo/service-area';
+import { assertServedCity, servedCity } from '../../common/geo/service-area';
 import { ConfigService } from '@nestjs/config';
+import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service';
 import { EncryptionService } from '../../integrations/crypto/encryption.service';
 import { StoragePaths, VERIFICATION_FILES, isVerificationSet } from '../../integrations/supabase/storage-paths';
@@ -8,7 +9,7 @@ import { SupabaseStorageService } from '../../integrations/supabase/supabase-sto
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { RowLocks } from '../../database/row-locks';
 import { CPF_HASH_PURPOSE, cpfContext, isValidCpf } from './cpf';
-import { eligibleProfessional, point, score, withinRadius } from '../ranking/ranking.sql';
+import { eligibleProfessional, inCity, score } from '../ranking/ranking.sql';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
 import { SearchProfessionalsDto } from './dto/search-professionals.dto';
 import { SubmitVerificationDto } from './dto/submit-verification.dto';
@@ -19,7 +20,6 @@ interface SearchRow {
   name: string | null;
   photo_path: string | null;
   description: string | null;
-  distance_km: number;
   adjusted_rating: number | null;
   rating_count: number | null;
   score: number;
@@ -40,7 +40,7 @@ export class ProfessionalsService {
 
   /** Same account becomes a professional: profile, metrics and a free-trial subscription. */
   async create(userId: string, { categoryIds: picked, ...data }: CreateProfessionalDto) {
-    assertInServiceArea(data.baseLatitude, data.baseLongitude);
+    data.city = assertServedCity(data.city);
     const categoryIds = await this.activeCategoryIds(picked);
     const existing = await this.prisma.professionalProfile.findUnique({ where: { userId } });
     if (existing) throw new ConflictException('You already have a professional profile');
@@ -78,10 +78,7 @@ export class ProfessionalsService {
   }
 
   async updateMine(userId: string, dto: UpdateProfessionalDto) {
-    if (dto.baseLatitude !== undefined || dto.baseLongitude !== undefined) {
-      const current = await this.prisma.professionalProfile.findUniqueOrThrow({ where: { userId } });
-      assertInServiceArea(dto.baseLatitude ?? current.baseLatitude, dto.baseLongitude ?? current.baseLongitude);
-    }
+    if (dto.city !== undefined) dto.city = assertServedCity(dto.city);
     return this.prisma.professionalProfile.update({ where: { userId }, data: dto });
   }
 
@@ -105,32 +102,30 @@ export class ProfessionalsService {
     return ids;
   }
 
-  /** Client showcase: eligible professionals of a category whose radius covers the client, best score first. */
+  /** Client showcase: eligible professionals of a category in the city the client is looking at, best score first. */
   async search(query: SearchProfessionalsDto) {
     // Outside the cities Lebre serves there is nobody to show (the app shows "em breve").
-    if (!isInServiceArea(query.latitude, query.longitude)) return [];
-    const target = point(query.latitude, query.longitude);
+    const city = servedCity(query.city);
+    if (!city) return [];
     const rows = await this.prisma.$queryRaw<SearchRow[]>`
       SELECT p.user_id AS professional_id, u.name, u.photo_path, p.description,
-             round((ST_Distance(p.base_location, ${target}) / 1000.0)::numeric, 1)::float AS distance_km,
              m.adjusted_rating, m.rating_count,
-             ${score(target)} AS score
+             ${score} AS score
       FROM professional_profiles p
       JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
       JOIN professional_categories pc ON pc.professional_id = p.user_id AND pc.category_id = ${query.categoryId}::uuid
       JOIN subscriptions s ON s.professional_id = p.user_id
       LEFT JOIN professional_metrics m ON m.professional_id = p.user_id
-      WHERE ${eligibleProfessional} AND ${withinRadius(target)}
+      WHERE ${eligibleProfessional} AND ${inCity(Prisma.sql`${city}`)}
       ORDER BY score DESC
       LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}
     `;
-    // Distance is rounded and the address is never exposed.
+    // The professional's address is never exposed.
     return rows.map((r) => ({
       id: r.professional_id,
       name: r.name,
       photoUrl: r.photo_path ? this.storage.publicUrl(r.photo_path) : null,
       description: r.description,
-      distanceKm: Math.max(1, Math.round(r.distance_km)),
       rating: r.adjusted_rating,
       ratingCount: r.rating_count ?? 0,
     }));

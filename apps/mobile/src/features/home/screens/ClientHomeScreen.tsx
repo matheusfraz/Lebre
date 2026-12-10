@@ -18,7 +18,7 @@ export function ClientHomeScreen() {
   const { address } = useSelectedAddress();
   const featured = categories.data?.[0];
   const favorites = useFavorites();
-  const nearby = useProfessionals({ categoryId: featured?.id, latitude: address?.latitude, longitude: address?.longitude });
+  const nearby = useProfessionals({ categoryId: featured?.id, city: address?.city });
 
   return (
     <Screen onRefresh={() => Promise.all([categories.refetch(), nearby.refetch()])} refreshing={categories.isRefetching}>

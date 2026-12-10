@@ -4,18 +4,17 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { eligibleProfessional, score, withinRadius } from './ranking.sql';
+import { eligibleProfessional, inCity, score } from './ranking.sql';
 
 interface Candidate {
   professional_id: string;
   score: number;
-  distance_km: number;
 }
 
 /**
  * Decides which professionals see each open order:
  * wave 1 goes to the top 8 by score, wave 2 (after 2 h with fewer than 5 quotes)
- * goes to every eligible professional in range.
+ * goes to every eligible professional of the order's city.
  */
 @Injectable()
 export class RankingService {
@@ -29,11 +28,8 @@ export class RankingService {
 
   /** Eligible professionals for an order, best first, excluding those who already see it. */
   async candidates(orderId: string, tx: Tx, limit?: number): Promise<Candidate[]> {
-    const target = Prisma.sql`a.location`;
     return tx.$queryRaw<Candidate[]>`
-      SELECT p.user_id AS professional_id,
-             ${score(target)} AS score,
-             round((ST_Distance(p.base_location, a.location) / 1000.0)::numeric, 1)::float AS distance_km
+      SELECT p.user_id AS professional_id, ${score} AS score
       FROM orders o
       JOIN addresses a ON a.id = o.address_id
       JOIN professional_categories pc ON pc.category_id = o.category_id
@@ -43,7 +39,7 @@ export class RankingService {
       WHERE o.id = ${orderId}::uuid
         AND p.user_id <> o.client_id
         AND ${eligibleProfessional}
-        AND ${withinRadius(target)}
+        AND ${inCity(Prisma.sql`a.city`)}
         AND NOT EXISTS (
           SELECT 1 FROM order_visibility v WHERE v.order_id = o.id AND v.professional_id = p.user_id
         )
