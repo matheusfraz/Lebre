@@ -23,7 +23,7 @@ export const CATEGORIES: ReadonlyArray<readonly [name: string, slug: string]> = 
   ['Marido de aluguel', 'marido-de-aluguel'],
   ['Editor de vídeo', 'editor-de-video'],
   ['Reforço escolar', 'reforco-escolar'],
-  ['Psicólogo', 'psicologo'],
+  ['Esteticista', 'esteticista'],
 ];
 
 const url = process.env.DIRECT_URL ?? process.env.DATABASE_URL;

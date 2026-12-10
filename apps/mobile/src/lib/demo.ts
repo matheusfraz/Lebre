@@ -41,7 +41,7 @@ const categories: Category[] = [
   ['Marido de aluguel', 'marido-de-aluguel'],
   ['Editor de vídeo', 'editor-de-video'],
   ['Reforço escolar', 'reforco-escolar'],
-  ['Psicólogo', 'psicologo'],
+  ['Esteticista', 'esteticista'],
 ].map(([name, slug], i) => ({ id: `cat-${i + 1}`, name, slug, icon: null }));
 
 const cat = (slug: string) => categories.find((c) => c.slug === slug)!;
@@ -95,7 +95,7 @@ const DESCRIPTIONS: Record<string, string[]> = {
   'marido-de-aluguel': ['Pequenos consertos da casa: torneira, tomada, chuveiro e fechadura.', 'Faço aqueles reparos que vão ficando para depois.', 'Instalações rápidas e consertos gerais, no mesmo dia.'],
   'editor-de-video': ['Edição de vídeos para redes sociais, com legenda e trilha.', 'Edito vídeos de casamento, aniversário e eventos.', 'Vídeos institucionais e para lojas, com motion simples.'],
   'reforco-escolar': ['Reforço do 1º ao 5º ano: leitura, escrita e matemática.', 'Aulas de matemática e física para o ensino fundamental II e médio.', 'Reforço escolar e ajuda com tarefas, em casa ou online. Preparo para provas.'],
-  psicologo: ['Psicologia clínica, CRP ativo. Terapia para adultos, presencial ou online.', 'Atendimento a crianças e adolescentes, com orientação aos pais.', 'Terapia cognitivo-comportamental para ansiedade e estresse.'],
+  esteticista: ['Limpeza de pele, peeling e hidratação facial.', 'Design de sobrancelhas, depilação e drenagem linfática.', 'Massagem relaxante e modeladora, em domicílio ou no meu espaço.'],
 };
 const FIRST_NAMES = ['Lucas', 'Juliana', 'Rafael', 'Camila', 'Bruno', 'Patrícia', 'Diego', 'Fernanda', 'Thiago', 'Aline', 'Gustavo', 'Renata', 'Marcelo', 'Larissa', 'Eduardo', 'Beatriz', 'André', 'Vanessa', 'Paulo', 'Simone', 'Rodrigo', 'Letícia', 'Fábio', 'Carolina'];
 const LAST_NAMES = ['Silva', 'Souza', 'Oliveira', 'Pereira', 'Almeida', 'Ferreira', 'Rodrigues', 'Gomes', 'Martins', 'Araújo', 'Barbosa', 'Rocha', 'Cardoso', 'Teixeira', 'Moreira', 'Lopes', 'Nunes', 'Freitas', 'Campos', 'Pinto'];

@@ -42,7 +42,7 @@ export function OfferServicesScreen() {
           Você também oferece serviços?
         </AppText>
         <AppText color={colors.muted} center style={{ maxWidth: 320 }}>
-          Eletricista, diarista, professor, psicólogo... Crie seu perfil de profissional e receba pedidos pelo Lebre.
+          Eletricista, diarista, professor, esteticista... Crie seu perfil de profissional e receba pedidos pelo Lebre.
         </AppText>
       </View>
       <View style={{ gap: spacing.sm }}>

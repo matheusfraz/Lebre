@@ -1,8 +1,8 @@
 import {
-  Brain,
   Brush,
   Clapperboard,
   Droplet,
+  Flower2,
   GraduationCap,
   Hammer,
   type LucideIcon,
@@ -29,7 +29,7 @@ const map: Record<string, { icon: LucideIcon; color: string }> = {
   'marido-de-aluguel': { icon: Toolbox, color: colors.category.coral },
   'editor-de-video': { icon: Clapperboard, color: colors.category.lilac },
   'reforco-escolar': { icon: GraduationCap, color: colors.category.mint },
-  psicologo: { icon: Brain, color: colors.category.pink },
+  esteticista: { icon: Flower2, color: colors.category.pink },
 };
 
 export function categoryStyle(slug: string): { icon: LucideIcon; color: string } {
