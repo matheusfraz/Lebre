@@ -17,7 +17,7 @@ src/
   integrations/ External service clients (Supabase Storage, Asaas, Expo Push, geocoding, encryption)
   realtime/     Socket.IO gateway
   generated/    Prisma client (generated, not committed)
-prisma/         schema, migrations and PostGIS SQL
+prisma/         schema, migrations, PostGIS SQL and the seed (service categories)
 test/           End-to-end and access-control tests
 ```
 
@@ -27,10 +27,13 @@ test/           End-to-end and access-control tests
 cp .env.example .env              # fill in the values
 pnpm install                      # also generates the Prisma client
 pnpm prisma:migrate               # needs a Postgres with PostGIS (see prisma/README.md)
+pnpm db:seed                      # the service categories; safe to run again (upsert by slug)
 pnpm dev
 ```
 
 Swagger docs: `http://localhost:3000/docs`. Health check: `GET /health`.
+
+A new database (local or Supabase) starts empty: run `pnpm db:seed` once after the migrations, or the app shows no categories. The seed creates only the categories, never users or demo data; to add a category, add it to `prisma/seed.mts` and run it again.
 
 ## Modules
 
