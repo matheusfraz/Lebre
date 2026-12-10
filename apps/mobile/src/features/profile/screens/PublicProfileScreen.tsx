@@ -89,8 +89,8 @@ export function PublicProfileScreen() {
           ) : null}
         </View>
         <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <Badge label="Cliente" color={colors.white} />
-          {pro && <Badge label="Também é profissional" color={colors.yellowSoft} icon={Briefcase} />}
+          {/* A professional is also a client: one badge says which. */}
+          {pro ? <Badge label="Profissional" color={colors.yellowSoft} icon={Briefcase} /> : <Badge label="Cliente" color={colors.white} />}
           {isNew && <Badge label="Novo no Lebre" color={colors.yellow} icon={Sparkles} />}
         </View>
       </Sticker>
