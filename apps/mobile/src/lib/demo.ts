@@ -6,6 +6,8 @@ import type {
   Category,
   CepAddress,
   ConversationSummary,
+  LegalDocument,
+  LegalDocumentContent,
   Me,
   MyQuote,
   Message,
@@ -131,7 +133,26 @@ for (const { slug } of categories) {
  * A new account: the e-mail comes from the sign-in, name, phone and address from the sign-up steps.
  * It becomes a professional (and sees the sample work) at the end of the sign-up or from the profile.
  */
-const me: Omit<Me, 'onboarded'> = { id: ME_ID, name: null, phone: null, phoneVerifiedAt: null, email: null, photoUrl: null, createdAt: hours(0), professional: null };
+const me: Omit<Me, 'onboarded' | 'pendingConsents'> = { id: ME_ID, name: null, phone: null, phoneVerifiedAt: null, email: null, photoUrl: null, createdAt: hours(0), professional: null };
+
+/** The versions this account accepted. The demo texts below stand in for the ones the API serves. */
+let acceptedLegal: Partial<Record<LegalDocument, string>> = {};
+const DEMO_LEGAL: Record<LegalDocument, LegalDocumentContent> = {
+  terms: {
+    document: 'terms',
+    title: 'Termos de Uso',
+    version: 'demo-1',
+    text: 'Esta é a demonstração do Lebre. Com a API ligada, aqui aparece o texto completo dos **Termos de Uso**.\n\n## Resumo\n\n- O Lebre aproxima clientes e profissionais. O serviço e o pagamento são combinados entre vocês.\n- O negócio fecha quando o cliente aceita um orçamento no aplicativo.\n- Para usar o Lebre, você precisa ter 18 anos ou mais.',
+  },
+  privacy: {
+    document: 'privacy',
+    title: 'Política de Privacidade',
+    version: 'demo-1',
+    text: 'Esta é a demonstração do Lebre. Com a API ligada, aqui aparece o texto completo da **Política de Privacidade**.\n\n## Resumo\n\n- Usamos nome, e-mail, celular e endereço para o serviço funcionar.\n- Sua rua e seu número nunca aparecem no seu perfil.\n- Você pode excluir sua conta pelo aplicativo quando quiser.',
+  },
+};
+const pendingConsents = (): LegalDocument[] => (['terms', 'privacy'] as const).filter((d) => acceptedLegal[d] !== DEMO_LEGAL[d].version);
+const meResponse = (): Me => ({ ...me, onboarded: !!me.name && !!me.phone && addresses.length > 0, pendingConsents: pendingConsents() });
 
 const target = (proId: string) => ({ userId: proId, user: { name: pros.find((p) => p.id === proId)!.name } });
 
@@ -436,7 +457,15 @@ async function viaCep(digits: string): Promise<CepAddress | null> {
 
 type Handler = (match: RegExpMatchArray, body: any, query: Record<string, unknown>) => unknown;
 const routes: [string, RegExp, Handler][] = [
-  ['GET', /^\/users\/me$/, () => ({ ...me, onboarded: !!me.name && !!me.phone && addresses.length > 0 })],
+  ['GET', /^\/users\/me$/, meResponse],
+  ['GET', /^\/legal\/(terms|privacy)$/, (m) => DEMO_LEGAL[m[1] as LegalDocument]],
+  ['POST', /^\/users\/me\/consents$/, async (_m, b: { document: LegalDocument; version: string }) => {
+    // As in the API: only the current version.
+    if (DEMO_LEGAL[b.document]?.version !== b.version) throw new ApiError(409, 'This is not the current version of the document');
+    acceptedLegal[b.document] = b.version;
+    await saveAccount();
+    return { document: b.document, version: b.version, createdAt: new Date().toISOString() };
+  }],
   ['PATCH', /^\/users\/me$/, async (_m, { photoPath: _path, demoPhotoUri, ...b }) => {
     // As in the API, another number is no longer the one confirmed by SMS.
     if (b.phone && b.phone !== me.phone) me.phoneVerifiedAt = null;
@@ -448,13 +477,14 @@ const routes: [string, RegExp, Handler][] = [
     // As in the API: the account is gone and the same e-mail starts a new one.
     Object.assign(me, { name: null, email: null, phone: null, phoneVerifiedAt: null, photoUrl: null, professional: null });
     addresses.splice(0, addresses.length);
+    acceptedLegal = {};
     await AsyncStorage.removeItem(DEMO_ACCOUNT_KEY).catch(() => {});
     return null;
   }],
   ['POST', /^\/users\/me\/phone\/confirm$/, async () => {
     me.phoneVerifiedAt = new Date().toISOString();
     await saveAccount();
-    return { ...me, onboarded: true };
+    return meResponse();
   }],
   ['POST', /^\/users\/me\/photo\/upload-url$/, () => ({ path: `demo/${id('photo')}.jpg`, uploadUrl: '' })],
   ['GET', /^\/users\/me\/addresses$/, () => addresses],
@@ -670,7 +700,7 @@ async function loadAccount(): Promise<void> {
   accountLoaded = true;
   const saved = await AsyncStorage.getItem(DEMO_ACCOUNT_KEY).catch(() => null);
   if (!saved) return;
-  const account = JSON.parse(saved) as Partial<Pick<Me, 'name' | 'email' | 'phone' | 'phoneVerifiedAt' | 'photoUrl' | 'professional'>> & { addresses?: Address[] };
+  const account = JSON.parse(saved) as Partial<Pick<Me, 'name' | 'email' | 'phone' | 'phoneVerifiedAt' | 'photoUrl' | 'professional'>> & { addresses?: Address[]; acceptedLegal?: Partial<Record<LegalDocument, string>> };
   Object.assign(me, {
     name: account.name ?? null,
     email: account.email ?? null,
@@ -680,12 +710,13 @@ async function loadAccount(): Promise<void> {
     professional: account.professional ?? null,
   });
   addresses.splice(0, addresses.length, ...(account.addresses ?? []));
+  acceptedLegal = account.acceptedLegal ?? {};
   // Accounts saved before the main address existed: the first one becomes it.
   if (addresses.length && !addresses.some((a) => a.isDefault)) addresses[0].isDefault = true;
 }
 
 async function saveAccount(): Promise<void> {
-  await AsyncStorage.setItem(DEMO_ACCOUNT_KEY, JSON.stringify({ name: me.name, email: me.email, phone: me.phone, phoneVerifiedAt: me.phoneVerifiedAt, photoUrl: me.photoUrl, professional: me.professional, addresses })).catch(() => {});
+  await AsyncStorage.setItem(DEMO_ACCOUNT_KEY, JSON.stringify({ name: me.name, email: me.email, phone: me.phone, phoneVerifiedAt: me.phoneVerifiedAt, photoUrl: me.photoUrl, professional: me.professional, addresses, acceptedLegal })).catch(() => {});
 }
 
 /** Sign-in in demo mode: the saved account if the e-mail is the same, otherwise a new one. */
@@ -695,6 +726,7 @@ export async function startDemoAccount(email: string): Promise<void> {
   if (me.email === email) return;
   Object.assign(me, { name: null, email, phone: null, phoneVerifiedAt: null, photoUrl: null, professional: null });
   addresses.splice(0, addresses.length);
+  acceptedLegal = {};
   await saveAccount();
 }
 

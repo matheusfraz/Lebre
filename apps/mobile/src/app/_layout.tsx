@@ -10,7 +10,7 @@ import { colors } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const PUBLIC_ROUTES = new Set<string>(['welcome', 'sign-in', 'verify']);
+const PUBLIC_ROUTES = new Set<string>(['welcome', 'sign-in', 'verify', 'legal']);
 
 function RootStack() {
   const { status, me } = useSession();
@@ -18,6 +18,8 @@ function RootStack() {
   // After the e-mail code, a new account fills in name, phone and address before anything else.
   // While `me` is still loading, the app screens stay available and the index route waits for it.
   const signingUp = signedIn && !!me && !me.onboarded;
+  // A finished account with terms or privacy policy not accepted in their current version sees only that screen.
+  const needsTerms = signedIn && !!me && me.onboarded && !!me.pendingConsents?.length;
 
   const segments = useSegments();
 
@@ -42,11 +44,16 @@ function RootStack() {
       <Stack.Protected guard={signingUp}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
+      <Stack.Protected guard={needsTerms}>
+        <Stack.Screen name="terms-update" options={{ gestureEnabled: false }} />
+      </Stack.Protected>
+      {/* The texts open from the acceptance box, signed in or out. */}
+      <Stack.Screen name="legal/[document]" />
       {/* The first address is part of the sign-up; later ones come from the address picker. */}
       <Stack.Protected guard={signedIn}>
         <Stack.Screen name="addresses/new" />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn && !signingUp}>
+      <Stack.Protected guard={signedIn && !signingUp && !needsTerms}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="offer-services" options={{ gestureEnabled: false }} />
         <Stack.Screen name="orders/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

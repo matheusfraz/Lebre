@@ -33,4 +33,5 @@ export const keys = {
   messages: (id: string) => ['messages', id] as const,
   subscription: ['subscription'] as const,
   blockedUsers: ['users', 'me', 'blocks'] as const,
+  legal: (document: string) => ['legal', document] as const,
 };
