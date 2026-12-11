@@ -6,6 +6,6 @@ Supabase configuration: sign-in providers, Storage buckets (public for profiles;
 
 ## Sign-in
 
-- **E-mail (everyone):** Authentication > Providers > Email on, "Confirm email" on. The app signs in with a 6-digit code, not a link, so both the "Magic Link" and the "Confirm signup" e-mail templates must show the code and no link: put `{{ .Token }}` in them (for example "Seu código do Lebre: {{ .Token }}"). Set "Email OTP Length" to 6 in the Email provider settings (newer projects default to 8), since the app has 6 boxes. For production, set a custom SMTP sender (Supabase's own sender has a low hourly limit).
+- **E-mail (everyone):** Authentication > Providers > Email on, "Confirm email" on. The app signs in with a 6-digit code, not a link, so both the "Magic Link" and the "Confirm signup" e-mail templates must show the code and no link: use the HTML in `email-templates/` (see its README). Set "Email OTP Length" to 6 in the Email provider settings (newer projects default to 8), since the app has 6 boxes. For production, set a custom SMTP sender (Supabase's own sender has a low hourly limit).
 - **Phone (professionals only):** Authentication > Providers > Phone on, with an SMS provider (Twilio or similar). It is used only when a professional confirms their number before the identity verification (`updateUser({ phone })` then `verifyOtp({ type: 'phone_change' })`), so few SMS go out. Clients never get one.
 - Google and Apple: later.
