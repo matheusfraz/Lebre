@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { assertServedCity, servedCity } from '../../common/geo/service-area';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -11,6 +11,7 @@ import { RowLocks } from '../../database/row-locks';
 import { clientRatingOf, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
 import { CPF_HASH_PURPOSE, cpfContext, isValidCpf } from './cpf';
 import { eligibleProfessional, inCity, score } from '../ranking/ranking.sql';
+import { hasBlocked, isBlockedBetween, notBlockedSql, notBlockedWith } from '../safety/blocks';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
 import { SearchProfessionalsDto } from './dto/search-professionals.dto';
 import { SubmitVerificationDto } from './dto/submit-verification.dto';
@@ -103,8 +104,11 @@ export class ProfessionalsService {
     return ids;
   }
 
-  /** Client showcase: eligible professionals of a category in the city the client is looking at, best score first. */
-  async search(query: SearchProfessionalsDto) {
+  /**
+   * Client showcase: eligible professionals of a category in the city the client is looking at, best score
+   * first. Nobody the client blocked, or who blocked them, shows up.
+   */
+  async search(viewerId: string, query: SearchProfessionalsDto) {
     // Outside the cities Lebre serves there is nobody to show (the app shows "em breve").
     const city = servedCity(query.city);
     if (!city) return [];
@@ -118,6 +122,7 @@ export class ProfessionalsService {
       JOIN subscriptions s ON s.professional_id = p.user_id
       LEFT JOIN professional_metrics m ON m.professional_id = p.user_id
       WHERE ${eligibleProfessional} AND ${inCity(Prisma.sql`${city}`)}
+        AND ${notBlockedSql(Prisma.sql`p.user_id`, Prisma.sql`${viewerId}::uuid`)}
       ORDER BY score DESC
       LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}
     `;
@@ -132,10 +137,10 @@ export class ProfessionalsService {
     }));
   }
 
-  /** Professionals the client saved with the heart, newest first. */
+  /** Professionals the client saved with the heart, newest first. A block hides the favorite while it lasts. */
   async listFavorites(clientId: string) {
     const favorites = await this.prisma.favoriteProfessional.findMany({
-      where: { clientId, professional: { user: { deletedAt: null } } },
+      where: { clientId, professional: { user: { deletedAt: null, ...notBlockedWith(clientId) } } },
       orderBy: { createdAt: 'desc' },
       select: {
         professional: {
@@ -162,6 +167,7 @@ export class ProfessionalsService {
     if (clientId === professionalId) throw new BadRequestException('You cannot favorite yourself');
     const exists = await this.prisma.professionalProfile.count({ where: { userId: professionalId, user: { deletedAt: null } } });
     if (!exists) throw new NotFoundException('Professional not found');
+    if (await isBlockedBetween(this.prisma, clientId, professionalId)) throw new ForbiddenException('You cannot favorite this professional');
     await this.prisma.favoriteProfessional.upsert({
       where: { clientId_professionalId: { clientId, professionalId } },
       create: { clientId, professionalId },
@@ -175,8 +181,12 @@ export class ProfessionalsService {
     return { favorite: false };
   }
 
-  /** Public profile shown to clients. A deleted account is not found. */
-  async getPublic(id: string) {
+  /**
+   * Public profile shown to clients. A deleted account is not found, and neither is the profile of someone
+   * who blocked the viewer. Whoever made the block still sees it, with `blockedByMe` to undo it from the menu.
+   */
+  async getPublic(viewerId: string, id: string) {
+    if (await hasBlocked(this.prisma, id, viewerId)) throw new NotFoundException('Professional not found');
     const profile = await this.prisma.professionalProfile.findUnique({
       where: { userId: id, user: { deletedAt: null } },
       select: {
@@ -202,6 +212,7 @@ export class ProfessionalsService {
       photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
       reviews: user.reviewsReceived.map((r) => ({ ...r, author: reviewAuthor(this.storage, r.author) })),
       completedBookings: _count.bookings,
+      blockedByMe: await hasBlocked(this.prisma, viewerId, id),
     };
   }
 

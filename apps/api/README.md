@@ -49,6 +49,7 @@ A new database (local or Supabase) starts empty: run `pnpm db:seed` once after t
 | bookings | list, detail, start, done, confirm, incidents, cancel |
 | reviews | review a completed booking, list a user's reviews |
 | conversations | conversations, messages, chat photos |
+| safety | block, unblock, blocked users, report a user |
 | subscriptions | subscription, card activation, plan change, cancel, Asaas webhook |
 | notifications | notification history and preferences; push queue |
 | admin | no-quote queue, verifications, demand report, reports |

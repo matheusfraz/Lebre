@@ -7,6 +7,7 @@ import { StoragePaths, isChatPhotoPath } from '../../integrations/supabase/stora
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { isBlockedBetween } from '../safety/blocks';
 import { SendMessageDto } from './dto/send-message.dto';
 
 /**
@@ -36,7 +37,20 @@ export class ConversationsService {
       orderBy: { lastMessageAt: 'desc' },
     });
     const deals = await this.activeDeals(conversations);
-    return conversations.map((c) => ({ ...c, activeDeal: deals.get(`${c.clientId}:${c.professionalId}`) ?? null }));
+    // A block (either way) keeps the history but hides the composer; `blockedByMe` lets the app offer to undo it.
+    const others = conversations.map((c) => (c.clientId === user.id ? c.professionalId : c.clientId));
+    const blocks = await this.prisma.block.findMany({
+      where: { OR: [{ blockerId: user.id, blockedId: { in: others } }, { blockedId: user.id, blockerId: { in: others } }] },
+      select: { blockerId: true, blockedId: true },
+    });
+    const byMe = new Set(blocks.filter((b) => b.blockerId === user.id).map((b) => b.blockedId));
+    const me = new Set(blocks.filter((b) => b.blockedId === user.id).map((b) => b.blockerId));
+    return conversations.map((c, i) => ({
+      ...c,
+      activeDeal: deals.get(`${c.clientId}:${c.professionalId}`) ?? null,
+      blocked: byMe.has(others[i]) || me.has(others[i]),
+      blockedByMe: byMe.has(others[i]),
+    }));
   }
 
   /**
@@ -70,6 +84,7 @@ export class ConversationsService {
     if (client.id === professionalId) throw new BadRequestException('You cannot message yourself');
     const pro = await this.prisma.professionalProfile.count({ where: { userId: professionalId, user: { deletedAt: null } } });
     if (!pro) throw new NotFoundException('Professional not found');
+    if (await isBlockedBetween(this.prisma, client.id, professionalId)) throw new ForbiddenException('You cannot message this person');
     return this.prisma.conversation.upsert({
       where: { clientId_professionalId: { clientId: client.id, professionalId } },
       create: { clientId: client.id, professionalId },
@@ -96,7 +111,8 @@ export class ConversationsService {
   }
 
   async createPhotoUploadUrl(user: AuthUser, id: string) {
-    await this.findParticipant(user, id);
+    const conversation = await this.findParticipant(user, id);
+    await this.assertNotBlocked(user, conversation);
     return this.storage.createUploadUrl('private', StoragePaths.chatPhoto(id));
   }
 
@@ -108,6 +124,8 @@ export class ConversationsService {
     if (await this.prisma.user.count({ where: { id: other, deletedAt: { not: null } } })) {
       throw new ConflictException('This account was deleted');
     }
+    // Blocked either way: the chat stays readable, nothing new goes through.
+    await this.assertNotBlocked(user, conversation);
 
     const [message] = await this.prisma.$transaction([
       this.prisma.message.create({ data: { conversationId: id, authorId: user.id, text: dto.text, photoPath: dto.photoPath } }),
@@ -212,6 +230,11 @@ export class ConversationsService {
 
   emitMessage(users: string[], message: unknown): void {
     this.realtime.emitToUsers(users, 'message.created', message);
+  }
+
+  private async assertNotBlocked(user: AuthUser, conversation: { clientId: string; professionalId: string }): Promise<void> {
+    const other = conversation.clientId === user.id ? conversation.professionalId : conversation.clientId;
+    if (await isBlockedBetween(this.prisma, user.id, other)) throw new ForbiddenException('You cannot message this person');
   }
 
   private async findParticipant(user: AuthUser, id: string) {

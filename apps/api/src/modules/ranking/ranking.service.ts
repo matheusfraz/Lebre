@@ -4,6 +4,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { notBlockedSql } from '../safety/blocks';
 import { eligibleProfessional, inCity, score } from './ranking.sql';
 
 interface Candidate {
@@ -38,6 +39,7 @@ export class RankingService {
       LEFT JOIN professional_metrics m ON m.professional_id = p.user_id
       WHERE o.id = ${orderId}::uuid
         AND p.user_id <> o.client_id
+        AND ${notBlockedSql(Prisma.sql`p.user_id`, Prisma.sql`o.client_id`)}
         AND ${eligibleProfessional}
         AND ${inCity(Prisma.sql`a.city`)}
         AND NOT EXISTS (

@@ -9,6 +9,7 @@ import { CepService } from '../../integrations/cep/cep.service';
 import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { AccountDeletionService } from './account-deletion.service';
+import { hasBlocked } from '../safety/blocks';
 import { CreateAddressDto } from './dto/create-address.dto';
 import type { FindCepDto } from './dto/find-cep.dto';
 import { CreateConsentDto } from './dto/create-consent.dto';
@@ -115,7 +116,9 @@ export class UsersService {
    * main address (never the street), the rating as a client (shown from 3 ratings, like on orders),
    * services hired, and whether they also work on Lebre. Deleted accounts are not found.
    */
-  async publicProfile(id: string) {
+  /** Not found for a deleted account or for someone who blocked the viewer; `blockedByMe` when the viewer blocked them. */
+  async publicProfile(viewerId: string, id: string) {
+    if (await hasBlocked(this.prisma, id, viewerId)) throw new NotFoundException('User not found');
     const user = await this.prisma.user.findFirst({
       where: { id, deletedAt: null },
       select: {
@@ -145,6 +148,7 @@ export class UsersService {
       completedAsClient,
       // The app shows the professional profile instead (GET /professionals/:id), which has both ratings.
       isProfessional: isActiveProfessional(user.professional),
+      blockedByMe: await hasBlocked(this.prisma, viewerId, id),
     };
   }
 

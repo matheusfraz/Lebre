@@ -26,8 +26,8 @@ export class ProfessionalsController {
 
   @Get()
   @RateLimit(BusinessRules.RATE_LIMITS.SEARCH)
-  search(@Query() query: SearchProfessionalsDto) {
-    return this.professionals.search(query);
+  search(@CurrentUser() user: AuthUser, @Query() query: SearchProfessionalsDto) {
+    return this.professionals.search(user.id, query);
   }
 
   @Get('me')
@@ -79,7 +79,7 @@ export class ProfessionalsController {
   }
 
   @Get(':id')
-  getPublic(@Param('id', ParseUUIDPipe) id: string) {
-    return this.professionals.getPublic(id);
+  getPublic(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.professionals.getPublic(user.id, id);
   }
 }

@@ -224,6 +224,8 @@ export class AccountDeletionService {
     await tx.notification.deleteMany({ where: { userId } });
     await tx.demandAlert.deleteMany({ where: { clientId: userId } });
     await tx.favoriteProfessional.deleteMany({ where: { OR: [{ clientId: userId }, { professionalId: userId }] } });
+    // Blocks made or received: a deleted account cannot be contacted anyway, and it leaves the other's list.
+    await tx.block.deleteMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] } });
     await tx.orderPhoto.deleteMany({ where: { order: { clientId: userId } } });
 
     // Addresses no order used are deleted. The others stay linked to the order the professional sees,

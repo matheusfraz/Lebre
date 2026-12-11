@@ -74,6 +74,8 @@ export const BusinessRules = {
     VERIFICATION: { limit: 5, windowMs: 3_600_000 },
     REVIEW_OR_INCIDENT: { limit: 20, windowMs: 3_600_000 },
     BILLING: { limit: 10, windowMs: 3_600_000 },
+    // Block, unblock and report from a profile menu.
+    SAFETY: { limit: 30, windowMs: 3_600_000 },
     SOCKET_HANDSHAKE: { limit: 20, windowMs: 60_000 },
   },
   /** Lifetime of signed download links for private files (seconds). The app asks again when it needs them. */

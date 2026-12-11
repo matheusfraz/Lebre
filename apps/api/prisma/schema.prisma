@@ -169,6 +169,8 @@ model User {
   reportsMade      Report[]               @relation("ReportAuthor")
   reportsReceived  Report[]               @relation("ReportTarget")
   favorites        FavoriteProfessional[]
+  blocksMade       Block[]                @relation("BlockBlocker")
+  blocksReceived   Block[]                @relation("BlockBlocked")
 
   @@map("users")
 }
@@ -591,11 +593,15 @@ model Review {
   @@map("reviews")
 }
 
+/// A person reported from the "⋯" menu of their profile, reviewed in the admin panel.
 model Report {
   id        String       @id @default(uuid()) @db.Uuid
   authorId  String       @map("author_id") @db.Uuid
   targetId  String       @map("target_id") @db.Uuid
+  /// HARASSMENT | SCAM | FAKE_PROFILE | SPAM | OTHER (see ReportReason in the safety module).
   reason    String
+  /// What the author wrote, optional.
+  details   String?
   status    ReportStatus @default(OPEN)
   createdAt DateTime     @default(now()) @map("created_at")
 
@@ -604,6 +610,24 @@ model Report {
 
   @@index([status])
   @@map("reports")
+}
+
+/**
+ * One person blocked another from the "⋯" menu of their profile. It works both ways: neither can message,
+ * order from or quote the other, and each leaves the other's search, favorites and open orders. Their chat
+ * stays readable without a composer. The blocked person is not told.
+ */
+model Block {
+  blockerId String   @map("blocker_id") @db.Uuid
+  blockedId String   @map("blocked_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  blocker User @relation("BlockBlocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockBlocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("blocks")
 }
 
 // ---------------------------------------------------------------------------

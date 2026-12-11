@@ -15,6 +15,7 @@ import { OrdersModule } from './modules/orders/orders.module';
 import { ProfessionalsModule } from './modules/professionals/professionals.module';
 import { QuotesModule } from './modules/quotes/quotes.module';
 import { RankingModule } from './modules/ranking/ranking.module';
+import { SafetyModule } from './modules/safety/safety.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module';
 import { UsersModule } from './modules/users/users.module';
@@ -38,6 +39,7 @@ import { RealtimeModule } from './realtime/realtime.module';
     ReviewsModule,
     ConversationsModule,
     SubscriptionsModule,
+    SafetyModule,
     AdminModule,
     JobsModule,
   ],

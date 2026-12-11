@@ -7,6 +7,7 @@ import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CapacityService } from '../professionals/capacity.service';
+import { isBlockedBetween } from '../safety/blocks';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
@@ -34,7 +35,7 @@ export class QuotesService {
       const visible = await tx.orderVisibility.findUnique({
         where: { orderId_professionalId: { orderId, professionalId: pro.id } },
       });
-      if (!visible) throw new ForbiddenException('This order is not available to you');
+      if (!visible || (await isBlockedBetween(tx, pro.id, order.clientId))) throw new ForbiddenException('This order is not available to you');
       // Who refused a direct order does not quote it after the client opens it to everyone.
       if (order.declinedAt && order.targetProfessionalId === pro.id) throw new ForbiddenException('You refused this order');
       if (order.type === 'OPEN' && pro.suspended) throw new ForbiddenException('You are suspended from open orders');
@@ -139,6 +140,7 @@ export class QuotesService {
       if (order.clientId !== client.id) throw new ForbiddenException('Not your order');
       if (!['OPEN', 'NEGOTIATING'].includes(order.status)) throw new BadRequestException('This order is closed');
       if (quote.status !== 'SENT') throw new BadRequestException('This quote cannot be accepted now');
+      if (await isBlockedBetween(tx, client.id, quote.professionalId)) throw new ForbiddenException('You cannot hire this professional');
 
       await this.capacity.lock(quote.professionalId, tx);
       if (!(await this.capacity.hasFreeSlot(quote.professionalId, tx))) {

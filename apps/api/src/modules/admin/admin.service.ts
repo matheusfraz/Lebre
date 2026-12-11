@@ -139,7 +139,8 @@ export class AdminService {
     return this.prisma.report.findMany({
       where: { status: 'OPEN' },
       orderBy: { createdAt: 'asc' },
-      include: { author: { select: { name: true } }, target: { select: { name: true, phone: true } } },
+      // `reason` is a code (HARASSMENT, SCAM, FAKE_PROFILE, SPAM, OTHER) and `details` what the author wrote.
+      include: { author: { select: { name: true } }, target: { select: { name: true, phone: true, deletedAt: true } } },
     });
   }
 

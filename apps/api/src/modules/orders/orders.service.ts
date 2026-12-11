@@ -15,6 +15,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
 import { clientRating, visibleReview } from '../reviews/reviews.service';
+import { isBlockedBetween, notBlockedSql } from '../safety/blocks';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
@@ -140,6 +141,7 @@ export class OrdersService {
         AND (o.type = 'DIRECT' OR ${pro.suspended} = false)
         AND NOT EXISTS (SELECT 1 FROM quotes q WHERE q.order_id = o.id AND q.professional_id = ${pro.id}::uuid)
         AND NOT (o.declined_at IS NOT NULL AND o.target_professional_id = ${pro.id}::uuid)
+        AND ${notBlockedSql(Prisma.sql`${pro.id}::uuid`, Prisma.sql`o.client_id`)}
       ORDER BY v.released_at DESC
       LIMIT ${query.pageSize} OFFSET ${query.skip}
     `;
@@ -450,6 +452,7 @@ export class OrdersService {
       JOIN subscriptions s ON s.professional_id = p.user_id
       LEFT JOIN professional_metrics m ON m.professional_id = p.user_id
       WHERE o.id = ${orderId}::uuid AND p.user_id <> o.client_id AND ${eligibleProfessional} AND ${inCity(Prisma.sql`a.city`)}
+        AND ${notBlockedSql(Prisma.sql`p.user_id`, Prisma.sql`o.client_id`)}
       ORDER BY p.user_id
       ) ranked
       ORDER BY score DESC
@@ -477,6 +480,7 @@ export class OrdersService {
       },
     });
     if (!pro) throw new BadRequestException('This professional cannot take this order right now');
+    if (await isBlockedBetween(tx, clientId, dto.targetProfessionalId)) throw new ForbiddenException('You cannot order from this professional');
   }
 
   /** The client's own order, with its row locked until the transaction ends. */
