@@ -1,0 +1,98 @@
+/**
+ * Termos de Uso, in Portuguese as the app shows them. Draft of 11/12/2026: the [BRACKETED] fields are still to be filled in.
+ * Changing what this text says means a new version in `legal-documents.ts`: everyone is asked to accept it again.
+ */
+export const TERMS_TEXT = `Vigentes a partir de [DATA DE VIGÊNCIA].
+
+## 1. Quem somos
+
+O Lebre é um aplicativo operado por [RAZÃO SOCIAL OU NOME DO TITULAR], inscrito no [CNPJ OU CPF], com endereço em [ENDEREÇO DE CONTATO] ("Lebre", "nós"). Estes Termos valem para todas as pessoas que usam o aplicativo ("usuário", "você").
+
+## 2. Aceite
+
+Ao criar sua conta, você declara que leu e aceita estes Termos e a Política de Privacidade. Se não concordar, não use o Lebre. Para usar o aplicativo, você precisa ter 18 anos ou mais.
+
+## 3. O que o Lebre faz
+
+O Lebre é uma plataforma que aproxima quem precisa de um serviço ("cliente") de quem oferece serviços ("profissional"). O cliente pode procurar profissionais por categoria, mandar um pedido direto a um profissional ou publicar um pedido aberto para receber orçamentos.
+
+O Lebre não presta os serviços anunciados, não emprega os profissionais e não participa do pagamento do serviço. O preço, a forma de pagamento, o prazo e a execução são combinados diretamente entre cliente e profissional, que respondem por esse acordo.
+
+No início, o Lebre funciona apenas nas cidades indicadas no aplicativo, começando por Leopoldina (MG).
+
+## 4. Cadastro e conta
+
+- O cadastro pede nome, e-mail, celular e endereço. O acesso é feito por um código enviado ao seu e-mail.
+- Você deve informar dados verdadeiros e mantê-los atualizados.
+- A conta é pessoal. Você responde pelo que for feito nela e deve nos avisar se suspeitar de uso indevido.
+- Uma mesma pessoa pode ser cliente e profissional na mesma conta.
+
+## 5. Pedidos, orçamentos e conversas
+
+- O negócio só é fechado quando o cliente aceita um orçamento dentro do aplicativo.
+- A conversa entre cliente e profissional serve para tirar dúvidas sobre o serviço. Existe uma conversa por par de cliente e profissional, e ela registra os pedidos diretos e o que aconteceu com cada um (aceito, recusado ou cancelado, por quem e com qual motivo).
+- O profissional pode recusar um pedido direto informando o motivo. A recusa não afeta a nota do profissional.
+- Pedidos que o profissional deixa vencer sem resposta podem reduzir um pouco sua posição nas listas do aplicativo.
+- A ordem em que os profissionais aparecem considera, entre outros fatores, a nota, a rapidez nas respostas e a distribuição de oportunidades entre profissionais. O Lebre não vende posições.
+
+## 6. Assinatura do profissional
+
+- Para receber pedidos e enviar orçamentos, o profissional precisa de uma assinatura ativa de R$ 20,00 por mês.
+- Os primeiros [MESES GRÁTIS] meses são gratuitos. Avisaremos antes da primeira cobrança.
+- A cobrança é mensal, no cartão de crédito, processada pela Asaas. O Lebre não guarda o número do seu cartão.
+- Você pode cancelar a qualquer momento pelo aplicativo, sem multa. O acesso continua até o fim do mês já pago, e não há cobrança seguinte.
+- Se a cobrança falhar, o perfil deixa de receber pedidos novos até o pagamento ser regularizado.
+- Mudanças de preço serão avisadas com pelo menos 30 dias de antecedência e só valem a partir do ciclo seguinte.
+- O profissional pode escolher até 3 categorias e atende uma cidade.
+
+## 7. Cancelamentos
+
+- Antes de o serviço ser agendado, cliente e profissional podem cancelar livremente.
+- Depois de agendado, quem cancelar precisa informar o motivo. O cancelamento e o motivo ficam registrados no histórico da conversa e podem ser considerados pelo Lebre ao avaliar condutas.
+- Como o pagamento do serviço é feito fora do aplicativo, devoluções, sinais e multas combinados entre as partes são resolvidos entre elas.
+
+## 8. Avaliações
+
+- Depois de um serviço, o cliente pode avaliar o profissional de 1 a 5 estrelas. O comentário escrito só é liberado para quem fechou negócio.
+- O profissional avalia o cliente só com estrelas. As notas são "às cegas": ficam visíveis depois que os dois avaliarem ou depois de 7 dias.
+- A média do cliente aparece apenas para profissionais. Quem tem menos de 3 avaliações aparece como "Novo no Lebre".
+- As avaliações devem ser honestas e sobre o serviço. O Lebre pode remover avaliações falsas, ofensivas, combinadas ou que violem estes Termos.
+
+## 9. Verificação do profissional
+
+Para oferecer serviços, o profissional informa CPF, envia foto de um documento de identidade e uma selfie, e confirma o celular por SMS. A verificação ajuda a dar segurança aos clientes, mas não é uma garantia de qualidade, habilitação técnica ou antecedentes do profissional.
+
+## 10. O que não é permitido
+
+- Criar perfil falso, se passar por outra pessoa ou usar documentos de terceiros.
+- Assediar, ameaçar, discriminar ou ofender outros usuários.
+- Enviar spam, propaganda não pedida ou mensagens em massa.
+- Oferecer serviços ilegais ou que exijam habilitação que você não tem.
+- Manipular avaliações ou o ranking, por exemplo com contas falsas ou troca de notas.
+- Usar dados de outros usuários para fins fora do serviço combinado.
+- Tentar invadir, copiar ou sobrecarregar o aplicativo.
+
+## 11. Suspensão e exclusão da conta
+
+- O Lebre pode advertir, suspender ou encerrar uma conta que viole estes Termos, a lei ou a segurança de outros usuários. Em casos graves, a suspensão pode ser imediata.
+- Sempre que possível, informaremos o motivo e você poderá contestar pelo e-mail de suporte.
+- Você pode excluir sua conta a qualquer momento pelo aplicativo. O que acontece com seus dados está na Política de Privacidade.
+
+## 12. Responsabilidade
+
+- O Lebre responde pelo funcionamento da plataforma, mas não pela execução, qualidade, preço ou pagamento dos serviços combinados entre usuários, nem por danos causados por um usuário a outro.
+- O aplicativo pode ficar fora do ar por manutenção ou falhas. Faremos o possível para avisar e corrigir rapidamente.
+- Nada nestes Termos afasta direitos garantidos pelo Código de Defesa do Consumidor.
+
+## 13. Conteúdo e marca
+
+Você continua dono das fotos e textos que publica, e autoriza o Lebre a exibi-los no aplicativo enquanto sua conta existir. A marca, o nome e o aplicativo Lebre pertencem a [RAZÃO SOCIAL OU NOME DO TITULAR].
+
+## 14. Mudanças nos Termos e contato
+
+Podemos atualizar estes Termos. Mudanças importantes serão avisadas no aplicativo com antecedência, e o uso depois da data de vigência significa aceite. Dúvidas e reclamações: [E-MAIL DE SUPORTE].
+
+## 15. Lei e foro
+
+Estes Termos seguem a lei brasileira. Fica eleito o foro de [FORO: CIDADE/UF], sem prejuízo do direito do consumidor de propor ação no foro do seu domicílio.
+`;

@@ -67,8 +67,24 @@ export interface Me {
   createdAt: string;
   /** Has a name, a phone and an address. Until then the app shows the sign-up steps after the e-mail code. */
   onboarded: boolean;
+  /**
+   * Documents whose current version this person has not accepted yet. Asked on the name and phone sign-up step,
+   * and after a new version on a screen of its own, before anything else in the app.
+   */
+  pendingConsents: LegalDocument[];
   /** `subscriptionActive`: trial running, paid, or within the grace days of a late payment. Unlocks the "Trabalho" tab. */
   professional: { status: ProfessionalStatus; plan: Plan; verifiedAt: string | null; subscriptionActive: boolean } | null;
+}
+
+/** Termos de Uso and Política de Privacidade, accepted at sign-up and again after each new version. */
+export type LegalDocument = 'terms' | 'privacy';
+
+/** `GET /legal/:document`. `text` is a markdown subset: `## heading`, `- item`, `**bold**` and paragraphs. */
+export interface LegalDocumentContent {
+  document: LegalDocument;
+  title: string;
+  version: string;
+  text: string;
 }
 
 export interface ProfessionalSearchResult {

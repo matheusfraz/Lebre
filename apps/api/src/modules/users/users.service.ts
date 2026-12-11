@@ -12,6 +12,7 @@ import { AccountDeletionService } from './account-deletion.service';
 import { hasBlocked } from '../safety/blocks';
 import { CreateAddressDto } from './dto/create-address.dto';
 import type { FindCepDto } from './dto/find-cep.dto';
+import { CURRENT_LEGAL, isLegalDocument, LEGAL_DOCUMENTS } from '../legal/legal-documents';
 import { CreateConsentDto } from './dto/create-consent.dto';
 import { RegisterDeviceDto } from './dto/register-device.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
@@ -34,13 +35,20 @@ export class UsersService {
           select: { status: true, plan: true, verifiedAt: true, subscription: { select: { status: true, trialEndsAt: true, overdueSince: true } } },
         },
         _count: { select: { addresses: true } },
+        consents: {
+          where: { OR: LEGAL_DOCUMENTS.map((document) => ({ document, version: CURRENT_LEGAL[document].version })) },
+          select: { document: true },
+        },
       },
     });
-    const { professional, _count, ...rest } = user;
+    const { professional, _count, consents, ...rest } = user;
+    const accepted = new Set(consents.map((c) => c.document));
     return {
       ...rest,
       // Sign-in is an e-mail code; the sign-up steps then ask for name, phone and a first address.
       onboarded: !!user.name && !!user.phone && _count.addresses > 0,
+      // Terms and privacy policy whose current version was not accepted yet: the app asks before going on.
+      pendingConsents: LEGAL_DOCUMENTS.filter((d) => !accepted.has(d)),
       photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
       professional: professional && {
         status: professional.status,
@@ -260,7 +268,11 @@ export class UsersService {
     await this.prisma.device.deleteMany({ where: { userId, pushToken } });
   }
 
+  /** Terms and privacy policy: only their current version (an app showing an older text accepts it again). */
   createConsent(userId: string, dto: CreateConsentDto, ip: string | undefined) {
+    if (isLegalDocument(dto.document) && dto.version !== CURRENT_LEGAL[dto.document].version) {
+      throw new ConflictException('This is not the current version of the document');
+    }
     return this.prisma.consent.create({ data: { ...dto, userId, ip } });
   }
 

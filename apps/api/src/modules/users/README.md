@@ -1,6 +1,6 @@
 # modules/users
 
-Account (name, phone, photo), saved addresses, consents (accepted terms version), push devices, LGPD data export and account deletion.
+Account (name, phone, photo), saved addresses, consents (accepted version of the terms and privacy policy, only the current one; `me.pendingConsents` lists what is still to accept, see `modules/legal`), push devices, LGPD data export and account deletion.
 
 `DELETE /users/me` (`account-deletion.service.ts`, Perfil > Conta > Excluir conta in the app) is refused with 409 while a service is scheduled or in progress, as client or professional. Otherwise it cancels the professional subscription in Asaas, cancels the person's open orders, withdraws their active quotes and refuses direct orders waiting for them (each with a note in the chat), then erases name, e-mail, phone, photo, CPF, identity documents and selfie, order photos, devices, notifications, favorites and demand alerts, deletes the addresses no order used (the others keep only neighborhood, city and a point rounded to about 1 km) and removes the Supabase Auth user, so the same e-mail can start a new account. The Auth user is removed last, inside the transaction: if it fails nothing is deleted and the person can try again. Chats, reviews and past services stay for the other side, without name or photo; payments, consents and reports stay because the law requires them. Their first name also leaves the system notes in the chat ("Ana recusou o orçamento." becomes "Usuário recusou o orçamento."); what they typed stays.
 

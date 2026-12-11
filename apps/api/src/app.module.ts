@@ -9,6 +9,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
+import { LegalModule } from './modules/legal/legal.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { OrdersModule } from './modules/orders/orders.module';
@@ -30,6 +31,7 @@ import { RealtimeModule } from './realtime/realtime.module';
     RealtimeModule,
     NotificationsModule,
     UsersModule,
+    LegalModule,
     CategoriesModule,
     ProfessionalsModule,
     RankingModule,

@@ -41,6 +41,7 @@ A new database (local or Supabase) starts empty: run `pnpm db:seed` once after t
 | --- | --- |
 | auth | `GET /auth/session` and the global auth and roles guards |
 | users | `/users/me`, addresses, devices, consents, export and deletion |
+| legal | `GET /legal/terms` and `GET /legal/privacy` (public): current text and version |
 | categories | `GET /categories` (public), admin create and update |
 | professionals | become a professional, profile, categories, search, public profile, verification |
 | ranking | no routes: score, first and second wave, metrics |
