@@ -1,7 +1,7 @@
 import type { Message, MessageEvent } from '@lebre/shared';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Ban, ChevronRight, UserX, CircleX, ClipboardList, ClipboardPlus, Clock, Handshake, Info, Receipt, SendHorizontal, Undo2, UserRound, XCircle, type LucideIcon } from 'lucide-react-native';
+import { Ban, ChevronRight, UserX, ShieldBan, CircleX, ClipboardList, ClipboardPlus, Clock, Handshake, Info, Receipt, SendHorizontal, Undo2, UserRound, XCircle, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,6 +12,7 @@ import { OrderModal } from '@/features/orders/components/OrderModal';
 import { ApiError } from '@/lib/api';
 import { bookingStatusFor, firstName, isDeleted, personName } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
+import { useBlockActions } from '@/features/safety/hooks/useBlockActions';
 import { useConversations, useMessages, useSendMessage } from '../api';
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -33,6 +34,10 @@ export function ChatScreen() {
   // The other side deleted the account: the history stays readable, but nothing new can be sent or ordered.
   const gone = isDeleted(other);
   const otherName = other ? personName(other) : name;
+  // One of the two blocked the other: same as a deleted account, the history stays without a composer.
+  const blocked = !!conversation?.blocked;
+  const closed = gone || blocked;
+  const { confirmUnblock } = useBlockActions();
 
   useEffect(() => {
     if (messages.data?.length) setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
@@ -47,6 +52,7 @@ export function ChatScreen() {
         // The text comes back to the box, so nothing typed is lost.
         setText(value);
         if (e instanceof ApiError && e.status === 409) Alert.alert('Conta excluída', 'Esta pessoa excluiu a conta e não recebe mais mensagens.');
+        else if (e instanceof ApiError && e.status === 403) Alert.alert('Mensagem não enviada', 'Não é possível mandar mensagens nesta conversa.');
         else Alert.alert('Mensagem não enviada', 'Tente de novo em instantes.');
       },
     });
@@ -83,7 +89,27 @@ export function ChatScreen() {
               </AppText>
             </View>
           )}
-          {conversation && !isClient && !gone && (
+          {blocked && !gone && (
+            <View style={{ marginHorizontal: spacing.xl, gap: spacing.sm, backgroundColor: colors.gridLine, borderWidth: 2, borderColor: colors.ink, borderRadius: radius.md, padding: spacing.md }}>
+              <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
+                <ShieldBan size={18} color={colors.ink} strokeWidth={2.5} />
+                <AppText variant="small" style={{ flex: 1 }}>
+                  {conversation?.blockedByMe
+                    ? 'Você bloqueou esta pessoa. A conversa fica guardada, mas ninguém manda mensagens nem pedidos.'
+                    : 'Não é possível responder a esta conversa. Ela fica guardada para você.'}
+                </AppText>
+              </View>
+              {conversation?.blockedByMe && (
+                <Button
+                  label="Desbloquear"
+                  variant="secondary"
+                  compact
+                  onPress={() => confirmUnblock({ id: isClient ? conversation.professionalId : conversation.clientId, name: otherName ?? null })}
+                />
+              )}
+            </View>
+          )}
+          {conversation && !isClient && !closed && (
             <View style={{ marginHorizontal: spacing.xl, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', backgroundColor: colors.yellowSoft, borderWidth: 2, borderColor: colors.ink, borderRadius: radius.md, padding: spacing.md }}>
               <Info size={18} color={colors.ink} strokeWidth={2.5} />
               <AppText variant="small" style={{ flex: 1 }}>
@@ -117,7 +143,7 @@ export function ChatScreen() {
               }
             />
           )}
-          {isClient && !gone && (
+          {isClient && !closed && (
             <View style={{ paddingHorizontal: spacing.lg, gap: spacing.xs }}>
               <Button label="Fazer pedido" icon={ClipboardPlus} variant="secondary" compact onPress={makeOrder} disabled={busy} />
               {busy && (
@@ -127,7 +153,7 @@ export function ChatScreen() {
               )}
             </View>
           )}
-          {!gone && (
+          {!closed && (
             <View style={{ flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, alignItems: 'flex-end' }}>
               <TextInput
                 value={text}

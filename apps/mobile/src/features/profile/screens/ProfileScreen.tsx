@@ -1,7 +1,7 @@
 import { CLIENT_RATING_MIN_REVIEWS, REVIEW_WINDOW_DAYS } from '@lebre/shared';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { BadgeCheck, Briefcase, ChevronRight, EyeOff, CreditCard, LogOut, Pencil, Phone, Trash2, type LucideIcon } from 'lucide-react-native';
+import { Ban, BadgeCheck, Briefcase, ChevronRight, EyeOff, CreditCard, LogOut, Pencil, Phone, Trash2, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { AppText, Badge, IconButton, Screen, SectionHeader, Sticker } from '@/components';
@@ -182,6 +182,8 @@ export function ProfileScreen() {
             onPress={() => router.push('/pro/phone')}
           />
         )}
+        {/* People blocked from the "⋯" menu of their profile, each with "Desbloquear". */}
+        <AccountRow icon={Ban} label="Usuários bloqueados" tint={colors.white} onPress={() => router.push('/profile/blocked')} />
         <AccountRow
           icon={LogOut}
           label="Sair"

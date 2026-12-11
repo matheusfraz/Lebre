@@ -1,12 +1,14 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { MessageCircle } from 'lucide-react-native';
+import { View } from 'react-native';
 import { AppText, Badge, EmptyState, ErrorState, Header, IconButton, Loading, Screen } from '@/components';
 import { ApiError } from '@/lib/api';
 import { useSession } from '@/features/auth/session';
 import { useConversations } from '@/features/conversations/api';
 import { ProfileHero } from '@/features/professionals/components/ProfileHero';
 import { ProfileStats, clientNewHint } from '@/features/professionals/components/ProfileStats';
-import { colors } from '@/theme';
+import { ProfileMenu } from '@/features/safety/components/ProfileMenu';
+import { colors, spacing } from '@/theme';
 import { usePublicProfile } from '../api';
 
 /**
@@ -21,9 +23,9 @@ export function PublicProfileScreen() {
   const conversations = useConversations();
 
   if (isLoading) return <Screen><Header /><Loading /></Screen>;
-  // A deleted account answers 404: say so instead of offering a retry that cannot work.
+  // A deleted account, or someone who blocked me, answers 404. The text does not say which.
   if (error instanceof ApiError && error.status === 404) {
-    return <Screen><Header /><EmptyState title="Perfil indisponível" message="Esta conta foi excluída e não aparece mais no Lebre." /></Screen>;
+    return <Screen><Header /><EmptyState title="Perfil indisponível" message="Este perfil não está mais disponível no Lebre." /></Screen>;
   }
   if (error || !user) return <Screen><Header /><ErrorState error={error} onRetry={() => refetch()} /></Screen>;
   if (user.isProfessional) return <Redirect href={{ pathname: '/professionals/[id]', params: { id: user.id } }} />;
@@ -38,13 +40,16 @@ export function PublicProfileScreen() {
     <Screen>
       <Header
         right={
-          chat && (
-            <IconButton
-              icon={MessageCircle}
-              label="Mandar mensagem"
-              onPress={() => router.push({ pathname: '/chats/[id]', params: { id: chat.id, name: user.name ?? '' } })}
-            />
-          )
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            {chat && !chat.blocked && (
+              <IconButton
+                icon={MessageCircle}
+                label="Mandar mensagem"
+                onPress={() => router.push({ pathname: '/chats/[id]', params: { id: chat.id, name: user.name ?? '' } })}
+              />
+            )}
+            <ProfileMenu self={me?.id === user.id} person={{ id: user.id, name: user.name, kind: 'user', city: user.city, blockedByMe: user.blockedByMe }} />
+          </View>
         }
       />
 

@@ -32,4 +32,5 @@ export const keys = {
   conversations: ['conversations'] as const,
   messages: (id: string) => ['messages', id] as const,
   subscription: ['subscription'] as const,
+  blockedUsers: ['users', 'me', 'blocks'] as const,
 };

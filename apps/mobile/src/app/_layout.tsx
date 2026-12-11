@@ -65,6 +65,8 @@ function RootStack() {
         <Stack.Screen name="pro/phone" />
         <Stack.Screen name="profile/edit" />
         <Stack.Screen name="profile/delete" />
+        <Stack.Screen name="profile/blocked" />
+        <Stack.Screen name="report/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack.Protected>
     </Stack>
   );

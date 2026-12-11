@@ -230,24 +230,24 @@ const conversations: ConversationSummary[] = [
   {
     id: 'conv-1', orderId: 'order-2', clientId: ME_ID, professionalId: 'pro-3', lastMessageAt: hours(-1.2),
     order: { id: 'order-2', status: 'IN_PROGRESS', category: { name: 'Hidráulica' } },
-    client: { name: 'Matheus' }, professional: { user: { name: 'João Batista' } }, messages: [], _count: { messages: 1 }, activeDeal: null,
+    client: { name: 'Matheus' }, professional: { user: { name: 'João Batista' } }, messages: [], _count: { messages: 1 }, activeDeal: null, blocked: false, blockedByMe: false,
   },
   {
     id: 'conv-2', orderId: 'order-1', clientId: ME_ID, professionalId: 'pro-1', lastMessageAt: hours(-1.5),
     order: { id: 'order-1', status: 'NEGOTIATING', category: { name: 'Elétrica' } },
-    client: { name: 'Matheus' }, professional: { user: { name: 'Carlos Mendes' } }, messages: [], _count: { messages: 0 }, activeDeal: null,
+    client: { name: 'Matheus' }, professional: { user: { name: 'Carlos Mendes' } }, messages: [], _count: { messages: 0 }, activeDeal: null, blocked: false, blockedByMe: false,
   },
   // The direct order to Ana that she did not answer in time: the chat keeps the order and the expiry.
   {
     id: 'conv-3', orderId: 'order-3', clientId: ME_ID, professionalId: 'pro-2', lastMessageAt: hours(-2),
     order: { id: 'order-3', status: 'EXPIRED', category: { name: 'Pintura' } },
-    client: { name: 'Matheus' }, professional: { user: { name: 'Ana Ribeiro' } }, messages: [], _count: { messages: 0 }, activeDeal: null,
+    client: { name: 'Matheus' }, professional: { user: { name: 'Ana Ribeiro' } }, messages: [], _count: { messages: 0 }, activeDeal: null, blocked: false, blockedByMe: false,
   },
   // The direct order Marina refused: the chat keeps the order and her reason.
   {
     id: 'conv-4', orderId: 'order-4', clientId: ME_ID, professionalId: 'pro-4', lastMessageAt: hours(-2.8),
     order: { id: 'order-4', status: 'EXPIRED', category: { name: 'Montagem' } },
-    client: { name: 'Matheus' }, professional: { user: { name: 'Marina Costa' } }, messages: [], _count: { messages: 1 }, activeDeal: null,
+    client: { name: 'Matheus' }, professional: { user: { name: 'Marina Costa' } }, messages: [], _count: { messages: 1 }, activeDeal: null, blocked: false, blockedByMe: false,
   },
 ];
 
@@ -264,7 +264,7 @@ function conversationFor(proId: string, orderId?: string): string {
   const conv: ConversationSummary = {
     id: id('conv'), orderId: o?.id ?? null, clientId: ME_ID, professionalId: proId, lastMessageAt: new Date().toISOString(),
     order: o ? { id: o.id, status: o.status, category: { name: o.category.name } } : null,
-    client: { name: me.name }, professional: { user: { name: p.name } }, messages: [], _count: { messages: 0 }, activeDeal: null,
+    client: { name: me.name }, professional: { user: { name: p.name } }, messages: [], _count: { messages: 0 }, activeDeal: null, blocked: false, blockedByMe: false,
   };
   conversations.unshift(conv);
   return conv.id;
@@ -365,7 +365,18 @@ function publicProfile(id: string): PublicUserProfile {
     id, name: c.name, photoUrl: null, city: c.city, state: 'MG', createdAt: hours(-24 * 200),
     asClient: ratingOf(c.stars), completedAsClient: c.done,
     isProfessional: !!pro,
+    blockedByMe: blocked.has(id),
   };
+}
+
+/** People the demo user blocked from a profile menu, with when. */
+const blocked = new Map<string, string>();
+
+function block(userId: string) {
+  if (!demoClients[userId] && !pros.some((p) => p.id === userId)) throw new ApiError(404, 'Usuário não encontrado.');
+  blocked.set(userId, new Date().toISOString());
+  favorites.delete(userId);
+  return { blocked: true, bookedServices: 0 };
 }
 
 /** Professionals saved with the heart, oldest first. */
@@ -388,6 +399,7 @@ function profile(id: string): ProfessionalProfile {
       : [],
     completedBookings: p.done,
     asClient: ratingOf(proAsClient.stars),
+    blockedByMe: blocked.has(p.id),
   };
 }
 
@@ -461,6 +473,11 @@ const routes: [string, RegExp, Handler][] = [
   }],
   // The sample reviews are about professional work: a new account that is only a client has none yet.
   ['GET', /^\/users\/([^/]+)\/profile$/, (m) => publicProfile(m[1])],
+  ['GET', /^\/users\/me\/blocks$/, () =>
+    [...blocked].reverse().map(([uid, at]) => ({ id: uid, name: demoClients[uid]?.name ?? pros.find((p) => p.id === uid)?.name ?? null, photoUrl: null, deletedAt: null, blockedAt: at }))],
+  ['PUT', /^\/users\/([^/]+)\/block$/, (m) => block(m[1])],
+  ['DELETE', /^\/users\/([^/]+)\/block$/, (m) => { blocked.delete(m[1]); return { blocked: false }; }],
+  ['POST', /^\/users\/([^/]+)\/reports$/, (m, b) => (b.block ? block(m[1]) : { blocked: false, bookedServices: 0 })],
   ['GET', /^\/users\/me\/reviews$/, () => {
     const asClient = { average: myClientStars.length >= CLIENT_RATING_MIN_REVIEWS ? myClientStars.reduce((a, x) => a + x, 0) / myClientStars.length : null, count: myClientStars.length };
     return me.professional
@@ -497,7 +514,7 @@ const routes: [string, RegExp, Handler][] = [
     const slug = categories.find((c) => c.id === q.categoryId)?.slug;
     // A stand-in for the API ranking. The demo professionals show for any city, so the demo works wherever the user lives.
     return [...pros]
-      .filter((p) => !slug || p.slugs.includes(slug))
+      .filter((p) => (!slug || p.slugs.includes(slug)) && !blocked.has(p.id))
       .sort((a, b) => a.km - b.km)
       .map<ProfessionalSearchResult>((p) => ({ id: p.id, name: p.name, photoUrl: null, description: p.description, rating: p.rating, ratingCount: p.count }));
   }],
@@ -625,10 +642,11 @@ const routes: [string, RegExp, Handler][] = [
     if (booking.otherReviewed) booking.reviews.push({ authorId: booking.clientId === ME_ID ? booking.professionalId : booking.clientId, stars: 5 });
     return {};
   }],
-  ['GET', /^\/conversations$/, () => conversations.map((c) => ({ ...c, messages: (messages[c.id] ?? []).slice(-1), activeDeal: activeDeal(c.professionalId) }))],
+  ['GET', /^\/conversations$/, () =>
+    conversations.map((c) => ({ ...c, messages: (messages[c.id] ?? []).slice(-1), activeDeal: activeDeal(c.professionalId), blocked: blocked.has(c.professionalId), blockedByMe: blocked.has(c.professionalId) }))],
   ['GET', /^\/conversations\/([^/]+)\/messages$/, (m) => messages[m[1]] ?? []],
   ['POST', /^\/conversations$/, (_m, b) => ({ id: conversationFor(b.professionalId as string) })],
-  ['POST', /^\/conversations\/([^/]+)\/messages$/, (m, b) => pushMessage(m[1], { authorId: ME_ID, text: b.text ?? null, photoPath: b.photoPath ?? null, orderId: null })],
+  ['POST', /^\/conversations\/([^/]+)\/messages$/, (m, b) => conversations.some((c) => c.id === m[1] && blocked.has(c.professionalId)) ? Promise.reject(new ApiError(403, 'Bloqueado.')) : pushMessage(m[1], { authorId: ME_ID, text: b.text ?? null, photoPath: b.photoPath ?? null, orderId: null })],
   ['GET', /^\/subscriptions\/me$/, () => subscription],
   ['POST', /^\/subscriptions\/me\/activate$/, () => Object.assign(subscription, { status: 'ACTIVE', nextChargeAt: subscription.trialEndsAt })],
   ['PATCH', /^\/subscriptions\/me\/plan$/, (_m, b) => { subscription.plan = b.plan; if (me.professional) me.professional.plan = b.plan; return subscription; }],

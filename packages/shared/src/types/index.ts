@@ -124,6 +124,8 @@ export interface PublicUserProfile {
   completedAsClient: number;
   /** They work on Lebre: the app opens their professional profile instead. */
   isProfessional: boolean;
+  /** I blocked this person: the "⋯" menu offers to unblock. Someone who blocked me answers 404 instead. */
+  blockedByMe: boolean;
 }
 
 /** Reviews other people left about me, with the plain average of the stars. */
@@ -152,6 +154,8 @@ export interface ProfessionalProfile {
   completedBookings: number;
   /** Their rating as a client (stars professionals gave them), shown next to the rating for their work. */
   asClient: ClientRating;
+  /** I blocked this professional: no order, message or favorite until I unblock. */
+  blockedByMe: boolean;
 }
 
 /** The professional a direct order was sent to. */
@@ -313,6 +317,28 @@ export interface ConversationSummary {
   professional: { user: { name: string | null; deletedAt?: string | null } };
   messages: Message[];
   _count: { messages: number };
+  /** One of the two blocked the other: the history stays, without a composer. */
+  blocked: boolean;
+  /** I made the block, so the chat offers to undo it. */
+  blockedByMe: boolean;
+}
+
+/** Perfil > Conta > Usuários bloqueados. */
+export interface BlockedUser {
+  id: string;
+  name: string | null;
+  photoUrl: string | null;
+  deletedAt: string | null;
+  blockedAt: string;
+}
+
+/** Why a person is reported from their profile menu. */
+export type ReportReason = 'HARASSMENT' | 'SCAM' | 'FAKE_PROFILE' | 'SPAM' | 'OTHER';
+
+/** Answer of blocking (also of a report that blocks): services still booked between the two are not cancelled. */
+export interface BlockResult {
+  blocked: boolean;
+  bookedServices: number;
 }
 
 export type MessageEvent = 'QUOTE_SENT' | 'QUOTE_REJECTED' | 'QUOTE_WITHDRAWN' | 'ORDER_EXPIRED' | 'ORDER_DECLINED' | 'ORDER_CANCELLED' | 'BOOKING_CANCELLED';

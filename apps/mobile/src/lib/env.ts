@@ -8,4 +8,10 @@ export const env = {
    * On by default while Supabase is not configured.
    */
   demo: process.env.EXPO_PUBLIC_DEMO_MODE === 'true' || !process.env.EXPO_PUBLIC_SUPABASE_URL,
+  /**
+   * Web address that shared profile links start with (e.g. https://lebre.com.br), once Lebre has a domain
+   * that opens the app (universal links / app links). Without it, links use the app scheme (lebre://),
+   * which opens only where the app is installed and WhatsApp does not show as a link.
+   */
+  profileLinkBase: (process.env.EXPO_PUBLIC_PROFILE_LINK_BASE ?? '').replace(/\/$/, '') || null,
 } as const;
