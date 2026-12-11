@@ -131,7 +131,7 @@ for (const { slug } of categories) {
  * A new account: the e-mail comes from the sign-in, name, phone and address from the sign-up steps.
  * It becomes a professional (and sees the sample work) at the end of the sign-up or from the profile.
  */
-const me: Omit<Me, 'onboarded'> = { id: ME_ID, name: null, phone: null, phoneVerifiedAt: null, email: null, photoUrl: null, professional: null };
+const me: Omit<Me, 'onboarded'> = { id: ME_ID, name: null, phone: null, phoneVerifiedAt: null, email: null, photoUrl: null, createdAt: hours(0), professional: null };
 
 const target = (proId: string) => ({ userId: proId, user: { name: pros.find((p) => p.id === proId)!.name } });
 

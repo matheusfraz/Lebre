@@ -64,6 +64,7 @@ export interface Me {
   /** The sign-in: a 6-digit code goes to it. */
   email: string | null;
   photoUrl: string | null;
+  createdAt: string;
   /** Has a name, a phone and an address. Until then the app shows the sign-up steps after the e-mail code. */
   onboarded: boolean;
   /** `subscriptionActive`: trial running, paid, or within the grace days of a late payment. Unlocks the "Trabalho" tab. */

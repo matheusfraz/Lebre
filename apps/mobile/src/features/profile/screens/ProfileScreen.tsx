@@ -1,35 +1,19 @@
 import { CLIENT_RATING_MIN_REVIEWS, REVIEW_WINDOW_DAYS } from '@lebre/shared';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { BadgeCheck, Briefcase, Camera, ChevronRight, EyeOff, Sparkles, CreditCard, LogOut, MapPin, Pencil, Phone, Star, type LucideIcon } from 'lucide-react-native';
+import { BadgeCheck, Briefcase, ChevronRight, EyeOff, CreditCard, LogOut, Pencil, Phone, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
-import { AppText, Avatar, Badge, IconButton, Screen, SectionHeader, Sticker } from '@/components';
+import { Alert, Pressable, View } from 'react-native';
+import { AppText, Badge, IconButton, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useMyProfessional } from '@/features/professionals/api';
-import { CategoryIcons } from '@/features/professionals/components/CategoryIcons';
+import { ProfileHero } from '@/features/professionals/components/ProfileHero';
+import { ProfileStats, clientNewHint, type ProfileRating } from '@/features/professionals/components/ProfileStats';
 import { ReviewCard } from '@/features/professionals/components/ReviewCard';
 import { env } from '@/lib/env';
-import { formatRating, maskPhoneBR } from '@/lib/format';
-import { border, colors, radius, shadowOffset, spacing } from '@/theme';
+import { maskPhoneBR } from '@/lib/format';
+import { colors, radius, spacing } from '@/theme';
 import { defaultAddressOf, useAddresses, useMyReviews, useUpdatePhoto } from '../api';
-
-const AVATAR = 112;
-
-/** One figure of the stats strip; the strip itself is a single sticker split by thick lines. */
-function Stat({ value, label, icon: Icon, first }: { value: string; label: string; icon?: LucideIcon; first?: boolean }) {
-  return (
-    <View style={{ flex: 1, alignItems: 'center', paddingVertical: spacing.md, borderLeftWidth: first ? 0 : border.width, borderColor: border.color }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-        {Icon && <Icon size={18} color={colors.ink} fill={colors.yellow} strokeWidth={2.5} />}
-        <AppText variant="h2">{value}</AppText>
-      </View>
-      <AppText variant="small" color={colors.muted} numberOfLines={1}>
-        {label}
-      </AppText>
-    </View>
-  );
-}
 
 /** A line of the account list: rows share one sticker, split by thin rules. */
 function AccountRow({ icon: Icon, label, detail, onPress, first, tint = colors.yellow }: { icon: LucideIcon; label: string; detail?: string; onPress: () => void; first?: boolean; tint?: string }) {
@@ -91,6 +75,14 @@ export function ProfileScreen() {
   const workReviews = reviews.data?.reviews.filter((r) => r.about !== 'CLIENT') ?? [];
   const clientReviews = reviews.data?.reviews.filter((r) => r.about === 'CLIENT') ?? [];
   const waiting = reviews.data?.waiting ?? 0;
+  const clientRatingRow: ProfileRating = { label: 'Como cliente', average: asClient?.average ?? null, count: asClient?.count ?? 0, newHint: clientNewHint(asClient?.count ?? 0) };
+  const workRating: ProfileRating = { label: 'Como profissional', average: ratingCount && ratingValue != null ? ratingValue : null, count: ratingCount, newHint: 'ainda sem notas' };
+  const done = myPro.data?.completedBookings ?? 0;
+  const joined = pro ? myPro.data?.createdAt : me?.createdAt;
+  const facts = [
+    ...(pro ? [`${done} ${done === 1 ? 'serviço feito' : 'serviços feitos'}`] : []),
+    ...(joined ? [`no Lebre desde ${new Date(joined).getFullYear()}`] : []),
+  ];
 
   return (
     <Screen onRefresh={() => Promise.all([reviews.refetch(), pro ? myPro.refetch() : null])} refreshing={reviews.isRefetching || myPro.isRefetching}>
@@ -99,81 +91,34 @@ export function ProfileScreen() {
         <IconButton icon={Pencil} label="Editar perfil" size={48} onPress={() => router.push('/profile/edit')} />
       </View>
 
-      {/* The photo sits half outside the card, stuck on its top edge. */}
-      <View style={{ paddingTop: AVATAR / 2 }}>
-        <Sticker color={colors.purple} contentStyle={{ paddingTop: AVATAR / 2 + spacing.md, paddingBottom: spacing.xl, paddingHorizontal: spacing.lg, alignItems: 'center', gap: spacing.md }}>
-          <View style={{ alignItems: 'center', gap: 6 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <AppText variant="display" color={colors.white} center numberOfLines={2} style={{ flexShrink: 1 }}>
-                {me?.name ?? 'Sem nome'}
-              </AppText>
-              {pro?.verifiedAt && <BadgeCheck size={28} color={colors.ink} fill={colors.yellow} strokeWidth={2} accessibilityLabel="Documentos verificados" />}
-            </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: spacing.lg, rowGap: 4 }}>
-              {city && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <MapPin size={15} color={colors.purpleSoft} strokeWidth={2.5} />
-                  <AppText variant="small" color={colors.purpleSoft} style={{ fontWeight: '700' }}>
-                    {city}
-                  </AppText>
-                </View>
-              )}
-              {me?.phone && (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Phone size={15} color={colors.purpleSoft} strokeWidth={2.5} />
-                  <AppText variant="small" color={colors.purpleSoft} style={{ fontWeight: '700' }}>
-                    {maskPhoneBR(me.phone)}
-                  </AppText>
-                </View>
-              )}
-            </View>
-          </View>
-
-          {pro && (
-            <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'center', paddingVertical: 2 }}>
-              <Badge label="Profissional" color={colors.yellow} icon={Briefcase} />
+      <ProfileHero
+        name={me?.name ?? null}
+        photoUrl={me?.photoUrl ?? null}
+        city={city ?? null}
+        phone={me?.phone ? maskPhoneBR(me.phone) : null}
+        verified={!!pro?.verifiedAt}
+        categories={categories}
+        onPhotoPress={pickPhoto}
+        photoBusy={opening || updatePhoto.isPending}
+        badges={
+          pro ? (
+            <>
+              <Badge label="Profissional" color={colors.yellowSoft} icon={Briefcase} />
               {myPro.data && <Badge label={busy ? 'Ocupado' : 'Disponível'} color={busy ? colors.category.coral : colors.category.mint} dotColor={busy ? colors.danger : colors.success} />}
-            </View>
-          )}
+            </>
+          ) : (
+            <Badge label="Cliente" color={colors.white} />
+          )
+        }
+      />
 
-          {categories.length > 0 && (
-            <View style={{ alignSelf: 'stretch', borderTopWidth: 2, borderColor: colors.purpleDark, paddingTop: spacing.md }}>
-              <CategoryIcons categories={categories} labelColor={colors.white} center />
-            </View>
-          )}
-        </Sticker>
-
-        <Pressable
-          onPress={pickPhoto}
-          accessibilityRole="button"
-          accessibilityLabel={me?.photoUrl ? 'Trocar foto de perfil' : 'Adicionar foto de perfil'}
-          style={{ position: 'absolute', top: 0, alignSelf: 'center' }}
-        >
-          <View style={{ position: 'absolute', top: shadowOffset, left: shadowOffset, width: AVATAR, height: AVATAR, borderRadius: radius.lg, backgroundColor: colors.ink }} />
-          <Avatar name={me?.name} photoUrl={me?.photoUrl} size={AVATAR} />
-          <View
-            style={{ position: 'absolute', right: -10, bottom: -10, width: 40, height: 40, borderRadius: 20, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}
-          >
-            {opening || updatePhoto.isPending ? <ActivityIndicator size="small" color={colors.ink} /> : <Camera size={19} color={colors.ink} strokeWidth={2.5} />}
-          </View>
-        </Pressable>
-      </View>
-
-      <Sticker contentStyle={{ flexDirection: 'row' }}>
-        {pro ? (
-          <Stat first icon={ratingCount ? Star : undefined} value={ratingCount && ratingValue != null ? formatRating(ratingValue) : '—'} label={ratingCount ? `${ratingCount} ${ratingCount === 1 ? 'nota' : 'notas'}` : 'Sem notas'} />
-        ) : (
-          <Stat first icon={ratingValue != null ? Star : Sparkles} value={ratingValue != null ? formatRating(ratingValue) : 'Novo'} label={ratingValue != null ? 'Sua nota' : 'no Lebre'} />
-        )}
-        {pro ? (
-          <>
-            <Stat value={String(myPro.data?.completedBookings ?? '—')} label="Serviços" />
-            <Stat value={myPro.data ? String(new Date(myPro.data.createdAt).getFullYear()) : '—'} label="No Lebre desde" />
-          </>
-        ) : (
-          <Stat value={String(asClient?.count ?? '—')} label="Avaliações" />
-        )}
-      </Sticker>
+      {/* The same ratings card other people see on my profile. */}
+      <ProfileStats ratings={pro ? [workRating, clientRatingRow] : [clientRatingRow]} facts={facts} />
+      <AppText variant="small" color={colors.muted}>
+        {asClient?.average != null
+          ? 'Os profissionais veem a sua nota como cliente antes de mandar um orçamento. Eles dão só estrelas, sem comentário.'
+          : `Depois de ${CLIENT_RATING_MIN_REVIEWS} serviços avaliados, os profissionais passam a ver a sua média como cliente. Até lá aparece "Novo no Lebre".`}
+      </AppText>
 
       {pro && (
         <>
@@ -215,31 +160,7 @@ export function ProfileScreen() {
         </Sticker>
       )}
 
-      {/* Everyone is also rated as a client, with stars only. */}
-      <SectionHeader title="Sua nota como cliente" />
-      <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          {asClient?.average != null ? (
-            <>
-              <View style={{ flexDirection: 'row', gap: 2 }}>
-                {Array.from({ length: 5 }, (_, s) => (
-                  <Star key={s} size={20} color={colors.ink} fill={s < Math.round(asClient.average!) ? colors.yellow : colors.white} strokeWidth={2} />
-                ))}
-              </View>
-              <AppText variant="h3">
-                {formatRating(asClient.average)} ({asClient.count} {asClient.count === 1 ? 'nota' : 'notas'})
-              </AppText>
-            </>
-          ) : (
-            <Badge label="Novo no Lebre" color={colors.purpleSoft} icon={Sparkles} />
-          )}
-        </View>
-        <AppText variant="small">
-          {asClient?.average != null
-            ? 'Os profissionais veem essa média antes de mandar um orçamento. Eles dão só estrelas, sem comentário.'
-            : `Depois de ${CLIENT_RATING_MIN_REVIEWS} serviços avaliados, os profissionais passam a ver a sua média. Até lá aparece "Novo no Lebre".`}
-        </AppText>
-      </Sticker>
+      {!pro && clientReviews.length > 0 && <SectionHeader title="Avaliações" />}
       {!pro && clientReviews.map((r, i) => <ReviewCard key={i} review={r} />)}
 
       <SectionHeader title="Conta" />

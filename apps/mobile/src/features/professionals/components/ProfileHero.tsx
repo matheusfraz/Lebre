@@ -1,7 +1,7 @@
 import type { Category } from '@lebre/shared';
-import { BadgeCheck, MapPin } from 'lucide-react-native';
+import { BadgeCheck, Camera, MapPin, Phone } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { AppText, Avatar, Sticker } from '@/components';
 import { categoryStyle, colors, radius, spacing } from '@/theme';
 
@@ -15,6 +15,37 @@ interface ProfileHeroProps {
   badges: ReactNode;
   /** Categories a professional serves (1 to 3), splitting the bottom line of the card equally. */
   categories?: Pick<Category, 'id' | 'name' | 'slug'>[];
+  /** Only on my own profile: my phone under the city, and tapping the photo changes it. */
+  phone?: string | null;
+  onPhotoPress?: () => void;
+  photoBusy?: boolean;
+}
+
+function InfoLine({ icon: Icon, text }: { icon: typeof MapPin; text: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <Icon size={15} color={colors.purpleSoft} strokeWidth={2.5} />
+      <AppText variant="small" color={colors.purpleSoft} style={{ fontWeight: '700' }}>
+        {text}
+      </AppText>
+    </View>
+  );
+}
+
+/** The photo; on my own profile it opens the gallery, with a camera button on its corner. */
+function HeroPhoto({ name, photoUrl, onPress, busy }: { name: string | null; photoUrl: string | null; onPress?: () => void; busy?: boolean }) {
+  const photo = <Avatar name={name} photoUrl={photoUrl} size={84} />;
+  if (!onPress) return photo;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={photoUrl ? 'Trocar foto de perfil' : 'Adicionar foto de perfil'}>
+      {photo}
+      <View
+        style={{ position: 'absolute', right: -8, bottom: -8, width: 32, height: 32, borderRadius: 16, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}
+      >
+        {busy ? <ActivityIndicator size="small" color={colors.ink} /> : <Camera size={16} color={colors.ink} strokeWidth={2.5} />}
+      </View>
+    </Pressable>
+  );
 }
 
 /**
@@ -51,11 +82,11 @@ function CategoryTile({ category, stacked }: { category: Pick<Category, 'name' |
  * Top card of a profile (professional or client): photo on the left, name, city and badges beside it,
  * and the categories underneath when there are any. Compact, so the ratings show without scrolling.
  */
-export function ProfileHero({ name, photoUrl, city, verified, badges, categories = [] }: ProfileHeroProps) {
+export function ProfileHero({ name, photoUrl, city, verified, badges, categories = [], phone, onPhotoPress, photoBusy }: ProfileHeroProps) {
   return (
     <Sticker color={colors.purple} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.lg }}>
-        <Avatar name={name} photoUrl={photoUrl} size={84} />
+        <HeroPhoto name={name} photoUrl={photoUrl} onPress={onPhotoPress} busy={photoBusy} />
         <View style={{ flex: 1, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <AppText variant="h2" color={colors.white} numberOfLines={2} style={{ flexShrink: 1 }}>
@@ -63,14 +94,8 @@ export function ProfileHero({ name, photoUrl, city, verified, badges, categories
             </AppText>
             {verified && <BadgeCheck size={22} color={colors.ink} fill={colors.yellow} strokeWidth={2} accessibilityLabel="Documentos verificados" />}
           </View>
-          {city && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <MapPin size={15} color={colors.purpleSoft} strokeWidth={2.5} />
-              <AppText variant="small" color={colors.purpleSoft} style={{ fontWeight: '700' }}>
-                {city}
-              </AppText>
-            </View>
-          )}
+          {city && <InfoLine icon={MapPin} text={city} />}
+          {phone && <InfoLine icon={Phone} text={phone} />}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }}>{badges}</View>
         </View>
       </View>
