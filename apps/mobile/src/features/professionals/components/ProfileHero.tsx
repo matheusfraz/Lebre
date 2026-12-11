@@ -13,19 +13,34 @@ interface ProfileHeroProps {
   verified?: boolean;
   /** Small badges under the city ("Profissional", "Disponível", "Cliente"). */
   badges: ReactNode;
-  /** Categories a professional serves, as chips at the bottom of the card. */
+  /** Categories a professional serves (1 to 3), splitting the bottom line of the card equally. */
   categories?: Pick<Category, 'id' | 'name' | 'slug'>[];
 }
 
-/** A category as a chip: its colored icon tile and its name. */
-function CategoryChip({ category }: { category: Pick<Category, 'name' | 'slug'> }) {
+/**
+ * A category as a tile that shares the line equally with the others (a professional has 1 to 3).
+ * Alone or in pairs the icon sits beside the name; three to a line, above it, so long names still fit.
+ */
+function CategoryTile({ category, stacked }: { category: Pick<Category, 'name' | 'slug'>; stacked: boolean }) {
   const { icon: Icon, color } = categoryStyle(category.slug);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4, paddingRight: spacing.md, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.purpleDark }}>
-      <View style={{ width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderColor: colors.ink, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon size={15} color={colors.ink} strokeWidth={2.5} />
+    <View
+      style={{
+        flex: 1,
+        flexDirection: stacked ? 'column' : 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: stacked ? 6 : spacing.sm,
+        paddingVertical: spacing.sm,
+        paddingHorizontal: spacing.sm,
+        borderRadius: radius.md,
+        backgroundColor: colors.purpleDark,
+      }}
+    >
+      <View style={{ width: 32, height: 32, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+        <Icon size={17} color={colors.ink} strokeWidth={2.5} />
       </View>
-      <AppText variant="small" color={colors.white} style={{ fontWeight: '800' }}>
+      <AppText variant="small" color={colors.white} center={stacked} numberOfLines={2} style={{ fontWeight: '800', flexShrink: 1 }}>
         {category.name}
       </AppText>
     </View>
@@ -61,9 +76,9 @@ export function ProfileHero({ name, photoUrl, city, verified, badges, categories
       </View>
 
       {categories.length > 0 && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: 2, borderColor: colors.purpleDark }}>
+        <View style={{ flexDirection: 'row', gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: 2, borderColor: colors.purpleDark }}>
           {categories.map((c) => (
-            <CategoryChip key={c.slug} category={c} />
+            <CategoryTile key={c.slug} category={c} stacked={categories.length >= 3} />
           ))}
         </View>
       )}
