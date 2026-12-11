@@ -96,8 +96,8 @@ export function ProfessionalProfileScreen() {
       {/* A professional also hires services: one rating row for each role. */}
       <ProfileStats
         ratings={[
-          { label: 'Como profissional', average: isNew ? null : pro.metrics!.adjustedRating, count: pro.metrics?.ratingCount ?? 0, newHint: 'ainda sem notas' },
-          { label: 'Como cliente', ...pro.asClient, newHint: clientNewHint(pro.asClient.count) },
+          { as: 'PROFESSIONAL', average: isNew ? null : pro.metrics!.adjustedRating, count: pro.metrics?.ratingCount ?? 0, newHint: 'ainda sem notas' },
+          { as: 'CLIENT', ...pro.asClient, newHint: clientNewHint(pro.asClient.count) },
         ]}
         facts={[`${pro.completedBookings} ${pro.completedBookings === 1 ? 'serviço feito' : 'serviços feitos'}`, `no Lebre desde ${since}`]}
       />

@@ -1,19 +1,24 @@
 import { CLIENT_RATING_MIN_REVIEWS } from '@lebre/shared';
-import { Sparkles, Star } from 'lucide-react-native';
+import { Briefcase, User, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Badge, Sticker } from '@/components';
 import { formatRating } from '@/lib/format';
 import { border, colors, radius, spacing } from '@/theme';
 
 export interface ProfileRating {
-  /** "Como profissional" or "Como cliente". */
-  label: string;
+  /** For their work or as a client: each has its own label, icon and color, whether it has an average or not. */
+  as: 'PROFESSIONAL' | 'CLIENT';
   /** Null while there are too few ratings to show one: the row says "Novo no Lebre". */
   average: number | null;
   count: number;
   /** Why there is no average yet, under the label. */
   newHint: string;
 }
+
+const KINDS: Record<ProfileRating['as'], { label: string; icon: LucideIcon; tint: string }> = {
+  PROFESSIONAL: { label: 'Como profissional', icon: Briefcase, tint: colors.yellow },
+  CLIENT: { label: 'Como cliente', icon: User, tint: colors.category.lilac },
+};
 
 /** Hint under the label of the rating as a client, which shows only from a minimum of ratings. */
 export const clientNewHint = (count: number) =>
@@ -25,6 +30,7 @@ export const clientNewHint = (count: number) =>
  */
 function RatingRow({ rating, first }: { rating: ProfileRating; first: boolean }) {
   const isNew = rating.average == null;
+  const { label, icon: Icon, tint } = KINDS[rating.as];
   return (
     <View
       style={{
@@ -44,20 +50,16 @@ function RatingRow({ rating, first }: { rating: ProfileRating; first: boolean })
           borderRadius: radius.sm,
           borderWidth: 2,
           borderColor: colors.ink,
-          backgroundColor: isNew ? colors.category.lilac : colors.yellow,
+          backgroundColor: tint,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        {isNew ? (
-          <Sparkles size={22} color={colors.ink} strokeWidth={2.5} />
-        ) : (
-          <Star size={22} color={colors.ink} fill={colors.white} strokeWidth={2.5} />
-        )}
+        <Icon size={22} color={colors.ink} strokeWidth={2.5} />
       </View>
 
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="h3">{rating.label}</AppText>
+        <AppText variant="h3">{label}</AppText>
         <AppText variant="small" color={colors.muted}>
           {isNew ? rating.newHint : `${rating.count} ${rating.count === 1 ? 'nota' : 'notas'}`}
         </AppText>
@@ -85,7 +87,7 @@ export function ProfileStats({ ratings, facts }: { ratings: ProfileRating[]; fac
   return (
     <Sticker>
       {ratings.map((r, i) => (
-        <RatingRow key={r.label} rating={r} first={i === 0} />
+        <RatingRow key={r.as} rating={r} first={i === 0} />
       ))}
       <View
         style={{

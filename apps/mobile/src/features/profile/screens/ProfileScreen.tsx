@@ -75,8 +75,8 @@ export function ProfileScreen() {
   const workReviews = reviews.data?.reviews.filter((r) => r.about !== 'CLIENT') ?? [];
   const clientReviews = reviews.data?.reviews.filter((r) => r.about === 'CLIENT') ?? [];
   const waiting = reviews.data?.waiting ?? 0;
-  const clientRatingRow: ProfileRating = { label: 'Como cliente', average: asClient?.average ?? null, count: asClient?.count ?? 0, newHint: clientNewHint(asClient?.count ?? 0) };
-  const workRating: ProfileRating = { label: 'Como profissional', average: ratingCount && ratingValue != null ? ratingValue : null, count: ratingCount, newHint: 'ainda sem notas' };
+  const clientRatingRow: ProfileRating = { as: 'CLIENT', average: asClient?.average ?? null, count: asClient?.count ?? 0, newHint: clientNewHint(asClient?.count ?? 0) };
+  const workRating: ProfileRating = { as: 'PROFESSIONAL', average: ratingCount && ratingValue != null ? ratingValue : null, count: ratingCount, newHint: 'ainda sem notas' };
   const done = myPro.data?.completedBookings ?? 0;
   const joined = pro ? myPro.data?.createdAt : me?.createdAt;
   const facts = [
