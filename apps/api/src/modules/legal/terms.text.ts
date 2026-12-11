@@ -1,12 +1,12 @@
 /**
- * Termos de Uso, in Portuguese as the app shows them. Draft of 11/12/2026: the [BRACKETED] fields are still to be filled in.
+ * Termos de Uso, in Portuguese as the app shows them. Draft of 11/12/2026: [CPF] and [ENDEREÇO DE CONTATO] are still to be filled in.
  * Changing what this text says means a new version in `legal-documents.ts`: everyone is asked to accept it again.
  */
-export const TERMS_TEXT = `Vigentes a partir de [DATA DE VIGÊNCIA].
+export const TERMS_TEXT = `Vigentes a partir de 9 de dezembro de 2026.
 
 ## 1. Quem somos
 
-O Lebre é um aplicativo operado por [RAZÃO SOCIAL OU NOME DO TITULAR], inscrito no [CNPJ OU CPF], com endereço em [ENDEREÇO DE CONTATO] ("Lebre", "nós"). Estes Termos valem para todas as pessoas que usam o aplicativo ("usuário", "você").
+O Lebre é um aplicativo operado por Matheus Augusto Ferraz, inscrito no CPF sob o nº [CPF], com endereço em [ENDEREÇO DE CONTATO] ("Lebre", "nós"). Estes Termos valem para todas as pessoas que usam o aplicativo ("usuário", "você").
 
 ## 2. Aceite
 
@@ -38,7 +38,7 @@ No início, o Lebre funciona apenas nas cidades indicadas no aplicativo, começa
 ## 6. Assinatura do profissional
 
 - Para receber pedidos e enviar orçamentos, o profissional precisa de uma assinatura ativa de R$ 20,00 por mês.
-- Os primeiros [MESES GRÁTIS] meses são gratuitos. Avisaremos antes da primeira cobrança.
+- A assinatura é gratuita até 31 de julho de 2027. Avisaremos antes da primeira cobrança.
 - A cobrança é mensal, no cartão de crédito, processada pela Asaas. O Lebre não guarda o número do seu cartão.
 - Você pode cancelar a qualquer momento pelo aplicativo, sem multa. O acesso continua até o fim do mês já pago, e não há cobrança seguinte.
 - Se a cobrança falhar, o perfil deixa de receber pedidos novos até o pagamento ser regularizado.
@@ -86,7 +86,7 @@ Para oferecer serviços, o profissional informa CPF, envia foto de um documento 
 
 ## 13. Conteúdo e marca
 
-Você continua dono das fotos e textos que publica, e autoriza o Lebre a exibi-los no aplicativo enquanto sua conta existir. A marca, o nome e o aplicativo Lebre pertencem a [RAZÃO SOCIAL OU NOME DO TITULAR].
+Você continua dono das fotos e textos que publica, e autoriza o Lebre a exibi-los no aplicativo enquanto sua conta existir. A marca, o nome e o aplicativo Lebre pertencem a Matheus Augusto Ferraz.
 
 ## 14. Mudanças nos Termos e contato
 
@@ -94,5 +94,5 @@ Podemos atualizar estes Termos. Mudanças importantes serão avisadas no aplicat
 
 ## 15. Lei e foro
 
-Estes Termos seguem a lei brasileira. Fica eleito o foro de [FORO: CIDADE/UF], sem prejuízo do direito do consumidor de propor ação no foro do seu domicílio.
+Estes Termos seguem a lei brasileira. Fica eleito o foro de Leopoldina (MG), sem prejuízo do direito do consumidor de propor ação no foro do seu domicílio.
 `;

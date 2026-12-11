@@ -1,12 +1,12 @@
 /**
- * Política de Privacidade, in Portuguese as the app shows it. Draft of 11/12/2026: the [BRACKETED] fields are still to be filled in.
+ * Política de Privacidade, in Portuguese as the app shows it. Draft of 11/12/2026: [CPF] and [ENDEREÇO DE CONTATO] are still to be filled in.
  * Changing what this text says means a new version in `legal-documents.ts`: everyone is asked to accept it again.
  */
-export const PRIVACY_TEXT = `Vigente a partir de [DATA DE VIGÊNCIA]. Esta Política explica quais dados pessoais o Lebre trata, por que, com quem compartilha e como você exerce seus direitos, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).
+export const PRIVACY_TEXT = `Vigente a partir de 9 de dezembro de 2026. Esta Política explica quais dados pessoais o Lebre trata, por que, com quem compartilha e como você exerce seus direitos, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).
 
 ## 1. Quem é o controlador
 
-O controlador dos dados é [RAZÃO SOCIAL OU NOME DO TITULAR], inscrito no [CNPJ OU CPF], com endereço em [ENDEREÇO DE CONTATO].
+O controlador dos dados é Matheus Augusto Ferraz, inscrito no CPF sob o nº [CPF], com endereço em [ENDEREÇO DE CONTATO].
 
 ## 2. Dados que coletamos e para quê
 
@@ -83,7 +83,7 @@ Responderemos aos pedidos em até 15 dias.
 
 ## 10. Encarregado de dados
 
-O encarregado pelo tratamento de dados pessoais é [NOME DO ENCARREGADO], que pode ser contatado em [E-MAIL DO ENCARREGADO].
+O encarregado pelo tratamento de dados pessoais é Matheus Augusto Ferraz, que pode ser contatado em lebre.support@gmail.com.
 
 ## 11. Menores de idade
 
