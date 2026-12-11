@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { BadgeCheck, Briefcase, ClipboardPlus, Heart, MessageCircle } from 'lucide-react-native';
+import { Briefcase, ClipboardPlus, Heart, MessageCircle } from 'lucide-react-native';
 import { View } from 'react-native';
-import { AppText, Avatar, Badge, Button, ErrorState, Header, IconButton, Loading, Screen, SectionHeader, Sticker } from '@/components';
+import { AppText, Badge, Button, ErrorState, Header, IconButton, Loading, Screen, SectionHeader } from '@/components';
 import { colors, spacing } from '@/theme';
 import { useSession } from '@/features/auth/session';
 import { useConversations, useStartConversation } from '@/features/conversations/api';
 import { useFavorites, useProfessional, useToggleFavorite } from '../api';
-import { CategoryIcons } from '../components/CategoryIcons';
+import { ProfileHero } from '../components/ProfileHero';
 import { ProfileStats, clientNewHint } from '../components/ProfileStats';
 import { ReviewCard } from '../components/ReviewCard';
 
@@ -78,27 +78,20 @@ export function ProfessionalProfileScreen() {
         }
       />
 
-      <Sticker color={colors.purple} contentStyle={{ padding: spacing.xl, alignItems: 'center', gap: spacing.md }}>
-        <Avatar name={pro.name} photoUrl={pro.photoUrl} size={104} />
-        <View style={{ alignItems: 'center', gap: 4 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <AppText variant="h1" color={colors.white}>
-              {pro.name}
-            </AppText>
-            {pro.verifiedAt && <BadgeCheck size={26} color={colors.ink} fill={colors.yellow} strokeWidth={2} />}
-          </View>
-          <AppText color={colors.purpleSoft}>
-            {pro.city}
-          </AppText>
-        </View>
-        {pro.categories.length > 0 && <CategoryIcons categories={pro.categories.map((c) => c.category)} labelColor={colors.white} center />}
-        <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'center' }}>
-          <Badge label="Profissional" color={colors.yellowSoft} icon={Briefcase} />
-          <Badge label={busy ? 'Ocupado' : 'Disponível'} color={busy ? colors.category.coral : colors.category.mint} dotColor={busy ? colors.danger : colors.success} />
-          {isNew && <Badge label="Novo no Lebre" color={colors.yellow} />}
-          {pro.verifiedAt && <Badge label="Documentos verificados" color={colors.white} />}
-        </View>
-      </Sticker>
+      {/* "Novo no Lebre" shows in the ratings card; the check by the name means verified documents. */}
+      <ProfileHero
+        name={pro.name}
+        photoUrl={pro.photoUrl}
+        city={pro.city}
+        verified={!!pro.verifiedAt}
+        categories={pro.categories.map((c) => c.category)}
+        badges={
+          <>
+            <Badge label="Profissional" color={colors.yellowSoft} icon={Briefcase} />
+            <Badge label={busy ? 'Ocupado' : 'Disponível'} color={busy ? colors.category.coral : colors.category.mint} dotColor={busy ? colors.danger : colors.success} />
+          </>
+        }
+      />
 
       {/* A professional also hires services: one rating row for each role. */}
       <ProfileStats

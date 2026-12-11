@@ -1,11 +1,11 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { MapPin, MessageCircle } from 'lucide-react-native';
-import { View } from 'react-native';
-import { AppText, Avatar, Badge, ErrorState, Header, IconButton, Loading, Screen, Sticker } from '@/components';
+import { MessageCircle } from 'lucide-react-native';
+import { AppText, Badge, ErrorState, Header, IconButton, Loading, Screen } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useConversations } from '@/features/conversations/api';
+import { ProfileHero } from '@/features/professionals/components/ProfileHero';
 import { ProfileStats, clientNewHint } from '@/features/professionals/components/ProfileStats';
-import { colors, spacing } from '@/theme';
+import { colors } from '@/theme';
 import { usePublicProfile } from '../api';
 
 /**
@@ -43,19 +43,7 @@ export function PublicProfileScreen() {
         }
       />
 
-      <Sticker color={colors.purple} contentStyle={{ padding: spacing.xl, alignItems: 'center', gap: spacing.md }}>
-        <Avatar name={user.name} photoUrl={user.photoUrl} size={104} />
-        <View style={{ alignItems: 'center', gap: 4 }}>
-          <AppText variant="h1" color={colors.white} center>
-            {user.name ?? 'Usuário do Lebre'}
-          </AppText>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            {city ? <MapPin size={15} color={colors.purpleSoft} strokeWidth={2.5} /> : null}
-            <AppText color={colors.purpleSoft}>{city || 'Cidade não informada'}</AppText>
-          </View>
-        </View>
-        <Badge label="Cliente" color={colors.white} />
-      </Sticker>
+      <ProfileHero name={user.name} photoUrl={user.photoUrl} city={city || null} badges={<Badge label="Cliente" color={colors.white} />} />
 
       <ProfileStats
         ratings={[{ label: 'Como cliente', ...user.asClient, newHint: clientNewHint(user.asClient.count) }]}
