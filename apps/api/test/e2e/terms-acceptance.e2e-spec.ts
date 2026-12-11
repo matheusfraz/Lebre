@@ -29,6 +29,28 @@ describe('Terms acceptance', () => {
     expect((await request(server).get('/legal/marketing')).status).toBe(404);
   });
 
+  it("fills the owner's CPF and address from the environment, or shows them as pending", async () => {
+    const server = t.app.getHttpServer();
+    const before = { doc: process.env.LEGAL_OWNER_DOCUMENT, addr: process.env.LEGAL_OWNER_ADDRESS };
+    try {
+      delete process.env.LEGAL_OWNER_DOCUMENT;
+      delete process.env.LEGAL_OWNER_ADDRESS;
+      const pending = (await request(server).get('/legal/terms')).body.text;
+      expect(pending).toContain('CPF sob o nº [CPF], com endereço em [ENDEREÇO DE CONTATO]');
+      expect(pending).not.toContain('{{');
+
+      process.env.LEGAL_OWNER_DOCUMENT = '12345678901';
+      process.env.LEGAL_OWNER_ADDRESS = 'Rua Exemplo, 1, Leopoldina (MG)';
+      const filled = (await request(server).get('/legal/privacy')).body.text;
+      expect(filled).toContain('CPF sob o nº 123.456.789-01, com endereço em Rua Exemplo, 1, Leopoldina (MG)');
+    } finally {
+      if (before.doc === undefined) delete process.env.LEGAL_OWNER_DOCUMENT;
+      else process.env.LEGAL_OWNER_DOCUMENT = before.doc;
+      if (before.addr === undefined) delete process.env.LEGAL_OWNER_ADDRESS;
+      else process.env.LEGAL_OWNER_ADDRESS = before.addr;
+    }
+  });
+
   it('a new account has both pending until it accepts the current versions', async () => {
     const user = await fx.user('Nova');
     const api = await t.as(user);

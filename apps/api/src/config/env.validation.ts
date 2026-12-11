@@ -64,6 +64,16 @@ export class EnvironmentVariables {
   @IsString()
   GOOGLE_GEOCODING_API_KEY?: string;
 
+  /** CPF (or CNPJ) of who runs the Lebre, shown in the terms and privacy policy. Kept out of the code on purpose. */
+  @IsOptional()
+  @IsString()
+  LEGAL_OWNER_DOCUMENT?: string;
+
+  /** Contact address of who runs the Lebre, shown in the terms and privacy policy. */
+  @IsOptional()
+  @IsString()
+  LEGAL_OWNER_ADDRESS?: string;
+
   /** Current key for sensitive fields (CPF): 32 bytes, base64. */
   @IsOptional()
   @IsString()

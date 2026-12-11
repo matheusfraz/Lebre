@@ -1,12 +1,12 @@
 /**
- * Termos de Uso, in Portuguese as the app shows them. Draft of 11/12/2026: [CPF] and [ENDEREÇO DE CONTATO] are still to be filled in.
+ * Termos de Uso, in Portuguese as the app shows them. Draft of 11/12/2026. {{OWNER_DOCUMENT}} and {{OWNER_ADDRESS}} come from the environment (LegalController).
  * Changing what this text says means a new version in `legal-documents.ts`: everyone is asked to accept it again.
  */
 export const TERMS_TEXT = `Vigentes a partir de 9 de dezembro de 2026.
 
 ## 1. Quem somos
 
-O Lebre é um aplicativo operado por Matheus Augusto Ferraz, inscrito no CPF sob o nº [CPF], com endereço em [ENDEREÇO DE CONTATO] ("Lebre", "nós"). Estes Termos valem para todas as pessoas que usam o aplicativo ("usuário", "você").
+O Lebre é um aplicativo operado por Matheus Augusto Ferraz, inscrito no CPF sob o nº {{OWNER_DOCUMENT}}, com endereço em {{OWNER_ADDRESS}} ("Lebre", "nós"). Estes Termos valem para todas as pessoas que usam o aplicativo ("usuário", "você").
 
 ## 2. Aceite
 
