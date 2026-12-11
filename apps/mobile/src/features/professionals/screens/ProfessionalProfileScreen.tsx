@@ -7,7 +7,7 @@ import { useSession } from '@/features/auth/session';
 import { useConversations, useStartConversation } from '@/features/conversations/api';
 import { useFavorites, useProfessional, useToggleFavorite } from '../api';
 import { CategoryIcons } from '../components/CategoryIcons';
-import { ProfileStat, RatingStat } from '../components/ProfileStat';
+import { ProfileStats, clientNewHint } from '../components/ProfileStats';
 import { ReviewCard } from '../components/ReviewCard';
 
 export function ProfessionalProfileScreen() {
@@ -88,7 +88,7 @@ export function ProfessionalProfileScreen() {
             {pro.verifiedAt && <BadgeCheck size={26} color={colors.ink} fill={colors.yellow} strokeWidth={2} />}
           </View>
           <AppText color={colors.purpleSoft}>
-            {pro.city} · no Lebre desde {since}
+            {pro.city}
           </AppText>
         </View>
         {pro.categories.length > 0 && <CategoryIcons categories={pro.categories.map((c) => c.category)} labelColor={colors.white} center />}
@@ -100,12 +100,14 @@ export function ProfessionalProfileScreen() {
         </View>
       </Sticker>
 
-      {/* A professional also hires services: both ratings side by side. */}
-      <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <RatingStat label="como profissional" average={isNew ? null : pro.metrics!.adjustedRating} count={pro.metrics?.ratingCount ?? 0} />
-        <RatingStat label="como cliente" average={pro.asClient.average} count={pro.asClient.count} />
-        <ProfileStat value={String(pro.completedBookings)} label="Serviços" detail="feitos" />
-      </View>
+      {/* A professional also hires services: one rating row for each role. */}
+      <ProfileStats
+        ratings={[
+          { label: 'Como profissional', average: isNew ? null : pro.metrics!.adjustedRating, count: pro.metrics?.ratingCount ?? 0, newHint: 'ainda sem notas' },
+          { label: 'Como cliente', ...pro.asClient, newHint: clientNewHint(pro.asClient.count) },
+        ]}
+        facts={[`${pro.completedBookings} ${pro.completedBookings === 1 ? 'serviço feito' : 'serviços feitos'}`, `no Lebre desde ${since}`]}
+      />
 
       {pro.description && (
         <>

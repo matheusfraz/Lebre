@@ -1,11 +1,10 @@
-import { CLIENT_RATING_MIN_REVIEWS } from '@lebre/shared';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { MapPin, MessageCircle } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Avatar, Badge, ErrorState, Header, IconButton, Loading, Screen, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useConversations } from '@/features/conversations/api';
-import { ProfileStat, RatingStat } from '@/features/professionals/components/ProfileStat';
+import { ProfileStats, clientNewHint } from '@/features/professionals/components/ProfileStats';
 import { colors, spacing } from '@/theme';
 import { usePublicProfile } from '../api';
 
@@ -52,19 +51,19 @@ export function PublicProfileScreen() {
           </AppText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             {city ? <MapPin size={15} color={colors.purpleSoft} strokeWidth={2.5} /> : null}
-            <AppText color={colors.purpleSoft}>{city ? `${city} · no Lebre desde ${since}` : `No Lebre desde ${since}`}</AppText>
+            <AppText color={colors.purpleSoft}>{city || 'Cidade não informada'}</AppText>
           </View>
         </View>
         <Badge label="Cliente" color={colors.white} />
       </Sticker>
 
-      <View style={{ flexDirection: 'row', gap: spacing.md }}>
-        <RatingStat label="como cliente" average={user.asClient.average} count={user.asClient.count} />
-        <ProfileStat value={String(user.completedAsClient)} label="Serviços" detail="contratados" />
-      </View>
+      <ProfileStats
+        ratings={[{ label: 'Como cliente', ...user.asClient, newHint: clientNewHint(user.asClient.count) }]}
+        facts={[`${user.completedAsClient} ${user.completedAsClient === 1 ? 'serviço contratado' : 'serviços contratados'}`, `no Lebre desde ${since}`]}
+      />
 
-      <AppText variant="small" color={colors.muted}>
-        Profissionais avaliam clientes só com estrelas, depois de cada serviço. A média aparece a partir de {CLIENT_RATING_MIN_REVIEWS} notas.
+      <AppText variant="small" color={colors.muted} center>
+        Profissionais avaliam clientes só com estrelas, depois de cada serviço.
       </AppText>
     </Screen>
   );
