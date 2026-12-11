@@ -15,6 +15,7 @@ import { colors, spacing } from '@/theme';
 /**
  * Only professionals confirm their phone by SMS, as part of verifying their identity (with the document
  * and the selfie): it is the number clients call after a booking. Clients never get an SMS.
+ * Only reachable from the profile while PHONE_SMS_VERIFICATION (packages/shared) is on.
  */
 export function ConfirmPhoneScreen() {
   const { me } = useSession();

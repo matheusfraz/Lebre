@@ -59,7 +59,7 @@ export interface Me {
   id: string;
   name: string | null;
   phone: string | null;
-  /** When a professional confirmed the phone by SMS. Needed to send the verification documents. */
+  /** When a professional confirmed the phone by SMS. Needed to send the verification documents while PHONE_SMS_VERIFICATION is on. */
   phoneVerifiedAt: string | null;
   /** The sign-in: a 6-digit code goes to it. */
   email: string | null;

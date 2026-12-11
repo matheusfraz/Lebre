@@ -27,7 +27,7 @@ infra/           Supabase, Fly.io, Docker and operations scripts
 | API | NestJS (Node, TypeScript) on Fly.io, São Paulo region (gru) |
 | Database | Postgres + PostGIS managed by Supabase |
 | Data access | Prisma, with raw SQL for search and ranking queries |
-| Auth | Supabase Auth (6-digit e-mail code; SMS only to confirm a professional's phone), token verified by the API |
+| Auth | Supabase Auth (6-digit e-mail code; SMS to confirm a professional's phone, switched off for now), token verified by the API |
 | Files | Supabase Storage, with signed URLs created by the API |
 | Real time | Socket.IO in NestJS |
 | Scheduled jobs | @nestjs/schedule (waves, deadlines, push) |

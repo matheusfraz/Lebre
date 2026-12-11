@@ -1,3 +1,4 @@
+import { BusinessRules } from '../../src/config/business-rules';
 import { createTestApp, type TestApp } from '../support/app';
 import { buildCast, expectDenied } from '../support/scenario';
 
@@ -204,12 +205,19 @@ describe('Access control: addresses, profile photo and verification documents', 
       expect(await t.prisma.verification.count({ where: { professionalId: c.rivalPro } })).toBe(0);
     });
 
-    it('a professional whose phone is not confirmed by SMS cannot submit documents yet', async () => {
+    it('with SMS turned on, a professional whose phone is not confirmed cannot submit documents yet', async () => {
+      const rules = BusinessRules as { PHONE_SMS_VERIFICATION: boolean };
+      const before = rules.PHONE_SMS_VERIFICATION;
+      rules.PHONE_SMS_VERIFICATION = true;
       await t.prisma.user.update({ where: { id: c.pro }, data: { phoneVerifiedAt: null } });
-      const res = await (await t.as(c.pro)).post('/professionals/me/verification').send({ cpf: TEST_CPF, ...ownerPaths });
-      await t.prisma.user.update({ where: { id: c.pro }, data: { phoneVerifiedAt: new Date() } });
-      expect(res.status).toBe(409);
-      expect(await t.prisma.verification.count({ where: { professionalId: c.pro } })).toBe(0);
+      try {
+        const res = await (await t.as(c.pro)).post('/professionals/me/verification').send({ cpf: TEST_CPF, ...ownerPaths });
+        expect(res.status).toBe(409);
+        expect(await t.prisma.verification.count({ where: { professionalId: c.pro } })).toBe(0);
+      } finally {
+        rules.PHONE_SMS_VERIFICATION = before;
+        await t.prisma.user.update({ where: { id: c.pro }, data: { phoneVerifiedAt: new Date() } });
+      }
     });
 
     it('files from different upload folders cannot be mixed', async () => {
@@ -224,7 +232,11 @@ describe('Access control: addresses, profile photo and verification documents', 
       let verificationId: string;
 
       beforeAll(async () => {
+        // SMS is off (BusinessRules.PHONE_SMS_VERIFICATION): an unconfirmed phone does not hold the documents back.
+        expect(BusinessRules.PHONE_SMS_VERIFICATION).toBe(false);
+        await t.prisma.user.update({ where: { id: c.pro }, data: { phoneVerifiedAt: null } });
         const res = await (await t.as(c.pro)).post('/professionals/me/verification').send({ cpf: TEST_CPF, ...ownerPaths });
+        await t.prisma.user.update({ where: { id: c.pro }, data: { phoneVerifiedAt: new Date() } });
         expect(res.status).toBe(201);
         verificationId = res.body.id;
       });

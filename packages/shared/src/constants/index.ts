@@ -10,6 +10,11 @@ export const REVIEW_WINDOW_DAYS = 7;
 /** A client's average shows only from this many ratings; before that, "Novo no Lebre". */
 export const CLIENT_RATING_MIN_REVIEWS = 3;
 /**
+ * Whether a professional confirms their phone by SMS before verifying their documents ("Confirmar celular").
+ * Off for now (SMS cost). Same switch as PHONE_SMS_VERIFICATION in apps/api/src/config/business-rules.ts.
+ */
+export const PHONE_SMS_VERIFICATION: boolean = false;
+/**
  * Cities Lebre serves. A professional serves exactly one; clients see the professionals of the city of
  * the address they picked. Same list as SERVICE_AREAS in apps/api/src/config/business-rules.ts.
  */

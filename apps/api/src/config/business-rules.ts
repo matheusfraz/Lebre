@@ -33,6 +33,13 @@ export const BusinessRules = {
   OVERDUE_GRACE_DAYS: 5,
   /** Warn the professional this many days before the free trial ends. */
   TRIAL_WARNING_DAYS: 7,
+  /**
+   * Whether a professional must confirm their phone by SMS before sending the verification documents.
+   * Off for now because of the SMS cost: verification is the document + selfie, reviewed by hand in the
+   * admin panel. To turn it back on, set it to true here and PHONE_SMS_VERIFICATION in packages/shared
+   * (the app shows "Confirmar celular" again), and set up an SMS provider in Supabase Auth.
+   */
+  PHONE_SMS_VERIFICATION: false as boolean,
   /** Categories a professional can serve: a specialist, not someone in every order. */
   MAX_CATEGORIES_PER_PROFESSIONAL: 3,
   /** Photo limits. */

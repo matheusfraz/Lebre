@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { normalizePhoneBR } from '@lebre/shared';
+import { normalizePhoneBR, PHONE_SMS_VERIFICATION } from '@lebre/shared';
 import { Check, ChevronRight, Phone, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
@@ -121,7 +121,7 @@ function Form({ pro }: { pro: MyProfessional | null }) {
         value={phone}
         onChangeText={(t) => setPhone(maskPhoneBR(t))}
         hint={
-          me?.phoneVerifiedAt && phoneChanged
+          PHONE_SMS_VERIFICATION && me?.phoneVerifiedAt && phoneChanged
             ? 'O número novo precisa ser confirmado por SMS de novo, em Perfil > Confirmar celular.'
             : 'Só aparece para o outro lado depois que um serviço é fechado.'
         }
