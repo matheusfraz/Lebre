@@ -71,8 +71,8 @@ function DocumentCard({ item, updated }: { item: (typeof DOCUMENTS)[number]; upd
 /**
  * Shown before anything else when the terms or the privacy policy have a version this account has not
  * accepted (`me.pendingConsents`): after a change, and for accounts made before the acceptance existed.
- * The mascot and the main points on top, one card per document (each opens its full text), and the
- * acceptance box pinned above Continuar so it is always in reach.
+ * The mascot and a headline on top, one card per document (each opens its full text), the main points,
+ * and at the end of the scroll the acceptance box with "Aceitar e continuar".
  */
 export function UpdatedTermsScreen() {
   const { me, signOut } = useSession();
@@ -94,20 +94,7 @@ export function UpdatedTermsScreen() {
   }
 
   return (
-    <Screen
-      footer={
-        <View style={{ gap: spacing.md }}>
-          <TermsCheckbox checked={checked} onChange={setChecked} />
-          {error && (
-            <AppText variant="small" color={colors.danger}>
-              {error}
-            </AppText>
-          )}
-          <Button label="Aceitar e continuar" icon={ArrowRight} onPress={submit} disabled={!checked || pending.length === 0} loading={accept.isPending} />
-          <Button label="Sair da conta" variant="ghost" compact onPress={signOut} disabled={accept.isPending} />
-        </View>
-      }
-    >
+    <Screen>
       <View style={{ alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm }}>
         <Sticker color={colors.purple} rounded={radius.xl} contentStyle={{ paddingVertical: spacing.md, paddingHorizontal: spacing.xl, alignItems: 'center' }}>
           <Image source={require('../../../../assets/images/mascot.png')} style={{ width: 150, height: 112 }} contentFit="contain" />
@@ -141,6 +128,17 @@ export function UpdatedTermsScreen() {
           </View>
         ))}
       </Sticker>
+
+      <View style={{ gap: spacing.md, marginTop: spacing.sm }}>
+        <TermsCheckbox checked={checked} onChange={setChecked} />
+        {error && (
+          <AppText variant="small" color={colors.danger}>
+            {error}
+          </AppText>
+        )}
+        <Button label="Aceitar e continuar" icon={ArrowRight} onPress={submit} disabled={!checked || pending.length === 0} loading={accept.isPending} />
+        <Button label="Sair da conta" variant="ghost" compact onPress={signOut} disabled={accept.isPending} />
+      </View>
     </Screen>
   );
 }
