@@ -75,7 +75,7 @@ Para oferecer serviços, o profissional informa CPF, envia foto de um documento 
 ## 11. Suspensão e exclusão da conta
 
 - O Lebre pode advertir, suspender ou encerrar uma conta que viole estes Termos, a lei ou a segurança de outros usuários. Em casos graves, a suspensão pode ser imediata.
-- Sempre que possível, informaremos o motivo e você poderá contestar pelo e-mail de suporte.
+- Sempre que possível, informaremos o motivo e você poderá contestar pelo e-mail de suporte (lebre.support@gmail.com).
 - Você pode excluir sua conta a qualquer momento pelo aplicativo. O que acontece com seus dados está na Política de Privacidade.
 
 ## 12. Responsabilidade
@@ -90,7 +90,7 @@ Você continua dono das fotos e textos que publica, e autoriza o Lebre a exibi-l
 
 ## 14. Mudanças nos Termos e contato
 
-Podemos atualizar estes Termos. Mudanças importantes serão avisadas no aplicativo com antecedência, e o uso depois da data de vigência significa aceite. Dúvidas e reclamações: [E-MAIL DE SUPORTE].
+Podemos atualizar estes Termos. Mudanças importantes serão avisadas no aplicativo com antecedência, e o uso depois da data de vigência significa aceite. Dúvidas e reclamações: lebre.support@gmail.com.
 
 ## 15. Lei e foro
 
