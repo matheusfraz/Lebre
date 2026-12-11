@@ -125,6 +125,14 @@ export function useUpdatePhoto() {
   });
 }
 
+/**
+ * Deletes the account for good (Perfil > Conta > Excluir conta). The API answers 409 while a service
+ * is booked. Afterwards the session ends here too.
+ */
+export function useDeleteAccount() {
+  return useMutation({ mutationFn: () => api('/users/me', { method: 'DELETE' }) });
+}
+
 export const useSubscription = (enabled: boolean) =>
   useQuery({ queryKey: keys.subscription, queryFn: () => api<Subscription>('/subscriptions/me'), enabled });
 

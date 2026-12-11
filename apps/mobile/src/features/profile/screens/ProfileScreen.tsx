@@ -1,7 +1,7 @@
 import { CLIENT_RATING_MIN_REVIEWS, REVIEW_WINDOW_DAYS } from '@lebre/shared';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { BadgeCheck, Briefcase, ChevronRight, EyeOff, CreditCard, LogOut, Pencil, Phone, type LucideIcon } from 'lucide-react-native';
+import { BadgeCheck, Briefcase, ChevronRight, EyeOff, CreditCard, LogOut, Pencil, Phone, Trash2, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { AppText, Badge, IconButton, Screen, SectionHeader, Sticker } from '@/components';
@@ -191,6 +191,8 @@ export function ProfileScreen() {
             router.replace('/welcome');
           }}
         />
+        {/* Required by the app stores: the screen says what is erased and asks for a typed confirmation. */}
+        <AccountRow icon={Trash2} label="Excluir conta" detail="Apaga a conta e os seus dados" tint={colors.category.coral} onPress={() => router.push('/profile/delete')} />
       </Sticker>
       {env.demo && (
         <AppText variant="small" color={colors.muted} center>

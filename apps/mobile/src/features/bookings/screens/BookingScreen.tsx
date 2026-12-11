@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { AppText, Avatar, Badge, Button, ErrorState, Header, IconButton, Loading, Screen, SectionHeader, StatusSteps, Sticker, TextField } from '@/components';
 import { useSession } from '@/features/auth/session';
-import { bookingStatus, firstName, formatWhen } from '@/lib/format';
+import { bookingStatus, formatWhen, isDeleted, personFirstName, personName } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { useBooking, useBookingAction, useCancelBooking, useReportIncident } from '../api';
 
@@ -26,7 +26,10 @@ export function BookingScreen() {
 
   const b = booking.data;
   const isPro = b.professionalId === me?.id;
-  const other = isPro ? { name: b.client.name, phone: b.client.phone } : { name: b.professional.user.name, phone: b.professional.user.phone };
+  const otherPerson = isPro ? b.client : b.professional.user;
+  // The other side deleted the account: the service stays in the history, shown as "Conta excluída", with no contact and no review.
+  const gone = isDeleted(otherPerson);
+  const other = { name: personName(otherPerson, isPro ? 'Cliente' : 'Profissional'), first: gone ? '' : personFirstName(otherPerson), phone: otherPerson.phone };
   const step = b.status === 'COMPLETED' ? 3 : b.status === 'IN_PROGRESS' ? (b.completedByProAt ? 2 : 1) : 0;
   const ended = b.status === 'COMPLETED' || b.status === 'CANCELLED' || b.status === 'NO_SHOW';
   const late = b.status === 'SCHEDULED' && new Date(b.scheduledStart).getTime() < Date.now();
@@ -35,7 +38,7 @@ export function BookingScreen() {
   // After a completed job both sides review; if the client cancelled a booked service, the professional can review them.
   // Each side has 7 days (reviewUntil) to review; the stars stay hidden until both reviewed or the time ends.
   const reviewOpen = !!b.reviewUntil && Date.now() < new Date(b.reviewUntil).getTime();
-  const canReview = (b.status === 'COMPLETED' || (isPro && clientCancelled)) && reviewOpen;
+  const canReview = (b.status === 'COMPLETED' || (isPro && clientCancelled)) && reviewOpen && !gone;
   const theirReview = b.reviews.find((r) => r.authorId !== me?.id);
   const phoneDigits = other.phone?.replace(/\D/g, '');
 
@@ -45,14 +48,14 @@ export function BookingScreen() {
 
       <Sticker color={colors.purple} contentStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <Avatar name={other.name} size={60} />
+          <Avatar name={other.name} size={60} deleted={gone} />
           <View style={{ flex: 1 }}>
             <AppText variant="h2" color={colors.white}>
-              {other.name ?? 'Cliente'}
+              {other.name}
             </AppText>
             <AppText color={colors.purpleSoft}>{b.order.category.name}</AppText>
           </View>
-          {!ended && (
+          {!ended && !gone && (
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               {phoneDigits && <IconButton icon={Phone} label="Ligar" size={46} color={colors.yellow} onPress={() => Linking.openURL(`tel:+${phoneDigits}`)} />}
               <IconButton icon={MessageCircle} label="Conversar" size={46} onPress={() => router.push(b.conversationId ? `/chats/${b.conversationId}` : '/chats')} />
@@ -89,7 +92,7 @@ export function BookingScreen() {
       </Sticker>
 
       {/* The accepted quote as the professional sent it, so both sides can check what was agreed. */}
-      <SectionHeader title={isPro ? 'Seu orçamento' : `Orçamento de ${firstName(other.name) || 'o profissional'}`} />
+      <SectionHeader title={isPro ? 'Seu orçamento' : `Orçamento de ${other.first || 'o profissional'}`} />
       <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
         {b.quote.message ? (
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
@@ -97,7 +100,7 @@ export function BookingScreen() {
             <AppText style={{ flex: 1 }}>{b.quote.message}</AppText>
           </View>
         ) : (
-          <AppText color={colors.muted}>{isPro ? 'Você não escreveu uma mensagem neste orçamento.' : `${firstName(other.name) || 'O profissional'} não escreveu uma mensagem neste orçamento.`}</AppText>
+          <AppText color={colors.muted}>{isPro ? 'Você não escreveu uma mensagem neste orçamento.' : `${other.first || 'O profissional'} não escreveu uma mensagem neste orçamento.`}</AppText>
         )}
         <View style={{ borderTopWidth: 2, borderColor: colors.ink, borderStyle: 'dashed', paddingTop: spacing.md, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -150,7 +153,7 @@ export function BookingScreen() {
 
       {b.status === 'CANCELLED' && b.cancelReason && (
         <Sticker color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
-          <AppText variant="h3">{b.cancelledById === me?.id ? 'Você cancelou o serviço' : `${firstName(other.name) || 'A outra parte'} cancelou o serviço`}</AppText>
+          <AppText variant="h3">{b.cancelledById === me?.id ? 'Você cancelou o serviço' : `${other.first || 'A outra parte'} cancelou o serviço`}</AppText>
           <AppText>Motivo: {b.cancelReason}</AppText>
           {b.cancelledAt && <AppText variant="small">{formatWhen(b.cancelledAt)}</AppText>}
         </Sticker>
@@ -163,7 +166,7 @@ export function BookingScreen() {
         <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
           <AppText variant="h3">Cancelar o serviço?</AppText>
           <AppText variant="small">
-            {firstName(other.name) || 'O profissional'} já reservou esse horário para você. O cancelamento fica no seu histórico, aparece para os profissionais nos seus próximos pedidos, e {firstName(other.name) || 'ele'} pode te avaliar.
+            {other.first || 'O profissional'} já reservou esse horário para você. O cancelamento fica no seu histórico, aparece para os profissionais nos seus próximos pedidos, e {other.first || 'ele'} pode te avaliar.
           </AppText>
           <TextField label="Motivo do cancelamento" placeholder="Ex: precisei viajar de última hora" multiline value={reason} onChangeText={setReason} maxLength={300} />
           {cancel.error && <AppText color={colors.danger}>{(cancel.error as Error).message}</AppText>}
@@ -186,7 +189,7 @@ export function BookingScreen() {
         <>
           {b.otherReviewed && (
             <AppText variant="small" color={colors.muted}>
-              {firstName(other.name)} já avaliou. A nota aparece quando você avaliar também.
+              {other.first} já avaliou. A nota aparece quando você avaliar também.
             </AppText>
           )}
           <Button label={isPro ? 'Avaliar o cliente' : 'Avaliar o serviço'} icon={Star} onPress={() => router.push(`/reviews/${b.id}`)} />
@@ -196,7 +199,7 @@ export function BookingScreen() {
         </>
       )}
       {reviewed && !theirReview && reviewOpen && (
-        <Badge label={`Avaliação enviada. A nota de ${firstName(other.name)} aparece quando avaliar também.`} color={colors.category.mint} />
+        <Badge label={`Avaliação enviada. A nota de ${other.first} aparece quando avaliar também.`} color={colors.category.mint} />
       )}
       {reviewed && (theirReview || !reviewOpen) && <Badge label="Avaliação enviada. Obrigado!" color={colors.category.mint} />}
       {theirReview && (

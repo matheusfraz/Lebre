@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { AppText, Avatar, Badge, Button, Chip, EmptyState, ErrorState, Loading, Screen, TicketCard } from '@/components';
 import { useBookings } from '@/features/bookings/api';
 import { BookingRow } from '@/features/bookings/components/BookingRow';
-import { orderStatusFor, timeAgo, timeLeft } from '@/lib/format';
+import { isDeleted, orderStatusFor, personName, timeAgo, timeLeft } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { useMyOrders } from '../api';
 
@@ -24,9 +24,9 @@ function OrderRow({ order }: { order: OrderSummary }) {
     >
       {direct && order.targetProfessional && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <Avatar name={order.targetProfessional.user.name} size={32} round />
+          <Avatar name={order.targetProfessional.user.name} size={32} round deleted={isDeleted(order.targetProfessional.user)} />
           <AppText variant="small" style={{ flex: 1 }}>
-            Enviado para <AppText variant="small" style={{ fontWeight: '800' }}>{order.targetProfessional.user.name}</AppText>
+            Enviado para <AppText variant="small" style={{ fontWeight: '800' }}>{personName(order.targetProfessional.user)}</AppText>
           </AppText>
         </View>
       )}

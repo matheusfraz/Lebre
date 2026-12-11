@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { AppText, Avatar, EmptyState, ErrorState, Loading, Screen, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
-import { timeAgo } from '@/lib/format';
+import { isDeleted, personName, timeAgo } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { useConversations } from '../api';
 
@@ -21,16 +21,17 @@ export function ConversationsScreen() {
         <EmptyState title="Nenhuma conversa" message="Mande uma mensagem pelo perfil de um profissional, ou converse com quem te mandar um orçamento." />
       ) : (
         list.data.map((c) => {
-          const otherName = c.clientId === me?.id ? c.professional.user.name : c.client.name;
+          const other = c.clientId === me?.id ? c.professional.user : c.client;
+          const otherName = personName(other, 'Contato');
           const last = c.messages[0];
           const unread = !!last && last.authorId !== me?.id && !last.readAt;
           return (
-            <Pressable key={c.id} onPress={() => router.push({ pathname: '/chats/[id]', params: { id: c.id, name: otherName ?? '' } })} accessibilityRole="button">
+            <Pressable key={c.id} onPress={() => router.push({ pathname: '/chats/[id]', params: { id: c.id, name: otherName } })} accessibilityRole="button">
               <Sticker contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
-                <Avatar name={otherName} size={52} round />
+                <Avatar name={otherName} size={52} round deleted={isDeleted(other)} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <AppText variant="h3">{otherName ?? 'Contato'}</AppText>
+                    <AppText variant="h3" color={isDeleted(other) ? colors.muted : undefined}>{otherName}</AppText>
                     {last && (
                       <AppText variant="small" color={colors.muted}>
                         {timeAgo(last.createdAt)}

@@ -432,6 +432,13 @@ const routes: [string, RegExp, Handler][] = [
     await saveAccount();
     return me;
   }],
+  ['DELETE', /^\/users\/me$/, async () => {
+    // As in the API: the account is gone and the same e-mail starts a new one.
+    Object.assign(me, { name: null, email: null, phone: null, phoneVerifiedAt: null, photoUrl: null, professional: null });
+    addresses.splice(0, addresses.length);
+    await AsyncStorage.removeItem(DEMO_ACCOUNT_KEY).catch(() => {});
+    return null;
+  }],
   ['POST', /^\/users\/me\/phone\/confirm$/, async () => {
     me.phoneVerifiedAt = new Date().toISOString();
     await saveAccount();

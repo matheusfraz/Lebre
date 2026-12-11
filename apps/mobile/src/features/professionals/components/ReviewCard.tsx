@@ -3,23 +3,24 @@ import { router } from 'expo-router';
 import { ChevronRight, Star } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AppText, Avatar, Sticker } from '@/components';
-import { timeAgo } from '@/lib/format';
+import { isDeleted, personName, timeAgo } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
 /**
  * A review. Tapping its author opens their profile: the professional profile when they work on Lebre,
- * otherwise the client profile. A deleted account has no name and does not open.
+ * otherwise the client profile. A deleted account shows as "Conta excluída" and does not open.
  */
 export function ReviewCard({ review: r }: { review: ReviewItem }) {
   const { author } = r;
-  const canOpen = !!author.id && !!author.name;
+  const gone = isDeleted(author);
+  const canOpen = !!author.id && !!author.name && !gone;
 
   const who = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <Avatar name={author.name} photoUrl={author.photoUrl} size={40} round />
+      <Avatar name={author.name} photoUrl={author.photoUrl} size={40} round deleted={gone} />
       <View style={{ flex: 1 }}>
-        <AppText variant="h3" numberOfLines={1}>
-          {author.name ?? 'Usuário do Lebre'}
+        <AppText variant="h3" numberOfLines={1} color={gone ? colors.muted : undefined}>
+          {personName(author, 'Usuário do Lebre')}
         </AppText>
         <AppText variant="small" color={colors.muted}>
           {timeAgo(r.createdAt)}

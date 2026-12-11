@@ -64,6 +64,7 @@ function RootStack() {
         <Stack.Screen name="pro/categories" />
         <Stack.Screen name="pro/phone" />
         <Stack.Screen name="profile/edit" />
+        <Stack.Screen name="profile/delete" />
       </Stack.Protected>
     </Stack>
   );

@@ -1,5 +1,6 @@
 import { initials } from '@lebre/shared';
 import { Image } from 'expo-image';
+import { UserX } from 'lucide-react-native';
 import { View } from 'react-native';
 import { colors, radius } from '@/theme';
 import { AppText } from './AppText';
@@ -17,11 +18,20 @@ interface AvatarProps {
   photoUrl?: string | null;
   size?: number;
   round?: boolean;
+  /** The person deleted the account: a gray square with a crossed-out person, never initials. */
+  deleted?: boolean;
 }
 
 /** Photo, or initials on a soft color square (as in the concept cards). */
-export function Avatar({ name, photoUrl, size = 64, round }: AvatarProps) {
+export function Avatar({ name, photoUrl, size = 64, round, deleted }: AvatarProps) {
   const shape = { width: size, height: size, borderRadius: round ? size / 2 : Math.min(radius.lg, size * 0.3), borderWidth: 2.5, borderColor: colors.ink };
+  if (deleted) {
+    return (
+      <View style={[shape, { backgroundColor: colors.gridLine, alignItems: 'center', justifyContent: 'center' }]}>
+        <UserX size={Math.round(size * 0.45)} color={colors.muted} strokeWidth={2.5} />
+      </View>
+    );
+  }
   if (photoUrl) return <Image source={{ uri: photoUrl }} style={shape} contentFit="cover" />;
   return (
     <View style={[shape, { backgroundColor: tintFor(name ?? '?'), alignItems: 'center', justifyContent: 'center' }]}>

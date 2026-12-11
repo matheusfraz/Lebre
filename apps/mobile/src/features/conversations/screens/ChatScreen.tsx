@@ -1,15 +1,16 @@
 import type { Message, MessageEvent } from '@lebre/shared';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Ban, ChevronRight, CircleX, ClipboardList, ClipboardPlus, Clock, Handshake, Info, Receipt, SendHorizontal, Undo2, UserRound, XCircle, type LucideIcon } from 'lucide-react-native';
+import { Ban, ChevronRight, UserX, CircleX, ClipboardList, ClipboardPlus, Clock, Handshake, Info, Receipt, SendHorizontal, Undo2, UserRound, XCircle, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, Badge, Button, GridBackground, Header, IconButton, Loading } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useBooking } from '@/features/bookings/api';
 import { OrderModal } from '@/features/orders/components/OrderModal';
-import { bookingStatusFor, firstName } from '@/lib/format';
+import { ApiError } from '@/lib/api';
+import { bookingStatusFor, firstName, isDeleted, personName } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
 import { useConversations, useMessages, useSendMessage } from '../api';
 
@@ -28,7 +29,10 @@ export function ChatScreen() {
   const conversation = conversations.data?.find((c) => c.id === id);
   // The client side talks to a professional: it can see their profile and make an order from here.
   const isClient = !!conversation && conversation.clientId === me?.id;
-  const otherName = conversation ? (isClient ? conversation.professional.user.name : conversation.client.name) : name;
+  const other = conversation ? (isClient ? conversation.professional.user : conversation.client) : null;
+  // The other side deleted the account: the history stays readable, but nothing new can be sent or ordered.
+  const gone = isDeleted(other);
+  const otherName = other ? personName(other) : name;
 
   useEffect(() => {
     if (messages.data?.length) setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
@@ -38,7 +42,14 @@ export function ChatScreen() {
     const value = text.trim();
     if (!value) return;
     setText('');
-    send.mutate(value);
+    send.mutate(value, {
+      onError: (e) => {
+        // The text comes back to the box, so nothing typed is lost.
+        setText(value);
+        if (e instanceof ApiError && e.status === 409) Alert.alert('Conta excluída', 'Esta pessoa excluiu a conta e não recebe mais mensagens.');
+        else Alert.alert('Mensagem não enviada', 'Tente de novo em instantes.');
+      },
+    });
   }
 
   // One order or service at a time with the same professional.
@@ -58,13 +69,21 @@ export function ChatScreen() {
             <Header
               title={otherName || 'Conversa'}
               right={
-                isClient ? (
+                isClient && !gone ? (
                   <IconButton icon={UserRound} label="Ver perfil do profissional" size={48} onPress={() => router.push(`/professionals/${conversation!.professionalId}`)} />
                 ) : undefined
               }
             />
           </View>
-          {conversation && !isClient && (
+          {gone && (
+            <View style={{ marginHorizontal: spacing.xl, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', backgroundColor: colors.gridLine, borderWidth: 2, borderColor: colors.ink, borderRadius: radius.md, padding: spacing.md }}>
+              <UserX size={18} color={colors.ink} strokeWidth={2.5} />
+              <AppText variant="small" style={{ flex: 1 }}>
+                Esta pessoa excluiu a conta. A conversa fica guardada para você, mas não dá para mandar mensagens nem fazer pedidos.
+              </AppText>
+            </View>
+          )}
+          {conversation && !isClient && !gone && (
             <View style={{ marginHorizontal: spacing.xl, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', backgroundColor: colors.yellowSoft, borderWidth: 2, borderColor: colors.ink, borderRadius: radius.md, padding: spacing.md }}>
               <Info size={18} color={colors.ink} strokeWidth={2.5} />
               <AppText variant="small" style={{ flex: 1 }}>
@@ -98,7 +117,7 @@ export function ChatScreen() {
               }
             />
           )}
-          {isClient && (
+          {isClient && !gone && (
             <View style={{ paddingHorizontal: spacing.lg, gap: spacing.xs }}>
               <Button label="Fazer pedido" icon={ClipboardPlus} variant="secondary" compact onPress={makeOrder} disabled={busy} />
               {busy && (
@@ -108,21 +127,23 @@ export function ChatScreen() {
               )}
             </View>
           )}
-          <View style={{ flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, alignItems: 'flex-end' }}>
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              placeholder="Escreva uma mensagem"
-              placeholderTextColor={colors.subtle}
-              multiline
-              style={{ flex: 1, minHeight: 50, maxHeight: 120, borderWidth: 2.5, borderColor: colors.ink, borderRadius: radius.lg, backgroundColor: colors.white, paddingHorizontal: spacing.lg, paddingTop: 13, fontSize: 16, color: colors.text }}
-            />
-            <Pressable onPress={submit} accessibilityRole="button" accessibilityLabel="Enviar" disabled={!text.trim()}>
-              <View style={{ width: 50, height: 50, borderRadius: radius.md, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: text.trim() ? colors.yellow : colors.white, alignItems: 'center', justifyContent: 'center' }}>
-                <SendHorizontal size={22} color={colors.ink} strokeWidth={2.5} />
-              </View>
-            </Pressable>
-          </View>
+          {!gone && (
+            <View style={{ flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, alignItems: 'flex-end' }}>
+              <TextInput
+                value={text}
+                onChangeText={setText}
+                placeholder="Escreva uma mensagem"
+                placeholderTextColor={colors.subtle}
+                multiline
+                style={{ flex: 1, minHeight: 50, maxHeight: 120, borderWidth: 2.5, borderColor: colors.ink, borderRadius: radius.lg, backgroundColor: colors.white, paddingHorizontal: spacing.lg, paddingTop: 13, fontSize: 16, color: colors.text }}
+              />
+              <Pressable onPress={submit} accessibilityRole="button" accessibilityLabel="Enviar" disabled={!text.trim()}>
+                <View style={{ width: 50, height: 50, borderRadius: radius.md, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: text.trim() ? colors.yellow : colors.white, alignItems: 'center', justifyContent: 'center' }}>
+                  <SendHorizontal size={22} color={colors.ink} strokeWidth={2.5} />
+                </View>
+              </Pressable>
+            </View>
+          )}
         </KeyboardAvoidingView>
       </SafeAreaView>
       <OrderModal orderId={openOrder} onClose={() => setOpenOrder(null)} />

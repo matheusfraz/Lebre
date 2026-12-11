@@ -138,6 +138,25 @@ export function firstName(name?: string | null): string {
   return name?.trim().split(/\s+/)[0] ?? '';
 }
 
+/** How a person who deleted the account shows everywhere: no name, no photo, no way to reach them. */
+export const DELETED_ACCOUNT = 'Conta excluída';
+
+type Person = { name?: string | null; deletedAt?: string | null } | null | undefined;
+
+export const isDeleted = (person: Person): boolean => !!person?.deletedAt;
+
+/** The person's name, "Conta excluída" once they deleted the account, or the fallback when there is no name. */
+export function personName(person: Person, fallback = ''): string {
+  if (isDeleted(person)) return DELETED_ACCOUNT;
+  return person?.name || fallback;
+}
+
+/** Same, first name only ("Conta excluída" stays whole). */
+export function personFirstName(person: Person, fallback = ''): string {
+  if (isDeleted(person)) return DELETED_ACCOUNT;
+  return firstName(person?.name) || fallback;
+}
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export function isEmail(input: string): boolean {

@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { CircleX, Clock, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Avatar, Badge, Button, TicketCard } from '@/components';
-import { timeAgo, timeLeft, urgencyLabel } from '@/lib/format';
+import { DELETED_ACCOUNT, isDeleted, timeAgo, timeLeft, urgencyLabel } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
 /**
@@ -64,12 +64,12 @@ export function ClientCancellations({ count }: { count: number }) {
 export function ClientHeader({ client, rating, right }: { client: ClientCard; rating: Rating | null | undefined; right?: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <Avatar name={client.firstName} photoUrl={client.photoUrl} size={44} />
+      <Avatar name={client.firstName} photoUrl={client.photoUrl} size={44} deleted={isDeleted(client)} />
       <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="h3" numberOfLines={1}>
-          {client.firstName ?? 'Cliente'}
+        <AppText variant="h3" numberOfLines={1} color={isDeleted(client) ? colors.muted : undefined}>
+          {isDeleted(client) ? DELETED_ACCOUNT : (client.firstName ?? 'Cliente')}
         </AppText>
-        {rating?.average != null ? (
+        {isDeleted(client) ? null : rating?.average != null ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Star size={15} color={colors.ink} fill={colors.yellow} strokeWidth={2} />
             <AppText variant="small" style={{ fontWeight: '800' }}>

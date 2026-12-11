@@ -9,7 +9,7 @@ import { useBookings } from '@/features/bookings/api';
 import { BookingRow } from '@/features/bookings/components/BookingRow';
 import { useAvailableOrders, useMyQuotes } from '@/features/quotes/api';
 import { AvailableOrderCard } from '@/features/quotes/components/AvailableOrderCard';
-import { firstName, formatWhen, quoteStatusFor, timeAgo } from '@/lib/format';
+import { formatWhen, isDeleted, personFirstName, quoteStatusFor, timeAgo } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
 
 type Section = 'received' | 'quotes' | 'schedule';
@@ -125,9 +125,9 @@ function SentQuoteRow({ quote: q }: { quote: MyQuote }) {
       onPress={() => router.push(`/orders/${q.orderId}`)}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Avatar name={q.order.client.name} size={32} />
-        <AppText variant="h3" numberOfLines={1} style={{ flex: 1 }}>
-          {firstName(q.order.client.name) || 'Cliente do Lebre'}
+        <Avatar name={q.order.client.name} size={32} deleted={isDeleted(q.order.client)} />
+        <AppText variant="h3" numberOfLines={1} style={{ flex: 1 }} color={isDeleted(q.order.client) ? colors.muted : undefined}>
+          {personFirstName(q.order.client, 'Cliente do Lebre')}
         </AppText>
       </View>
       <AppText numberOfLines={2}>{q.order.description}</AppText>

@@ -7,7 +7,7 @@ import { useSession } from '@/features/auth/session';
 import { useAcceptQuote, useQuotes, useRejectQuote } from '@/features/quotes/api';
 import { ClientCancellations, ClientHeader } from '@/features/quotes/components/AvailableOrderCard';
 import { QuoteCard } from '@/features/quotes/components/QuoteCard';
-import { formatWhen, orderStatusFor, orderStatusForPro, timeAgo, timeLeft } from '@/lib/format';
+import { firstName, formatWhen, isDeleted, orderStatusFor, orderStatusForPro, personName, timeAgo, timeLeft } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { useDemandAlert, useOpenToAll, useOrder, useRenewOrder } from '../api';
 import { CancelOrderBox } from '../components/CancelOrderBox';
@@ -36,7 +36,9 @@ export function OrderDetailScreen() {
   const direct = o.type === 'DIRECT';
   const directWaiting = direct && o.status === 'OPEN';
   const directExpired = direct && o.status === 'EXPIRED';
-  const targetName = o.targetProfessional?.user.name ?? 'o profissional';
+  const targetGone = isDeleted(o.targetProfessional?.user);
+  // First name of the professional a direct order went to; a deleted account has none.
+  const targetFirst = (!targetGone && firstName(o.targetProfessional?.user.name)) || 'O profissional';
   const openish = o.status === 'OPEN' || o.status === 'NEGOTIATING';
   const quoteList = quotes.data ?? [];
   const noQuotes = isOwner && openish && !quotes.isLoading && quoteList.length === 0;
@@ -74,14 +76,14 @@ export function OrderDetailScreen() {
 
       {isOwner && direct && o.targetProfessional && (
         <Sticker contentStyle={{ padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <Avatar name={o.targetProfessional.user.name} size={48} />
+          <Avatar name={o.targetProfessional.user.name} size={48} deleted={targetGone} />
           <View style={{ flex: 1 }}>
             <AppText variant="caption" color={colors.muted}>
               PEDIDO DIRETO PARA
             </AppText>
-            <AppText variant="h3">{o.targetProfessional.user.name}</AppText>
+            <AppText variant="h3" color={targetGone ? colors.muted : undefined}>{personName(o.targetProfessional.user)}</AppText>
           </View>
-          <Button label="Perfil" compact variant="outline" onPress={() => router.push(`/professionals/${o.targetProfessional!.userId}`)} />
+          {!targetGone && <Button label="Perfil" compact variant="outline" onPress={() => router.push(`/professionals/${o.targetProfessional!.userId}`)} />}
         </Sticker>
       )}
 
@@ -138,7 +140,7 @@ export function OrderDetailScreen() {
 
       {isOwner && directWaiting && (
         <Sticker color={colors.white} contentStyle={{ padding: spacing.lg, gap: 4 }}>
-          <AppText variant="h3">Só {targetName.split(' ')[0]} vê este pedido</AppText>
+          <AppText variant="h3">Só {targetFirst} vê este pedido</AppText>
           <AppText variant="small" color={colors.muted}>
             O profissional tem {DIRECT_ORDER_DEADLINE_HOURS} horas para responder. Se não responder a tempo, você poderá abrir o pedido para todos os profissionais ou cancelar.
           </AppText>
@@ -156,7 +158,7 @@ export function OrderDetailScreen() {
 
       {o.declinedAt && o.declineReason && (
         <Sticker color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
-          <AppText variant="h3">{isOwner ? `${targetName.split(' ')[0]} recusou o pedido` : 'Você recusou este pedido'}</AppText>
+          <AppText variant="h3">{isOwner ? `${targetFirst} recusou o pedido` : 'Você recusou este pedido'}</AppText>
           <AppText>Motivo: {o.declineReason}</AppText>
           <AppText variant="small">{formatWhen(o.declinedAt)}</AppText>
         </Sticker>
@@ -164,7 +166,7 @@ export function OrderDetailScreen() {
 
       {isOwner && directExpired && (
         <>
-          <SectionHeader title={o.declinedAt ? 'Mande para outros profissionais' : `${targetName.split(' ')[0]} não respondeu a tempo`} />
+          <SectionHeader title={o.declinedAt ? 'Mande para outros profissionais' : `${targetFirst} não respondeu a tempo`} />
           <AppText color={colors.muted}>O que você quer fazer com o pedido?</AppText>
           <Button label="Abrir para todos os profissionais" icon={Users} variant="secondary" loading={openToAll.isPending} onPress={() => openToAll.mutate(o.id)} />
           <CancelOrderBox orderId={o.id} variant="outline" />

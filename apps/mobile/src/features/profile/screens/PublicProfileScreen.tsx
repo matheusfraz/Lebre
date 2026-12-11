@@ -1,6 +1,7 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { MessageCircle } from 'lucide-react-native';
-import { AppText, Badge, ErrorState, Header, IconButton, Loading, Screen } from '@/components';
+import { AppText, Badge, EmptyState, ErrorState, Header, IconButton, Loading, Screen } from '@/components';
+import { ApiError } from '@/lib/api';
 import { useSession } from '@/features/auth/session';
 import { useConversations } from '@/features/conversations/api';
 import { ProfileHero } from '@/features/professionals/components/ProfileHero';
@@ -20,6 +21,10 @@ export function PublicProfileScreen() {
   const conversations = useConversations();
 
   if (isLoading) return <Screen><Header /><Loading /></Screen>;
+  // A deleted account answers 404: say so instead of offering a retry that cannot work.
+  if (error instanceof ApiError && error.status === 404) {
+    return <Screen><Header /><EmptyState title="Perfil indisponível" message="Esta conta foi excluída e não aparece mais no Lebre." /></Screen>;
+  }
   if (error || !user) return <Screen><Header /><ErrorState error={error} onRetry={() => refetch()} /></Screen>;
   if (user.isProfessional) return <Redirect href={{ pathname: '/professionals/[id]', params: { id: user.id } }} />;
 
