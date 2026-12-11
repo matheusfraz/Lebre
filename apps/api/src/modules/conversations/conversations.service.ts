@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { PrismaService, type Tx } from '../../database/prisma.service';
@@ -27,8 +27,9 @@ export class ConversationsService {
       where: { OR: [{ clientId: user.id }, { professionalId: user.id }] },
       include: {
         order: { select: { id: true, category: { select: { name: true } }, status: true } },
-        client: { select: { name: true, photoPath: true } },
-        professional: { select: { user: { select: { name: true, photoPath: true } } } },
+        // `deletedAt`: the other side deleted the account. The app shows "Conta excluída" and no composer.
+        client: { select: { name: true, photoPath: true, deletedAt: true } },
+        professional: { select: { user: { select: { name: true, photoPath: true, deletedAt: true } } } },
         messages: { orderBy: { createdAt: 'desc' }, take: 1 },
         _count: { select: { messages: { where: { readAt: null, authorId: { not: user.id } } } } },
       },
@@ -102,12 +103,16 @@ export class ConversationsService {
   async send(user: AuthUser, id: string, dto: SendMessageDto) {
     const conversation = await this.findParticipant(user, id);
     if (dto.photoPath && !isChatPhotoPath(dto.photoPath, id)) throw new BadRequestException('Invalid photo path');
+    const other = conversation.clientId === user.id ? conversation.professionalId : conversation.clientId;
+    // The history stays readable, but nobody receives messages after deleting the account.
+    if (await this.prisma.user.count({ where: { id: other, deletedAt: { not: null } } })) {
+      throw new ConflictException('This account was deleted');
+    }
 
     const [message] = await this.prisma.$transaction([
       this.prisma.message.create({ data: { conversationId: id, authorId: user.id, text: dto.text, photoPath: dto.photoPath } }),
       this.prisma.conversation.update({ where: { id }, data: { lastMessageAt: new Date() } }),
     ]);
-    const other = conversation.clientId === user.id ? conversation.professionalId : conversation.clientId;
     await this.notifications.enqueue([other], {
       type: 'message.created',
       title: 'Nova mensagem',

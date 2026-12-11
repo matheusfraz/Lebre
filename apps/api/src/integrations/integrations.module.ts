@@ -4,9 +4,10 @@ import { CepService } from './cep/cep.service';
 import { EncryptionService } from './crypto/encryption.service';
 import { ExpoPushService } from './expo-push/expo-push.service';
 import { GeocodingService } from './geocoding/geocoding.service';
+import { SupabaseAuthAdminService } from './supabase/supabase-auth-admin.service';
 import { SupabaseStorageService } from './supabase/supabase-storage.service';
 
-const providers = [SupabaseStorageService, AsaasService, ExpoPushService, GeocodingService, EncryptionService, CepService];
+const providers = [SupabaseStorageService, SupabaseAuthAdminService, AsaasService, ExpoPushService, GeocodingService, EncryptionService, CepService];
 
 @Global()
 @Module({

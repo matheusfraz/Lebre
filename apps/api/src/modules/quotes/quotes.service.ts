@@ -104,7 +104,7 @@ export class QuotesService {
             description: true,
             category: { select: { name: true, slug: true } },
             // Only the client's name: phone and full address stay hidden until a booking exists.
-            client: { select: { name: true } },
+            client: { select: { name: true, deletedAt: true } },
           },
         },
       },
@@ -123,7 +123,7 @@ export class QuotesService {
           select: {
             userId: true,
             verifiedAt: true,
-            user: { select: { name: true, photoPath: true } },
+            user: { select: { name: true, photoPath: true, deletedAt: true } },
             metrics: { select: { adjustedRating: true, ratingCount: true } },
           },
         },

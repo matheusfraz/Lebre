@@ -110,7 +110,7 @@ export class OrdersService {
       take: query.pageSize,
       include: {
         category: { select: { name: true, slug: true } },
-        targetProfessional: { select: { userId: true, user: { select: { name: true } } } },
+        targetProfessional: { select: { userId: true, user: { select: { name: true, deletedAt: true } } } },
         _count:{ select: { quotes: { where: { status: { in: [...ACTIVE_QUOTE] } } } } },
       },
     });
@@ -147,13 +147,13 @@ export class OrdersService {
       ...r,
       categorySlug: category_slug,
       // Like ride apps: the professional sees who asked (first name and photo) before quoting, never the full name.
-      client: this.clientCard(client_name, client_photo_path),
+      client: this.clientCard(client_name, client_photo_path, null),
       clientRating: clientRating({ avg: client_rating_avg, count: client_rating_count }),
     }));
   }
 
-  private clientCard(name: string | null, photoPath: string | null) {
-    return { firstName: name?.trim().split(/\s+/)[0] ?? null, photoUrl: photoPath ? this.storage.publicUrl(photoPath) : null };
+  private clientCard(name: string | null, photoPath: string | null, deletedAt: Date | null) {
+    return { firstName: name?.trim().split(/\s+/)[0] ?? null, photoUrl: photoPath ? this.storage.publicUrl(photoPath) : null, deletedAt };
   }
 
   /** Clients see everything; professionals see the full address only after their quote is accepted. */
@@ -162,8 +162,8 @@ export class OrdersService {
       where: { id },
       include: {
         category: true,
-        client: { select: { name: true, photoPath: true } },
-        targetProfessional: { select: { userId: true, user: { select: { name: true } } } },
+        client: { select: { name: true, photoPath: true, deletedAt: true } },
+        targetProfessional: { select: { userId: true, user: { select: { name: true, deletedAt: true } } } },
         address: { select: { text: true, complement: true, neighborhood: true, city: true, latitude: true, longitude: true } },
         photos: { orderBy: { position: 'asc' } },
         quotes: { where: { professionalId: user.id }, select: { id: true, status: true } },
@@ -192,7 +192,7 @@ export class OrdersService {
     return {
       ...rest,
       clientCancellations,
-      client: isClient ? null : this.clientCard(client.name, client.photoPath),
+      client: isClient ? null : this.clientCard(client.name, client.photoPath, client.deletedAt),
       clientRating: ratingTotals ? clientRating({ avg: ratingTotals._avg.stars, count: ratingTotals._count }) : null,
       photoUrls: photos,
       myQuote: quotes[0] ?? null,

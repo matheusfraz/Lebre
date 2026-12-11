@@ -160,7 +160,7 @@ export class ProfessionalsService {
 
   async addFavorite(clientId: string, professionalId: string) {
     if (clientId === professionalId) throw new BadRequestException('You cannot favorite yourself');
-    const exists = await this.prisma.professionalProfile.count({ where: { userId: professionalId } });
+    const exists = await this.prisma.professionalProfile.count({ where: { userId: professionalId, user: { deletedAt: null } } });
     if (!exists) throw new NotFoundException('Professional not found');
     await this.prisma.favoriteProfessional.upsert({
       where: { clientId_professionalId: { clientId, professionalId } },
@@ -175,10 +175,10 @@ export class ProfessionalsService {
     return { favorite: false };
   }
 
-  /** Public profile shown to clients. */
+  /** Public profile shown to clients. A deleted account is not found. */
   async getPublic(id: string) {
     const profile = await this.prisma.professionalProfile.findUnique({
-      where: { userId: id },
+      where: { userId: id, user: { deletedAt: null } },
       select: {
         userId: true,
         description: true,

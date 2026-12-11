@@ -109,8 +109,8 @@ describe('Blind reviews and client ratings', () => {
       const available = (await (await t.as(viewer)).get('/orders/available')).body as { id: string; clientRating: unknown; client: unknown }[];
       expect(available.find((o) => o.id === order.id)?.clientRating).toEqual(expected);
       // Like ride apps: the client's first name only, never the full name.
-      expect(available.find((o) => o.id === order.id)?.client).toEqual({ firstName: 'Cliente', photoUrl: null });
-      expect(seen.body.client).toEqual({ firstName: 'Cliente', photoUrl: null });
+      expect(available.find((o) => o.id === order.id)?.client).toEqual({ firstName: 'Cliente', photoUrl: null, deletedAt: null });
+      expect(seen.body.client).toEqual({ firstName: 'Cliente', photoUrl: null, deletedAt: null });
       // The client does not get their own rating on the order.
       const own = (await (await t.as(client)).get(`/orders/${order.id}`)).body;
       expect(own.clientRating).toBeNull();

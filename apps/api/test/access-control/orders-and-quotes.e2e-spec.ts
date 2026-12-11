@@ -134,7 +134,7 @@ describe('Access control: orders and quotes', () => {
       const owner = await t.prisma.user.update({ where: { id: c.owner }, data: { phone: '+5532999990000' } });
       const res = await (await t.as(c.rivalPro)).get('/quotes/mine');
       expect(res.status).toBe(200);
-      expect(res.body[0].order.client).toEqual({ name: owner.name });
+      expect(res.body[0].order.client).toEqual({ name: owner.name, deletedAt: null });
       expect(JSON.stringify(res.body)).not.toContain('999990000');
       expect(JSON.stringify(res.body)).not.toContain('Rua do Dono');
     });

@@ -48,8 +48,8 @@ export class BookingsService {
       include: {
         order: { include: { address: true, category: true } },
         quote: true,
-        client: { select: { id: true, name: true, phone: true, photoPath: true } },
-        professional: { select: { userId: true, user: { select: { name: true, phone: true, photoPath: true } } } },
+        client: { select: { id: true, name: true, phone: true, photoPath: true, deletedAt: true } },
+        professional: { select: { userId: true, user: { select: { name: true, phone: true, photoPath: true, deletedAt: true } } } },
         // Blind reviews: each side sees its own, and the other one only once it is revealed.
         reviews: { where: { OR: [{ authorId: user.id }, visibleReview()] }, select: { authorId: true, stars: true } },
       },

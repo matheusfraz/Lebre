@@ -8,7 +8,7 @@ import { clientRating, clientRatingOf, isActiveProfessional, reviewAuthor, revie
 import { CepService } from '../../integrations/cep/cep.service';
 import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
-import { RealtimeService } from '../../realtime/realtime.service';
+import { AccountDeletionService } from './account-deletion.service';
 import { CreateAddressDto } from './dto/create-address.dto';
 import type { FindCepDto } from './dto/find-cep.dto';
 import { CreateConsentDto } from './dto/create-consent.dto';
@@ -21,8 +21,8 @@ export class UsersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: SupabaseStorageService,
-    private readonly realtime: RealtimeService,
     private readonly cep: CepService,
+    private readonly accountDeletion: AccountDeletionService,
   ) {}
 
   async getMe(userId: string) {
@@ -77,26 +77,9 @@ export class UsersService {
     return this.storage.createUploadUrl('public', StoragePaths.profilePhoto(userId));
   }
 
-  /**
-   * Account deletion (App Store and Google Play requirement): personal data is anonymized;
-   * records the law requires (billing, access logs) are kept.
-   */
-  async deleteMe(userId: string): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      await tx.address.deleteMany({ where: { userId } });
-      await tx.device.deleteMany({ where: { userId } });
-      await tx.demandAlert.deleteMany({ where: { clientId: userId } });
-      await tx.professionalProfile.updateMany({
-        where: { userId },
-        data: { status: 'SUSPENDED', description: null, cpfEncrypted: null, cpfHash: null },
-      });
-      await tx.user.update({
-        where: { id: userId },
-        data: { name: null, phone: null, phoneVerifiedAt: null, email: null, photoPath: null, deletedAt: new Date() },
-      });
-    });
-    // Open sockets would keep receiving events until their token expires.
-    this.realtime.disconnectUser(userId);
+  /** Account deletion: see AccountDeletionService for what is erased and what is kept anonymized. */
+  deleteMe(userId: string): Promise<void> {
+    return this.accountDeletion.deleteAccount(userId);
   }
 
   /**

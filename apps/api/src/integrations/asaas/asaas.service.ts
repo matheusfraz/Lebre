@@ -53,8 +53,9 @@ export class AsaasService {
     return this.request('PUT', `/subscriptions/${subscriptionId}`, { value, updatePendingPayments: true });
   }
 
-  cancelSubscription(subscriptionId: string): Promise<{ deleted: boolean }> {
-    return this.request('DELETE', `/subscriptions/${subscriptionId}`);
+  /** A subscription already removed in Asaas (404) counts as cancelled: nothing more will be charged. */
+  async cancelSubscription(subscriptionId: string): Promise<{ deleted: boolean }> {
+    return (await this.request<{ deleted: boolean }>('DELETE', `/subscriptions/${subscriptionId}`, undefined, { notFoundOk: true })) ?? { deleted: true };
   }
 
   /** Asaas sends the token configured on the webhook in the `asaas-access-token` header. */
@@ -65,13 +66,16 @@ export class AsaasService {
     return timingSafeEqual(digest(token), digest(this.webhookToken));
   }
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async request<T>(method: string, path: string, body?: unknown): Promise<T>;
+  private async request<T>(method: string, path: string, body: unknown, options: { notFoundOk: true }): Promise<T | null>;
+  private async request<T>(method: string, path: string, body?: unknown, options?: { notFoundOk?: boolean }): Promise<T | null> {
     if (!this.apiKey) throw new BadGatewayException('Billing is not configured (ASAAS_API_KEY)');
     const response = await fetch(`${this.baseUrl}${path}`, {
       method,
       headers: { access_token: this.apiKey, 'Content-Type': 'application/json', 'User-Agent': 'lebre-api' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    if (response.status === 404 && options?.notFoundOk) return null;
     if (!response.ok) {
       // Only the status and Asaas error codes are logged: the body could echo personal data (CPF, name).
       const codes = await response

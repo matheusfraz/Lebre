@@ -30,17 +30,19 @@ export function clientRating(stars: { avg: number | null; count: number }) {
  * The author of a review as lists show it. Tapping them opens their profile: the professional profile
  * when they work on Lebre (`isProfessional`), otherwise the client profile (`GET /users/:id/profile`).
  */
-export const reviewAuthorSelect = { id: true, name: true, photoPath: true, professional: { select: { status: true } } } as const;
+export const reviewAuthorSelect = { id: true, name: true, photoPath: true, deletedAt: true, professional: { select: { status: true } } } as const;
 
 export function reviewAuthor(
   storage: SupabaseStorageService,
-  author: { id: string; name: string | null; photoPath: string | null; professional: { status: string } | null },
+  author: { id: string; name: string | null; photoPath: string | null; deletedAt: Date | null; professional: { status: string } | null },
 ) {
   return {
     id: author.id,
     name: author.name,
     photoUrl: author.photoPath ? storage.publicUrl(author.photoPath) : null,
     isProfessional: isActiveProfessional(author.professional),
+    /** The author deleted the account: the review stays, shown as "Conta excluída", and opens no profile. */
+    deletedAt: author.deletedAt,
   };
 }
 
@@ -80,6 +82,9 @@ export class ReviewsService {
       const windowEnd = reviewWindowEnd(booking)!;
       if (windowEnd <= new Date()) throw new BadRequestException('The time to review this job has ended');
       if (!byClient && dto.comment?.trim()) throw new BadRequestException('Clients are rated with stars only');
+      // Nobody rates an account that was deleted: the rating would describe no one.
+      const target = byClient ? booking.professionalId : booking.clientId;
+      if (await tx.user.count({ where: { id: target, deletedAt: { not: null } } })) throw new ConflictException('This account was deleted');
 
       const exists = await tx.review.findUnique({ where: { bookingId_authorId: { bookingId, authorId: user.id } } });
       if (exists) throw new ConflictException('You already reviewed this job');
@@ -95,7 +100,7 @@ export class ReviewsService {
           data: {
             bookingId,
             authorId: user.id,
-            targetId: byClient ? booking.professionalId : booking.clientId,
+            targetId: target,
             about: byClient ? 'PROFESSIONAL' : 'CLIENT',
             stars: dto.stars,
             comment: byClient ? dto.comment?.trim() || null : null,
