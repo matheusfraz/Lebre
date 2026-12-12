@@ -72,12 +72,12 @@ describe('Subscription payment', () => {
   };
 
   describe('free period', () => {
-    it('is free until 31/07/2027 in Brasília: the first charge is on 01/08/2027', () => {
-      expect(FREE_PERIOD_END.toISOString()).toBe('2027-08-01T03:00:00.000Z');
+    it('is free until 31/03/2027 in Brasília: the first charge is on 01/04/2027', () => {
+      expect(FREE_PERIOD_END.toISOString()).toBe('2027-04-01T03:00:00.000Z');
       expect(trialEndFor(new Date('2026-12-11T12:00:00Z'))).toEqual(FREE_PERIOD_END);
-      expect(trialEndFor(new Date('2027-07-31T23:59:00-03:00'))).toEqual(FREE_PERIOD_END);
+      expect(trialEndFor(new Date('2027-03-31T23:59:00-03:00'))).toEqual(FREE_PERIOD_END);
       // After it, a new professional has no free period.
-      const later = new Date('2027-09-10T12:00:00Z');
+      const later = new Date('2027-05-10T12:00:00Z');
       expect(trialEndFor(later)).toEqual(later);
     });
 
@@ -87,7 +87,7 @@ describe('Subscription payment', () => {
       const res = await (await t.as(client)).post('/professionals').send({ city: 'Leopoldina', categoryIds: [category] });
       expect(res.status).toBe(201);
       const subscription = await t.prisma.subscription.findUniqueOrThrow({ where: { professionalId: client } });
-      expect(subscription.trialEndsAt.toISOString()).toBe('2027-08-01T03:00:00.000Z');
+      expect(subscription.trialEndsAt.toISOString()).toBe('2027-04-01T03:00:00.000Z');
       expect(subscription.status).toBe('TRIAL');
     });
   });
@@ -96,26 +96,26 @@ describe('Subscription payment', () => {
     const pro = await professional();
     const res = await (await t.as(pro)).get('/subscriptions/me');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ status: 'TRIAL', plan: 'STANDARD', price: 20, card: null, cpfOnFile: false, trialEndsAt: '2027-08-01T03:00:00.000Z' });
+    expect(res.body).toMatchObject({ status: 'TRIAL', plan: 'STANDARD', price: 20, card: null, cpfOnFile: false, trialEndsAt: '2027-04-01T03:00:00.000Z' });
     expect(res.body).not.toHaveProperty('asaasCustomerId');
     expect(res.body).not.toHaveProperty('asaasSubscriptionId');
   });
 
-  it('registers the card: nothing charged now, first charge on 01/08/2027, only the last digits kept', async () => {
+  it('registers the card: nothing charged now, first charge on 01/04/2027, only the last digits kept', async () => {
     const pro = await professional();
     const proCpf = nextCpf();
     const res = await (await t.as(pro)).post('/subscriptions/me/activate').set('X-Forwarded-For', '203.0.113.10').send(card({ cpf: proCpf }));
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ status: 'TRIAL', card: { brand: 'MASTERCARD', last4: '8275' }, cpfOnFile: true });
     // The first charge, not the subscription's nextDueDate, which Asaas already moves to the month after it.
-    expect(res.body.nextChargeAt).toBe('2027-08-01T15:00:00.000Z');
+    expect(res.body.nextChargeAt).toBe('2027-04-01T15:00:00.000Z');
     expect(JSON.stringify(res.body)).not.toContain(GOOD_CARD);
 
-    // What reached Asaas: R$ 20 monthly from 01/08/2027, the card, and the holder data from the profile.
+    // What reached Asaas: R$ 20 monthly from 01/04/2027, the card, and the holder data from the profile.
     const [sent] = await requestsFor(pro);
     expect(sent).toMatchObject({
       value: 20,
-      nextDueDate: '2027-08-01',
+      nextDueDate: '2027-04-01',
       creditCard: { number: GOOD_CARD, expiryMonth: '12', expiryYear: '2030', ccv: '318', holderName: 'MARIA A SOUZA' },
       creditCardHolderInfo: { name: 'MARIA A SOUZA', cpfCnpj: proCpf, postalCode: '36700000', addressNumber: '120', mobilePhone: '32988887777' },
     });
@@ -127,7 +127,7 @@ describe('Subscription payment', () => {
     const row = await t.prisma.subscription.findUniqueOrThrow({ where: { professionalId: pro } });
     expect(row).toMatchObject({ cardLast4: '8275', cardBrand: 'MASTERCARD', status: 'TRIAL', activationStartedAt: null });
     expect(row.asaasSubscriptionId).toMatch(/^sub_/);
-    expect(row.nextChargeAt?.toISOString()).toBe('2027-08-01T15:00:00.000Z');
+    expect(row.nextChargeAt?.toISOString()).toBe('2027-04-01T15:00:00.000Z');
     expect(JSON.stringify(row)).not.toContain(GOOD_CARD);
     // No column holds the security code (checked by value: an id can contain "318" by chance).
     expect(Object.values(row).map(String)).not.toContain('318');
@@ -205,18 +205,18 @@ describe('Subscription payment', () => {
         .send({ id: `evt_${pro}_${++seq}`, event, payment: { id: payment, customer, subscription: sub.asaasSubscriptionId, value: 20, status: 'X', dueDate, ...extra } });
     const nextCharge = async () => (await t.prisma.subscription.findUniqueOrThrow({ where: { professionalId: pro } })).nextChargeAt?.toISOString();
 
-    // August paid before September's charge exists: next is a month later.
-    expect((await event('PAYMENT_CONFIRMED', `pay_${pro}_1`, '2027-08-01', { confirmedDate: '2027-08-01' })).status).toBe(200);
-    expect(await nextCharge()).toBe('2027-09-01T15:00:00.000Z');
-    // September's charge is created: it is the next one.
-    await event('PAYMENT_CREATED', `pay_${pro}_2`, '2027-09-01');
-    expect(await nextCharge()).toBe('2027-09-01T15:00:00.000Z');
-    // A late copy of August's creation changes nothing.
-    await event('PAYMENT_CREATED', `pay_${pro}_1`, '2027-08-01');
-    expect(await nextCharge()).toBe('2027-09-01T15:00:00.000Z');
-    // September paid: October.
-    await event('PAYMENT_RECEIVED', `pay_${pro}_2`, '2027-09-01', { paymentDate: '2027-09-01' });
-    expect(await nextCharge()).toBe('2027-10-01T15:00:00.000Z');
+    // April paid before May's charge exists: next is a month later.
+    expect((await event('PAYMENT_CONFIRMED', `pay_${pro}_1`, '2027-04-01', { confirmedDate: '2027-04-01' })).status).toBe(200);
+    expect(await nextCharge()).toBe('2027-05-01T15:00:00.000Z');
+    // May's charge is created: it is the next one.
+    await event('PAYMENT_CREATED', `pay_${pro}_2`, '2027-05-01');
+    expect(await nextCharge()).toBe('2027-05-01T15:00:00.000Z');
+    // A late copy of April's creation changes nothing.
+    await event('PAYMENT_CREATED', `pay_${pro}_1`, '2027-04-01');
+    expect(await nextCharge()).toBe('2027-05-01T15:00:00.000Z');
+    // May paid: June.
+    await event('PAYMENT_RECEIVED', `pay_${pro}_2`, '2027-05-01', { paymentDate: '2027-05-01' });
+    expect(await nextCharge()).toBe('2027-06-01T15:00:00.000Z');
   });
 
   it('no clear answer from Asaas: no retry meanwhile, and the next try uses what Asaas created instead of a second one', async () => {
@@ -236,7 +236,7 @@ describe('Subscription payment', () => {
     const retry = await (await t.as(pro)).post('/subscriptions/me/activate').send(card());
     expect(retry.status).toBe(201);
     expect(retry.body.card).toMatchObject({ last4: '8275' });
-    expect(retry.body.nextChargeAt).toBe('2027-08-01T15:00:00.000Z'); // from the pending charge Asaas created
+    expect(retry.body.nextChargeAt).toBe('2027-04-01T15:00:00.000Z'); // from the pending charge Asaas created
     expect(await requestsFor(pro)).toHaveLength(1);
     expect(await liveAsaasSubscriptions(pro)).toHaveLength(1);
   });
@@ -274,8 +274,8 @@ describe('Subscription payment', () => {
       await refused(card({ expiryMonth: 1, expiryYear: 2025, cpf: nextCpf() }), 422, 'card_expired');
     });
 
-    it('a card that expires before the first charge (07/2027); 08/2027 is fine', async () => {
-      await refused(card({ expiryMonth: 7, expiryYear: 2027, cpf: nextCpf() }), 422, 'card_expires_before_first_charge');
+    it('a card that expires before the first charge (03/2027); 04/2027 is fine', async () => {
+      await refused(card({ expiryMonth: 3, expiryYear: 2027, cpf: nextCpf() }), 422, 'card_expires_before_first_charge');
     });
 
     it('a bad security code', async () => {
@@ -300,9 +300,9 @@ describe('Subscription payment', () => {
     });
   });
 
-  it('a card valid through 08/2027 is accepted', async () => {
+  it('a card valid through 04/2027 is accepted', async () => {
     const pro = await professional();
-    const res = await (await t.as(pro)).post('/subscriptions/me/activate').send(card({ expiryMonth: 8, expiryYear: 2027, cpf: nextCpf() }));
+    const res = await (await t.as(pro)).post('/subscriptions/me/activate').send(card({ expiryMonth: 4, expiryYear: 2027, cpf: nextCpf() }));
     expect(res.status).toBe(201);
   });
 

@@ -36,7 +36,7 @@ export const BusinessRules = {
    * charge of the subscription is on the next day. A professional who signs up after it has no free period.
    * Keep in step with FREE_UNTIL in packages/shared.
    */
-  FREE_UNTIL: '2027-07-31',
+  FREE_UNTIL: '2027-03-31',
   /** Warn the professional this many days before the free trial ends. */
   TRIAL_WARNING_DAYS: 7,
   /**

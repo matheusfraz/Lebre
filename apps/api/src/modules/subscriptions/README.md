@@ -2,7 +2,7 @@
 
 Asaas subscription of the professional: free period, card registration, 3 and 6 slot plans, overdue handling.
 
-- **Free period:** every professional is free until `BusinessRules.FREE_UNTIL` (31/07/2027, as the terms say); the first charge is on the next day (`free-trial.ts`). Who becomes a professional after it has no free period.
+- **Free period:** every professional is free until `BusinessRules.FREE_UNTIL` (31/03/2027, as the terms say); the first charge is on the next day (`free-trial.ts`). Who becomes a professional after it has no free period.
 - `SubscriptionsService`: what the professional does in the app (see, register the card, change plan, cancel).
   - `GET /subscriptions/me` returns what the app shows: status, dates, price, the card as brand and last 4 digits, and `cpfOnFile` (the card form asks for the CPF while it is false). No Asaas ids.
   - `POST /subscriptions/me/activate` gets the card from the app and creates the monthly card subscription in Asaas in the same request (Asaas checks the card right away; nothing is charged before the first due date). The card is never stored, logged or returned: only the brand and the last 4 digits are kept. Checked before anything reaches Asaas: card check digit, expiry (also against the first charge month), CPF, an address with CEP (the holder's data for the card company's anti-fraud). The professional's CPF typed here is saved for the verification too.

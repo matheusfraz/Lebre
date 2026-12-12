@@ -9,8 +9,8 @@ export const SUBSCRIPTION_PRICE_STANDARD = 20;
  * Every professional is free up to this day (Brasília), as the terms say; the first charge is on the next
  * day. Same date as FREE_UNTIL in apps/api/src/config/business-rules.ts.
  */
-export const FREE_UNTIL = '2027-07-31';
-/** FREE_UNTIL as people read it ("31/07/2027"). */
+export const FREE_UNTIL = '2027-03-31';
+/** FREE_UNTIL as people read it ("31/03/2027"). */
 export const FREE_UNTIL_LABEL = FREE_UNTIL.split('-').reverse().join('/');
 /** Days to review the other side after a job; reviews stay hidden until both review or this ends. */
 export const REVIEW_WINDOW_DAYS = 7;

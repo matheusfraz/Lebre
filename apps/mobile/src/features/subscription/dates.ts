@@ -11,13 +11,13 @@ function brasilia(iso: string, plusDays = 0): Date {
   return new Date(new Date(iso).getTime() - BRASILIA_OFFSET_MS + plusDays * DAY_MS);
 }
 
-/** "01/08/2027". */
+/** "01/04/2027". */
 export function shortDate(iso: string, plusDays = 0): string {
   const d = brasilia(iso, plusDays);
   return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
 }
 
-/** "31 de julho de 2027". */
+/** "31 de março de 2027". */
 export function longDate(iso: string, plusDays = 0): string {
   const d = brasilia(iso, plusDays);
   return `${d.getUTCDate()} de ${MONTHS[d.getUTCMonth()]} de ${d.getUTCFullYear()}`;

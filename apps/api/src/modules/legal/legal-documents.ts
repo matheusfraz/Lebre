@@ -20,7 +20,7 @@ export interface LegalDocumentContent {
  * accept again before going on. A typo fix can keep the version.
  */
 export const CURRENT_LEGAL: Record<LegalDocument, LegalDocumentContent> = {
-  terms: { document: 'terms', title: 'Termos de Uso', version: '2026-12-11', text: TERMS_TEXT },
+  terms: { document: 'terms', title: 'Termos de Uso', version: '2026-12-12', text: TERMS_TEXT },
   privacy: { document: 'privacy', title: 'Política de Privacidade', version: '2026-12-11', text: PRIVACY_TEXT },
 };
 
