@@ -1,10 +1,11 @@
-import { BOOKING_CAP, SUBSCRIPTION_PRICE_STANDARD, type Plan } from '@lebre/shared';
-import { Check } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
-import { AppText, Badge, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
-import { useChangePlan, useSubscription } from '@/features/profile/api';
-import { formatWhen } from '@/lib/format';
+import { BOOKING_CAP, type Plan } from '@lebre/shared';
+import { router } from 'expo-router';
+import { Check, CreditCard } from 'lucide-react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { colors, spacing } from '@/theme';
+import { useChangePlan, useSubscription } from '../api';
+import { lastFreeDay, shortDate } from '../dates';
 
 const STATUS = {
   TRIAL: { label: 'Período grátis', color: colors.category.mint },
@@ -27,7 +28,8 @@ export function SubscriptionScreen() {
 
   const s = sub.data;
   const status = STATUS[s.status];
-  const trialDays = Math.max(0, Math.ceil((new Date(s.trialEndsAt).getTime() - Date.now()) / 86_400_000));
+  const free = s.status === 'TRIAL' && new Date(s.trialEndsAt).getTime() > Date.now();
+  const brand = s.card?.brand ? s.card.brand.charAt(0) + s.card.brand.slice(1).toLowerCase() : 'Cartão';
 
   return (
     <Screen>
@@ -35,16 +37,44 @@ export function SubscriptionScreen() {
       <Sticker color={colors.purple} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
         <Badge label={status.label} color={status.color} />
         <AppText variant="h2" color={colors.white}>
-          {s.status === 'TRIAL' ? `${trialDays} dias grátis restantes` : `Plano ${s.plan === 'PLUS' ? 'Plus' : 'Padrão'}`}
+          {free ? `Grátis até ${lastFreeDay(s.trialEndsAt)}` : `Plano ${s.plan === 'PLUS' ? 'Plus' : 'Padrão'}`}
         </AppText>
         <AppText color={colors.purpleSoft}>
-          {s.status === 'TRIAL'
-            ? `Depois, R$ ${SUBSCRIPTION_PRICE_STANDARD}/mês. Avisamos 7 dias antes.`
+          {free
+            ? `Depois, R$ ${s.price ?? '–'}/mês. Avisamos 7 dias antes da primeira cobrança.`
             : s.nextChargeAt
-              ? `Próxima cobrança: ${formatWhen(s.nextChargeAt)}`
+              ? `Próxima cobrança: ${shortDate(s.nextChargeAt)}`
               : 'O cliente paga você direto. O Lebre cobra só a assinatura.'}
         </AppText>
       </Sticker>
+
+      <SectionHeader title="Pagamento" />
+      {s.card ? (
+        <Sticker contentStyle={{ padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <CreditCard size={24} color={colors.ink} strokeWidth={2.5} />
+          <View style={{ flex: 1 }}>
+            <AppText style={{ fontWeight: '800' }}>
+              {brand} •••• {s.card.last4 ?? ''}
+            </AppText>
+            {s.nextChargeAt && (
+              <AppText variant="small" color={colors.muted}>
+                {free ? 'Primeira cobrança' : 'Próxima cobrança'} em {shortDate(s.nextChargeAt)}
+              </AppText>
+            )}
+          </View>
+        </Sticker>
+      ) : Platform.OS === 'ios' ? (
+        <AppText color={colors.muted}>
+          {free ? `Você não precisa cadastrar cartão agora. Antes de ${shortDate(s.trialEndsAt, -1)} avisamos você sobre como continuar.` : 'Fale com o suporte do Lebre para reativar sua assinatura.'}
+        </AppText>
+      ) : (
+        <View style={{ gap: spacing.sm }}>
+          <AppText color={colors.muted}>
+            {free ? 'Cadastre o cartão agora e não se preocupe quando o período grátis acabar. Nada é cobrado antes.' : 'Cadastre um cartão para voltar a receber pedidos.'}
+          </AppText>
+          <Button label="Cadastrar cartão" icon={CreditCard} onPress={() => router.push('/pro/payment')} />
+        </View>
+      )}
 
       <SectionHeader title="Planos" />
       {PLANS.map((p) => {

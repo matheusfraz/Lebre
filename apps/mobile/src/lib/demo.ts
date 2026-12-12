@@ -331,7 +331,18 @@ const messages: Record<string, Message[]> = {
   'conv-2': [{ id: 'm3', conversationId: 'conv-2', authorId: 'pro-1', text: 'Oi! As tomadas são de 10A ou 20A?', photoPath: null, orderId: null, bookingId: null, readAt: hours(-1), createdAt: hours(-1.5) }],
 };
 
-const subscription: Subscription = { id: 'sub-1', plan: 'STANDARD', status: 'TRIAL', trialEndsAt: hours(24 * 96), nextChargeAt: null, payments: [] };
+const subscription: Subscription = {
+  id: 'sub-1',
+  plan: 'STANDARD',
+  status: 'TRIAL',
+  trialEndsAt: '2027-08-01T03:00:00.000Z',
+  nextChargeAt: null,
+  overdueSince: null,
+  price: 20,
+  card: null,
+  cpfOnFile: false,
+  payments: [],
+};
 
 const summaries = (): OrderSummary[] =>
   orders.map((o) => ({ id: o.id, type: o.type, status: o.status, description: o.description, urgency: o.urgency, createdAt: o.createdAt, expiresAt: o.expiresAt, declinedAt: o.declinedAt ?? null, category: { name: o.category.name, slug: o.category.slug }, targetProfessional: o.targetProfessional, _count: { quotes: quotes.filter((q) => q.orderId === o.id && q.status !== 'WITHDRAWN').length } }));
@@ -678,9 +689,10 @@ const routes: [string, RegExp, Handler][] = [
   ['POST', /^\/conversations$/, (_m, b) => ({ id: conversationFor(b.professionalId as string) })],
   ['POST', /^\/conversations\/([^/]+)\/messages$/, (m, b) => conversations.some((c) => c.id === m[1] && blocked.has(c.professionalId)) ? Promise.reject(new ApiError(403, 'Bloqueado.')) : pushMessage(m[1], { authorId: ME_ID, text: b.text ?? null, photoPath: b.photoPath ?? null, orderId: null })],
   ['GET', /^\/subscriptions\/me$/, () => subscription],
-  ['POST', /^\/subscriptions\/me\/activate$/, () => Object.assign(subscription, { status: 'ACTIVE', nextChargeAt: subscription.trialEndsAt })],
+  // Demo: any valid card is "registered"; only the last digits are kept, as the API does.
+  ['POST', /^\/subscriptions\/me\/activate$/, (_m, b) => Object.assign(subscription, { nextChargeAt: '2027-08-01T15:00:00.000Z', cpfOnFile: true, card: { brand: 'MASTERCARD', last4: String(b.number).slice(-4) } })],
   ['PATCH', /^\/subscriptions\/me\/plan$/, (_m, b) => { subscription.plan = b.plan; if (me.professional) me.professional.plan = b.plan; return subscription; }],
-  ['POST', /^\/subscriptions\/me\/cancel$/, () => { if (me.professional) me.professional.subscriptionActive = false; return Object.assign(subscription, { status: 'CANCELLED' }); }],
+  ['POST', /^\/subscriptions\/me\/cancel$/, () => { if (me.professional) me.professional.subscriptionActive = false; return Object.assign(subscription, { status: 'CANCELLED', card: null, nextChargeAt: null }); }],
 ];
 
 export const demoUserId = ME_ID;

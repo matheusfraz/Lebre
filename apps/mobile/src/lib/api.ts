@@ -41,7 +41,7 @@ export async function api<T>(path: string, { method = 'GET', body, query }: Requ
   if (!res.ok) {
     const raw = data?.message;
     const message = Array.isArray(raw) ? raw.join('\n') : (raw ?? 'Não foi possível concluir. Tente de novo.');
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, typeof data?.code === 'string' ? data.code : undefined);
   }
   return data as T;
 }

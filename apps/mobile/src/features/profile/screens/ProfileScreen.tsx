@@ -1,4 +1,4 @@
-import { CLIENT_RATING_MIN_REVIEWS, PHONE_SMS_VERIFICATION, REVIEW_WINDOW_DAYS } from '@lebre/shared';
+import { CLIENT_RATING_MIN_REVIEWS, FREE_UNTIL_LABEL, PHONE_SMS_VERIFICATION, REVIEW_WINDOW_DAYS } from '@lebre/shared';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { Ban, BadgeCheck, Briefcase, ChevronRight, EyeOff, CreditCard, LogOut, Pencil, Phone, Trash2, type LucideIcon } from 'lucide-react-native';
@@ -171,7 +171,7 @@ export function ProfileScreen() {
         ) : pro ? (
           <AccountRow first icon={Briefcase} label="Assinatura inativa" detail="Reative para voltar a receber pedidos" onPress={() => router.push('/pro/subscription')} />
         ) : (
-          <AccountRow first icon={Briefcase} label="Quero trabalhar no Lebre" detail="4 meses grátis para profissionais" onPress={() => router.push('/pro/become')} />
+          <AccountRow first icon={Briefcase} label="Quero trabalhar no Lebre" detail={`Grátis até ${FREE_UNTIL_LABEL} para profissionais`} onPress={() => router.push('/pro/become')} />
         )}
         {/* The number clients call: professionals confirm it by SMS before verifying their documents (while SMS is on). */}
         {pro && PHONE_SMS_VERIFICATION && (

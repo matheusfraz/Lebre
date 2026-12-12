@@ -380,9 +380,33 @@ export interface Subscription {
   id: string;
   plan: Plan;
   status: SubscriptionStatus;
+  /** End of the free period: the first charge is on this day. */
   trialEndsAt: string;
   nextChargeAt: string | null;
-  payments: { id: string; amountCents: number; status: string; paidAt: string | null }[];
+  overdueSince: string | null;
+  /** Monthly price in reais, or null while the plan has no price. */
+  price: number | null;
+  /** The card registered with Asaas (brand and last digits only), or null while there is none. */
+  card: { brand: string | null; last4: string | null } | null;
+  /** Whether the professional's CPF is already saved; if not, the card form asks for it. */
+  cpfOnFile: boolean;
+  payments: { id: string; amountCents: number; status: string; paidAt: string | null; dueDate: string | null }[];
+}
+
+/**
+ * Card registration (POST /subscriptions/me/activate). Sent once to the API, which passes it to Asaas
+ * and keeps only the brand and the last 4 digits.
+ */
+export interface ActivateSubscriptionInput {
+  number: string;
+  expiryMonth: number;
+  expiryYear: number;
+  ccv: string;
+  holderName: string;
+  /** The professional's CPF, while the profile has none. */
+  cpf?: string;
+  /** The card holder's CPF, when the card is someone else's. */
+  holderCpf?: string;
 }
 
 export interface UploadUrl {

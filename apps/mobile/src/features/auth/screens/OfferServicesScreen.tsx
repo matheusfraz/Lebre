@@ -1,4 +1,4 @@
-import { SUBSCRIPTION_PRICE_STANDARD } from '@lebre/shared';
+import { FREE_UNTIL_LABEL, SUBSCRIPTION_PRICE_STANDARD } from '@lebre/shared';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Briefcase, HandCoins, MapPin, Percent } from 'lucide-react-native';
@@ -10,7 +10,7 @@ import { useSession } from '../session';
 const PERKS = [
   { icon: MapPin, text: 'Pedidos de clientes perto de você' },
   { icon: Percent, text: 'Sem comissão: o cliente paga direto para você' },
-  { icon: HandCoins, text: `4 meses grátis, depois R$ ${SUBSCRIPTION_PRICE_STANDARD}/mês` },
+  { icon: HandCoins, text: `Grátis até ${FREE_UNTIL_LABEL}, depois R$ ${SUBSCRIPTION_PRICE_STANDARD}/mês` },
 ];
 
 /**

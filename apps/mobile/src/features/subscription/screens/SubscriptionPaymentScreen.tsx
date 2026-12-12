@@ -1,0 +1,295 @@
+import type { Subscription } from '@lebre/shared';
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ArrowRight, Check, CreditCard, Lock } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { Platform, Pressable, View } from 'react-native';
+import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, Sticker, TextField } from '@/components';
+import { useSession } from '@/features/auth/session';
+import { colors, radius, spacing } from '@/theme';
+import { activationErrorMessage, useActivateSubscription, useSubscription } from '../api';
+import { BRAND_LABEL, cardBrand, expiresBefore, formatCardNumber, formatCpf, formatExpiry, isValidCardNumber, isValidCpf, parseExpiry } from '../card';
+import { ChargeTimeline } from '../components/ChargeTimeline';
+import { FreePeriodHero } from '../components/FreePeriodHero';
+import { lastFreeDay, shortDate } from '../dates';
+
+/**
+ * Card registration of the professional's subscription. Opens right after "Criar meu perfil" (from the
+ * end of the sign-up or from "Quero trabalhar no Lebre", `?from=signup`) and from Perfil > Assinatura.
+ *
+ * iPhone: no card is asked for now (App Store rules on payments outside Apple), only the free period.
+ * The card is never saved on the phone: it lives in this screen's state and goes once to the API.
+ */
+export function SubscriptionPaymentScreen() {
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  const afterSignup = from === 'signup';
+  const sub = useSubscription(true);
+
+  if (sub.isLoading) return <Screen><Header back={!afterSignup} /><Loading /></Screen>;
+  if (sub.error || !sub.data) return <Screen><Header back={!afterSignup} /><ErrorState error={sub.error} onRetry={() => sub.refetch()} /></Screen>;
+
+  if (sub.data.card) return <Done subscription={sub.data} afterSignup={afterSignup} />;
+  if (Platform.OS === 'ios') return <FreePeriodOnly subscription={sub.data} afterSignup={afterSignup} />;
+  return <CardForm subscription={sub.data} afterSignup={afterSignup} />;
+}
+
+/** Where to go once this screen is done: the new Trabalho tab after the sign-up, back to the subscription otherwise. */
+function leave(afterSignup: boolean) {
+  if (afterSignup || !router.canGoBack()) router.replace('/work');
+  else router.back();
+}
+
+function CardForm({ subscription, afterSignup }: { subscription: Subscription; afterSignup: boolean }) {
+  const activate = useActivateSubscription();
+  const [number, setNumber] = useState('');
+  const [expiry, setExpiry] = useState('');
+  const [ccv, setCcv] = useState('');
+  const [holderName, setHolderName] = useState('');
+  const [cpf, setCpf] = useState('');
+  const [someoneElse, setSomeoneElse] = useState(false);
+  const [holderCpf, setHolderCpf] = useState('');
+  const [error, setError] = useState<string>();
+  const [touched, setTouched] = useState(false);
+  // A second tap while the first request is on its way is ignored here too (the API refuses it as well).
+  const sending = useRef(false);
+
+  const free = new Date(subscription.trialEndsAt).getTime() > Date.now();
+  const firstCharge = free ? new Date(subscription.trialEndsAt) : new Date();
+  const digits = number.replace(/\D/g, '');
+  const brand = cardBrand(digits);
+  const parsedExpiry = parseExpiry(expiry);
+
+  const problems = {
+    number: digits.length >= 13 && !isValidCardNumber(digits) ? 'Confira o número do cartão.' : undefined,
+    expiry: !parsedExpiry
+      ? expiry.length === 5 ? 'Validade inválida.' : undefined
+      : expiresBefore(parsedExpiry, new Date())
+        ? 'Este cartão está vencido.'
+        : expiresBefore(parsedExpiry, firstCharge)
+          ? `Este cartão vence antes da primeira cobrança (${shortDate(firstCharge.toISOString())}).`
+          : undefined,
+    cpf: !subscription.cpfOnFile && cpf.length === 14 && !isValidCpf(cpf) ? 'Confira o CPF.' : undefined,
+    holderCpf: someoneElse && holderCpf.length === 14 && !isValidCpf(holderCpf) ? 'Confira o CPF do titular.' : undefined,
+  };
+  const complete =
+    isValidCardNumber(digits) &&
+    !!parsedExpiry &&
+    !problems.expiry &&
+    /^\d{3,4}$/.test(ccv) &&
+    holderName.trim().length >= 2 &&
+    (subscription.cpfOnFile || isValidCpf(cpf)) &&
+    (!someoneElse || isValidCpf(holderCpf));
+
+  async function submit() {
+    setTouched(true);
+    if (!complete || !parsedExpiry || sending.current) return;
+    sending.current = true;
+    setError(undefined);
+    try {
+      await activate.mutateAsync({
+        number: digits,
+        expiryMonth: parsedExpiry.month,
+        expiryYear: parsedExpiry.year,
+        ccv,
+        holderName: holderName.trim(),
+        cpf: subscription.cpfOnFile ? undefined : cpf.replace(/\D/g, ''),
+        holderCpf: someoneElse ? holderCpf.replace(/\D/g, '') : undefined,
+      });
+      // The subscription query now has the card, so this screen shows the "Pronto" view.
+    } catch (e) {
+      setError(activationErrorMessage(e));
+    } finally {
+      sending.current = false;
+    }
+  }
+
+  return (
+    <Screen
+      footer={
+        <View style={{ gap: spacing.md }}>
+          {error && (
+            <AppText color={colors.danger} accessibilityLiveRegion="polite">
+              {error}
+            </AppText>
+          )}
+          <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
+            <Lock size={16} color={colors.success} strokeWidth={2.75} style={{ marginTop: 2 }} />
+            <AppText variant="small" color={colors.muted} style={{ flex: 1 }}>
+              Pagamento seguro pelo Asaas. O Lebre não guarda o número do seu cartão.
+            </AppText>
+          </View>
+          <Button
+            label={free ? 'Ativar meu período grátis' : `Assinar por R$ ${subscription.price ?? '–'}/mês`}
+            icon={Check}
+            onPress={submit}
+            loading={activate.isPending}
+            disabled={!complete}
+          />
+          {afterSignup ? (
+            <Button label="Cadastrar o cartão depois" variant="ghost" compact onPress={() => leave(true)} disabled={activate.isPending} />
+          ) : (
+            <AppText variant="small" color={colors.muted} center>
+              Cancele quando quiser, sem multa.
+            </AppText>
+          )}
+        </View>
+      }
+    >
+      <Header title="Sua assinatura" back={!afterSignup} />
+      <FreePeriodHero trialEndsAt={subscription.trialEndsAt} price={subscription.price} free={free} />
+      {free && <ChargeTimeline trialEndsAt={subscription.trialEndsAt} price={subscription.price} />}
+
+      <TextField
+        label="Número do cartão"
+        icon={CreditCard}
+        value={number}
+        onChangeText={(t) => setNumber(formatCardNumber(t))}
+        placeholder="0000 0000 0000 0000"
+        keyboardType="number-pad"
+        autoComplete="cc-number"
+        textContentType="creditCardNumber"
+        maxLength={23}
+        hint={brand ? `Cartão ${BRAND_LABEL[brand]}` : undefined}
+        error={problems.number ?? (touched && !isValidCardNumber(digits) ? 'Digite o número do cartão.' : undefined)}
+      />
+      <View style={{ flexDirection: 'row', gap: spacing.md }}>
+        <View style={{ flex: 1 }}>
+          <TextField
+            label="Validade"
+            value={expiry}
+            onChangeText={(t) => setExpiry(formatExpiry(t))}
+            placeholder="MM/AA"
+            keyboardType="number-pad"
+            autoComplete="cc-exp"
+            maxLength={5}
+            error={problems.expiry ?? (touched && !parsedExpiry ? 'Digite a validade.' : undefined)}
+          />
+        </View>
+        <View style={{ flex: 1 }}>
+          <TextField
+            label="CVV"
+            value={ccv}
+            onChangeText={(t) => setCcv(t.replace(/\D/g, '').slice(0, 4))}
+            placeholder="123"
+            keyboardType="number-pad"
+            autoComplete="cc-csc"
+            secureTextEntry
+            maxLength={4}
+            error={touched && !/^\d{3,4}$/.test(ccv) ? 'Código atrás do cartão.' : undefined}
+          />
+        </View>
+      </View>
+      <TextField
+        label="Nome impresso no cartão"
+        value={holderName}
+        onChangeText={(t) => setHolderName(t.toUpperCase())}
+        placeholder="Como está no cartão"
+        autoCapitalize="characters"
+        autoComplete="cc-name"
+        autoCorrect={false}
+        maxLength={100}
+        error={touched && holderName.trim().length < 2 ? 'Digite o nome como está no cartão.' : undefined}
+      />
+      {!subscription.cpfOnFile && (
+        <TextField
+          label="Seu CPF"
+          value={cpf}
+          onChangeText={(t) => setCpf(formatCpf(t))}
+          placeholder="000.000.000-00"
+          keyboardType="number-pad"
+          maxLength={14}
+          hint="É o mesmo da verificação do seu perfil."
+          error={problems.cpf ?? (touched && !isValidCpf(cpf) ? 'Digite o seu CPF.' : undefined)}
+        />
+      )}
+      <Checkbox checked={someoneElse} onChange={setSomeoneElse} label="O cartão está no nome de outra pessoa" />
+      {someoneElse && (
+        <TextField
+          label="CPF do titular do cartão"
+          value={holderCpf}
+          onChangeText={(t) => setHolderCpf(formatCpf(t))}
+          placeholder="000.000.000-00"
+          keyboardType="number-pad"
+          maxLength={14}
+          error={problems.holderCpf ?? (touched && !isValidCpf(holderCpf) ? 'Digite o CPF do titular.' : undefined)}
+        />
+      )}
+    </Screen>
+  );
+}
+
+/** iPhone: nothing to pay or register now, only the free period and when it ends. */
+function FreePeriodOnly({ subscription, afterSignup }: { subscription: Subscription; afterSignup: boolean }) {
+  return (
+    <Screen footer={<Button label="Continuar" icon={ArrowRight} onPress={() => leave(afterSignup)} />}>
+      <Header title="Sua assinatura" back={!afterSignup} />
+      <FreePeriodHero trialEndsAt={subscription.trialEndsAt} price={subscription.price} free />
+      <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
+        <AppText variant="h3">Você não precisa cadastrar cartão agora</AppText>
+        <AppText color={colors.muted}>
+          Use o Lebre de graça até {lastFreeDay(subscription.trialEndsAt)}. Antes disso avisamos você sobre como continuar.
+        </AppText>
+      </Sticker>
+    </Screen>
+  );
+}
+
+/** The card is registered: summary of what happens next. */
+function Done({ subscription, afterSignup }: { subscription: Subscription; afterSignup: boolean }) {
+  const { me } = useSession();
+  const name = me?.name?.split(' ')[0];
+  const free = new Date(subscription.trialEndsAt).getTime() > Date.now();
+  const card = subscription.card;
+  const brand = card?.brand ? card.brand.charAt(0) + card.brand.slice(1).toLowerCase() : 'Cartão';
+
+  return (
+    <Screen footer={<Button label={afterSignup ? 'Ver pedidos da região' : 'Voltar'} variant="secondary" icon={ArrowRight} onPress={() => leave(afterSignup)} />}>
+      <View style={{ alignItems: 'center', gap: spacing.md, paddingTop: spacing.lg }}>
+        <Sticker color={colors.yellow} rounded={radius.xl} contentStyle={{ padding: spacing.md, alignItems: 'center', width: 200 }}>
+          <Image source={require('../../../../assets/images/hare-hello.png')} style={{ width: 150, height: 150 }} contentFit="contain" />
+        </Sticker>
+        <AppText variant="h1" center>
+          {name ? `Pronto, ${name}!` : 'Pronto!'}
+        </AppText>
+        <AppText color={colors.muted} center style={{ maxWidth: 320 }}>
+          {afterSignup ? 'Seu perfil de profissional está no ar. Agora é só esperar os pedidos da sua cidade.' : 'Seu cartão está cadastrado.'}
+        </AppText>
+      </View>
+      <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <AppText variant="h3" style={{ fontWeight: '900' }}>
+            Plano {subscription.plan === 'PLUS' ? 'Plus' : 'Padrão'}
+          </AppText>
+          <Badge label={free ? 'Período grátis' : 'Ativa'} color={colors.category.mint} />
+        </View>
+        {free && <Line label="Grátis até" value={shortDate(subscription.trialEndsAt, -1)} />}
+        {subscription.nextChargeAt && <Line label={free ? 'Primeira cobrança' : 'Próxima cobrança'} value={shortDate(subscription.nextChargeAt)} />}
+        {subscription.price && <Line label="Valor" value={`R$ ${subscription.price},00/mês`} />}
+        {card?.last4 && <Line label="Cartão" value={`${brand} •••• ${card.last4}`} />}
+      </Sticker>
+      <AppText variant="small" color={colors.muted} center>
+        Você pode cancelar quando quiser em Perfil › Assinatura.
+      </AppText>
+    </Screen>
+  );
+}
+
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      <AppText color={colors.muted}>{label}</AppText>
+      <AppText style={{ fontWeight: '800' }}>{value}</AppText>
+    </View>
+  );
+}
+
+function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (checked: boolean) => void; label: string }) {
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={label} onPress={() => onChange(!checked)} hitSlop={6} style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
+      <View style={{ width: 26, height: 26, borderRadius: radius.sm - 3, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: checked ? colors.yellow : colors.white, alignItems: 'center', justifyContent: 'center' }}>
+        {checked && <Check size={18} color={colors.ink} strokeWidth={3} />}
+      </View>
+      <AppText style={{ flex: 1 }}>{label}</AppText>
+    </Pressable>
+  );
+}

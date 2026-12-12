@@ -68,6 +68,7 @@ function RootStack() {
         <Stack.Screen name="pro/become" />
         <Stack.Screen name="pro/quote/[orderId]" />
         <Stack.Screen name="pro/subscription" />
+        <Stack.Screen name="pro/payment" options={{ gestureEnabled: false }} />
         <Stack.Screen name="pro/categories" />
         <Stack.Screen name="pro/phone" />
         <Stack.Screen name="profile/edit" />

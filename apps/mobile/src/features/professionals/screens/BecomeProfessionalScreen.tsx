@@ -1,4 +1,4 @@
-import { MAX_CATEGORIES_PER_PROFESSIONAL, SUBSCRIPTION_PRICE_STANDARD } from '@lebre/shared';
+import { FREE_UNTIL_LABEL, MAX_CATEGORIES_PER_PROFESSIONAL, SUBSCRIPTION_PRICE_STANDARD } from '@lebre/shared';
 import { router } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { useState } from 'react';
@@ -34,8 +34,9 @@ export function BecomeProfessionalScreen() {
     setError(undefined);
     try {
       await create.mutateAsync({ description: description || undefined, city: cityValue, categoryIds: selected });
-      // The new "Trabalho" tab holds the orders of the region, the quotes and the schedule.
-      router.replace('/work');
+      // Next, the subscription (card on Android, the free period on iPhone); it then opens the new
+      // "Trabalho" tab, with the orders of the region, the quotes and the schedule.
+      router.replace('/pro/payment?from=signup');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -45,7 +46,7 @@ export function BecomeProfessionalScreen() {
     <Screen footer={<Button label="Criar meu perfil" icon={Check} onPress={submit} loading={create.isPending} disabled={!selected.length || !cityValue} />}>
       <Header title="Trabalhar no Lebre" />
       <Sticker color={colors.yellow} contentStyle={{ padding: spacing.lg, gap: 4 }}>
-        <AppText variant="h3">4 meses grátis</AppText>
+        <AppText variant="h3">Grátis até {FREE_UNTIL_LABEL}</AppText>
         <AppText variant="small">
           Depois, R$ {SUBSCRIPTION_PRICE_STANDARD}/mês. Sem comissão: o cliente paga direto para você.
         </AppText>
