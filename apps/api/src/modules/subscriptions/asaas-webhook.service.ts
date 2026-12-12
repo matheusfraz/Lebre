@@ -4,7 +4,7 @@ import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { PaymentStatus } from '../../generated/prisma/enums.js';
-import { fromAsaasDate } from '../../integrations/asaas/asaas-dates';
+import { fromAsaasDate, toAsaasDate } from '../../integrations/asaas/asaas-dates';
 import { AsaasService } from '../../integrations/asaas/asaas.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { AsaasWebhookDto } from './dto/asaas-webhook.dto';
@@ -182,6 +182,19 @@ export class AsaasWebhookService {
     const subscription = await tx.subscription.findUniqueOrThrow({ where: { id: subscriptionId } });
     if (subscription.status === 'CANCELLED') return null;
 
+    // Next charge shown in the app: the earliest pending charge; with none yet, a month after the last paid one.
+    const pending = await tx.payment.findFirst({ where: { subscriptionId, status: 'PENDING' }, orderBy: { dueDate: 'asc' } });
+    const lastPaid = await tx.payment.findFirst({
+      where: { subscriptionId, status: { in: ['CONFIRMED', 'RECEIVED'] } },
+      orderBy: { dueDate: 'desc' },
+    });
+    let nextChargeAt = subscription.nextChargeAt;
+    if (pending?.dueDate) nextChargeAt = pending.dueDate;
+    else if (lastPaid?.dueDate && (!nextChargeAt || nextChargeAt <= lastPaid.dueDate)) nextChargeAt = monthAfter(lastPaid.dueDate);
+    if (nextChargeAt?.getTime() !== subscription.nextChargeAt?.getTime()) {
+      await tx.subscription.update({ where: { id: subscriptionId }, data: { nextChargeAt } });
+    }
+
     const unpaid = await tx.payment.findFirst({
       where: { subscriptionId, status: { in: [...UNPAID] } },
       orderBy: { dueDate: 'asc' },
@@ -195,10 +208,18 @@ export class AsaasWebhookService {
       return subscription.professionalId;
     }
 
-    const paid = await tx.payment.count({ where: { subscriptionId, status: { in: ['CONFIRMED', 'RECEIVED'] } } });
-    if (paid > 0 && (subscription.status !== 'ACTIVE' || subscription.overdueSince)) {
+    if (lastPaid && (subscription.status !== 'ACTIVE' || subscription.overdueSince)) {
       await tx.subscription.update({ where: { id: subscriptionId }, data: { status: 'ACTIVE', overdueSince: null } });
     }
     return null;
   }
+}
+
+/** The same day of the next month (the last day when that month is shorter), as an Asaas date at noon in Brasília. */
+function monthAfter(date: Date): Date | null {
+  const [year, month, day] = toAsaasDate(date).split('-').map(Number);
+  const next = new Date(Date.UTC(year, month, 1)); // month is 1-based, so this is the 1st of the next month
+  const lastDay = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return fromAsaasDate(`${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(Math.min(day, lastDay))}`);
 }

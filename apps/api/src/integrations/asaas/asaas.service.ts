@@ -57,7 +57,11 @@ export interface AsaasSubscription {
  * can fix the data and try again. `codes` are Asaas error codes, such as `invalid_creditCard`.
  */
 export class AsaasRejectedError extends BadGatewayException {
-  constructor(readonly codes: string[]) {
+  constructor(
+    readonly codes: string[],
+    /** Asaas's own explanation of each error, in Portuguese (used to tell a declined card apart). */
+    readonly descriptions: string[] = [],
+  ) {
     super('Billing provider refused the request');
   }
 }
@@ -125,6 +129,20 @@ export class AsaasService {
     return page.data.find((s) => !s.deleted && s.status === 'ACTIVE') ?? null;
   }
 
+  /**
+   * Due date (YYYY-MM-DD) of the subscription's next unpaid charge, or null if it has none. Asaas creates the
+   * first charge together with the subscription, and the subscription's own `nextDueDate` then already points
+   * to the charge after it, so the next charge comes from the charges themselves.
+   */
+  async nextPendingDueDate(subscriptionId: string): Promise<string | null> {
+    const page = await this.request<{ data: { dueDate: string; deleted?: boolean }[] }>(
+      'GET',
+      `/subscriptions/${subscriptionId}/payments?status=PENDING&limit=20`,
+    );
+    const dates = page.data.filter((p) => !p.deleted).map((p) => p.dueDate).sort();
+    return dates[0] ?? null;
+  }
+
   updateSubscriptionValue(subscriptionId: string, value: number): Promise<{ id: string }> {
     return this.request('PUT', `/subscriptions/${subscriptionId}`, { value, updatePendingPayments: true });
   }
@@ -166,12 +184,16 @@ export class AsaasService {
 
     if (response.status === 404 && options?.notFoundOk) return null;
     if (!response.ok) {
-      const codes = await response
+      const errors = await response
         .json()
-        .then((json) => ((json as { errors?: { code?: string }[] }).errors ?? []).map((e) => String(e.code ?? '')).filter(Boolean))
-        .catch(() => [] as string[]);
-      this.logger.error(`Asaas ${route} failed: ${response.status} ${codes.join(',')}`);
-      if (response.status === 400 || response.status === 422) throw new AsaasRejectedError(codes);
+        .then((json) => (json as { errors?: { code?: unknown; description?: unknown }[] }).errors ?? [])
+        .catch(() => []);
+      const codes = errors.map((e) => String(e.code ?? '')).filter(Boolean);
+      const descriptions = errors.map((e) => String(e.description ?? '')).filter(Boolean);
+      // The description is Asaas's sentence about the error; long digit runs are masked in case one ever echoes data.
+      const said = descriptions.map((d) => d.replace(/\d[\d.\-/ ]{5,}\d/g, '***').slice(0, 200)).join(' | ');
+      this.logger.error(`Asaas ${route} failed: ${response.status} ${codes.join(',')}${said ? ` (${said})` : ''}`);
+      if (response.status === 400 || response.status === 422) throw new AsaasRejectedError(codes, descriptions);
       throw new AsaasUnavailableError();
     }
     try {

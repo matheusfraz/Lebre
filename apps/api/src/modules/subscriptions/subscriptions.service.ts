@@ -187,11 +187,16 @@ export class SubscriptionsService {
           externalReference: subscription.id,
         }));
 
+      // Not `created.nextDueDate`: Asaas creates the first charge with the subscription and that field already
+      // points to the month after it. A new subscription is first charged on the date sent; one reused from an
+      // earlier attempt, on its pending charge.
+      const firstDue = (earlier && (await this.asaas.nextPendingDueDate(earlier.id))) || toAsaasDate(firstCharge);
+
       await this.prisma.subscription.update({
         where: { id: subscription.id },
         data: {
           asaasSubscriptionId: created.id,
-          nextChargeAt: fromAsaasDate(created.nextDueDate),
+          nextChargeAt: fromAsaasDate(firstDue),
           status: inTrial ? 'TRIAL' : 'ACTIVE',
           cardBrand: created.creditCard?.creditCardBrand ?? null,
           cardLast4: (created.creditCard?.creditCardNumber ?? (earlier ? null : dto.number))?.slice(-4) ?? null,
@@ -208,7 +213,7 @@ export class SubscriptionsService {
       }
       if (error instanceof AsaasRejectedError) {
         throw new UnprocessableEntityException(
-          error.codes.includes('invalid_creditCard')
+          isCardDecline(error)
             ? { message: 'The card was declined', code: 'card_declined' }
             : { message: 'The billing provider refused the data', code: 'billing_rejected' },
         );
@@ -301,4 +306,12 @@ export class SubscriptionsService {
     if (!value) throw new BadRequestException('This plan is not available yet');
     return value;
   }
+}
+
+/**
+ * Whether Asaas refused because of the card. The sandbox answers a declined card with the generic code
+ * `invalid_action` and "Transação não autorizada..." (checked on 12/12/2026), so the description counts too.
+ */
+function isCardDecline(error: AsaasRejectedError): boolean {
+  return error.codes.includes('invalid_creditCard') || error.descriptions.some((d) => /n[aã]o autorizad/i.test(d));
 }

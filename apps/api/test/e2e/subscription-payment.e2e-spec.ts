@@ -1,3 +1,4 @@
+import request from 'supertest';
 import { AsaasService } from '../../src/integrations/asaas/asaas.service';
 import { FREE_PERIOD_END, trialEndFor } from '../../src/modules/subscriptions/free-trial';
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
@@ -106,6 +107,8 @@ describe('Subscription payment', () => {
     const res = await (await t.as(pro)).post('/subscriptions/me/activate').set('X-Forwarded-For', '203.0.113.10').send(card({ cpf: proCpf }));
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ status: 'TRIAL', card: { brand: 'MASTERCARD', last4: '8275' }, cpfOnFile: true });
+    // The first charge, not the subscription's nextDueDate, which Asaas already moves to the month after it.
+    expect(res.body.nextChargeAt).toBe('2027-08-01T15:00:00.000Z');
     expect(JSON.stringify(res.body)).not.toContain(GOOD_CARD);
 
     // What reached Asaas: R$ 20 monthly from 01/08/2027, the card, and the holder data from the profile.
@@ -126,7 +129,8 @@ describe('Subscription payment', () => {
     expect(row.asaasSubscriptionId).toMatch(/^sub_/);
     expect(row.nextChargeAt?.toISOString()).toBe('2027-08-01T15:00:00.000Z');
     expect(JSON.stringify(row)).not.toContain(GOOD_CARD);
-    expect(JSON.stringify(row)).not.toContain('318');
+    // No column holds the security code (checked by value: an id can contain "318" by chance).
+    expect(Object.values(row).map(String)).not.toContain('318');
 
     // The CPF was saved for the verification.
     expect((await (await t.as(pro)).get('/subscriptions/me')).body.cpfOnFile).toBe(true);
@@ -178,6 +182,43 @@ describe('Subscription payment', () => {
     expect(asaas.customers.filter((c) => c.externalReference === pro)).toHaveLength(1);
   });
 
+  it('any other refusal from Asaas is not called a declined card, and leaves nothing behind', async () => {
+    const pro = await professional();
+    asaas.rejectNext = { codes: ['invalid_action'], descriptions: ['O cliente informado foi removido.'] };
+    const res = await (await t.as(pro)).post('/subscriptions/me/activate').send(card({ cpf: nextCpf() }));
+    expect(res.status).toBe(422);
+    expect(res.body.code).toBe('billing_rejected');
+    const row = await t.prisma.subscription.findUniqueOrThrow({ where: { professionalId: pro } });
+    expect(row).toMatchObject({ asaasSubscriptionId: null, cardLast4: null, activationStartedAt: null });
+  });
+
+  it('the next charge follows the payments Asaas reports, in any order', async () => {
+    const pro = await professional();
+    expect((await (await t.as(pro)).post('/subscriptions/me/activate').send(card({ cpf: nextCpf() }))).status).toBe(201);
+    const sub = await t.prisma.subscription.findUniqueOrThrow({ where: { professionalId: pro } });
+    const customer = asaas.customers.find((c) => c.externalReference === pro)!.id;
+    let seq = 0;
+    const event = (event: string, payment: string, dueDate: string, extra: Record<string, unknown> = {}) =>
+      request(t.app.getHttpServer())
+        .post('/webhooks/asaas')
+        .set('asaas-access-token', 'test-webhook-token')
+        .send({ id: `evt_${pro}_${++seq}`, event, payment: { id: payment, customer, subscription: sub.asaasSubscriptionId, value: 20, status: 'X', dueDate, ...extra } });
+    const nextCharge = async () => (await t.prisma.subscription.findUniqueOrThrow({ where: { professionalId: pro } })).nextChargeAt?.toISOString();
+
+    // August paid before September's charge exists: next is a month later.
+    expect((await event('PAYMENT_CONFIRMED', `pay_${pro}_1`, '2027-08-01', { confirmedDate: '2027-08-01' })).status).toBe(200);
+    expect(await nextCharge()).toBe('2027-09-01T15:00:00.000Z');
+    // September's charge is created: it is the next one.
+    await event('PAYMENT_CREATED', `pay_${pro}_2`, '2027-09-01');
+    expect(await nextCharge()).toBe('2027-09-01T15:00:00.000Z');
+    // A late copy of August's creation changes nothing.
+    await event('PAYMENT_CREATED', `pay_${pro}_1`, '2027-08-01');
+    expect(await nextCharge()).toBe('2027-09-01T15:00:00.000Z');
+    // September paid: October.
+    await event('PAYMENT_RECEIVED', `pay_${pro}_2`, '2027-09-01', { paymentDate: '2027-09-01' });
+    expect(await nextCharge()).toBe('2027-10-01T15:00:00.000Z');
+  });
+
   it('no clear answer from Asaas: no retry meanwhile, and the next try uses what Asaas created instead of a second one', async () => {
     const pro = await professional();
     asaas.loseNext = 'after';
@@ -195,6 +236,7 @@ describe('Subscription payment', () => {
     const retry = await (await t.as(pro)).post('/subscriptions/me/activate').send(card());
     expect(retry.status).toBe(201);
     expect(retry.body.card).toMatchObject({ last4: '8275' });
+    expect(retry.body.nextChargeAt).toBe('2027-08-01T15:00:00.000Z'); // from the pending charge Asaas created
     expect(await requestsFor(pro)).toHaveLength(1);
     expect(await liveAsaasSubscriptions(pro)).toHaveLength(1);
   });
