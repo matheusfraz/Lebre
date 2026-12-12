@@ -31,6 +31,12 @@ export const BusinessRules = {
   SUSPENSION_MS: 7 * 24 * 3600_000,
   /** Days a subscription can be overdue before the profile leaves search and open orders. */
   OVERDUE_GRACE_DAYS: 5,
+  /**
+   * Every professional uses Lebre for free up to this day (Brasília), as the terms of use say. The first
+   * charge of the subscription is on the next day. A professional who signs up after it has no free period.
+   * Keep in step with FREE_UNTIL in packages/shared.
+   */
+  FREE_UNTIL: '2027-07-31',
   /** Warn the professional this many days before the free trial ends. */
   TRIAL_WARNING_DAYS: 7,
   /**

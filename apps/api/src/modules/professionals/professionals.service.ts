@@ -1,9 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { assertServedCity, servedCity } from '../../common/geo/service-area';
-import { ConfigService } from '@nestjs/config';
 import { BusinessRules } from '../../config/business-rules';
 import { Prisma } from '../../generated/prisma/client.js';
-import { PrismaService } from '../../database/prisma.service';
+import { PrismaService, type Tx } from '../../database/prisma.service';
 import { EncryptionService } from '../../integrations/crypto/encryption.service';
 import { StoragePaths, VERIFICATION_FILES, isVerificationSet } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
@@ -13,6 +12,7 @@ import { clientRatingOf, reviewAuthor, reviewAuthorSelect } from '../reviews/rev
 import { CPF_HASH_PURPOSE, cpfContext, isValidCpf } from './cpf';
 import { eligibleProfessional, inCity, score } from '../ranking/ranking.sql';
 import { hasBlocked, isBlockedBetween, notBlockedSql, notBlockedWith } from '../safety/blocks';
+import { trialEndFor } from '../subscriptions/free-trial';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
 import { SearchProfessionalsDto } from './dto/search-professionals.dto';
 import { SubmitVerificationDto } from './dto/submit-verification.dto';
@@ -30,16 +30,11 @@ interface SearchRow {
 
 @Injectable()
 export class ProfessionalsService {
-  private readonly trialMonths: number;
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: SupabaseStorageService,
     private readonly encryption: EncryptionService,
-    config: ConfigService,
-  ) {
-    this.trialMonths = Number(config.get('FREE_TRIAL_MONTHS', 4));
-  }
+  ) {}
 
   /** Same account becomes a professional: profile, metrics and a free-trial subscription. */
   async create(userId: string, { categoryIds: picked, ...data }: CreateProfessionalDto) {
@@ -48,16 +43,13 @@ export class ProfessionalsService {
     const existing = await this.prisma.professionalProfile.findUnique({ where: { userId } });
     if (existing) throw new ConflictException('You already have a professional profile');
 
-    const trialEndsAt = new Date();
-    trialEndsAt.setMonth(trialEndsAt.getMonth() + this.trialMonths);
-
     return this.prisma.professionalProfile.create({
       data: {
         ...data,
         userId,
         categories: { create: categoryIds.map((categoryId) => ({ categoryId })) },
         metrics: { create: {} },
-        subscription: { create: { trialEndsAt } },
+        subscription: { create: { trialEndsAt: trialEndFor() } },
       },
       include: { categories: { include: { category: true } }, subscription: true },
     });
@@ -226,6 +218,46 @@ export class ProfessionalsService {
     return profile.cpfEncrypted ? this.encryption.decrypt(profile.cpfEncrypted, cpfContext(userId)) : null;
   }
 
+  /**
+   * Saves the professional's CPF when it is first given on the subscription screen (billing needs it
+   * before the verification). Refused if it is already linked to another account.
+   */
+  async saveCpf(userId: string, cpf: string): Promise<void> {
+    if (!isValidCpf(cpf)) throw new BadRequestException('Invalid CPF');
+    await this.prisma.$transaction(async (tx) => {
+      await RowLocks.professional(tx, userId);
+      await this.storeCpf(tx, userId, cpf);
+    });
+  }
+
+  /**
+   * One CPF per account, encrypted, with a lookup hash to find it in another account. Once the subscription
+   * is registered with Asaas under a CPF, a different one is refused: billing would stay on the old one.
+   */
+  private async storeCpf(tx: Tx, userId: string, cpf: string): Promise<void> {
+    const cpfHash = this.encryption.lookupHash(cpf, CPF_HASH_PURPOSE);
+    const profile = await tx.professionalProfile.findUniqueOrThrow({
+      where: { userId },
+      select: { cpfHash: true, subscription: { select: { asaasCustomerId: true } } },
+    });
+    if (profile.cpfHash === cpfHash) return;
+    if (profile.cpfHash && profile.subscription?.asaasCustomerId) {
+      throw new ConflictException({ message: 'The CPF differs from the one registered for the subscription', code: 'cpf_mismatch' });
+    }
+
+    const otherAccount = await tx.professionalProfile.count({ where: { cpfHash, userId: { not: userId } } });
+    if (otherAccount) throw new ConflictException({ message: 'This CPF is already linked to another account', code: 'cpf_in_use' });
+
+    await tx.professionalProfile
+      .update({ where: { userId }, data: { cpfEncrypted: this.encryption.encrypt(cpf, cpfContext(userId)), cpfHash } })
+      .catch((error: unknown) => {
+        if (isUniqueViolation(error)) {
+          throw new ConflictException({ message: 'This CPF is already linked to another account', code: 'cpf_in_use' });
+        }
+        throw error;
+      });
+  }
+
   /** Signed upload URLs for the verification files (private bucket). */
   async createVerificationUploadUrls(userId: string) {
     const folder = StoragePaths.verificationFolder(userId);
@@ -240,7 +272,6 @@ export class ProfessionalsService {
     if (!isVerificationSet(userId, files)) throw new BadRequestException('Invalid file paths');
     const cpf = dto.cpf.replace(/\D/g, '');
     if (!isValidCpf(cpf)) throw new BadRequestException('Invalid CPF');
-    const cpfHash = this.encryption.lookupHash(cpf, CPF_HASH_PURPOSE);
 
     // The client calls this number after a booking, so it must really be theirs (when SMS is on).
     if (BusinessRules.PHONE_SMS_VERIFICATION) {
@@ -254,17 +285,7 @@ export class ProfessionalsService {
       const pending = await tx.verification.findFirst({ where: { professionalId: userId, status: 'PENDING' } });
       if (pending) throw new ConflictException('A verification is already under review');
 
-      const otherAccount = await tx.professionalProfile.count({ where: { cpfHash, userId: { not: userId } } });
-      if (otherAccount) throw new ConflictException('This CPF is already linked to another account');
-
-      await tx.professionalProfile
-        .update({ where: { userId }, data: { cpfEncrypted: this.encryption.encrypt(cpf, cpfContext(userId)), cpfHash } })
-        .catch((error: unknown) => {
-          if (isUniqueViolation(error)) {
-            throw new ConflictException('This CPF is already linked to another account');
-          }
-          throw error;
-        });
+      await this.storeCpf(tx, userId, cpf);
       return tx.verification.create({
         data: {
           professionalId: userId,

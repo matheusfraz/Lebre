@@ -10,19 +10,74 @@ export interface AsaasCustomerInput {
   externalReference: string;
 }
 
+/** Card data as typed in the app. It goes to Asaas in the request and is never stored or logged by Lebre. */
+export interface AsaasCreditCard {
+  holderName: string;
+  number: string;
+  /** Two digits, "01" to "12". */
+  expiryMonth: string;
+  /** Four digits. */
+  expiryYear: string;
+  ccv: string;
+}
+
+/** The card holder, for the card company's anti-fraud check. */
+export interface AsaasCardHolder {
+  name: string;
+  email: string;
+  cpfCnpj: string;
+  postalCode: string;
+  addressNumber: string;
+  mobilePhone: string;
+}
+
 export interface AsaasSubscriptionInput {
   customer: string;
   value: number;
   nextDueDate: string; // YYYY-MM-DD
   description: string;
-  creditCardToken: string;
+  creditCard: AsaasCreditCard;
+  creditCardHolderInfo: AsaasCardHolder;
+  /** IP of the person's phone, not of the API server. */
   remoteIp: string;
   externalReference: string;
 }
 
+export interface AsaasSubscription {
+  id: string;
+  status: string;
+  nextDueDate: string;
+  deleted?: boolean;
+  /** Last digits and brand only; Asaas never returns the card number. */
+  creditCard?: { creditCardNumber?: string; creditCardBrand?: string } | null;
+}
+
 /**
- * Thin client for the Asaas API (https://docs.asaas.com). Card data never reaches Lebre:
- * the app tokenizes the card with Asaas and the API only receives the token.
+ * Asaas answered and refused the request (HTTP 400 or 422): nothing was created or charged, so the person
+ * can fix the data and try again. `codes` are Asaas error codes, such as `invalid_creditCard`.
+ */
+export class AsaasRejectedError extends BadGatewayException {
+  constructor(readonly codes: string[]) {
+    super('Billing provider refused the request');
+  }
+}
+
+/**
+ * No clear answer from Asaas (timeout, network failure, server error). The request may or may not
+ * have gone through: check with Asaas before sending it again.
+ */
+export class AsaasUnavailableError extends BadGatewayException {
+  constructor() {
+    super('Billing provider request failed');
+  }
+}
+
+/** Asaas recommends waiting at least 60 s for card operations before giving up. */
+const REQUEST_TIMEOUT_MS = 75_000;
+
+/**
+ * Thin client for the Asaas API (https://docs.asaas.com). Card data passes through in the request
+ * that creates the subscription and is never stored, logged or returned by Lebre.
  */
 @Injectable()
 export class AsaasService {
@@ -33,20 +88,41 @@ export class AsaasService {
 
   constructor(config: ConfigService) {
     this.baseUrl = config.getOrThrow<string>('ASAAS_API_URL').replace(/\/$/, '');
-    this.apiKey = config.get<string>('ASAAS_API_KEY');
-    this.webhookToken = config.get<string>('ASAAS_WEBHOOK_TOKEN');
+    this.apiKey = config.get<string>('ASAAS_API_KEY')?.trim() || undefined;
+    this.webhookToken = config.get<string>('ASAAS_WEBHOOK_TOKEN')?.trim() || undefined;
   }
 
   createCustomer(input: AsaasCustomerInput): Promise<{ id: string }> {
     return this.request('POST', '/customers', input);
   }
 
-  createSubscription(input: AsaasSubscriptionInput): Promise<{ id: string; nextDueDate: string }> {
-    return this.request('POST', '/subscriptions', {
-      ...input,
-      billingType: 'CREDIT_CARD',
-      cycle: 'MONTHLY',
-    });
+  /** A customer created before for this reference (e.g. by a request whose answer was lost), if any. */
+  async findCustomer(externalReference: string): Promise<{ id: string } | null> {
+    const page = await this.request<{ data: { id: string; deleted?: boolean }[] }>(
+      'GET',
+      `/customers?externalReference=${encodeURIComponent(externalReference)}&limit=10`,
+    );
+    return page.data.find((c) => !c.deleted) ?? null;
+  }
+
+  /**
+   * Creates the monthly card subscription. Asaas validates the card right away and refuses the request
+   * (AsaasRejectedError) if the card is declined; the first charge happens on `nextDueDate`.
+   */
+  createSubscription(input: AsaasSubscriptionInput): Promise<AsaasSubscription> {
+    return this.request('POST', '/subscriptions', { ...input, billingType: 'CREDIT_CARD', cycle: 'MONTHLY' });
+  }
+
+  /**
+   * The live subscription created before for this reference, if any. Used before creating one, so a request
+   * whose answer was lost (timeout) is never repeated into a second subscription.
+   */
+  async findActiveSubscription(externalReference: string): Promise<AsaasSubscription | null> {
+    const page = await this.request<{ data: AsaasSubscription[] }>(
+      'GET',
+      `/subscriptions?externalReference=${encodeURIComponent(externalReference)}&limit=10`,
+    );
+    return page.data.find((s) => !s.deleted && s.status === 'ACTIVE') ?? null;
   }
 
   updateSubscriptionValue(subscriptionId: string, value: number): Promise<{ id: string }> {
@@ -70,21 +146,40 @@ export class AsaasService {
   private async request<T>(method: string, path: string, body: unknown, options: { notFoundOk: true }): Promise<T | null>;
   private async request<T>(method: string, path: string, body?: unknown, options?: { notFoundOk?: boolean }): Promise<T | null> {
     if (!this.apiKey) throw new BadGatewayException('Billing is not configured (ASAAS_API_KEY)');
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      method,
-      headers: { access_token: this.apiKey, 'Content-Type': 'application/json', 'User-Agent': 'lebre-api' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
+    // Only the method and the path without ids or query are ever logged: the body and the query can hold
+    // card data or personal data (CPF, name).
+    const route = `${method} ${path.split('?')[0].replace(/\/[a-z]+_\w+/g, '/:id')}`;
+
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl}${path}`, {
+        method,
+        headers: { access_token: this.apiKey, 'Content-Type': 'application/json', 'User-Agent': 'lebre-api' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      // Timeout or network failure: the request may have reached Asaas.
+      this.logger.error(`Asaas ${route} got no answer: ${(error as Error).name}`);
+      throw new AsaasUnavailableError();
+    }
+
     if (response.status === 404 && options?.notFoundOk) return null;
     if (!response.ok) {
-      // Only the status and Asaas error codes are logged: the body could echo personal data (CPF, name).
       const codes = await response
         .json()
-        .then((body) => ((body as { errors?: { code?: string }[] }).errors ?? []).map((e) => e.code).join(','))
-        .catch(() => '');
-      this.logger.error(`Asaas ${method} ${path.replace(/\/[a-z]+_\w+/g, '/:id')} failed: ${response.status} ${codes}`);
-      throw new BadGatewayException('Billing provider request failed');
+        .then((json) => ((json as { errors?: { code?: string }[] }).errors ?? []).map((e) => String(e.code ?? '')).filter(Boolean))
+        .catch(() => [] as string[]);
+      this.logger.error(`Asaas ${route} failed: ${response.status} ${codes.join(',')}`);
+      if (response.status === 400 || response.status === 422) throw new AsaasRejectedError(codes);
+      throw new AsaasUnavailableError();
     }
-    return (await response.json()) as T;
+    try {
+      return (await response.json()) as T;
+    } catch {
+      // A 2xx whose body was cut off: the request went through, but its result is unknown.
+      this.logger.error(`Asaas ${route} answered without a readable body`);
+      throw new AsaasUnavailableError();
+    }
   }
 }

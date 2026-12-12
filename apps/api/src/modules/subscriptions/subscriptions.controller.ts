@@ -31,7 +31,8 @@ export class SubscriptionsController {
   @RateLimit(BusinessRules.RATE_LIMITS.BILLING)
   @Post('subscriptions/me/activate')
   activate(@CurrentUser() user: AuthUser, @Body() dto: ActivateSubscriptionDto, @Ip() ip: string) {
-    return this.subscriptions.activate(user, dto, ip);
+    // Asaas wants the phone's IPv4 as is, not in its IPv6-mapped form ("::ffff:1.2.3.4").
+    return this.subscriptions.activate(user, dto, ip.replace(/^::ffff:/, ''));
   }
 
   @ApiBearerAuth()

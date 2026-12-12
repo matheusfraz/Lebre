@@ -20,6 +20,7 @@ export type NotificationType =
   | 'booking.cancelled'
   | 'review.available'
   | 'subscription.trial_ending'
+  | 'subscription.first_charge_soon'
   | 'subscription.payment_failed'
   | 'professional.suspended'
   | 'demand.professional_available';

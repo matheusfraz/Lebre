@@ -14,6 +14,6 @@ pnpm --filter @lebre/api test
 
 The tests use their own database: `TEST_DATABASE_URL` (environment or `apps/api/.env`, normally `lebre_test` on the local Docker Postgres), or else the `DATABASE_URL` database with a `_test` suffix. It is dropped, created and migrated before every run, so the development data is never touched. The setup refuses any database whose name does not end in `_test`, and any server that is not this machine (so a hosted database such as Supabase is never used); `ALLOW_REMOTE_TEST_DATABASE=1` lifts the host check for a CI database on purpose.
 
-Only these things differ from production (see `support/app.ts`): Supabase Storage is replaced by a fake that returns fake URLs, the Supabase Auth admin API by a fake that records deleted users (it can be told to fail once), the scheduled jobs are off, and the API trusts a test signing key instead of Supabase's public keys, so the tests can sign in as any user.
+Only these things differ from production (see `support/app.ts`): Supabase Storage is replaced by a fake that returns fake URLs, Asaas by a fake that keeps the customers and subscriptions it creates and declines the sandbox's declined cards (it can also lose an answer, as a timeout would), the Supabase Auth admin API by a fake that records deleted users (it can be told to fail once), the scheduled jobs are off, and the API trusts a test signing key instead of Supabase's public keys, so the tests can sign in as any user.
 
 Jest runs with `--experimental-vm-modules` because NestJS and jose ship as ES modules only.

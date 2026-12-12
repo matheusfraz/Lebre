@@ -646,6 +646,9 @@ model Subscription {
   overdueSince        DateTime?          @map("overdue_since")
   /// Set while the card registration talks to Asaas, so a second tap cannot create a second subscription.
   activationStartedAt DateTime?          @map("activation_started_at")
+  /// Brand ("MASTERCARD") and last 4 digits of the card registered with Asaas, shown in the app. The card itself stays with Asaas.
+  cardBrand           String?            @map("card_brand")
+  cardLast4           String?            @map("card_last4") @db.Char(4)
   createdAt           DateTime           @default(now()) @map("created_at")
   updatedAt           DateTime           @updatedAt @map("updated_at")
 

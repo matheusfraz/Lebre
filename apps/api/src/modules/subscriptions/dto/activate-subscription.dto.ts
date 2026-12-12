@@ -1,15 +1,62 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, Length } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { IsInt, IsOptional, IsString, Length, Matches, Max, Min, Validate, ValidatorConstraint, type ValidatorConstraintInterface } from 'class-validator';
+import { isValidCardNumber } from '../card';
 
+const digitsOnly = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.replace(/\D/g, '') : value);
+
+@ValidatorConstraint({ name: 'cardNumber' })
+class CardNumberCheck implements ValidatorConstraintInterface {
+  validate(value: unknown) {
+    return typeof value === 'string' && isValidCardNumber(value);
+  }
+  defaultMessage() {
+    return 'number is not a valid card number';
+  }
+}
+
+/**
+ * Card registration. The card goes from here straight to Asaas in the same request: Lebre never stores
+ * it, logs it or sends it back. Validation messages name the field only, never the value.
+ */
 export class ActivateSubscriptionDto {
-  @ApiProperty({ description: 'Card token created by Asaas tokenization. Card numbers never reach the API.' })
+  @ApiProperty({ description: 'Card number, digits only (spaces are removed)' })
+  @Transform(digitsOnly)
   @IsString()
-  @Length(10, 200)
-  creditCardToken: string;
+  @Validate(CardNumberCheck)
+  number: string;
 
-  @ApiPropertyOptional({ description: 'Name on the billing account; defaults to the profile name' })
-  @IsOptional()
+  @ApiProperty({ example: 8, minimum: 1, maximum: 12 })
+  @IsInt()
+  @Min(1)
+  @Max(12)
+  expiryMonth: number;
+
+  @ApiProperty({ example: 2030, description: 'Four digits' })
+  @IsInt()
+  @Min(2000)
+  @Max(2100)
+  expiryYear: number;
+
+  @ApiProperty({ description: 'Security code, 3 or 4 digits' })
+  @IsString()
+  @Matches(/^\d{3,4}$/, { message: 'ccv must have 3 or 4 digits' })
+  ccv: string;
+
+  @ApiProperty({ description: 'Name printed on the card' })
   @IsString()
   @Length(2, 100)
-  holderName?: string;
+  holderName: string;
+
+  @ApiPropertyOptional({ description: "The professional's CPF. Required while the profile has none (see GET /subscriptions/me, cpfOnFile)" })
+  @IsOptional()
+  @Transform(digitsOnly)
+  @Matches(/^\d{11}$/, { message: 'cpf must have 11 digits' })
+  cpf?: string;
+
+  @ApiPropertyOptional({ description: "CPF of the card holder, when the card is someone else's. Defaults to the professional's CPF" })
+  @IsOptional()
+  @Transform(digitsOnly)
+  @Matches(/^\d{11}$/, { message: 'holderCpf must have 11 digits' })
+  holderCpf?: string;
 }

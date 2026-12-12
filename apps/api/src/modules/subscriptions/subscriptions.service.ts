@@ -1,17 +1,34 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService } from '../../database/prisma.service';
 import type { Plan } from '../../generated/prisma/enums.js';
 import { fromAsaasDate, toAsaasDate } from '../../integrations/asaas/asaas-dates';
-import { AsaasService } from '../../integrations/asaas/asaas.service';
+import {
+  AsaasRejectedError,
+  AsaasService,
+  AsaasUnavailableError,
+  type AsaasCustomerInput,
+} from '../../integrations/asaas/asaas.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CapacityService } from '../professionals/capacity.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
+import { isValidCpf } from '../professionals/cpf';
+import { addressNumberOf, expiresBefore } from './card';
 import { ActivateSubscriptionDto } from './dto/activate-subscription.dto';
 
-/** A card registration older than this is considered abandoned and can be retried. */
+/**
+ * A card registration older than this is considered finished or abandoned and can be retried. Longer than
+ * the Asaas request timeout, so a retry never runs while the first request may still reach Asaas.
+ */
 const ACTIVATION_CLAIM_MS = 2 * 60_000;
 
 /**
@@ -29,119 +46,241 @@ export class SubscriptionsService {
     private readonly config: ConfigService,
   ) {}
 
+  /** The subscription row, for the operations below. */
+  private async find(professionalId: string) {
+    const subscription = await this.prisma.subscription.findUnique({ where: { professionalId } });
+    if (!subscription) throw new NotFoundException('Subscription not found');
+    return subscription;
+  }
+
+  /** What the app shows: status, dates, the card (brand and last digits only) and whether the CPF is still needed. */
   async getMine(pro: AuthUser) {
     const subscription = await this.prisma.subscription.findUnique({
       where: { professionalId: pro.id },
       include: { payments: { orderBy: { createdAt: 'desc' }, take: 12 } },
     });
     if (!subscription) throw new NotFoundException('Subscription not found');
-    return subscription;
+    const cpfOnFile = (await this.professionals.getCpf(pro.id)) !== null;
+    return {
+      id: subscription.id,
+      plan: subscription.plan,
+      status: subscription.status,
+      trialEndsAt: subscription.trialEndsAt,
+      nextChargeAt: subscription.nextChargeAt,
+      overdueSince: subscription.overdueSince,
+      price: this.priceOf(subscription.plan),
+      card: subscription.asaasSubscriptionId
+        ? { brand: subscription.cardBrand, last4: subscription.cardLast4 }
+        : null,
+      cpfOnFile,
+      payments: subscription.payments.map((p) => ({ id: p.id, amountCents: p.amountCents, status: p.status, paidAt: p.paidAt, dueDate: p.dueDate })),
+    };
   }
 
   /**
-   * Card registration, usually in the last 7 days of the trial. The first charge is on the trial end date.
-   * A second call while the first is still talking to Asaas is refused, so a double tap cannot create
-   * two subscriptions (and two charges).
+   * Card registration: creates the monthly card subscription in Asaas, which checks the card right away.
+   * During the free period nothing is charged now; the first charge is on the day the free period ends.
+   *
+   * Money safety:
+   * - A second call while the first is still talking to Asaas is refused (claim on the row), so a double
+   *   tap cannot create two subscriptions.
+   * - Before creating, Asaas is asked for a subscription already made for this row (a request whose answer
+   *   was lost), which is then used instead of creating another.
+   * - When Asaas gives no clear answer, the claim is kept until it expires, so nobody retries before the
+   *   first request has surely finished; the next try finds what it created.
+   * - The card is sent to Asaas in this request only: it is never saved, logged or returned.
    */
   async activate(pro: AuthUser, dto: ActivateSubscriptionDto, ip: string) {
-    const subscription = await this.getMine(pro);
-    const staleClaim = new Date(Date.now() - ACTIVATION_CLAIM_MS);
+    const subscription = await this.find(pro.id);
+    if (subscription.asaasSubscriptionId) {
+      throw new ConflictException({ message: 'Subscription is already active', code: 'already_active' });
+    }
+
+    const now = new Date();
+    const inTrial = subscription.trialEndsAt > now;
+    const firstCharge = inTrial ? subscription.trialEndsAt : now;
+    if (expiresBefore(dto.expiryMonth, dto.expiryYear, now)) {
+      throw new UnprocessableEntityException({ message: 'The card has expired', code: 'card_expired' });
+    }
+    if (expiresBefore(dto.expiryMonth, dto.expiryYear, firstCharge)) {
+      throw new UnprocessableEntityException({ message: 'The card expires before the first charge', code: 'card_expires_before_first_charge' });
+    }
+
+    // The professional's CPF: the one on file, or the one typed now (saved for the verification too).
+    const cpfOnFile = await this.professionals.getCpf(pro.id);
+    if (cpfOnFile && dto.cpf && dto.cpf !== cpfOnFile) {
+      throw new ConflictException({ message: 'The CPF differs from the one on file', code: 'cpf_mismatch' });
+    }
+    const cpf = cpfOnFile ?? dto.cpf;
+    if (!cpf) throw new BadRequestException({ message: 'Your CPF is required', code: 'cpf_required' });
+    if (!isValidCpf(cpf)) throw new BadRequestException({ message: 'Invalid CPF', code: 'invalid_cpf' });
+    const holderCpf = dto.holderCpf ?? cpf;
+    if (!isValidCpf(holderCpf)) throw new BadRequestException({ message: 'Invalid card holder CPF', code: 'invalid_holder_cpf' });
+
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: pro.id } });
+    const address =
+      (await this.prisma.address.findFirst({ where: { userId: pro.id, isDefault: true } })) ??
+      (await this.prisma.address.findFirst({ where: { userId: pro.id }, orderBy: { createdAt: 'asc' } }));
+    const postalCode = address?.zipCode?.replace(/\D/g, '');
+    if (!address || !postalCode || postalCode.length !== 8) {
+      throw new BadRequestException({ message: 'Add an address with a CEP first', code: 'address_required' });
+    }
+    if (!user.email || !user.phone) {
+      throw new BadRequestException({ message: 'Add your e-mail and phone first', code: 'contact_required' });
+    }
+    const value = this.price(subscription.plan);
+
+    if (!cpfOnFile) await this.professionals.saveCpf(pro.id, cpf);
+
     const claimed = await this.prisma.subscription.updateMany({
       where: {
         id: subscription.id,
         asaasSubscriptionId: null,
-        OR: [{ activationStartedAt: null }, { activationStartedAt: { lt: staleClaim } }],
+        OR: [{ activationStartedAt: null }, { activationStartedAt: { lt: new Date(Date.now() - ACTIVATION_CLAIM_MS) } }],
       },
       data: { activationStartedAt: new Date() },
     });
     if (claimed.count === 0) {
+      const current = await this.find(pro.id);
       throw new ConflictException(
-        subscription.asaasSubscriptionId ? 'Subscription is already active' : 'Card registration already in progress',
+        current.asaasSubscriptionId
+          ? { message: 'Subscription is already active', code: 'already_active' }
+          : { message: 'Card registration already in progress', code: 'activation_in_progress' },
       );
     }
 
+    let releaseClaim = true;
     try {
-      const cpf = await this.professionals.getCpf(pro.id);
-      if (!cpf) throw new BadRequestException('Send your CPF in the verification step first');
-      const user = await this.prisma.user.findUniqueOrThrow({ where: { id: pro.id } });
-
-      let customerId = subscription.asaasCustomerId;
-      if (!customerId) {
-        customerId = (
-          await this.asaas.createCustomer({
-            name: dto.holderName || user.name || 'Profissional Lebre',
-            cpfCnpj: cpf,
-            mobilePhone: user.phone?.replace(/^\+55/, '') ?? undefined,
-            email: user.email ?? undefined,
-            externalReference: pro.id,
-          })
-        ).id;
-        // Saved right away, so a retry after a failure reuses the customer instead of creating another.
-        await this.prisma.subscription.update({ where: { id: subscription.id }, data: { asaasCustomerId: customerId } });
-      }
-
-      const inTrial = subscription.trialEndsAt > new Date();
-      const created = await this.asaas.createSubscription({
-        customer: customerId,
-        value: this.price(subscription.plan),
-        nextDueDate: toAsaasDate(inTrial ? subscription.trialEndsAt : new Date()),
-        description: `Assinatura Lebre (${subscription.plan === 'PLUS' ? '6' : '3'} vagas)`,
-        creditCardToken: dto.creditCardToken,
-        remoteIp: ip,
-        externalReference: subscription.id,
+      const customerId = await this.customerFor(pro.id, subscription.asaasCustomerId, subscription.id, {
+        name: user.name || dto.holderName,
+        cpfCnpj: cpf,
+        mobilePhone: user.phone.replace(/^\+55/, ''),
+        email: user.email,
+        externalReference: pro.id,
       });
 
-      return await this.prisma.subscription.update({
+      // A subscription an earlier attempt created (its answer was lost) is used as is: its card may not be this one.
+      const earlier = await this.asaas.findActiveSubscription(subscription.id);
+      const created =
+        earlier ??
+        (await this.asaas.createSubscription({
+          customer: customerId,
+          value,
+          nextDueDate: toAsaasDate(firstCharge),
+          description: `Assinatura Lebre (${subscription.plan === 'PLUS' ? '6' : '3'} vagas)`,
+          creditCard: {
+            holderName: dto.holderName.trim(),
+            number: dto.number,
+            expiryMonth: String(dto.expiryMonth).padStart(2, '0'),
+            expiryYear: String(dto.expiryYear),
+            ccv: dto.ccv,
+          },
+          creditCardHolderInfo: {
+            name: dto.holderName.trim(),
+            email: user.email,
+            cpfCnpj: holderCpf,
+            postalCode,
+            addressNumber: addressNumberOf(address.text),
+            mobilePhone: user.phone.replace(/^\+55/, ''),
+          },
+          remoteIp: ip,
+          externalReference: subscription.id,
+        }));
+
+      await this.prisma.subscription.update({
         where: { id: subscription.id },
         data: {
           asaasSubscriptionId: created.id,
           nextChargeAt: fromAsaasDate(created.nextDueDate),
           status: inTrial ? 'TRIAL' : 'ACTIVE',
+          cardBrand: created.creditCard?.creditCardBrand ?? null,
+          cardLast4: (created.creditCard?.creditCardNumber ?? (earlier ? null : dto.number))?.slice(-4) ?? null,
           activationStartedAt: null,
         },
       });
+      releaseClaim = false;
+      return this.getMine(pro);
     } catch (error) {
-      await this.prisma.subscription.update({ where: { id: subscription.id }, data: { activationStartedAt: null } });
+      if (error instanceof AsaasUnavailableError) {
+        // Unknown outcome: keep the claim until it expires, so no retry runs alongside a request still in flight.
+        releaseClaim = false;
+        throw new ServiceUnavailableException({ message: 'Could not confirm with the billing provider', code: 'billing_unavailable' });
+      }
+      if (error instanceof AsaasRejectedError) {
+        throw new UnprocessableEntityException(
+          error.codes.includes('invalid_creditCard')
+            ? { message: 'The card was declined', code: 'card_declined' }
+            : { message: 'The billing provider refused the data', code: 'billing_rejected' },
+        );
+      }
       throw error;
+    } finally {
+      if (releaseClaim) {
+        await this.prisma.subscription.update({ where: { id: subscription.id }, data: { activationStartedAt: null } });
+      }
     }
+  }
+
+  /** The Asaas customer of this professional: the one saved, one created before whose answer was lost, or a new one. */
+  private async customerFor(professionalId: string, saved: string | null, subscriptionId: string, input: AsaasCustomerInput): Promise<string> {
+    if (saved) return saved;
+    const customerId = (await this.asaas.findCustomer(professionalId))?.id ?? (await this.asaas.createCustomer(input)).id;
+    // Saved right away, so a retry after a failure reuses the customer instead of creating another.
+    await this.prisma.subscription.update({ where: { id: subscriptionId }, data: { asaasCustomerId: customerId } });
+    return customerId;
   }
 
   async changePlan(pro: AuthUser, plan: Plan) {
-    const subscription = await this.getMine(pro);
-    if (subscription.plan === plan) return subscription;
+    const subscription = await this.find(pro.id);
+    if (subscription.plan === plan) return this.getMine(pro);
     if (subscription.asaasSubscriptionId) {
       await this.asaas.updateSubscriptionValue(subscription.asaasSubscriptionId, this.price(plan));
     }
-    return this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
       await tx.professionalProfile.update({ where: { userId: pro.id }, data: { plan } });
       await this.capacity.recompute(pro.id, tx);
-      return tx.subscription.update({ where: { id: subscription.id }, data: { plan } });
+      await tx.subscription.update({ where: { id: subscription.id }, data: { plan } });
     });
+    return this.getMine(pro);
   }
 
   async cancel(pro: AuthUser) {
-    const subscription = await this.getMine(pro);
+    const subscription = await this.find(pro.id);
     if (subscription.asaasSubscriptionId) await this.asaas.cancelSubscription(subscription.asaasSubscriptionId);
-    return this.prisma.subscription.update({
+    await this.prisma.subscription.update({
       where: { id: subscription.id },
-      data: { status: 'CANCELLED', asaasSubscriptionId: null, nextChargeAt: null },
+      data: { status: 'CANCELLED', asaasSubscriptionId: null, nextChargeAt: null, cardBrand: null, cardLast4: null },
     });
+    return this.getMine(pro);
   }
 
-  /** Daily: warn professionals whose trial ends in 7 days and who have not registered a card. */
+  /**
+   * Daily: warn professionals whose free period ends in 7 days. With a card: when the first charge comes
+   * and how much (the terms promise a warning before it). Without one: to register it.
+   */
   async processTrialWarnings(): Promise<number> {
     const now = Date.now();
     const day = 24 * 3600_000;
     const ending = await this.prisma.subscription.findMany({
       where: {
         status: 'TRIAL',
-        asaasSubscriptionId: null,
         trialEndsAt: { gt: new Date(now + (BusinessRules.TRIAL_WARNING_DAYS - 1) * day), lte: new Date(now + BusinessRules.TRIAL_WARNING_DAYS * day) },
       },
-      select: { professionalId: true },
+      select: { professionalId: true, asaasSubscriptionId: true, plan: true },
     });
+    const withCard = ending.filter((s) => s.asaasSubscriptionId);
+    const withoutCard = ending.filter((s) => !s.asaasSubscriptionId);
+    for (const plan of ['STANDARD', 'PLUS'] as const) {
+      const ids = withCard.filter((s) => s.plan === plan).map((s) => s.professionalId);
+      if (!ids.length) continue;
+      await this.notifications.enqueue(ids, {
+        type: 'subscription.first_charge_soon',
+        title: `Seu período grátis acaba em ${BusinessRules.TRIAL_WARNING_DAYS} dias`,
+        body: `A primeira cobrança de R$ ${this.priceOf(plan) ?? ''} no seu cartão é daqui a ${BusinessRules.TRIAL_WARNING_DAYS} dias. Para cancelar, vá em Perfil > Assinatura.`,
+      });
+    }
     await this.notifications.enqueue(
-      ending.map((s) => s.professionalId),
+      withoutCard.map((s) => s.professionalId),
       {
         type: 'subscription.trial_ending',
         title: `Seu período grátis acaba em ${BusinessRules.TRIAL_WARNING_DAYS} dias`,
@@ -151,12 +290,15 @@ export class SubscriptionsService {
     return ending.length;
   }
 
+  /** Monthly price of a plan, or null while the plan has no price set. */
+  private priceOf(plan: Plan): number | null {
+    const value = plan === 'PLUS' ? this.config.get<number>('SUBSCRIPTION_PRICE_PLUS') : this.config.get<number>('SUBSCRIPTION_PRICE_STANDARD', 20);
+    return value ? Number(value) : null;
+  }
+
   private price(plan: Plan): number {
-    const value =
-      plan === 'PLUS'
-        ? this.config.get<number>('SUBSCRIPTION_PRICE_PLUS')
-        : this.config.get<number>('SUBSCRIPTION_PRICE_STANDARD', 20);
+    const value = this.priceOf(plan);
     if (!value) throw new BadRequestException('This plan is not available yet');
-    return Number(value);
+    return value;
   }
 }

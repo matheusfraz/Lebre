@@ -51,11 +51,6 @@ export class EnvironmentVariables {
   @Min(0)
   SUBSCRIPTION_PRICE_PLUS?: number;
 
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  FREE_TRIAL_MONTHS = 4;
-
   @IsOptional()
   @IsString()
   EXPO_ACCESS_TOKEN?: string;
