@@ -134,12 +134,14 @@ describe('Access control: addresses, profile photo and verification documents', 
       });
     });
 
-    it('each user sees only the reviews about them, with the author name only', async () => {
+    it('each user sees only the reviews about them, with only the public data of the author', async () => {
       const res = await (await t.as(c.pro)).get('/users/me/reviews');
       expect(res.status).toBe(200);
       expect(res.body.count).toBe(1);
       expect(res.body.average).toBe(4);
-      expect(res.body.reviews).toEqual([{ stars: 4, comment: 'Bom serviço', about: 'PROFESSIONAL', createdAt: expect.any(String), author: { name: expect.any(String) } }]);
+      // Exactly the fields that open the author's profile: no e-mail, phone or anything else of the account.
+      const author = { id: c.owner, name: expect.stringMatching(/^Dono /), photoUrl: null, isProfessional: false, deletedAt: null };
+      expect(res.body.reviews).toEqual([{ stars: 4, comment: 'Bom serviço', about: 'PROFESSIONAL', createdAt: expect.any(String), author }]);
 
       const owner = await (await t.as(c.owner)).get('/users/me/reviews');
       expect(owner.body.reviews.map((r: { stars: number; about: string }) => [r.stars, r.about])).toEqual([[5, 'CLIENT']]);
