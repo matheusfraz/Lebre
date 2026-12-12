@@ -6,8 +6,8 @@ import { ApiError } from '@/lib/api';
 import { colors, spacing } from '@/theme';
 import { useSession } from '@/features/auth/session';
 import { useConversations, useStartConversation } from '@/features/conversations/api';
+import { BlockedProfile } from '@/features/safety/components/BlockedProfile';
 import { ProfileMenu } from '@/features/safety/components/ProfileMenu';
-import { useBlockActions } from '@/features/safety/hooks/useBlockActions';
 import { useFavorites, useProfessional, useToggleFavorite } from '../api';
 import { ProfileHero } from '../components/ProfileHero';
 import { ProfileStats, clientNewHint } from '../components/ProfileStats';
@@ -24,7 +24,6 @@ export function ProfessionalProfileScreen() {
   const conversations = useConversations();
   // One order or service at a time with the same professional.
   const activeDeal = conversations.data?.find((c) => c.professionalId === id && c.clientId === me?.id)?.activeDeal;
-  const { confirmUnblock } = useBlockActions();
 
   if (isLoading) return <Screen><Header /><Loading /></Screen>;
   // A deleted account, or someone who blocked me, answers 404. The text does not say which.
@@ -33,32 +32,25 @@ export function ProfessionalProfileScreen() {
   }
   if (error || !pro) return <Screen><Header /><ErrorState error={error} onRetry={() => refetch()} /></Screen>;
 
+  if (pro.blockedByMe) return <BlockedProfile />;
+
   const busy = pro.status === 'BUSY';
   const isNew = !pro.metrics || pro.metrics.ratingCount === 0;
   const mainCategory = pro.categories[0]?.category;
   const since = new Date(pro.createdAt).getFullYear();
   const self = me?.id === pro.userId;
-  // I blocked this professional: no order, message or favorite until I unblock.
-  const blocked = pro.blockedByMe;
 
   return (
     <Screen
       footer={
         <View style={{ gap: spacing.sm }}>
-          {blocked && (
-            <AppText variant="small" color={colors.muted} center>
-              Você bloqueou este profissional.
-            </AppText>
-          )}
           <Button
-            label={blocked ? 'Desbloquear' : busy ? 'Agenda cheia no momento' : activeDeal ? 'Você já tem um pedido ativo' : 'Pedir orçamento'}
-            icon={blocked ? undefined : ClipboardPlus}
-            variant={blocked ? 'secondary' : undefined}
-            disabled={!blocked && (busy || !!activeDeal)}
-            onPress={() => (blocked ? confirmUnblock({ id: pro.userId, name: pro.name }) :
-            router.push({ pathname: '/orders/new', params: { professionalId: pro.userId, categoryId: mainCategory?.id, name: pro.name ?? '' } }))}
+            label={busy ? 'Agenda cheia no momento' : activeDeal ? 'Você já tem um pedido ativo' : 'Pedir orçamento'}
+            icon={ClipboardPlus}
+            disabled={busy || !!activeDeal}
+            onPress={() => router.push({ pathname: '/orders/new', params: { professionalId: pro.userId, categoryId: mainCategory?.id, name: pro.name ?? '' } })}
           />
-          {busy && !blocked && (
+          {busy && (
             <AppText variant="small" color={colors.muted} center>
               Este profissional atingiu o limite de serviços. Você pode pedir orçamentos para outros da região.
             </AppText>
@@ -69,7 +61,6 @@ export function ProfessionalProfileScreen() {
       <Header
         right={
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            {!blocked && (
             <IconButton
               icon={Heart}
               label={favorite ? 'Remover dos favoritos' : 'Favoritar'}
@@ -82,8 +73,7 @@ export function ProfessionalProfileScreen() {
               iconColor={favorite ? colors.danger : colors.ink}
               iconFill={favorite ? colors.danger : undefined}
             />
-            )}
-            {!self && !blocked && (
+            {!self && (
               <IconButton
                 icon={MessageCircle}
                 label="Mandar mensagem"
@@ -96,7 +86,7 @@ export function ProfessionalProfileScreen() {
             )}
             <ProfileMenu
               self={self}
-              person={{ id: pro.userId, name: pro.name, kind: 'professional', category: mainCategory?.name, city: pro.city, blockedByMe: blocked }}
+              person={{ id: pro.userId, name: pro.name, kind: 'professional', category: mainCategory?.name, city: pro.city, blockedByMe: pro.blockedByMe }}
             />
           </View>
         }

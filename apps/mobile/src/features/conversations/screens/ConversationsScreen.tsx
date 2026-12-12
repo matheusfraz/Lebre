@@ -9,6 +9,8 @@ import { useConversations } from '../api';
 export function ConversationsScreen() {
   const { me } = useSession();
   const list = useConversations();
+  // People I blocked show only in Usuários bloqueados; unblocking brings the chat back.
+  const chats = list.data?.filter((c) => !c.blockedByMe) ?? [];
 
   return (
     <Screen onRefresh={() => list.refetch()} refreshing={list.isRefetching}>
@@ -17,10 +19,10 @@ export function ConversationsScreen() {
         <Loading />
       ) : list.error ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
-      ) : !list.data?.length ? (
+      ) : !chats.length ? (
         <EmptyState title="Nenhuma conversa" message="Mande uma mensagem pelo perfil de um profissional, ou converse com quem te mandar um orçamento." />
       ) : (
-        list.data.map((c) => {
+        chats.map((c) => {
           const other = c.clientId === me?.id ? c.professional.user : c.client;
           const otherName = personName(other, 'Contato');
           const last = c.messages[0];

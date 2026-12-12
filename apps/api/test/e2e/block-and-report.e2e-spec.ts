@@ -113,6 +113,35 @@ describe('Block and report', () => {
     expect((await (await t.as(client)).get(`/professionals/${pro}`)).status).toBe(404);
   });
 
+  it('a blocked professional disappears for the client: quotes on the order and reviews on other profiles', async () => {
+    const category = await fx.category();
+    const client = await fx.user('Cliente');
+    const address = await fx.address(client);
+    const pro = await fx.professional(category, 'Bloqueado');
+    const other = await fx.professional(category, 'Outro');
+
+    // The professional to be blocked also hired and reviewed the other one.
+    const { booking } = await flow.booking(pro, other, category, await fx.address(pro));
+    await flow.complete(pro, other, booking.id);
+    expect((await (await t.as(pro)).post(`/bookings/${booking.id}/reviews`).send({ stars: 5, comment: 'Ótimo' })).status).toBe(201);
+    expect((await (await t.as(other)).post(`/bookings/${booking.id}/reviews`).send({ stars: 5 })).status).toBe(201);
+
+    const order = await flow.openOrder(client, category, address);
+    await flow.quote(pro, order.id);
+    await flow.quote(other, order.id);
+    const quoters = async () => ((await (await t.as(client)).get(`/orders/${order.id}/quotes`)).body as { professionalId: string }[]).map((q) => q.professionalId);
+    const reviewers = async (viewer: string) =>
+      ((await (await t.as(viewer)).get(`/professionals/${other}`)).body.reviews as { author: { id: string } }[]).map((r) => r.author.id);
+    expect((await quoters()).sort()).toEqual([pro, other].sort());
+    expect(await reviewers(client)).toEqual([pro]);
+
+    expect((await (await t.as(client)).put(`/users/${pro}/block`)).status).toBe(200);
+    expect(await quoters()).toEqual([other]);
+    expect(await reviewers(client)).toEqual([]);
+    // Nothing changes for everyone else.
+    expect(await reviewers(await fx.user())).toEqual([pro]);
+  });
+
   it('a booked service is not cancelled by a block; the answer says how many are still booked', async () => {
     const category = await fx.category();
     const client = await fx.user('Cliente');
@@ -122,6 +151,8 @@ describe('Block and report', () => {
 
     const res = await (await t.as(client)).put(`/users/${pro}/block`);
     expect(res.body).toEqual({ blocked: true, bookedServices: 1 });
+    // The hired professional's quote stays on the order.
+    expect((await (await t.as(client)).get(`/orders/${booking.orderId}/quotes`)).body).toHaveLength(1);
     expect((await t.prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe('SCHEDULED');
   });
 

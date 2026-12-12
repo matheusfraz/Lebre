@@ -7,6 +7,7 @@ import { useSession } from '@/features/auth/session';
 import { useConversations } from '@/features/conversations/api';
 import { ProfileHero } from '@/features/professionals/components/ProfileHero';
 import { ProfileStats, clientNewHint } from '@/features/professionals/components/ProfileStats';
+import { BlockedProfile } from '@/features/safety/components/BlockedProfile';
 import { ProfileMenu } from '@/features/safety/components/ProfileMenu';
 import { colors, spacing } from '@/theme';
 import { usePublicProfile } from '../api';
@@ -29,6 +30,8 @@ export function PublicProfileScreen() {
   }
   if (error || !user) return <Screen><Header /><ErrorState error={error} onRetry={() => refetch()} /></Screen>;
   if (user.isProfessional) return <Redirect href={{ pathname: '/professionals/[id]', params: { id: user.id } }} />;
+
+  if (user.blockedByMe) return <BlockedProfile />;
 
   const city = [user.city, user.state].filter(Boolean).join(', ');
   const since = new Date(user.createdAt).getFullYear();

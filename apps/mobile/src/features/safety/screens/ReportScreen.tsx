@@ -24,7 +24,7 @@ const REASONS: { value: ReportReason; label: string }[] = [
 export function ReportScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const report = useReport();
-  const { announceBlocked } = useBlockActions();
+  const { announceBlocked, leaveProfile } = useBlockActions();
   const [reason, setReason] = useState<ReportReason>();
   const [details, setDetails] = useState('');
   const [alsoBlock, setAlsoBlock] = useState(true);
@@ -36,9 +36,13 @@ export function ReportScreen() {
       { userId: id, reason, details: details.trim() || undefined, block: alsoBlock },
       {
         onSuccess: (result) => {
-          router.back();
-          if (result.blocked) announceBlocked(name ?? null, result.bookedServices);
-          else Alert.alert('Denúncia enviada', 'Obrigado por avisar. A equipe do Lebre vai analisar.');
+          if (result.blocked) {
+            leaveProfile();
+            announceBlocked(name ?? null, result.bookedServices);
+          } else {
+            router.back();
+            Alert.alert('Denúncia enviada', 'Obrigado por avisar. A equipe do Lebre vai analisar.');
+          }
         },
         onError: () => Alert.alert('Denúncia não enviada', 'Tente de novo em instantes.'),
       },
@@ -81,7 +85,7 @@ export function ReportScreen() {
         <View style={{ flex: 1 }}>
           <AppText variant="h3">Também bloquear esta pessoa</AppText>
           <AppText variant="small" color={colors.muted}>
-            Vocês param de trocar mensagens, pedidos e orçamentos.
+            Vocês param de trocar mensagens, pedidos e orçamentos, e a pessoa some do app para você.
           </AppText>
         </View>
       </Pressable>

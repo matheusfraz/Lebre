@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { Alert } from 'react-native';
 import { firstName } from '@/lib/format';
 import { useBlock, useUnblock } from '../api';
@@ -7,6 +8,9 @@ import { useBlock, useUnblock } from '../api';
  * chat and Usuários bloqueados. The blocked person is never told.
  */
 export function useBlockActions() {
+  /** Someone I blocked is only in Usuários bloqueados, so their profile (and a chat under it) closes. */
+  const leaveProfile = () => router.dismissTo('/home');
+
   const block = useBlock();
   const unblock = useUnblock();
 
@@ -24,11 +28,11 @@ export function useBlockActions() {
     }
   }
 
-  function confirmBlock(person: { id: string; name: string | null }, onDone?: () => void) {
+  function confirmBlock(person: { id: string; name: string | null }) {
     const who = firstName(person.name) || 'esta pessoa';
     Alert.alert(
       `Bloquear ${who}?`,
-      'Vocês não vão mais trocar mensagens, pedidos nem orçamentos, e um deixa de aparecer na busca e nos favoritos do outro. A conversa fica guardada. Essa pessoa não fica sabendo, e você pode desbloquear em Perfil > Usuários bloqueados.',
+      'Vocês não vão mais trocar mensagens, pedidos nem orçamentos, e essa pessoa some do app para você, inclusive das conversas. Ela não fica sabendo. Para ver quem você bloqueou ou desbloquear, abra Perfil > Usuários bloqueados.',
       [
         { text: 'Cancelar', style: 'cancel' },
         {
@@ -37,8 +41,8 @@ export function useBlockActions() {
           onPress: () =>
             block.mutate(person.id, {
               onSuccess: (result) => {
+                leaveProfile();
                 announceBlocked(person.name, result.bookedServices);
-                onDone?.();
               },
               onError: () => Alert.alert('Não foi possível bloquear', 'Tente de novo em instantes.'),
             }),
@@ -62,5 +66,5 @@ export function useBlockActions() {
     ]);
   }
 
-  return { confirmBlock, confirmUnblock, announceBlocked, busy: block.isPending || unblock.isPending };
+  return { confirmBlock, confirmUnblock, announceBlocked, leaveProfile, busy: block.isPending || unblock.isPending };
 }

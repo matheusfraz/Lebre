@@ -7,7 +7,7 @@ import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CapacityService } from '../professionals/capacity.service';
-import { isBlockedBetween } from '../safety/blocks';
+import { isBlockedBetween, notBlockedBy } from '../safety/blocks';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
@@ -117,7 +117,8 @@ export class QuotesService {
     if (!order) throw new NotFoundException('Order not found');
     const isClient = order.clientId === user.id;
     return this.prisma.quote.findMany({
-      where: { orderId, ...(isClient ? {} : { professionalId: user.id }) },
+      // A professional the client blocked disappears from the order, except the one hired for it.
+      where: { orderId, ...(isClient ? { OR: [{ status: 'ACCEPTED' }, { professional: { user: notBlockedBy(user.id) } }] } : { professionalId: user.id }) },
       orderBy: { createdAt: 'asc' },
       include: {
         professional: {
