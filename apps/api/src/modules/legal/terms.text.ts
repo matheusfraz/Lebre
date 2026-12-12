@@ -37,7 +37,7 @@ No início, o Lebre funciona apenas nas cidades indicadas no aplicativo, começa
 
 ## 6. Assinatura do profissional
 
-- Para receber pedidos e enviar orçamentos, o profissional precisa de uma assinatura ativa de R$ 20,00 por mês.
+- Para receber pedidos e enviar orçamentos, o profissional precisa de uma assinatura ativa de R$ 25,00 por mês.
 - A assinatura é gratuita até 31 de março de 2027. Avisaremos antes da primeira cobrança.
 - A cobrança é mensal, no cartão de crédito, processada pela Asaas. O Lebre não guarda o número do seu cartão.
 - Você pode cancelar a qualquer momento pelo aplicativo, sem multa. O acesso continua até o fim do mês já pago, e não há cobrança seguinte.

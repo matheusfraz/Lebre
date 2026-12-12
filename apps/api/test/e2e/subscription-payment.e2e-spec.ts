@@ -96,7 +96,7 @@ describe('Subscription payment', () => {
     const pro = await professional();
     const res = await (await t.as(pro)).get('/subscriptions/me');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ status: 'TRIAL', plan: 'STANDARD', price: 20, card: null, cpfOnFile: false, trialEndsAt: '2027-04-01T03:00:00.000Z' });
+    expect(res.body).toMatchObject({ status: 'TRIAL', plan: 'STANDARD', price: 25, card: null, cpfOnFile: false, trialEndsAt: '2027-04-01T03:00:00.000Z' });
     expect(res.body).not.toHaveProperty('asaasCustomerId');
     expect(res.body).not.toHaveProperty('asaasSubscriptionId');
   });
@@ -111,10 +111,10 @@ describe('Subscription payment', () => {
     expect(res.body.nextChargeAt).toBe('2027-04-01T15:00:00.000Z');
     expect(JSON.stringify(res.body)).not.toContain(GOOD_CARD);
 
-    // What reached Asaas: R$ 20 monthly from 01/04/2027, the card, and the holder data from the profile.
+    // What reached Asaas: R$ 25 monthly from 01/04/2027, the card, and the holder data from the profile.
     const [sent] = await requestsFor(pro);
     expect(sent).toMatchObject({
-      value: 20,
+      value: 25,
       nextDueDate: '2027-04-01',
       creditCard: { number: GOOD_CARD, expiryMonth: '12', expiryYear: '2030', ccv: '318', holderName: 'MARIA A SOUZA' },
       creditCardHolderInfo: { name: 'MARIA A SOUZA', cpfCnpj: proCpf, postalCode: '36700000', addressNumber: '120', mobilePhone: '32988887777' },
@@ -202,7 +202,7 @@ describe('Subscription payment', () => {
       request(t.app.getHttpServer())
         .post('/webhooks/asaas')
         .set('asaas-access-token', 'test-webhook-token')
-        .send({ id: `evt_${pro}_${++seq}`, event, payment: { id: payment, customer, subscription: sub.asaasSubscriptionId, value: 20, status: 'X', dueDate, ...extra } });
+        .send({ id: `evt_${pro}_${++seq}`, event, payment: { id: payment, customer, subscription: sub.asaasSubscriptionId, value: 25, status: 'X', dueDate, ...extra } });
     const nextCharge = async () => (await t.prisma.subscription.findUniqueOrThrow({ where: { professionalId: pro } })).nextChargeAt?.toISOString();
 
     // April paid before May's charge exists: next is a month later.
@@ -362,7 +362,7 @@ describe('Subscription payment', () => {
     await t.app.get(SubscriptionsService).processTrialWarnings();
 
     const [toCardHolder] = await t.prisma.notification.findMany({ where: { userId: withCard } });
-    expect(toCardHolder.body).toContain('R$ 20');
+    expect(toCardHolder.body).toContain('R$ 25');
     expect(toCardHolder.data).toMatchObject({ type: 'subscription.first_charge_soon' });
     const [toTheOther] = await t.prisma.notification.findMany({ where: { userId: withoutCard } });
     expect(toTheOther.data).toMatchObject({ type: 'subscription.trial_ending' });

@@ -338,7 +338,7 @@ const subscription: Subscription = {
   trialEndsAt: '2027-04-01T03:00:00.000Z',
   nextChargeAt: null,
   overdueSince: null,
-  price: 20,
+  price: 25,
   card: null,
   cpfOnFile: false,
   payments: [],

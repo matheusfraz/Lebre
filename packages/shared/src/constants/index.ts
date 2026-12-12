@@ -4,7 +4,7 @@ export const BOOKING_CAP = { STANDARD: 3, PLUS: 6 } as const;
 export const DIRECT_ORDER_DEADLINE_HOURS = 4;
 export const MAX_ORDER_PHOTOS = 6;
 export const MAX_CATEGORIES_PER_PROFESSIONAL = 3;
-export const SUBSCRIPTION_PRICE_STANDARD = 20;
+export const SUBSCRIPTION_PRICE_STANDARD = 25;
 /**
  * Every professional is free up to this day (Brasília), as the terms say; the first charge is on the next
  * day. Same date as FREE_UNTIL in apps/api/src/config/business-rules.ts.

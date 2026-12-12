@@ -44,7 +44,7 @@ export class EnvironmentVariables {
 
   @Type(() => Number)
   @Min(0)
-  SUBSCRIPTION_PRICE_STANDARD = 20;
+  SUBSCRIPTION_PRICE_STANDARD = 25;
 
   @IsOptional()
   @Type(() => Number)
