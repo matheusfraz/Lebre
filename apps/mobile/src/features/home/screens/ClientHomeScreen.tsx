@@ -51,7 +51,7 @@ export function ClientHomeScreen() {
       </AppText>
 
       <Sticker contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, height: 58 }}>
-        <Search size={22} color={colors.ink} strokeWidth={2.75} />
+        <Search size={22} color={colors.ink} strokeWidth={2.75} style={{ flexShrink: 0 }} />
         <TextInput
           value={search}
           onChangeText={setSearch}
@@ -62,7 +62,7 @@ export function ClientHomeScreen() {
           autoCapitalize="words"
           autoCorrect={false}
           returnKeyType="search"
-          style={[{ flex: 1, fontSize: 17, color: colors.text, height: '100%' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+          style={[{ flex: 1, minWidth: 0, fontSize: 17, color: colors.text, height: '100%' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
         />
         {search.length > 0 && (
           <Pressable onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Limpar busca" hitSlop={10}>

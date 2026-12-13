@@ -2,14 +2,15 @@ import { router } from 'expo-router';
 import { Plus, SearchX } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Button, ErrorState, Loading, SectionHeader, Sticker } from '@/components';
+import { CategoryCluster } from '@/features/professionals/components/CategoryCluster';
 import { ProfessionalCard } from '@/features/professionals/components/ProfessionalCard';
 import { useProfessionalsByName } from '@/features/professionals/api';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { colors, spacing } from '@/theme';
 
 /**
- * Professionals found by name from the home search bar, from any city. Each card says what they do and
- * where (city only, never an address). Ordering a service stays one tap away below the results.
+ * Professionals found by name from the home search bar, from any city. Each card says where they work (city only,
+ * never an address) and what they do (the category icons packed at its end, named for screen readers). Ordering a service stays one tap away below the results.
  */
 export function NameSearchResults({ text }: { text: string }) {
   const results = useProfessionalsByName(useDebouncedValue(text));
@@ -24,7 +25,12 @@ export function NameSearchResults({ text }: { text: string }) {
         <Loading />
       ) : list.length ? (
         list.map((p) => (
-          <ProfessionalCard key={p.id} pro={p} category={[p.categories.map((c) => c.name).join(', '), p.city].filter(Boolean).join(' · ')} />
+          <ProfessionalCard
+            key={p.id}
+            pro={p}
+            city={p.city}
+            right={<CategoryCluster categories={p.categories} />}
+          />
         ))
       ) : (
         <Sticker shadow={false} contentStyle={{ padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>

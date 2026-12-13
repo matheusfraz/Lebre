@@ -1,12 +1,22 @@
 import type { FavoriteProfessional } from '@lebre/shared';
 import { router } from 'expo-router';
-import { Star } from 'lucide-react-native';
+import { MapPin, Star } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Avatar, Badge, Sticker } from '@/components';
 import { formatRating } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
-export function ProfessionalCard({ pro, category }: { pro: FavoriteProfessional; category?: string }) {
+interface ProfessionalCardProps {
+  pro: FavoriteProfessional;
+  category?: string;
+  /** City served, under the name: the search by name shows professionals from every city. */
+  city?: string;
+  /** End of the card, such as the category icons of the search by name. */
+  right?: ReactNode;
+}
+
+export function ProfessionalCard({ pro, category, city, right }: ProfessionalCardProps) {
   return (
     <Pressable onPress={() => router.push(`/professionals/${pro.id}`)} accessibilityRole="button" accessibilityLabel={`Ver perfil de ${pro.name}`}>
       <Sticker contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
@@ -15,8 +25,16 @@ export function ProfessionalCard({ pro, category }: { pro: FavoriteProfessional;
           <AppText variant="h3" numberOfLines={1}>
             {pro.name}
           </AppText>
+          {city && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              <MapPin size={14} color={colors.muted} strokeWidth={2.5} />
+              <AppText variant="small" color={colors.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
+                {city}
+              </AppText>
+            </View>
+          )}
           {category && (
-            <AppText variant="small" color={colors.muted}>
+            <AppText variant="small" color={colors.muted} numberOfLines={1}>
               {category}
             </AppText>
           )}
@@ -36,6 +54,7 @@ export function ProfessionalCard({ pro, category }: { pro: FavoriteProfessional;
             )}
           </View>
         </View>
+        {right}
       </Sticker>
     </Pressable>
   );
