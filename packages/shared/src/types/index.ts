@@ -96,6 +96,12 @@ export interface ProfessionalSearchResult {
   ratingCount: number;
 }
 
+/** Search bar of the home screen: a professional found by name, from any city, so the card shows city and categories. */
+export interface ProfessionalNameResult extends ProfessionalSearchResult {
+  city: string;
+  categories: Pick<Category, 'id' | 'name' | 'slug'>[];
+}
+
 /** A professional the client saved with the heart. Same card as search. */
 export type FavoriteProfessional = ProfessionalSearchResult;
 

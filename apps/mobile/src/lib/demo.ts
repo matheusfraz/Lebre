@@ -14,6 +14,7 @@ import type {
   OrderDetail,
   OrderSummary,
   ProfessionalProfile,
+  ProfessionalNameResult,
   ProfessionalSearchResult,
   PublicUserProfile,
   Quote,
@@ -558,6 +559,19 @@ const routes: [string, RegExp, Handler][] = [
       .filter((p) => (!slug || p.slugs.includes(slug)) && !blocked.has(p.id))
       .sort((a, b) => a.km - b.km)
       .map<ProfessionalSearchResult>((p) => ({ id: p.id, name: p.name, photoUrl: null, description: p.description, rating: p.rating, ratingCount: p.count }));
+  }],
+  ['GET', /^\/professionals\/search$/, (_m, _b, q) => {
+    // Same rules as the API at launch: name contains the text (accents and case aside), any city, verified or not, no blocks.
+    const fold = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const term = fold(String(q.q ?? '').trim());
+    return pros
+      .filter((p) => !blocked.has(p.id) && fold(p.name).includes(term))
+      .sort((a, b) => Number(fold(b.name).startsWith(term)) - Number(fold(a.name).startsWith(term)) || (b.rating ?? 0) - (a.rating ?? 0))
+      .slice(0, 20)
+      .map<ProfessionalNameResult>((p) => ({
+        id: p.id, name: p.name, photoUrl: null, description: p.description, rating: p.rating, ratingCount: p.count, city: p.city,
+        categories: categories.filter((c) => p.slugs.includes(c.slug)).map(({ id, name, slug }) => ({ id, name, slug })),
+      }));
   }],
   ['POST', /^\/professionals$/, async () => { me.professional = { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: null, subscriptionActive: true }; await saveAccount(); return me.professional; }],
   ['GET', /^\/professionals\/favorites$/, () =>

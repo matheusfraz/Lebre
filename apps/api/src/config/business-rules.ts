@@ -79,6 +79,8 @@ export const BusinessRules = {
   RATE_LIMITS: {
     DEFAULT: { limit: 120, windowMs: 60_000 },
     SEARCH: { limit: 30, windowMs: 60_000 },
+    // Search by name runs as the client types (the app waits for a pause), so it allows more.
+    NAME_SEARCH: { limit: 60, windowMs: 60_000 },
     SEND_MESSAGE: { limit: 30, windowMs: 60_000 },
     START_CONVERSATION: { limit: 20, windowMs: 3_600_000 },
     CREATE_ORDER: { limit: 10, windowMs: 3_600_000 },
@@ -91,6 +93,13 @@ export const BusinessRules = {
     SAFETY: { limit: 30, windowMs: 3_600_000 },
     SOCKET_HANDSHAKE: { limit: 20, windowMs: 60_000 },
   },
+  /**
+   * Search by name on the home screen: letters needed before it runs, and most results returned.
+   * VERIFIED_ONLY off (launch, decided 13/12): every professional account shows up, verified or not, whatever
+   * the subscription. Turn it on to show only verified professionals in good standing (the showcase rules).
+   * Deleted accounts, suspended professionals and blocks (either way) never show up.
+   */
+  NAME_SEARCH: { MIN_CHARS: 2, MAX_RESULTS: 20, VERIFIED_ONLY: false } as const,
   /** Lifetime of signed download links for private files (seconds). The app asks again when it needs them. */
   DOWNLOAD_URL_TTL_SECONDS: 600,
   /** Lifetime of the admin links to verification documents (seconds). */

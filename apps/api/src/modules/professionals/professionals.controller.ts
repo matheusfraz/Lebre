@@ -6,6 +6,7 @@ import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
+import { SearchByNameDto } from './dto/search-by-name.dto';
 import { SearchProfessionalsDto } from './dto/search-professionals.dto';
 import { SetCategoriesDto } from './dto/set-categories.dto';
 import { SubmitVerificationDto } from './dto/submit-verification.dto';
@@ -28,6 +29,13 @@ export class ProfessionalsController {
   @RateLimit(BusinessRules.RATE_LIMITS.SEARCH)
   search(@CurrentUser() user: AuthUser, @Query() query: SearchProfessionalsDto) {
     return this.professionals.search(user.id, query);
+  }
+
+  /** Search bar of the home screen: professionals by name, from any city. */
+  @Get('search')
+  @RateLimit(BusinessRules.RATE_LIMITS.NAME_SEARCH)
+  searchByName(@CurrentUser() user: AuthUser, @Query() query: SearchByNameDto) {
+    return this.professionals.searchByName(user.id, query);
   }
 
   @Get('me')

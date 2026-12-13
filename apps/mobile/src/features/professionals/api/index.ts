@@ -1,4 +1,4 @@
-import type { Category, FavoriteProfessional, ProfessionalStatus, ProfessionalProfile, ProfessionalSearchResult } from '@lebre/shared';
+import type { Category, FavoriteProfessional, ProfessionalNameResult, ProfessionalStatus, ProfessionalProfile, ProfessionalSearchResult } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keys, queryClient } from '@/lib/query';
@@ -15,6 +15,21 @@ export const useProfessionals = (params: SearchParams) =>
     queryFn: () => api<ProfessionalSearchResult[]>('/professionals', { query: { ...params } }),
     enabled: !!params.categoryId && !!params.city,
   });
+
+/** Letters typed before the name search runs (BusinessRules.NAME_SEARCH.MIN_CHARS in the API). */
+export const NAME_SEARCH_MIN_CHARS = 2;
+
+/** Search bar of the home screen: professionals by name, from any city. Runs from 2 letters on. */
+export const useProfessionalsByName = (text: string) => {
+  const q = text.trim().replace(/\s+/g, ' ');
+  return useQuery({
+    queryKey: keys.professionalsByName(q.toLowerCase()),
+    queryFn: () => api<ProfessionalNameResult[]>('/professionals/search', { query: { q } }),
+    enabled: q.length >= NAME_SEARCH_MIN_CHARS,
+    // Keeps the previous results on screen while the next letters load, instead of flashing a spinner.
+    placeholderData: (previous) => previous,
+  });
+};
 
 export const useProfessional = (id: string | undefined) =>
   useQuery({ queryKey: keys.professional(id ?? ''), queryFn: () => api<ProfessionalProfile>(`/professionals/${id}`), enabled: !!id });

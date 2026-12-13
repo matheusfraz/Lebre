@@ -4,23 +4,37 @@ import { Prisma } from '../../generated/prisma/client.js';
 const W = BusinessRules.RANKING_WEIGHTS;
 
 /**
- * SQL fragments shared by the client search (showcase) and the order waves.
+ * SQL fragments shared by the client search (showcase and by name) and the order waves.
  * These queries are written by hand (raw SQL).
  * They expect the professional_profiles table aliased as `p`, professional_metrics as `m`
  * and subscriptions as `s`.
  */
 
-/** Professional can receive work: available, verified, not suspended, not on leave, subscription in good standing. */
+/** Subscription in good standing: free period, paid, or overdue within the grace days. */
+const subscriptionInGoodStanding = Prisma.sql`(
+  (s.status = 'TRIAL' AND s.trial_ends_at > now())
+  OR s.status = 'ACTIVE'
+  OR (s.status = 'OVERDUE' AND s.overdue_since > now() - make_interval(days => ${BusinessRules.OVERDUE_GRACE_DAYS}))
+)`;
+
+/** Not under a suspension right now. */
+export const notSuspended = Prisma.sql`(p.suspended_until IS NULL OR p.suspended_until < now())`;
+
+/**
+ * Verified, not suspended, subscription in good standing: who the search by name shows once
+ * NAME_SEARCH.VERIFIED_ONLY is on. Busy or on leave still count (their profile says so).
+ */
+export const listedProfessional = Prisma.sql`
+  p.verified_at IS NOT NULL
+  AND ${notSuspended}
+  AND ${subscriptionInGoodStanding}
+`;
+
+/** Professional can receive work: listed (see above), available and not on leave. */
 export const eligibleProfessional = Prisma.sql`
-  p.status = 'AVAILABLE'
-  AND p.verified_at IS NOT NULL
+  ${listedProfessional}
+  AND p.status = 'AVAILABLE'
   AND p.on_leave = false
-  AND (p.suspended_until IS NULL OR p.suspended_until < now())
-  AND (
-    (s.status = 'TRIAL' AND s.trial_ends_at > now())
-    OR s.status = 'ACTIVE'
-    OR (s.status = 'OVERDUE' AND s.overdue_since > now() - make_interval(days => ${BusinessRules.OVERDUE_GRACE_DAYS}))
-  )
 `;
 
 /** Serves the city of the given SQL text (an address's city, a city parameter): same name, case aside. */

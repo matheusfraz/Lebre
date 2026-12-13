@@ -10,10 +10,11 @@ import { isUniqueViolation } from '../../database/prisma-errors';
 import { RowLocks } from '../../database/row-locks';
 import { clientRatingOf, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
 import { CPF_HASH_PURPOSE, cpfContext, isValidCpf } from './cpf';
-import { eligibleProfessional, inCity, score } from '../ranking/ranking.sql';
+import { eligibleProfessional, inCity, listedProfessional, notSuspended, score } from '../ranking/ranking.sql';
 import { hasBlocked, isBlockedBetween, notBlockedBy, notBlockedSql, notBlockedWith } from '../safety/blocks';
 import { trialEndFor } from '../subscriptions/free-trial';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
+import { SearchByNameDto } from './dto/search-by-name.dto';
 import { SearchProfessionalsDto } from './dto/search-professionals.dto';
 import { SubmitVerificationDto } from './dto/submit-verification.dto';
 import { UpdateProfessionalDto } from './dto/update-professional.dto';
@@ -27,6 +28,28 @@ interface SearchRow {
   rating_count: number | null;
   score: number;
 }
+
+interface NameSearchRow {
+  professional_id: string;
+  name: string | null;
+  photo_path: string | null;
+  description: string | null;
+  city: string;
+  adjusted_rating: number | null;
+  rating_count: number | null;
+  categories: { id: string; name: string; slug: string }[] | null;
+}
+
+/** Lowercase without accents, so "Joao" finds "João". Keep in step with `foldSql`. */
+const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** The same folding in SQL, without the unaccent extension: the accented letters of Portuguese (upper case too, whatever the collation). */
+const foldSql = (column: Prisma.Sql) =>
+  Prisma.sql`translate(lower(${column}), 'áàâãäéèêëíìîïóòôõöúùûüçñÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ',
+    'aaaaaeeeeiiiiooooouuuucnaaaaaeeeeiiiiooooouuuucn')`;
+
+/** Escapes LIKE wildcards typed by the user, so "%" and "_" are plain characters. */
+const likeLiteral = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 @Injectable()
 export class ProfessionalsService {
@@ -127,6 +150,44 @@ export class ProfessionalsService {
       description: r.description,
       rating: r.adjusted_rating,
       ratingCount: r.rating_count ?? 0,
+    }));
+  }
+
+  /**
+   * Search bar of the home screen: professionals whose name contains the text, accents and case aside, from
+   * any city. Names that start with it come first, then the best score. Every professional account while
+   * NAME_SEARCH.VERIFIED_ONLY is off, only verified ones in good standing once it is on; never suspended ones,
+   * nobody the viewer blocked or who blocked them, and not the viewer themselves. Only the city is shown.
+   */
+  async searchByName(viewerId: string, { q }: SearchByNameDto) {
+    const term = likeLiteral(fold(q));
+    const name = foldSql(Prisma.sql`u.name`);
+    const rows = await this.prisma.$queryRaw<NameSearchRow[]>`
+      SELECT p.user_id AS professional_id, u.name, u.photo_path, p.description, p.city,
+             m.adjusted_rating, m.rating_count,
+             (SELECT json_agg(json_build_object('id', c.id, 'name', c.name, 'slug', c.slug) ORDER BY c.name)
+                FROM professional_categories pc JOIN categories c ON c.id = pc.category_id
+               WHERE pc.professional_id = p.user_id) AS categories
+      FROM professional_profiles p
+      JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
+      LEFT JOIN subscriptions s ON s.professional_id = p.user_id
+      LEFT JOIN professional_metrics m ON m.professional_id = p.user_id
+      WHERE ${BusinessRules.NAME_SEARCH.VERIFIED_ONLY ? listedProfessional : notSuspended}
+        AND p.user_id <> ${viewerId}::uuid
+        AND ${name} LIKE ${`%${term}%`}
+        AND ${notBlockedSql(Prisma.sql`p.user_id`, Prisma.sql`${viewerId}::uuid`)}
+      ORDER BY (${name} LIKE ${`${term}%`}) DESC, ${score} DESC, u.name
+      LIMIT ${BusinessRules.NAME_SEARCH.MAX_RESULTS}
+    `;
+    return rows.map((r) => ({
+      id: r.professional_id,
+      name: r.name,
+      photoUrl: r.photo_path ? this.storage.publicUrl(r.photo_path) : null,
+      description: r.description,
+      rating: r.adjusted_rating,
+      ratingCount: r.rating_count ?? 0,
+      city: r.city,
+      categories: r.categories ?? [],
     }));
   }
 

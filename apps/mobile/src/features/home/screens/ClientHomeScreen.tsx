@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
-import { Bell, ChevronDown, Heart, MapPin, Search } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { Bell, ChevronDown, Heart, MapPin, Search, X } from 'lucide-react-native';
+import { useState } from 'react';
+import { Platform, Pressable, TextInput, View } from 'react-native';
 import { AppText, Avatar, IconButton, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { CategoryTile } from '@/features/orders/components/CategoryTile';
 import { useCategories } from '@/features/orders/api';
 import { HowItWorksCarousel } from '../components/HowItWorksCarousel';
+import { NameSearchResults } from '../components/NameSearchResults';
 import { ProfessionalCard } from '@/features/professionals/components/ProfessionalCard';
-import { useFavorites, useProfessionals } from '@/features/professionals/api';
+import { NAME_SEARCH_MIN_CHARS, useFavorites, useProfessionals } from '@/features/professionals/api';
 import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
 import { firstName } from '@/lib/format';
 import { colors, spacing } from '@/theme';
@@ -19,6 +21,9 @@ export function ClientHomeScreen() {
   const featured = categories.data?.[0];
   const favorites = useFavorites();
   const nearby = useProfessionals({ categoryId: featured?.id, city: address?.city });
+  // Typing in the search bar swaps the home content for professionals found by name.
+  const [search, setSearch] = useState('');
+  const searching = search.trim().length >= NAME_SEARCH_MIN_CHARS;
 
   return (
     <Screen onRefresh={() => Promise.all([categories.refetch(), nearby.refetch()])} refreshing={categories.isRefetching}>
@@ -45,49 +50,69 @@ export function ClientHomeScreen() {
         Do que você{'\n'}precisa <AppText variant="h1" color={colors.purple}>hoje?</AppText>
       </AppText>
 
-      <Pressable onPress={() => router.push('/orders/new')} accessibilityRole="search">
-        <Sticker contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, height: 58 }}>
-          <Search size={22} color={colors.ink} strokeWidth={2.75} />
-          <AppText color={colors.subtle}>Ex: trocar chuveiro, pintar quarto…</AppText>
-        </Sticker>
-      </Pressable>
+      <Sticker contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, height: 58 }}>
+        <Search size={22} color={colors.ink} strokeWidth={2.75} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Buscar profissional pelo nome"
+          placeholderTextColor={colors.subtle}
+          accessibilityRole="search"
+          accessibilityLabel="Buscar profissional pelo nome"
+          autoCapitalize="words"
+          autoCorrect={false}
+          returnKeyType="search"
+          style={[{ flex: 1, fontSize: 17, color: colors.text, height: '100%' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+        />
+        {search.length > 0 && (
+          <Pressable onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Limpar busca" hitSlop={10}>
+            <X size={20} color={colors.muted} strokeWidth={2.75} />
+          </Pressable>
+        )}
+      </Sticker>
 
-      <HowItWorksCarousel />
-
-      <SectionHeader title="Categorias" />
-      {categories.isLoading ? (
-        <Loading />
+      {searching ? (
+        <NameSearchResults text={search} />
       ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
-          {categories.data?.map((c) => (
-            <CategoryTile key={c.id} category={c} onPress={() => router.push({ pathname: '/professionals', params: { categoryId: c.id, name: c.name } })} />
-          ))}
-        </View>
-      )}
-
-      {featured && address && (
         <>
-          <SectionHeader
-            title="Perto de você"
-            action="Ver todos"
-            onAction={() => router.push({ pathname: '/professionals', params: { categoryId: featured.id, name: featured.name } })}
-          />
-          {nearby.isLoading ? <Loading /> : nearby.data?.slice(0, 3).map((p) => <ProfessionalCard key={p.id} pro={p} category={featured.name} />)}
-        </>
-      )}
+          <HowItWorksCarousel />
 
-      <SectionHeader title="Seus favoritos" />
-      {favorites.isLoading ? (
-        <Loading />
-      ) : favorites.data?.length ? (
-        favorites.data.map((p) => <ProfessionalCard key={p.id} pro={p} />)
-      ) : (
-        <Sticker shadow={false} contentStyle={{ padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <Heart size={22} color={colors.danger} strokeWidth={2.5} />
-          <AppText variant="small" color={colors.muted} style={{ flex: 1 }}>
-            Toque no coração no perfil de um profissional para salvar ele aqui.
-          </AppText>
-        </Sticker>
+          <SectionHeader title="Categorias" />
+          {categories.isLoading ? (
+            <Loading />
+          ) : (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
+              {categories.data?.map((c) => (
+                <CategoryTile key={c.id} category={c} onPress={() => router.push({ pathname: '/professionals', params: { categoryId: c.id, name: c.name } })} />
+              ))}
+            </View>
+          )}
+
+          {featured && address && (
+            <>
+              <SectionHeader
+                title="Perto de você"
+                action="Ver todos"
+                onAction={() => router.push({ pathname: '/professionals', params: { categoryId: featured.id, name: featured.name } })}
+              />
+              {nearby.isLoading ? <Loading /> : nearby.data?.slice(0, 3).map((p) => <ProfessionalCard key={p.id} pro={p} category={featured.name} />)}
+            </>
+          )}
+
+          <SectionHeader title="Seus favoritos" />
+          {favorites.isLoading ? (
+            <Loading />
+          ) : favorites.data?.length ? (
+            favorites.data.map((p) => <ProfessionalCard key={p.id} pro={p} />)
+          ) : (
+            <Sticker shadow={false} contentStyle={{ padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+              <Heart size={22} color={colors.danger} strokeWidth={2.5} />
+              <AppText variant="small" color={colors.muted} style={{ flex: 1 }}>
+                Toque no coração no perfil de um profissional para salvar ele aqui.
+              </AppText>
+            </Sticker>
+          )}
+        </>
       )}
     </Screen>
   );
