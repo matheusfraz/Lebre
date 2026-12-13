@@ -1,12 +1,27 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, Length, Matches } from 'class-validator';
-import { LocationDto } from '../../../common/dto/location.dto';
+import { Type } from 'class-transformer';
+import { IsLatitude, IsLongitude, IsOptional, IsString, Length, Matches } from 'class-validator';
 
 /**
  * The street, neighborhood and city come from the CEP, so nobody types a city.
  * Street and neighborhood are sent only for a CEP that covers a whole city (it has neither).
  */
-export class CreateAddressDto extends LocationDto {
+export class CreateAddressDto {
+  @ApiPropertyOptional({
+    example: -21.5297,
+    description: "Where the phone found the address. Optional: without it, or when it falls outside the CEP's city, the city's center is used",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsLatitude()
+  latitude?: number;
+
+  @ApiPropertyOptional({ example: -42.6432 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsLongitude()
+  longitude?: number;
+
   @ApiPropertyOptional({ example: 'Casa', description: 'Optional classification; the address is named by its street and number' })
   @IsOptional()
   @IsString()

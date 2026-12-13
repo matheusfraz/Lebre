@@ -164,4 +164,41 @@ describe('Service city and default address', () => {
       expect((await t.prisma.address.findUniqueOrThrow({ where: { id: home.id } })).isDefault).toBe(true);
     });
   });
+
+  describe('saving an address when the phone cannot find it on the map', () => {
+    const save = async (userId: string, body: Record<string, unknown>) => (await t.as(userId)).post('/users/me/addresses').send(body);
+    const pointOf = async (id: string) => {
+      const a = await t.prisma.address.findUniqueOrThrow({ where: { id } });
+      return { latitude: a.latitude, longitude: a.longitude };
+    };
+
+    it('without a point, a CEP of a served city is saved at the city center', async () => {
+      const res = await save(await fx.user(), { zipCode: '36700100', number: '196' });
+      expect(res.status).toBe(201);
+      expect(res.body.city).toBe('Leopoldina');
+      expect(await pointOf(res.body.id)).toEqual(LEOPOLDINA);
+    });
+
+    it("a point the phone found inside the CEP's city is kept", async () => {
+      const near = { latitude: -21.53, longitude: -42.65 };
+      const res = await save(await fx.user(), { zipCode: '36700100', number: '196', ...near });
+      expect(res.status).toBe(201);
+      expect(await pointOf(res.body.id)).toEqual(near);
+    });
+
+    it("a point far from the CEP's city (the same street name elsewhere) gives way to the city center", async () => {
+      const saoPaulo = { latitude: -23.55, longitude: -46.63 };
+      const res = await save(await fx.user(), { zipCode: '36700100', number: '196', ...saoPaulo });
+      expect(res.status).toBe(201);
+      expect(await pointOf(res.body.id)).toEqual(LEOPOLDINA);
+    });
+
+    it('a CEP of a city Lebre does not serve is still refused', async () => {
+      const user = await fx.user();
+      const res = await save(user, { zipCode: '36770000', number: '10' });
+      expect(res.status).toBe(400);
+      expect(res.body.message).toMatch(/area/i);
+      expect(await t.prisma.address.count({ where: { userId: user } })).toBe(0);
+    });
+  });
 });

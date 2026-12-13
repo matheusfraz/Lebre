@@ -19,8 +19,9 @@ export interface NewAddress {
   street?: string;
   neighborhood?: string;
   label?: string;
-  latitude: number;
-  longitude: number;
+  /** Optional: without it the API uses the center of the CEP's city. */
+  latitude?: number;
+  longitude?: number;
 }
 
 /** Street, neighborhood and city of a CEP (8 digits). Null when the CEP does not exist. */

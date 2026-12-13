@@ -13,6 +13,7 @@ import { meQueryOptions } from '@/features/auth/session';
 import { SignUpSteps } from '@/features/auth/components/SignUpSteps';
 import { colors, spacing } from '@/theme';
 import { findCepByStreet, lookupCep, useCreateAddress } from '../api';
+import { geocodeAddress } from '../geocode';
 import { useSelectedAddress } from '../hooks/useSelectedAddress';
 
 /** Optional classification: the address itself is named by its street and number. */
@@ -140,15 +141,19 @@ export function NewAddressScreen() {
     if (!found) return;
     setError(undefined);
     try {
-      let point = coords;
-      if (!point) {
-        const where = [finalStreet, number === NO_NUMBER ? null : number.trim(), finalNeighborhood, `${found.city} - ${found.state}`, found.zipCode, 'Brasil'];
-        const [hit] = env.demo
-          ? [{ latitude: -21.5297, longitude: -42.6432 }]
-          : await Location.geocodeAsync(where.filter(Boolean).join(', ')).catch(() => []);
-        if (!hit) throw new Error('Não conseguimos achar esse endereço no mapa. Confira o número ou use sua localização.');
-        point = { latitude: hit.latitude, longitude: hit.longitude };
-      }
+      // The exact point is a nicety: when the phone cannot find the address (common on Android), the API
+      // saves it at the center of the CEP's city, since professionals serve a whole city.
+      const point =
+        coords ??
+        (env.demo
+          ? { latitude: -21.5297, longitude: -42.6432 }
+          : await geocodeAddress({
+              street: finalStreet,
+              number: number === NO_NUMBER ? undefined : number.trim(),
+              neighborhood: finalNeighborhood,
+              city: found.city,
+              state: found.state,
+            }));
       const created = await create.mutateAsync({
         zipCode: found.zipCode,
         number: number.trim(),
@@ -157,7 +162,7 @@ export function NewAddressScreen() {
         street: found.street ? undefined : finalStreet,
         neighborhood: found.neighborhood ? undefined : finalNeighborhood,
         label: label ?? undefined,
-        ...point,
+        ...(point ?? {}),
       });
       // A new address becomes the one in use, as in delivery apps.
       await select(created.id);

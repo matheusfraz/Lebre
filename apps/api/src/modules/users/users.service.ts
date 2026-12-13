@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { assertInServiceArea } from '../../common/geo/service-area';
+import { addressPoint } from '../../common/geo/service-area';
 import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService } from '../../database/prisma.service';
@@ -202,7 +202,7 @@ export class UsersService {
     const street = found.street ?? dto.street?.trim();
     const neighborhood = found.neighborhood ?? dto.neighborhood?.trim();
     if (!street || !neighborhood) throw new BadRequestException('This CEP covers the whole city: send the street and the neighborhood');
-    assertInServiceArea(dto.latitude, dto.longitude);
+    const point = addressPoint(found.city, dto);
     return this.prisma.$transaction(async (tx) => {
       await RowLocks.userAddresses(tx, userId);
       // The first address is the default one (the city on the profile) until the user picks another.
@@ -218,8 +218,8 @@ export class UsersService {
           city: found.city,
           state: found.state,
           zipCode: found.zipCode,
-          latitude: dto.latitude,
-          longitude: dto.longitude,
+          latitude: point.latitude,
+          longitude: point.longitude,
         },
       });
     });

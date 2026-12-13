@@ -33,3 +33,27 @@ export function assertServedCity(name: string): string {
   if (!city) throw new BadRequestException('Lebre does not serve this city yet');
   return city;
 }
+
+export interface Point {
+  latitude: number;
+  longitude: number;
+}
+
+/**
+ * Where a new address goes on the map. The point the phone found is kept when it is inside the area of
+ * the CEP's own city (or, for a city Lebre does not serve, inside any served area, as before). When the
+ * phone found none, or put it somewhere else (its geocoder often fails or picks a street with the same
+ * name in another town), a served city's center is used instead: professionals serve a whole city, so
+ * the exact point only bounds where addresses can be saved. Throws when the city is not served.
+ */
+export function addressPoint(city: string, point?: Partial<Point>): Point {
+  const area = BusinessRules.SERVICE_AREAS.find((a) => normalize(a.city) === normalize(city));
+  const given = point?.latitude != null && point?.longitude != null ? { latitude: point.latitude, longitude: point.longitude } : null;
+  if (area) {
+    if (given && distanceKm(given.latitude, given.longitude, area.latitude, area.longitude) <= area.radiusKm) return given;
+    return { latitude: area.latitude, longitude: area.longitude };
+  }
+  if (!given) throw new BadRequestException('Lebre does not serve this area yet');
+  assertInServiceArea(given.latitude, given.longitude);
+  return given;
+}
