@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Bell, ChevronDown, Heart, MapPin, Search, X } from 'lucide-react-native';
+import { Bell, ChevronDown, ChevronRight, Heart, MapPin, Plus, Search, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { AppText, Avatar, IconButton, Loading, Screen, SectionHeader, Sticker } from '@/components';
@@ -75,6 +75,22 @@ export function ClientHomeScreen() {
         <NameSearchResults text={search} />
       ) : (
         <>
+          {/* Ordering without a name in mind: describe the service, pick the category, get quotes. */}
+          <Pressable onPress={() => router.push('/orders/new')} accessibilityRole="button" accessibilityLabel="Fazer um pedido e receber orçamentos">
+            <Sticker contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md }}>
+              <View style={{ width: 46, height: 46, borderRadius: 12, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.purple, alignItems: 'center', justifyContent: 'center' }}>
+                <Plus size={26} color={colors.white} strokeWidth={3} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <AppText variant="h3">Fazer um pedido</AppText>
+                <AppText variant="small" color={colors.muted} numberOfLines={1}>
+                  Receba vários orçamentos
+                </AppText>
+              </View>
+              <ChevronRight size={24} color={colors.ink} strokeWidth={2.75} />
+            </Sticker>
+          </Pressable>
+
           <HowItWorksCarousel />
 
           <SectionHeader title="Categorias" />
