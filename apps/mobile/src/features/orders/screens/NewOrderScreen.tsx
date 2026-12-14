@@ -10,6 +10,7 @@ import { useProfessional } from '@/features/professionals/api';
 import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
 import { urgencyLabel } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
+import { PHOTO_PICKER_OPTIONS } from '@/lib/photo-picker';
 import { colors, radius, spacing } from '@/theme';
 import { useCategories, useCreateOrder } from '../api';
 import { CategoryTile } from '../components/CategoryTile';
@@ -42,7 +43,7 @@ export function NewOrderScreen() {
   const canSubmit = !!categoryId && description.trim().length >= 10 && !!selectedAddress;
 
   async function pickPhoto() {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7, allowsMultipleSelection: true, selectionLimit: MAX_ORDER_PHOTOS - photos.length });
+    const result = await ImagePicker.launchImageLibraryAsync({ ...PHOTO_PICKER_OPTIONS, allowsMultipleSelection: true, selectionLimit: MAX_ORDER_PHOTOS - photos.length });
     if (!result.canceled) setPhotos((p) => [...p, ...result.assets.map((a) => a.uri)].slice(0, MAX_ORDER_PHOTOS));
   }
 

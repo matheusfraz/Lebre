@@ -12,6 +12,7 @@ import { ProfileStats, clientNewHint, type ProfileRating } from '@/features/prof
 import { ReviewCard } from '@/features/professionals/components/ReviewCard';
 import { env } from '@/lib/env';
 import { maskPhoneBR } from '@/lib/format';
+import { PHOTO_PICKER_OPTIONS } from '@/lib/photo-picker';
 import { colors, radius, spacing } from '@/theme';
 import { defaultAddressOf, useAddresses, useMyReviews, useUpdatePhoto } from '../api';
 
@@ -61,7 +62,7 @@ export function ProfileScreen() {
     setOpening(true);
     // No allowsEditing: on iOS the crop step uses the old system picker, much slower to open.
     // The avatar is drawn with "cover", so any photo fits.
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.7 }).finally(() => setOpening(false));
+    const result = await ImagePicker.launchImageLibraryAsync(PHOTO_PICKER_OPTIONS).finally(() => setOpening(false));
     if (result.canceled) return;
     updatePhoto.mutate(result.assets[0].uri, {
       onError: () => Alert.alert('Não foi possível trocar a foto', 'Tente de novo em instantes.'),
