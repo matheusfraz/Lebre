@@ -1,7 +1,7 @@
 import type { LegalDocument } from '@lebre/shared';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { ArrowRight, ChevronRight, EyeOff, FileText, Handshake, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ArrowRight, ChevronRight, EyeOff, FileText, Hand, Handshake, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Badge, Button, Screen, Sticker } from '@/components';
@@ -70,24 +70,29 @@ function DocumentCard({ item, updated }: { item: (typeof DOCUMENTS)[number]; upd
 
 /**
  * Shown before anything else when the terms or the privacy policy have a version this account has not
- * accepted (`me.pendingConsents`): after a change, and for accounts made before the acceptance existed.
+ * accepted (`me.pendingConsents`). For a new account it is the sign-up step right after the e-mail code,
+ * before name and phone (it has no name yet: "Antes de começar"); for an existing one, after a new version.
  * The mascot and a headline on top, one card per document (each opens its full text), the main points,
  * and at the end of the scroll the acceptance box with "Aceitar e continuar".
  */
 export function UpdatedTermsScreen() {
   const { me, signOut } = useSession();
+  const { pro } = useLocalSearchParams<{ pro?: string }>();
   const accept = useAcceptLegal();
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string>();
   const pending = me?.pendingConsents ?? [];
   const name = me?.name?.split(' ')[0];
+  // No name and no address yet: the account is being created now.
+  const signingUp = !me?.onboarded;
 
   async function submit() {
     setError(undefined);
     try {
       await accept.mutateAsync(pending);
       await queryClient.fetchQuery({ ...meQueryOptions, staleTime: 0 });
-      router.replace('/');
+      // Back to the start, which goes on to name and phone for a new account. `pro` keeps "Quero trabalhar no Lebre".
+      router.replace({ pathname: '/', params: pro ? { pro } : {} });
     } catch {
       setError('Não conseguimos salvar o aceite. Confira a internet e tente de novo.');
     }
@@ -100,20 +105,22 @@ export function UpdatedTermsScreen() {
           <Image source={require('../../../../assets/images/mascot.png')} style={{ width: 150, height: 112 }} contentFit="contain" />
         </Sticker>
         <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
-          <Badge label="Novidade" icon={FileText} uppercase />
+          {signingUp ? <Badge label="Bem-vindo ao Lebre" icon={Hand} uppercase /> : <Badge label="Novidade" icon={FileText} uppercase />}
         </View>
         <AppText variant="h1" center>
-          {name ? `${name}, atualizamos nossas regras` : 'Atualizamos nossas regras'}
+          {signingUp ? 'Antes de começar' : name ? `${name}, atualizamos nossas regras` : 'Atualizamos nossas regras'}
         </AppText>
         <AppText color={colors.muted} center style={{ maxWidth: 330 }}>
-          Para seguir usando o Lebre, dê uma olhada no que mudou e aceite a versão nova.
+          {signingUp
+            ? 'Veja como o Lebre funciona e como cuidamos dos seus dados. Depois é só aceitar para criar sua conta.'
+            : 'Para seguir usando o Lebre, dê uma olhada no que mudou e aceite a versão nova.'}
         </AppText>
       </View>
 
       <View style={{ gap: spacing.md }}>
         {DOCUMENTS.map((item) => (
           // "Atualizado" only tells something when just one of the two changed.
-          <DocumentCard key={item.document} item={item} updated={pending.length === 1 && pending.includes(item.document)} />
+          <DocumentCard key={item.document} item={item} updated={!signingUp && pending.length === 1 && pending.includes(item.document)} />
         ))}
       </View>
 
@@ -137,7 +144,7 @@ export function UpdatedTermsScreen() {
           </AppText>
         )}
         <Button label="Aceitar e continuar" icon={ArrowRight} onPress={submit} disabled={!checked || pending.length === 0} loading={accept.isPending} />
-        <Button label="Sair da conta" variant="ghost" compact onPress={signOut} disabled={accept.isPending} />
+        <Button label={signingUp ? 'Usar outro e-mail' : 'Sair da conta'} variant="ghost" compact onPress={signOut} disabled={accept.isPending} />
       </View>
     </Screen>
   );
