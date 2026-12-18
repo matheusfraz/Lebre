@@ -1,5 +1,6 @@
 import { BusinessRules } from '../../src/config/business-rules';
 import { createTestApp, type TestApp } from '../support/app';
+import { LEOPOLDINA } from '../support/fixtures';
 import { buildCast, expectDenied } from '../support/scenario';
 
 /** A valid CPF (check digits) used only in tests. */
@@ -90,9 +91,19 @@ describe('Access control: addresses, profile photo and verification documents', 
       expect(res.body).toMatchObject({ text: 'Rua das Palmeiras, 10', neighborhood: 'Bela Vista', city: 'Leopoldina' });
     });
 
-    it('an unknown CEP or a point outside the cities Lebre serves is refused', async () => {
+    it('an unknown CEP or the CEP of a city Lebre does not serve is refused', async () => {
       expect((await post({ zipCode: '99999999', number: '1' })).status).toBe(400);
-      expect((await post({ zipCode: '36700100', number: '1', latitude: -23.56, longitude: -46.65 })).status).toBe(400);
+      // Without a point: one inside a served area would still be accepted for a CEP of another city.
+      const other = await (await t.as(c.stranger)).post('/users/me/addresses').send({ zipCode: '36770000', number: '1' });
+      expect(other.status).toBe(400);
+      expect(other.body.message).toMatch(/area/i);
+    });
+
+    it("a point outside the CEP's city gives way to the city center", async () => {
+      const res = await post({ zipCode: '36700100', number: '1', latitude: -23.56, longitude: -46.65 });
+      expect(res.status).toBe(201);
+      const saved = await t.prisma.address.findUniqueOrThrow({ where: { id: res.body.id } });
+      expect({ latitude: saved.latitude, longitude: saved.longitude }).toEqual(LEOPOLDINA);
     });
 
     it('only the classification and the complement can change later', async () => {
