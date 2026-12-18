@@ -31,7 +31,17 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: 'row', gap: 4 }}>
             {Array.from({ length: MAX_QUOTES_PER_ORDER }, (_, i) => (
-              <View key={i} style={{ flex: 1, height: 10, borderRadius: 5, borderWidth: 2, borderColor: colors.ink, backgroundColor: i < filled ? colors.purple : colors.white }} />
+              <View
+                key={i}
+                style={{
+                  flex: 1,
+                  height: 10,
+                  borderRadius: 5,
+                  borderWidth: 2,
+                  borderColor: colors.ink,
+                  backgroundColor: i < filled ? colors.purple : colors.white,
+                }}
+              />
             ))}
           </View>
           <AppText variant="small" style={{ fontWeight: '700' }}>
@@ -39,7 +49,14 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
           </AppText>
         </View>
       )}
-      <Button label={full ? 'Vagas esgotadas' : 'Enviar orçamento'} icon={full ? undefined : Send} compact variant="secondary" disabled={full} onPress={() => router.push(`/pro/quote/${order.id}`)} />
+      <Button
+        label={full ? 'Vagas esgotadas' : 'Enviar orçamento'}
+        icon={full ? undefined : Send}
+        compact
+        variant="secondary"
+        disabled={full}
+        onPress={() => router.push(`/pro/quote/${order.id}`)}
+      />
     </TicketCard>
   );
 }
@@ -57,7 +74,13 @@ function Meta({ icon: Icon, text }: { icon: LucideIcon; text: string }) {
 
 /** How many booked services this client cancelled before, so the professional can decide. */
 export function ClientCancellations({ count }: { count: number }) {
-  return <Badge label={`Cliente já cancelou ${count} ${count === 1 ? 'serviço agendado' : 'serviços agendados'}`} color={colors.category.coral} icon={CircleX} />;
+  return (
+    <Badge
+      label={`Cliente já cancelou ${count} ${count === 1 ? 'serviço agendado' : 'serviços agendados'}`}
+      color={colors.category.coral}
+      icon={CircleX}
+    />
+  );
 }
 
 /** Who asked: photo, first name and their stars as a client ("Novo no Lebre" below 3 ratings). */

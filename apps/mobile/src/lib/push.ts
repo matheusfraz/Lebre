@@ -17,8 +17,8 @@ export async function registerForPush(): Promise<void> {
       await Notifications.setNotificationChannelAsync('default', { name: 'Lebre', importance: Notifications.AndroidImportance.HIGH });
     }
     let { status } = await Notifications.getPermissionsAsync();
-    if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
-    if (status !== 'granted') return;
+    if (status !== Notifications.PermissionStatus.GRANTED) status = (await Notifications.requestPermissionsAsync()).status;
+    if (status !== Notifications.PermissionStatus.GRANTED) return;
 
     const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
     const { data: pushToken } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);

@@ -63,20 +63,85 @@ const CITIES = {
 } as const;
 type City = keyof typeof CITIES;
 const STREETS = [
-  'Rua Barão de Cotegipe', 'Rua Cotegipe', 'Rua Tiradentes', 'Rua São José', 'Rua Santos Dumont', 'Avenida Getúlio Vargas',
-  'Rua Sete de Setembro', 'Rua Quinze de Novembro', 'Rua Dom Pedro II', 'Rua Rio Branco', 'Rua Marechal Deodoro', 'Rua Padre Anchieta',
+  'Rua Barão de Cotegipe',
+  'Rua Cotegipe',
+  'Rua Tiradentes',
+  'Rua São José',
+  'Rua Santos Dumont',
+  'Avenida Getúlio Vargas',
+  'Rua Sete de Setembro',
+  'Rua Quinze de Novembro',
+  'Rua Dom Pedro II',
+  'Rua Rio Branco',
+  'Rua Marechal Deodoro',
+  'Rua Padre Anchieta',
 ];
 
 // ---------------------------------------------------------------------------------------------
 // People.
 const FIRST_NAMES = [
-  'Lucas', 'Juliana', 'Rafael', 'Camila', 'Bruno', 'Patrícia', 'Diego', 'Fernanda', 'Thiago', 'Aline', 'Gustavo', 'Renata',
-  'Marcelo', 'Larissa', 'Eduardo', 'Beatriz', 'André', 'Vanessa', 'Paulo', 'Simone', 'Rodrigo', 'Letícia', 'Fábio', 'Carolina',
-  'José', 'Maria', 'Antônio', 'Francisca', 'Sebastião', 'Luciana', 'Márcio', 'Cláudia', 'Roberto', 'Sandra', 'Wellington', 'Tatiane',
+  'Lucas',
+  'Juliana',
+  'Rafael',
+  'Camila',
+  'Bruno',
+  'Patrícia',
+  'Diego',
+  'Fernanda',
+  'Thiago',
+  'Aline',
+  'Gustavo',
+  'Renata',
+  'Marcelo',
+  'Larissa',
+  'Eduardo',
+  'Beatriz',
+  'André',
+  'Vanessa',
+  'Paulo',
+  'Simone',
+  'Rodrigo',
+  'Letícia',
+  'Fábio',
+  'Carolina',
+  'José',
+  'Maria',
+  'Antônio',
+  'Francisca',
+  'Sebastião',
+  'Luciana',
+  'Márcio',
+  'Cláudia',
+  'Roberto',
+  'Sandra',
+  'Wellington',
+  'Tatiane',
 ];
 const LAST_NAMES = [
-  'Silva', 'Souza', 'Oliveira', 'Pereira', 'Almeida', 'Ferreira', 'Rodrigues', 'Gomes', 'Martins', 'Araújo', 'Barbosa', 'Rocha',
-  'Cardoso', 'Teixeira', 'Moreira', 'Lopes', 'Nunes', 'Freitas', 'Campos', 'Pinto', 'Ribeiro', 'Carvalho', 'Mendes', 'Castro',
+  'Silva',
+  'Souza',
+  'Oliveira',
+  'Pereira',
+  'Almeida',
+  'Ferreira',
+  'Rodrigues',
+  'Gomes',
+  'Martins',
+  'Araújo',
+  'Barbosa',
+  'Rocha',
+  'Cardoso',
+  'Teixeira',
+  'Moreira',
+  'Lopes',
+  'Nunes',
+  'Freitas',
+  'Campos',
+  'Pinto',
+  'Ribeiro',
+  'Carvalho',
+  'Mendes',
+  'Castro',
 ];
 const usedNames = new Set<string>();
 const newName = () => {
@@ -91,54 +156,204 @@ const newName = () => {
 
 /** What each kind of professional says about their work (the demo's lines plus a few more). */
 const DESCRIPTIONS: Record<string, string[]> = {
-  eletrica: ['Eletricista residencial. Tomadas, chuveiros, disjuntores e quadros de energia.', 'Instalações elétricas novas e reparos com garantia de 90 dias.', 'Eletricista predial. Atendo condomínios e comércios.', 'Troca de fiação antiga e padrão Cemig. Orçamento sem compromisso.'],
-  pintura: ['Pintura interna e externa, textura e grafiato.', 'Pintor há 15 anos. Massa corrida, lixamento e acabamento fino.', 'Pinto portões, grades e fachadas. Material por conta do cliente ou meu.', 'Pintura de apartamento com móveis protegidos e chão limpo no final.'],
-  hidraulica: ["Encanador. Vazamentos, caixas d'água e descargas.", 'Desentupimento de pias, ralos e esgoto, sem quebrar.', 'Instalação de aquecedores, torneiras e registros.', "Caça-vazamento e troca de canos. Limpeza de caixa d'água."],
-  alvenaria: ['Pedreiro. Muros, calçadas, contrapiso e reboco.', 'Assentamento de piso e revestimento. Trabalho caprichado.', 'Pequenas obras e reparos em alvenaria, com orçamento na hora.', 'Construção de churrasqueira, muro de arrimo e telhado.'],
-  jardim: ['Jardineiro. Corte de grama, poda e limpeza de quintal.', 'Paisagismo e manutenção de jardins residenciais.', 'Poda de árvores e retirada de entulho verde.', 'Manutenção mensal de jardins e hortas.'],
-  montagem: ['Montador de móveis de todas as marcas. Levo as ferramentas.', 'Montagem e desmontagem para mudança, com cuidado.', 'Instalo prateleiras, cortinas, quadros e suportes de TV.', 'Montagem de cozinhas planejadas e guarda-roupas.'],
-  limpeza: ['Faxina residencial completa, com produtos inclusos.', 'Limpeza pós-obra e pós-mudança.', 'Diarista com 8 anos de experiência e boas referências.', 'Limpeza de sofá, colchão e tapete a seco.'],
-  reformas: ['Reformas de banheiro e cozinha do início ao fim.', 'Coordeno a obra toda: alvenaria, elétrica, hidráulica e pintura.', 'Gesso, drywall e forro. Reformas rápidas e limpas.', 'Reforma de telhado e impermeabilização de laje.'],
-  'marido-de-aluguel': ['Pequenos consertos da casa: torneira, tomada, chuveiro e fechadura.', 'Faço aqueles reparos que vão ficando para depois.', 'Instalações rápidas e consertos gerais, no mesmo dia.', 'Troco resistência, instalo varal, conserto porta emperrada.'],
-  'editor-de-video': ['Edição de vídeos para redes sociais, com legenda e trilha.', 'Edito vídeos de casamento, aniversário e eventos.', 'Vídeos institucionais e para lojas, com motion simples.', 'Cortes para Reels e TikTok a partir de vídeos longos.'],
-  'reforco-escolar': ['Reforço do 1º ao 5º ano: leitura, escrita e matemática.', 'Aulas de matemática e física para o ensino fundamental II e médio.', 'Reforço escolar e ajuda com tarefas, em casa ou online. Preparo para provas.', 'Professora de português e redação para o Enem.'],
-  esteticista: ['Limpeza de pele, peeling e hidratação facial.', 'Design de sobrancelhas, depilação e drenagem linfática.', 'Massagem relaxante e modeladora, em domicílio ou no meu espaço.', 'Atendimento estético em domicílio com material descartável.'],
+  eletrica: [
+    'Eletricista residencial. Tomadas, chuveiros, disjuntores e quadros de energia.',
+    'Instalações elétricas novas e reparos com garantia de 90 dias.',
+    'Eletricista predial. Atendo condomínios e comércios.',
+    'Troca de fiação antiga e padrão Cemig. Orçamento sem compromisso.',
+  ],
+  pintura: [
+    'Pintura interna e externa, textura e grafiato.',
+    'Pintor há 15 anos. Massa corrida, lixamento e acabamento fino.',
+    'Pinto portões, grades e fachadas. Material por conta do cliente ou meu.',
+    'Pintura de apartamento com móveis protegidos e chão limpo no final.',
+  ],
+  hidraulica: [
+    "Encanador. Vazamentos, caixas d'água e descargas.",
+    'Desentupimento de pias, ralos e esgoto, sem quebrar.',
+    'Instalação de aquecedores, torneiras e registros.',
+    "Caça-vazamento e troca de canos. Limpeza de caixa d'água.",
+  ],
+  alvenaria: [
+    'Pedreiro. Muros, calçadas, contrapiso e reboco.',
+    'Assentamento de piso e revestimento. Trabalho caprichado.',
+    'Pequenas obras e reparos em alvenaria, com orçamento na hora.',
+    'Construção de churrasqueira, muro de arrimo e telhado.',
+  ],
+  jardim: [
+    'Jardineiro. Corte de grama, poda e limpeza de quintal.',
+    'Paisagismo e manutenção de jardins residenciais.',
+    'Poda de árvores e retirada de entulho verde.',
+    'Manutenção mensal de jardins e hortas.',
+  ],
+  montagem: [
+    'Montador de móveis de todas as marcas. Levo as ferramentas.',
+    'Montagem e desmontagem para mudança, com cuidado.',
+    'Instalo prateleiras, cortinas, quadros e suportes de TV.',
+    'Montagem de cozinhas planejadas e guarda-roupas.',
+  ],
+  limpeza: [
+    'Faxina residencial completa, com produtos inclusos.',
+    'Limpeza pós-obra e pós-mudança.',
+    'Diarista com 8 anos de experiência e boas referências.',
+    'Limpeza de sofá, colchão e tapete a seco.',
+  ],
+  reformas: [
+    'Reformas de banheiro e cozinha do início ao fim.',
+    'Coordeno a obra toda: alvenaria, elétrica, hidráulica e pintura.',
+    'Gesso, drywall e forro. Reformas rápidas e limpas.',
+    'Reforma de telhado e impermeabilização de laje.',
+  ],
+  'marido-de-aluguel': [
+    'Pequenos consertos da casa: torneira, tomada, chuveiro e fechadura.',
+    'Faço aqueles reparos que vão ficando para depois.',
+    'Instalações rápidas e consertos gerais, no mesmo dia.',
+    'Troco resistência, instalo varal, conserto porta emperrada.',
+  ],
+  'editor-de-video': [
+    'Edição de vídeos para redes sociais, com legenda e trilha.',
+    'Edito vídeos de casamento, aniversário e eventos.',
+    'Vídeos institucionais e para lojas, com motion simples.',
+    'Cortes para Reels e TikTok a partir de vídeos longos.',
+  ],
+  'reforco-escolar': [
+    'Reforço do 1º ao 5º ano: leitura, escrita e matemática.',
+    'Aulas de matemática e física para o ensino fundamental II e médio.',
+    'Reforço escolar e ajuda com tarefas, em casa ou online. Preparo para provas.',
+    'Professora de português e redação para o Enem.',
+  ],
+  esteticista: [
+    'Limpeza de pele, peeling e hidratação facial.',
+    'Design de sobrancelhas, depilação e drenagem linfática.',
+    'Massagem relaxante e modeladora, em domicílio ou no meu espaço.',
+    'Atendimento estético em domicílio com material descartável.',
+  ],
 };
 
 /** Orders clients asked for, by category. */
 const ORDERS: Record<string, string[]> = {
-  eletrica: ['Trocar o chuveiro elétrico que queimou.', 'Instalar 3 tomadas novas na cozinha.', 'Disjuntor desarmando toda hora quando liga o chuveiro.', 'Instalar ventilador de teto no quarto.'],
-  pintura: ['Pintar a sala e o corredor, uns 40 m².', 'Pintar o muro da frente e o portão.', 'Parede do banheiro com mofo, precisa tratar e pintar.', 'Pintar um quarto de criança de duas cores.'],
-  hidraulica: ['Vazamento embaixo da pia da cozinha.', 'Descarga do banheiro não para de correr.', "Limpar a caixa d'água de 1000 litros.", 'Ralo do box entupido.'],
-  alvenaria: ['Fazer uma calçada de uns 10 metros.', 'Rebocar uma parede da área externa.', 'Assentar piso na varanda.', 'Levantar um muro baixo no fundo do quintal.'],
-  jardim: ['Cortar a grama e podar as plantas do quintal.', 'Podar uma árvore grande que está encostando no telhado.', 'Limpeza geral do terreno.', 'Montar uma horta pequena em canteiros.'],
-  montagem: ['Montar um guarda-roupa de 6 portas.', 'Montar cama box e cômoda.', 'Instalar suporte de TV na parede da sala.', 'Desmontar e montar móveis na mudança.'],
-  limpeza: ['Faxina completa em casa de 3 quartos.', 'Limpeza pós-obra de um apartamento.', 'Limpar sofá de 3 lugares.', 'Faxina quinzenal.'],
-  reformas: ['Reformar o banheiro: trocar piso e louças.', 'Colocar forro de gesso na sala.', 'Telhado com goteira em dois pontos.', 'Trocar a bancada da cozinha.'],
-  'marido-de-aluguel': ['Trocar a resistência do chuveiro e uma torneira.', 'Instalar varal e prateleiras na lavanderia.', 'Porta do quarto arrastando no chão.', 'Trocar a fechadura da porta da frente.'],
-  'editor-de-video': ['Editar o vídeo do aniversário de 15 anos.', 'Fazer 4 vídeos curtos para o Instagram da loja.', 'Editar vídeo de apresentação da empresa.', 'Montar retrospectiva com fotos e vídeos da família.'],
-  'reforco-escolar': ['Reforço de matemática para meu filho do 6º ano.', 'Ajuda com leitura para criança de 7 anos.', 'Aulas de redação para o Enem.', 'Preparo para prova de recuperação de física.'],
-  esteticista: ['Limpeza de pele.', 'Design de sobrancelha com henna.', 'Drenagem linfática, pacote de 5 sessões.', 'Massagem relaxante em domicílio.'],
+  eletrica: [
+    'Trocar o chuveiro elétrico que queimou.',
+    'Instalar 3 tomadas novas na cozinha.',
+    'Disjuntor desarmando toda hora quando liga o chuveiro.',
+    'Instalar ventilador de teto no quarto.',
+  ],
+  pintura: [
+    'Pintar a sala e o corredor, uns 40 m².',
+    'Pintar o muro da frente e o portão.',
+    'Parede do banheiro com mofo, precisa tratar e pintar.',
+    'Pintar um quarto de criança de duas cores.',
+  ],
+  hidraulica: [
+    'Vazamento embaixo da pia da cozinha.',
+    'Descarga do banheiro não para de correr.',
+    "Limpar a caixa d'água de 1000 litros.",
+    'Ralo do box entupido.',
+  ],
+  alvenaria: [
+    'Fazer uma calçada de uns 10 metros.',
+    'Rebocar uma parede da área externa.',
+    'Assentar piso na varanda.',
+    'Levantar um muro baixo no fundo do quintal.',
+  ],
+  jardim: [
+    'Cortar a grama e podar as plantas do quintal.',
+    'Podar uma árvore grande que está encostando no telhado.',
+    'Limpeza geral do terreno.',
+    'Montar uma horta pequena em canteiros.',
+  ],
+  montagem: [
+    'Montar um guarda-roupa de 6 portas.',
+    'Montar cama box e cômoda.',
+    'Instalar suporte de TV na parede da sala.',
+    'Desmontar e montar móveis na mudança.',
+  ],
+  limpeza: [
+    'Faxina completa em casa de 3 quartos.',
+    'Limpeza pós-obra de um apartamento.',
+    'Limpar sofá de 3 lugares.',
+    'Faxina quinzenal.',
+  ],
+  reformas: [
+    'Reformar o banheiro: trocar piso e louças.',
+    'Colocar forro de gesso na sala.',
+    'Telhado com goteira em dois pontos.',
+    'Trocar a bancada da cozinha.',
+  ],
+  'marido-de-aluguel': [
+    'Trocar a resistência do chuveiro e uma torneira.',
+    'Instalar varal e prateleiras na lavanderia.',
+    'Porta do quarto arrastando no chão.',
+    'Trocar a fechadura da porta da frente.',
+  ],
+  'editor-de-video': [
+    'Editar o vídeo do aniversário de 15 anos.',
+    'Fazer 4 vídeos curtos para o Instagram da loja.',
+    'Editar vídeo de apresentação da empresa.',
+    'Montar retrospectiva com fotos e vídeos da família.',
+  ],
+  'reforco-escolar': [
+    'Reforço de matemática para meu filho do 6º ano.',
+    'Ajuda com leitura para criança de 7 anos.',
+    'Aulas de redação para o Enem.',
+    'Preparo para prova de recuperação de física.',
+  ],
+  esteticista: [
+    'Limpeza de pele.',
+    'Design de sobrancelha com henna.',
+    'Drenagem linfática, pacote de 5 sessões.',
+    'Massagem relaxante em domicílio.',
+  ],
 };
 
 /** Price range in reais, by category. */
 const PRICES: Record<string, [number, number]> = {
-  eletrica: [80, 450], pintura: [300, 2500], hidraulica: [80, 400], alvenaria: [400, 3000], jardim: [80, 400], montagem: [100, 450],
-  limpeza: [150, 400], reformas: [800, 6000], 'marido-de-aluguel': [60, 250], 'editor-de-video': [120, 900], 'reforco-escolar': [60, 400], esteticista: [60, 450],
+  eletrica: [80, 450],
+  pintura: [300, 2500],
+  hidraulica: [80, 400],
+  alvenaria: [400, 3000],
+  jardim: [80, 400],
+  montagem: [100, 450],
+  limpeza: [150, 400],
+  reformas: [800, 6000],
+  'marido-de-aluguel': [60, 250],
+  'editor-de-video': [120, 900],
+  'reforco-escolar': [60, 400],
+  esteticista: [60, 450],
 };
 
 /** Second and third categories a professional may also serve (at most 3 in all). */
 const RELATED: Record<string, string[]> = {
-  eletrica: ['marido-de-aluguel', 'reformas'], pintura: ['reformas'], hidraulica: ['marido-de-aluguel'], alvenaria: ['reformas', 'pintura'],
-  jardim: ['limpeza'], montagem: ['marido-de-aluguel'], limpeza: ['jardim'], reformas: ['alvenaria', 'pintura'],
-  'marido-de-aluguel': ['montagem', 'eletrica'], 'editor-de-video': [], 'reforco-escolar': [], esteticista: [],
+  eletrica: ['marido-de-aluguel', 'reformas'],
+  pintura: ['reformas'],
+  hidraulica: ['marido-de-aluguel'],
+  alvenaria: ['reformas', 'pintura'],
+  jardim: ['limpeza'],
+  montagem: ['marido-de-aluguel'],
+  limpeza: ['jardim'],
+  reformas: ['alvenaria', 'pintura'],
+  'marido-de-aluguel': ['montagem', 'eletrica'],
+  'editor-de-video': [],
+  'reforco-escolar': [],
+  esteticista: [],
 };
 
 const GOOD = [
-  'Excelente profissional, recomendo!', 'Pontual, educado e caprichoso.', 'Cobrou o combinado e deixou tudo limpo.', 'Resolveu rápido e explicou o que fez.',
-  'Muito atencioso. Vou chamar de novo.', 'Trabalho bem feito, chegou no horário.', 'Ótimo atendimento do começo ao fim.', 'Super indico, gente de confiança.',
+  'Excelente profissional, recomendo!',
+  'Pontual, educado e caprichoso.',
+  'Cobrou o combinado e deixou tudo limpo.',
+  'Resolveu rápido e explicou o que fez.',
+  'Muito atencioso. Vou chamar de novo.',
+  'Trabalho bem feito, chegou no horário.',
+  'Ótimo atendimento do começo ao fim.',
+  'Super indico, gente de confiança.',
 ];
-const OK = ['Bom serviço, só atrasou um pouco.', 'Ficou bom, mas demorou mais do que o combinado.', 'Serviço ok, preço justo.', 'Resolveu, mas deixou um pouco de sujeira.'];
+const OK = [
+  'Bom serviço, só atrasou um pouco.',
+  'Ficou bom, mas demorou mais do que o combinado.',
+  'Serviço ok, preço justo.',
+  'Resolveu, mas deixou um pouco de sujeira.',
+];
 const BAD = ['Chegou bem atrasado e não avisou.', 'Tive que pedir para refazer uma parte.', 'Não ficou como combinamos.'];
 const SPECIFIC: Record<string, string[]> = {
   eletrica: ['Achou o curto que ninguém achava.', 'Chuveiro funcionando perfeito agora.'],
@@ -154,8 +369,18 @@ const SPECIFIC: Record<string, string[]> = {
   'reforco-escolar': ['Meu filho melhorou muito nas notas.', 'Paciente e didática.'],
   esteticista: ['Pele ficou ótima, ambiente muito limpo.', 'Sobrancelha perfeita.'],
 };
-const CLIENT_QUESTIONS = ['Oi! Você consegue vir essa semana?', 'Boa tarde, preciso que traga o material?', 'Olá, atende sábado?', 'Oi, consegue me passar uma ideia de prazo?'];
-const PRO_ANSWERS = ['Consigo sim, mandei o orçamento.', 'Boa tarde! Levo tudo, já está no orçamento.', 'Atendo sim, pode ficar tranquilo(a).', 'Em um dia resolvo. Qualquer dúvida é só chamar.'];
+const CLIENT_QUESTIONS = [
+  'Oi! Você consegue vir essa semana?',
+  'Boa tarde, preciso que traga o material?',
+  'Olá, atende sábado?',
+  'Oi, consegue me passar uma ideia de prazo?',
+];
+const PRO_ANSWERS = [
+  'Consigo sim, mandei o orçamento.',
+  'Boa tarde! Levo tudo, já está no orçamento.',
+  'Atendo sim, pode ficar tranquilo(a).',
+  'Em um dia resolvo. Qualquer dúvida é só chamar.',
+];
 
 // ---------------------------------------------------------------------------------------------
 const client = new pg.Client({ connectionString: url, ssl: local ? undefined : { rejectUnauthorized: false } });
@@ -234,7 +459,16 @@ async function create() {
     await q(
       `INSERT INTO addresses (id, user_id, label, text, neighborhood, city, state, zip_code, latitude, longitude, is_default)
        VALUES ($1, $2, 'Casa', $3, $4, $5, 'MG', $6, $7, $8, true)`,
-      [id, userId, `${pick(STREETS)}, ${int(10, 990)}`, pick(c.neighborhoods), city, c.zip, c.lat + (rand() - 0.5) * 0.02, c.lng + (rand() - 0.5) * 0.02],
+      [
+        id,
+        userId,
+        `${pick(STREETS)}, ${int(10, 990)}`,
+        pick(c.neighborhoods),
+        city,
+        c.zip,
+        c.lat + (rand() - 0.5) * 0.02,
+        c.lng + (rand() - 0.5) * 0.02,
+      ],
     );
     return id;
   };
@@ -272,10 +506,14 @@ async function create() {
         );
         // Free trial still running, like every professional today.
         await q(`INSERT INTO subscriptions (id, professional_id, trial_ends_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $4)`, [
-          randomUUID(), id, at(now + 120 * DAY), at(createdAt),
+          randomUUID(),
+          id,
+          at(now + 120 * DAY),
+          at(createdAt),
         ]);
         const slugs = [slug, ...RELATED[slug].filter(() => chance(0.4))].slice(0, 3);
-        for (const s of slugs) await q('INSERT INTO professional_categories (professional_id, category_id) VALUES ($1, $2)', [id, categoryId.get(s)]);
+        for (const s of slugs)
+          await q('INSERT INTO professional_categories (professional_id, category_id) VALUES ($1, $2)', [id, categoryId.get(s)]);
         pros++;
         prosAsClients[city].push({ id, addressId: homeId });
 
@@ -302,10 +540,24 @@ async function create() {
           await q(
             `INSERT INTO orders (id, client_id, category_id, type, target_professional_id, description, address_id, urgency, status, created_at, updated_at)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'COMPLETED', $9, $10)`,
-            [orderId, c.id, categoryId.get(jobSlug), direct ? 'DIRECT' : 'OPEN', direct ? id : null, pick(ORDERS[jobSlug]), c.addressId,
-              pick(['WITHIN_24H', 'WITHIN_7D', 'WITHIN_30D']), at(orderAt), at(completedAt)],
+            [
+              orderId,
+              c.id,
+              categoryId.get(jobSlug),
+              direct ? 'DIRECT' : 'OPEN',
+              direct ? id : null,
+              pick(ORDERS[jobSlug]),
+              c.addressId,
+              pick(['WITHIN_24H', 'WITHIN_7D', 'WITHIN_30D']),
+              at(orderAt),
+              at(completedAt),
+            ],
           );
-          await q(`INSERT INTO order_visibility (order_id, professional_id, wave, score, released_at) VALUES ($1, $2, 1, 50, $3)`, [orderId, id, at(orderAt)]);
+          await q(`INSERT INTO order_visibility (order_id, professional_id, wave, score, released_at) VALUES ($1, $2, 1, 50, $3)`, [
+            orderId,
+            id,
+            at(orderAt),
+          ]);
           const quoteId = randomUUID();
           await q(
             `INSERT INTO quotes (id, order_id, professional_id, amount_cents, message, proposed_start_date, status, created_at, updated_at)
@@ -317,7 +569,17 @@ async function create() {
             `INSERT INTO bookings (id, order_id, quote_id, professional_id, client_id, scheduled_start, status, started_at,
                                    completed_by_pro_at, confirmed_by_client_at, completed_at, created_at, updated_at)
              VALUES ($1, $2, $3, $4, $5, $6, 'COMPLETED', $6, $7, $8, $8, $9, $8)`,
-            [bookingId, orderId, quoteId, id, c.id, at(startAt), at(completedAt - 10 * MIN), at(completedAt), at(quoteAt + int(30, 600) * MIN)],
+            [
+              bookingId,
+              orderId,
+              quoteId,
+              id,
+              c.id,
+              at(startAt),
+              at(completedAt - 10 * MIN),
+              at(completedAt),
+              at(quoteAt + int(30, 600) * MIN),
+            ],
           );
 
           // Conversation: one per client and professional, with a question and an answer the first time.
@@ -329,17 +591,20 @@ async function create() {
             [randomUUID(), orderId, c.id, id, at(orderAt), at(quoteAt + 20 * MIN)],
           );
           if (conv[0].created) {
-            await q(`INSERT INTO messages (id, conversation_id, author_id, text, order_id, read_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $6)`, [
-              randomUUID(), conv[0].id, c.id, pick(CLIENT_QUESTIONS), orderId, at(orderAt + 5 * MIN),
-            ]);
-            await q(`INSERT INTO messages (id, conversation_id, author_id, text, order_id, read_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $6)`, [
-              randomUUID(), conv[0].id, id, pick(PRO_ANSWERS), orderId, at(quoteAt + 20 * MIN),
-            ]);
+            await q(
+              `INSERT INTO messages (id, conversation_id, author_id, text, order_id, read_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $6)`,
+              [randomUUID(), conv[0].id, c.id, pick(CLIENT_QUESTIONS), orderId, at(orderAt + 5 * MIN)],
+            );
+            await q(
+              `INSERT INTO messages (id, conversation_id, author_id, text, order_id, read_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $6)`,
+              [randomUUID(), conv[0].id, id, pick(PRO_ANSWERS), orderId, at(quoteAt + 20 * MIN)],
+            );
           }
 
           // Reviews: blind until both reviewed or 7 days passed, all long revealed by now.
           const stars = Math.max(1, Math.min(5, Math.round(quality + (rand() - 0.5) * 1.2)));
-          const comments = stars >= 5 ? [...GOOD, ...SPECIFIC[jobSlug]] : stars === 4 ? [...GOOD, ...OK] : stars === 3 ? [...OK, ...BAD] : BAD;
+          const comments =
+            stars >= 5 ? [...GOOD, ...SPECIFIC[jobSlug]] : stars === 4 ? [...GOOD, ...OK] : stars === 3 ? [...OK, ...BAD] : BAD;
           const clientReviewAt = completedAt + int(1, 72 * 60) * MIN;
           const proReviews = chance(0.85);
           const proReviewAt = completedAt + int(1, 48 * 60) * MIN;
@@ -397,7 +662,9 @@ async function create() {
     await q('COMMIT');
     const clientsTotal = clients.Leopoldina.length + clients['Juiz de Fora'].length;
     console.log(`Created ${pros} professionals and ${clientsTotal} clients (e-mails @${TEST_EMAIL_DOMAIN}),`);
-    console.log(`${jobs} completed jobs with the client's review (${jobsForPros} hired by another professional), ${clientReviews} with stars for the client.`);
+    console.log(
+      `${jobs} completed jobs with the client's review (${jobsForPros} hired by another professional), ${clientReviews} with stars for the client.`,
+    );
   } catch (error) {
     await q('ROLLBACK');
     throw error;

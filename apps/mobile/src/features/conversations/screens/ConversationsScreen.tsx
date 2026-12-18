@@ -20,7 +20,10 @@ export function ConversationsScreen() {
       ) : list.error ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : !chats.length ? (
-        <EmptyState title="Nenhuma conversa" message="Mande uma mensagem pelo perfil de um profissional, ou converse com quem te mandar um orçamento." />
+        <EmptyState
+          title="Nenhuma conversa"
+          message="Mande uma mensagem pelo perfil de um profissional, ou converse com quem te mandar um orçamento."
+        />
       ) : (
         chats.map((c) => {
           const other = c.clientId === me?.id ? c.professional.user : c.client;
@@ -28,12 +31,18 @@ export function ConversationsScreen() {
           const last = c.messages[0];
           const unread = !!last && last.authorId !== me?.id && !last.readAt;
           return (
-            <Pressable key={c.id} onPress={() => router.push({ pathname: '/chats/[id]', params: { id: c.id, name: otherName } })} accessibilityRole="button">
+            <Pressable
+              key={c.id}
+              onPress={() => router.push({ pathname: '/chats/[id]', params: { id: c.id, name: otherName } })}
+              accessibilityRole="button"
+            >
               <Sticker contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
                 <Avatar name={otherName} size={52} round deleted={isDeleted(other)} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <AppText variant="h3" color={isDeleted(other) ? colors.muted : undefined}>{otherName}</AppText>
+                    <AppText variant="h3" color={isDeleted(other) ? colors.muted : undefined}>
+                      {otherName}
+                    </AppText>
                     {last && (
                       <AppText variant="small" color={colors.muted}>
                         {timeAgo(last.createdAt)}
@@ -47,7 +56,18 @@ export function ConversationsScreen() {
                     {last ? (last.orderId ? `📋 ${last.text ?? 'Pedido'}` : (last.text ?? '📷 Foto')) : 'Diga oi!'}
                   </AppText>
                 </View>
-                {unread && <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: colors.purple, borderWidth: 2, borderColor: colors.ink }} />}
+                {unread && (
+                  <View
+                    style={{
+                      width: 12,
+                      height: 12,
+                      borderRadius: 6,
+                      backgroundColor: colors.purple,
+                      borderWidth: 2,
+                      borderColor: colors.ink,
+                    }}
+                  />
+                )}
               </Sticker>
             </Pressable>
           );

@@ -86,10 +86,9 @@ export class AccountDeletionService {
     this.conversations.emitMessages(notes);
     this.realtime.disconnectUser(userId);
     // The rows no longer point at these files; a failure here only leaves orphan files, so it is logged.
-    await Promise.all([
-      this.storage.remove('public', files.public),
-      this.storage.remove('private', files.private),
-    ]).catch((error) => this.logger.error(`Files of deleted account ${userId} were not removed: ${error}`));
+    await Promise.all([this.storage.remove('public', files.public), this.storage.remove('private', files.private)]).catch((error) =>
+      this.logger.error(`Files of deleted account ${userId} were not removed: ${error}`),
+    );
   }
 
   private async filesOf(userId: string) {
@@ -118,13 +117,19 @@ export class AccountDeletionService {
       await RowLocks.order(tx, id);
       const order = await tx.order.findUniqueOrThrow({ where: { id } });
       if (!ACTIVE_ORDER.includes(order.status as (typeof ACTIVE_ORDER)[number])) continue;
-      const quoted = await tx.quote.findMany({ where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } }, select: { professionalId: true } });
+      const quoted = await tx.quote.findMany({
+        where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } },
+        select: { professionalId: true },
+      });
       await tx.quote.updateMany({ where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } }, data: { status: 'REJECTED' } });
       await tx.order.update({
         where: { id },
         data: { status: 'CANCELLED', nextStageAt: null, expiresAt: null, cancelReason: 'Conta excluída', cancelledAt: new Date() },
       });
-      const professionals = new Set([...(order.targetProfessionalId ? [order.targetProfessionalId] : []), ...quoted.map((q) => q.professionalId)]);
+      const professionals = new Set([
+        ...(order.targetProfessionalId ? [order.targetProfessionalId] : []),
+        ...quoted.map((q) => q.professionalId),
+      ]);
       for (const professionalId of professionals) {
         notes.push(
           await this.conversations.postEvent(tx, {
@@ -150,7 +155,10 @@ export class AccountDeletionService {
     });
     for (const quote of quotes) {
       await RowLocks.order(tx, quote.orderId);
-      const changed = await tx.quote.updateMany({ where: { id: quote.id, status: { in: [...ACTIVE_QUOTE] } }, data: { status: 'WITHDRAWN' } });
+      const changed = await tx.quote.updateMany({
+        where: { id: quote.id, status: { in: [...ACTIVE_QUOTE] } },
+        data: { status: 'WITHDRAWN' },
+      });
       if (changed.count === 0) continue;
       // Same as a withdrawn quote: with no quote left the order is open again.
       const active = await tx.quote.count({ where: { orderId: quote.orderId, status: { in: [...ACTIVE_QUOTE] } } });
@@ -167,7 +175,10 @@ export class AccountDeletionService {
       );
     }
 
-    const direct = await tx.order.findMany({ where: { type: 'DIRECT', targetProfessionalId: userId, status: 'OPEN' }, select: { id: true } });
+    const direct = await tx.order.findMany({
+      where: { type: 'DIRECT', targetProfessionalId: userId, status: 'OPEN' },
+      select: { id: true },
+    });
     for (const { id } of direct) {
       await RowLocks.order(tx, id);
       const order = await tx.order.findUniqueOrThrow({ where: { id } });

@@ -26,22 +26,34 @@ describe('Access control: the categories a professional serves', () => {
   });
 
   it('a professional changes only their own categories, and their profile shows them', async () => {
-    const res = await (await t.as(c.outsiderPro)).put('/professionals/me/categories').send({ categoryIds: [otherCategory, thirdCategory, thirdCategory] });
+    const res = await (
+      await t.as(c.outsiderPro)
+    )
+      .put('/professionals/me/categories')
+      .send({ categoryIds: [otherCategory, thirdCategory, thirdCategory] });
     expect(res.status).toBe(200);
     expect(await categoriesOf(c.outsiderPro)).toEqual([otherCategory, thirdCategory].sort());
     expect(await categoriesOf(c.pro)).toEqual([c.category]);
 
     const profile = await (await t.as(c.owner)).get(`/professionals/${c.outsiderPro}`);
     expect(profile.status).toBe(200);
-    expect(profile.body.categories.map((x: { category: { id: string } }) => x.category.id).sort()).toEqual([otherCategory, thirdCategory].sort());
+    expect(profile.body.categories.map((x: { category: { id: string } }) => x.category.id).sort()).toEqual(
+      [otherCategory, thirdCategory].sort(),
+    );
   });
 
   it('an unknown or inactive category is refused and nothing changes', async () => {
     const before = await categoriesOf(c.outsiderPro);
-    const unknown = await (await t.as(c.outsiderPro)).put('/professionals/me/categories').send({ categoryIds: ['00000000-0000-4000-8000-000000000000'] });
+    const unknown = await (
+      await t.as(c.outsiderPro)
+    )
+      .put('/professionals/me/categories')
+      .send({ categoryIds: ['00000000-0000-4000-8000-000000000000'] });
     expect(unknown.status).toBe(400);
 
-    const inactive = await t.prisma.category.create({ data: { name: `Inativa ${Date.now()}`, slug: `inativa-${Date.now()}`, active: false } });
+    const inactive = await t.prisma.category.create({
+      data: { name: `Inativa ${Date.now()}`, slug: `inativa-${Date.now()}`, active: false },
+    });
     const res = await (await t.as(c.outsiderPro)).put('/professionals/me/categories').send({ categoryIds: [otherCategory, inactive.id] });
     expect(res.status).toBe(400);
     expect(await categoriesOf(c.outsiderPro)).toEqual(before);
@@ -50,7 +62,11 @@ describe('Access control: the categories a professional serves', () => {
   it('more than 3 categories are refused and nothing changes', async () => {
     const before = await categoriesOf(c.outsiderPro);
     const fourth = await t.prisma.category.create({ data: { name: `Quarta ${Date.now()}`, slug: `quarta-${Date.now()}` } });
-    const res = await (await t.as(c.outsiderPro)).put('/professionals/me/categories').send({ categoryIds: [otherCategory, thirdCategory, c.category, fourth.id] });
+    const res = await (
+      await t.as(c.outsiderPro)
+    )
+      .put('/professionals/me/categories')
+      .send({ categoryIds: [otherCategory, thirdCategory, c.category, fourth.id] });
     expect(res.status).toBe(400);
     expect(await categoriesOf(c.outsiderPro)).toEqual(before);
   });

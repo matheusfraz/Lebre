@@ -24,8 +24,30 @@ export function TicketCard({ category, subtitle, right, onPress, bodyColor = col
   const { icon: Icon, color } = categoryStyle(category.slug);
   const card = (pressed: boolean) => (
     <Sticker style={pressed ? { transform: [{ translateX: 3 }, { translateY: 3 }] } : undefined}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, backgroundColor: color, borderBottomWidth: border.width, borderColor: colors.ink }}>
-        <View style={{ width: 40, height: 40, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.md,
+          paddingHorizontal: spacing.lg,
+          paddingVertical: spacing.md,
+          backgroundColor: color,
+          borderBottomWidth: border.width,
+          borderColor: colors.ink,
+        }}
+      >
+        <View
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: radius.sm,
+            borderWidth: 2,
+            borderColor: colors.ink,
+            backgroundColor: colors.white,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           <Icon size={21} color={colors.ink} strokeWidth={2.5} />
         </View>
         <View style={{ flex: 1 }}>

@@ -3,7 +3,7 @@ import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, LocateFixed, MapPin, Pencil, Search } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, type TextInput, View } from 'react-native';
 import { AppText, Button, Chip, Header, IconButton, Screen, Sticker, TextField } from '@/components';
 import { ApiError } from '@/lib/api';
 import { env } from '@/lib/env';
@@ -26,14 +26,41 @@ const maskCep = (digits: string) => (digits.length > 5 ? `${digits.slice(0, 5)}-
 
 /** Android names the state ("Minas Gerais"), iOS gives its letters ("MG"). */
 const STATES: Record<string, string> = {
-  acre: 'AC', alagoas: 'AL', amapa: 'AP', amazonas: 'AM', bahia: 'BA', ceara: 'CE', 'distrito federal': 'DF',
-  'espirito santo': 'ES', goias: 'GO', maranhao: 'MA', 'mato grosso': 'MT', 'mato grosso do sul': 'MS',
-  'minas gerais': 'MG', para: 'PA', paraiba: 'PB', parana: 'PR', pernambuco: 'PE', piaui: 'PI', 'rio de janeiro': 'RJ',
-  'rio grande do norte': 'RN', 'rio grande do sul': 'RS', rondonia: 'RO', roraima: 'RR', 'santa catarina': 'SC',
-  'sao paulo': 'SP', sergipe: 'SE', tocantins: 'TO',
+  acre: 'AC',
+  alagoas: 'AL',
+  amapa: 'AP',
+  amazonas: 'AM',
+  bahia: 'BA',
+  ceara: 'CE',
+  'distrito federal': 'DF',
+  'espirito santo': 'ES',
+  goias: 'GO',
+  maranhao: 'MA',
+  'mato grosso': 'MT',
+  'mato grosso do sul': 'MS',
+  'minas gerais': 'MG',
+  para: 'PA',
+  paraiba: 'PB',
+  parana: 'PR',
+  pernambuco: 'PE',
+  piaui: 'PI',
+  'rio de janeiro': 'RJ',
+  'rio grande do norte': 'RN',
+  'rio grande do sul': 'RS',
+  rondonia: 'RO',
+  roraima: 'RR',
+  'santa catarina': 'SC',
+  'sao paulo': 'SP',
+  sergipe: 'SE',
+  tocantins: 'TO',
 };
 const stateLetters = (region?: string | null) => {
-  const name = (region ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/^(state of|estado de|estado do)\s+/, '').trim();
+  const name = (region ?? '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/^(state of|estado de|estado do)\s+/, '')
+    .trim();
   return /^[a-z]{2}$/.test(name) ? name.toUpperCase() : STATES[name];
 };
 
@@ -89,7 +116,7 @@ export function NewAddressScreen() {
     setCep(digits);
     setCepError(undefined);
     setCoords(null);
-    if (digits.length === 8) search(digits);
+    if (digits.length === 8) void search(digits);
   }
 
   function changeAddress() {
@@ -104,7 +131,7 @@ export function NewAddressScreen() {
     setCepError(undefined);
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') throw new Error('Sem permissão de localização. Digite o CEP.');
+      if (status !== Location.PermissionStatus.GRANTED) throw new Error('Sem permissão de localização. Digite o CEP.');
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const [place] = await Location.reverseGeocodeAsync(pos.coords).catch(() => []);
       const digits = place?.postalCode?.replace(/\D/g, '') ?? '';
@@ -186,13 +213,19 @@ export function NewAddressScreen() {
   }
 
   return (
-    <Screen footer={found ? <Button label="Salvar endereço" icon={Check} onPress={submit} disabled={!valid} loading={create.isPending} /> : undefined}>
+    <Screen
+      footer={
+        found ? <Button label="Salvar endereço" icon={Check} onPress={submit} disabled={!valid} loading={create.isPending} /> : undefined
+      }
+    >
       {signup ? (
         <>
           <Header />
           <SignUpSteps current={3} />
           <AppText variant="h1">Onde você está?</AppText>
-          <AppText color={colors.muted}>Mostramos os profissionais que atendem perto desse endereço. O endereço completo só aparece para quem você contratar.</AppText>
+          <AppText color={colors.muted}>
+            Mostramos os profissionais que atendem perto desse endereço. O endereço completo só aparece para quem você contratar.
+          </AppText>
         </>
       ) : (
         <Header title="Novo endereço" />
@@ -213,16 +246,31 @@ export function NewAddressScreen() {
             hint="Rua, bairro e cidade são preenchidos pelo CEP."
             right={searching ? <ActivityIndicator color={colors.ink} /> : undefined}
           />
-          <Pressable onPress={() => Linking.openURL(CORREIOS_SEARCH)} accessibilityRole="link" hitSlop={8} style={{ alignSelf: 'flex-start' }}>
+          <Pressable
+            onPress={() => Linking.openURL(CORREIOS_SEARCH)}
+            accessibilityRole="link"
+            hitSlop={8}
+            style={{ alignSelf: 'flex-start' }}
+          >
             <AppText variant="small" color={colors.purple} style={{ fontWeight: '700', textDecorationLine: 'underline' }}>
               Não sei meu CEP
             </AppText>
           </Pressable>
-          <Button label="Usar minha localização" icon={LocateFixed} variant="outline" compact loading={locating} onPress={fillFromLocation} />
+          <Button
+            label="Usar minha localização"
+            icon={LocateFixed}
+            variant="outline"
+            compact
+            loading={locating}
+            onPress={fillFromLocation}
+          />
         </>
       ) : (
         <>
-          <Sticker color={colors.yellowSoft} contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}>
+          <Sticker
+            color={colors.yellowSoft}
+            contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}
+          >
             <MapPin size={24} color={colors.ink} strokeWidth={2.5} />
             <View style={{ flex: 1, gap: 2 }}>
               <AppText variant="h3">{found.street ?? 'CEP geral da cidade'}</AppText>
@@ -237,7 +285,9 @@ export function NewAddressScreen() {
           </Sticker>
 
           {!found.street && <TextField label="Rua" placeholder="Rua das Flores" value={street} onChangeText={setStreet} maxLength={120} />}
-          {!found.neighborhood && <TextField label="Bairro" placeholder="Centro" value={neighborhood} onChangeText={setNeighborhood} maxLength={80} />}
+          {!found.neighborhood && (
+            <TextField label="Bairro" placeholder="Centro" value={neighborhood} onChangeText={setNeighborhood} maxLength={80} />
+          )}
 
           <View style={{ flexDirection: 'row', gap: spacing.md }}>
             <View style={{ flex: 1 }}>
@@ -256,7 +306,13 @@ export function NewAddressScreen() {
               />
             </View>
             <View style={{ flex: 2 }}>
-              <TextField label="Complemento" placeholder="Apto, bloco, casa 2" value={complement} onChangeText={setComplement} maxLength={60} />
+              <TextField
+                label="Complemento"
+                placeholder="Apto, bloco, casa 2"
+                value={complement}
+                onChangeText={setComplement}
+                maxLength={60}
+              />
             </View>
           </View>
           <View style={{ flexDirection: 'row' }}>

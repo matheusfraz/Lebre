@@ -19,7 +19,11 @@ export function QuoteCard({ quote, onAccept, onReject, accepting, actionsDisable
   const accepted = quote.status === 'ACCEPTED';
   const closed = quote.status === 'REJECTED' || quote.status === 'WITHDRAWN';
   return (
-    <Sticker color={accepted ? colors.successSoft : colors.white} style={{ opacity: closed ? 0.55 : 1 }} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+    <Sticker
+      color={accepted ? colors.successSoft : colors.white}
+      style={{ opacity: closed ? 0.55 : 1 }}
+      contentStyle={{ padding: spacing.lg, gap: spacing.md }}
+    >
       <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
         <Avatar name={p.user.name} size={52} deleted={isDeleted(p.user)} />
         <View style={{ flex: 1, gap: 2 }}>
@@ -61,10 +65,18 @@ export function QuoteCard({ quote, onAccept, onReject, accepting, actionsDisable
       {quote.status === 'SENT' && onAccept && (
         <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
           <Button label="Aceitar" compact onPress={onAccept} loading={accepting} disabled={actionsDisabled} style={{ flex: 1 }} />
-          <Button label="Ver perfil" compact variant="outline" onPress={() => router.push(`/professionals/${p.userId}`)} style={{ flex: 1 }} />
+          <Button
+            label="Ver perfil"
+            compact
+            variant="outline"
+            onPress={() => router.push(`/professionals/${p.userId}`)}
+            style={{ flex: 1 }}
+          />
         </View>
       )}
-      {quote.status === 'SENT' && onReject && <Button label="Recusar" variant="danger" compact onPress={onReject} disabled={actionsDisabled} />}
+      {quote.status === 'SENT' && onReject && (
+        <Button label="Recusar" variant="danger" compact onPress={onReject} disabled={actionsDisabled} />
+      )}
     </Sticker>
   );
 }

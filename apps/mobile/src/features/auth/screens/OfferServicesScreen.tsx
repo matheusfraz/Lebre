@@ -48,7 +48,18 @@ export function OfferServicesScreen() {
       <View style={{ gap: spacing.sm }}>
         {PERKS.map(({ icon: Icon, text }) => (
           <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <View style={{ width: 36, height: 36, borderRadius: 10, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}>
+            <View
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                borderWidth: 2,
+                borderColor: colors.ink,
+                backgroundColor: colors.yellow,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
               <Icon size={18} color={colors.ink} strokeWidth={2.5} />
             </View>
             <AppText style={{ fontWeight: '700', flex: 1 }}>{text}</AppText>

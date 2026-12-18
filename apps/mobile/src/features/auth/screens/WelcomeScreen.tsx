@@ -18,7 +18,11 @@ export function WelcomeScreen() {
       footer={
         <View style={{ gap: spacing.md }}>
           <Button label="Começar" icon={ArrowRight} onPress={() => router.push('/sign-in')} />
-          <Button label="Quero trabalhar no Lebre" variant="ghost" onPress={() => router.push({ pathname: '/sign-in', params: { pro: '1' } })} />
+          <Button
+            label="Quero trabalhar no Lebre"
+            variant="ghost"
+            onPress={() => router.push({ pathname: '/sign-in', params: { pro: '1' } })}
+          />
         </View>
       }
     >
@@ -40,7 +44,18 @@ export function WelcomeScreen() {
       <View style={{ gap: spacing.sm, marginTop: spacing.md }}>
         {highlights.map(({ icon: Icon, text }) => (
           <View key={text} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <View style={{ width: 36, height: 36, borderRadius: 10, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}>
+            <View
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 10,
+                borderWidth: 2,
+                borderColor: colors.ink,
+                backgroundColor: colors.yellow,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
               <Icon size={18} color={colors.ink} strokeWidth={2.5} />
             </View>
             <AppText style={{ fontWeight: '700' }}>{text}</AppText>

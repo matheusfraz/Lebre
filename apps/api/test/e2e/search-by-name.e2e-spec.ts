@@ -63,7 +63,10 @@ describe('Search professionals by name', () => {
     const lapsed = await named(category, `Vencido ${s}`);
     await t.prisma.subscription.update({ where: { professionalId: lapsed }, data: { trialEndsAt: new Date(Date.now() - 86_400_000) } });
     const suspended = await named(category, `Suspenso ${s}`);
-    await t.prisma.professionalProfile.update({ where: { userId: suspended }, data: { suspendedUntil: new Date(Date.now() + 86_400_000) } });
+    await t.prisma.professionalProfile.update({
+      where: { userId: suspended },
+      data: { suspendedUntil: new Date(Date.now() + 86_400_000) },
+    });
     const deleted = await named(category, `Excluido ${s}`);
     await t.prisma.user.update({ where: { id: deleted }, data: { deletedAt: new Date() } });
 

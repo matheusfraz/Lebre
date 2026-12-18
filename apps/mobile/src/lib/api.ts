@@ -70,6 +70,6 @@ export async function uploadPhoto(uploadUrlPath: string, fileUri: string): Promi
     return path;
   } catch (e) {
     if (__DEV__) console.warn(`Photo upload failed (${uploadUrlPath}):`, e);
-    throw new Error(PHOTO_UPLOAD_ERROR);
+    throw new Error(PHOTO_UPLOAD_ERROR, { cause: e });
   }
 }

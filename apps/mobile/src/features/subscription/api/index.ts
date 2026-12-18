@@ -19,8 +19,10 @@ const ERROR_MESSAGES: Record<string, string> = {
   address_required: 'Cadastre um endereço com CEP no seu perfil antes do cartão.',
   contact_required: 'Cadastre seu e-mail e celular no perfil antes do cartão.',
   already_active: 'Seu cartão já está cadastrado.',
-  activation_in_progress: 'Estamos confirmando seu cartão com o banco. Aguarde 2 minutos e veja se já ficou pronto antes de tentar de novo.',
-  billing_unavailable: 'Não conseguimos confirmar com o banco agora. Aguarde 2 minutos e veja se o cartão já ficou cadastrado antes de tentar de novo.',
+  activation_in_progress:
+    'Estamos confirmando seu cartão com o banco. Aguarde 2 minutos e veja se já ficou pronto antes de tentar de novo.',
+  billing_unavailable:
+    'Não conseguimos confirmar com o banco agora. Aguarde 2 minutos e veja se o cartão já ficou cadastrado antes de tentar de novo.',
 };
 
 /** Message in Portuguese for an error of the card registration. */
@@ -43,12 +45,12 @@ export function useActivateSubscription() {
     retry: false,
     onSuccess: (subscription) => {
       queryClient.setQueryData(keys.subscription, subscription);
-      queryClient.invalidateQueries({ queryKey: keys.me });
+      void queryClient.invalidateQueries({ queryKey: keys.me });
     },
     onError: (error) => {
       // Whatever happened, the subscription may have changed (e.g. registered by an earlier attempt).
       if (error instanceof ApiError && (error.code === 'already_active' || error.status >= 500)) {
-        queryClient.invalidateQueries({ queryKey: keys.subscription });
+        void queryClient.invalidateQueries({ queryKey: keys.subscription });
       }
     },
   });

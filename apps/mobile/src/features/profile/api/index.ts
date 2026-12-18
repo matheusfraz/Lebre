@@ -41,7 +41,9 @@ export async function lookupCep(digits: string): Promise<CepAddress | null> {
 export async function findCepByStreet(place: { state: string; city: string; street: string; number?: string }): Promise<CepAddress | null> {
   const number = place.number?.match(/^\d+/)?.[0];
   try {
-    return await api<CepAddress>('/users/me/addresses/cep', { query: { state: place.state, city: place.city, street: place.street, number } });
+    return await api<CepAddress>('/users/me/addresses/cep', {
+      query: { state: place.state, city: place.city, street: place.street, number },
+    });
   } catch (e) {
     if (e instanceof ApiError && (e.status === 404 || e.status === 400)) return null;
     throw e;
@@ -52,9 +54,9 @@ export function useCreateAddress() {
   return useMutation({
     mutationFn: (body: NewAddress) => api<Address>('/users/me/addresses', { method: 'POST', body }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: keys.addresses });
+      void queryClient.invalidateQueries({ queryKey: keys.addresses });
       // The first address completes the sign-up (`me.onboarded`).
-      queryClient.invalidateQueries({ queryKey: keys.me });
+      void queryClient.invalidateQueries({ queryKey: keys.me });
     },
   });
 }
@@ -141,8 +143,8 @@ export function useChangePlan() {
   return useMutation({
     mutationFn: (plan: Plan) => api<Subscription>('/subscriptions/me/plan', { method: 'PATCH', body: { plan } }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: keys.subscription });
-      queryClient.invalidateQueries({ queryKey: keys.me });
+      void queryClient.invalidateQueries({ queryKey: keys.subscription });
+      void queryClient.invalidateQueries({ queryKey: keys.me });
     },
   });
 }

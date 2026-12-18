@@ -23,12 +23,29 @@ export function PublicProfileScreen() {
   const { me } = useSession();
   const conversations = useConversations();
 
-  if (isLoading) return <Screen><Header /><Loading /></Screen>;
+  if (isLoading)
+    return (
+      <Screen>
+        <Header />
+        <Loading />
+      </Screen>
+    );
   // A deleted account, or someone who blocked me, answers 404. The text does not say which.
   if (error instanceof ApiError && error.status === 404) {
-    return <Screen><Header /><EmptyState title="Perfil indisponível" message="Este perfil não está mais disponível no Lebre." /></Screen>;
+    return (
+      <Screen>
+        <Header />
+        <EmptyState title="Perfil indisponível" message="Este perfil não está mais disponível no Lebre." />
+      </Screen>
+    );
   }
-  if (error || !user) return <Screen><Header /><ErrorState error={error} onRetry={() => refetch()} /></Screen>;
+  if (error || !user)
+    return (
+      <Screen>
+        <Header />
+        <ErrorState error={error} onRetry={() => refetch()} />
+      </Screen>
+    );
   if (user.isProfessional) return <Redirect href={{ pathname: '/professionals/[id]', params: { id: user.id } }} />;
 
   if (user.blockedByMe) return <BlockedProfile />;
@@ -51,7 +68,10 @@ export function PublicProfileScreen() {
                 onPress={() => router.push({ pathname: '/chats/[id]', params: { id: chat.id, name: user.name ?? '' } })}
               />
             )}
-            <ProfileMenu self={me?.id === user.id} person={{ id: user.id, name: user.name, kind: 'user', city: user.city, blockedByMe: user.blockedByMe }} />
+            <ProfileMenu
+              self={me?.id === user.id}
+              person={{ id: user.id, name: user.name, kind: 'user', city: user.city, blockedByMe: user.blockedByMe }}
+            />
           </View>
         }
       />
@@ -60,7 +80,10 @@ export function PublicProfileScreen() {
 
       <ProfileStats
         ratings={[{ as: 'CLIENT', ...user.asClient, newHint: clientNewHint(user.asClient.count) }]}
-        facts={[`${user.completedAsClient} ${user.completedAsClient === 1 ? 'serviço contratado' : 'serviços contratados'}`, `no Lebre desde ${since}`]}
+        facts={[
+          `${user.completedAsClient} ${user.completedAsClient === 1 ? 'serviço contratado' : 'serviços contratados'}`,
+          `no Lebre desde ${since}`,
+        ]}
       />
 
       <AppText variant="small" color={colors.muted} center>

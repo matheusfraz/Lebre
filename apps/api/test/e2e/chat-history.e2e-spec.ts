@@ -25,7 +25,9 @@ describe('Chat history of orders', () => {
 
   /** The chat between both, oldest first, as the professional reads it. */
   async function chat(clientId: string, proId: string) {
-    const conversation = await t.prisma.conversation.findUniqueOrThrow({ where: { clientId_professionalId: { clientId, professionalId: proId } } });
+    const conversation = await t.prisma.conversation.findUniqueOrThrow({
+      where: { clientId_professionalId: { clientId, professionalId: proId } },
+    });
     const res = await (await t.as(proId)).get(`/conversations/${conversation.id}/messages`);
     expect(res.status).toBe(200);
     return res.body as { authorId: string; text: string; event: string | null; orderId: string | null; bookingId: string | null }[];
@@ -67,7 +69,10 @@ describe('Chat history of orders', () => {
       ['ORDER_CANCELLED', order.id],
     ]);
     expect(messages[1].text).toBe(`O prazo acabou sem resposta de ${await firstName(pro)}.`);
-    expect(messages[2]).toMatchObject({ authorId: client, text: `Pedido cancelado por ${await firstName(client)}. Motivo: Resolvi de outro jeito` });
+    expect(messages[2]).toMatchObject({
+      authorId: client,
+      text: `Pedido cancelado por ${await firstName(client)}. Motivo: Resolvi de outro jeito`,
+    });
   });
 
   it('quotes sent, rejected and withdrawn are kept in each chat', async () => {
@@ -125,7 +130,11 @@ describe('Chat history of orders', () => {
     const messages = await chat(client, pro);
     expect(messages.map((m) => m.event)).toEqual(['QUOTE_SENT', null, 'BOOKING_CANCELLED']);
     expect(messages[1].bookingId).toBe(booking.id);
-    expect(messages[2]).toMatchObject({ authorId: pro, bookingId: booking.id, text: `Serviço cancelado por ${await firstName(pro)}. Motivo: Fiquei doente` });
+    expect(messages[2]).toMatchObject({
+      authorId: pro,
+      bookingId: booking.id,
+      text: `Serviço cancelado por ${await firstName(pro)}. Motivo: Fiquei doente`,
+    });
   });
 
   it('the professional refuses a direct order with a reason: kept in the chat, and the client is free at once', async () => {
@@ -158,7 +167,9 @@ describe('Chat history of orders', () => {
     expect((await (await t.as(client)).post(`/orders/${order.id}/open-to-all`)).status).toBe(201);
     const available = await (await t.as(pro)).get('/orders/available');
     expect(available.body.map((o: { id: string }) => o.id)).not.toContain(order.id);
-    const quote = await (await t.as(pro))
+    const quote = await (
+      await t.as(pro)
+    )
       .post(`/orders/${order.id}/quotes`)
       .send({ amountCents: 20_000, proposedStartDate: new Date(Date.now() + 2 * 86_400_000).toISOString() });
     expect(quote.status).toBe(403);
@@ -172,7 +183,9 @@ describe('Chat history of orders', () => {
     const ignores = await fx.professional(category, 'Ignora');
 
     const declined = await directOrder(client, refuses, category, address);
-    expect((await (await t.as(refuses)).post(`/orders/${declined.id}/decline`).send({ reason: 'Não atendo esse bairro' })).status).toBe(201);
+    expect((await (await t.as(refuses)).post(`/orders/${declined.id}/decline`).send({ reason: 'Não atendo esse bairro' })).status).toBe(
+      201,
+    );
 
     const missed = await directOrder(client, ignores, category, address);
     await t.prisma.order.update({ where: { id: missed.id }, data: { expiresAt: new Date(Date.now() - 1000) } });

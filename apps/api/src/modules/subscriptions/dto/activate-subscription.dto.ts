@@ -1,6 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Length, Matches, Max, Min, Validate, ValidatorConstraint, type ValidatorConstraintInterface } from 'class-validator';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  Max,
+  Min,
+  Validate,
+  ValidatorConstraint,
+  type ValidatorConstraintInterface,
+} from 'class-validator';
 import { isValidCardNumber } from '../card';
 
 const digitsOnly = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.replace(/\D/g, '') : value);
@@ -48,7 +59,9 @@ export class ActivateSubscriptionDto {
   @Length(2, 100)
   holderName: string;
 
-  @ApiPropertyOptional({ description: "The professional's CPF. Required while the profile has none (see GET /subscriptions/me, cpfOnFile)" })
+  @ApiPropertyOptional({
+    description: "The professional's CPF. Required while the profile has none (see GET /subscriptions/me, cpfOnFile)",
+  })
   @IsOptional()
   @Transform(digitsOnly)
   @Matches(/^\d{11}$/, { message: 'cpf must have 11 digits' })

@@ -43,7 +43,11 @@ export function NewOrderScreen() {
   const canSubmit = !!categoryId && description.trim().length >= 10 && !!selectedAddress;
 
   async function pickPhoto() {
-    const result = await ImagePicker.launchImageLibraryAsync({ ...PHOTO_PICKER_OPTIONS, allowsMultipleSelection: true, selectionLimit: MAX_ORDER_PHOTOS - photos.length });
+    const result = await ImagePicker.launchImageLibraryAsync({
+      ...PHOTO_PICKER_OPTIONS,
+      allowsMultipleSelection: true,
+      selectionLimit: MAX_ORDER_PHOTOS - photos.length,
+    });
     if (!result.canceled) setPhotos((p) => [...p, ...result.assets.map((a) => a.uri)].slice(0, MAX_ORDER_PHOTOS));
   }
 
@@ -67,14 +71,25 @@ export function NewOrderScreen() {
   }
 
   return (
-    <Screen footer={<Button label={direct ? `Enviar para ${params.name?.split(' ')[0] ?? 'o profissional'}` : 'Pedir orçamentos'} icon={Send} onPress={submit} disabled={!canSubmit} loading={create.isPending} />}>
+    <Screen
+      footer={
+        <Button
+          label={direct ? `Enviar para ${params.name?.split(' ')[0] ?? 'o profissional'}` : 'Pedir orçamentos'}
+          icon={Send}
+          onPress={submit}
+          disabled={!canSubmit}
+          loading={create.isPending}
+        />
+      }
+    >
       <Header title="Novo pedido" />
 
       {fromChat && (
         <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
           <AppText variant="h3">Pedido para {params.name?.split(' ')[0] ?? 'o profissional'}</AppText>
           <AppText variant="small" color={colors.muted}>
-            Ele aparece na sua conversa e em Pedidos. {params.name?.split(' ')[0] ?? 'O profissional'} tem {DIRECT_ORDER_DEADLINE_HOURS} horas para mandar o orçamento.
+            Ele aparece na sua conversa e em Pedidos. {params.name?.split(' ')[0] ?? 'O profissional'} tem {DIRECT_ORDER_DEADLINE_HOURS}{' '}
+            horas para mandar o orçamento.
           </AppText>
         </Sticker>
       )}
@@ -83,7 +98,11 @@ export function NewOrderScreen() {
         <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
           <AppText variant="h3">Para quem vai o pedido?</AppText>
           <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-            <Chip label={`Só para ${params.name?.split(' ')[0] ?? 'este profissional'}`} selected={direct} onPress={() => setDirect(true)} />
+            <Chip
+              label={`Só para ${params.name?.split(' ')[0] ?? 'este profissional'}`}
+              selected={direct}
+              onPress={() => setDirect(true)}
+            />
             <Chip label={`Até ${MAX_QUOTES_PER_ORDER} profissionais`} selected={!direct} onPress={() => setDirect(false)} />
           </View>
           <AppText variant="small" color={colors.muted}>
@@ -136,7 +155,19 @@ export function NewOrderScreen() {
         ))}
         {photos.length < MAX_ORDER_PHOTOS && (
           <Pressable onPress={pickPhoto} accessibilityRole="button" accessibilityLabel="Adicionar foto">
-            <View style={{ width: 84, height: 84, borderRadius: radius.md, borderWidth: 2.5, borderStyle: 'dashed', borderColor: colors.ink, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white }}>
+            <View
+              style={{
+                width: 84,
+                height: 84,
+                borderRadius: radius.md,
+                borderWidth: 2.5,
+                borderStyle: 'dashed',
+                borderColor: colors.ink,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: colors.white,
+              }}
+            >
               <Camera size={26} color={colors.ink} strokeWidth={2.5} />
             </View>
           </Pressable>

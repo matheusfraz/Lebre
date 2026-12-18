@@ -20,8 +20,20 @@ export function ReviewScreen() {
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState('');
 
-  if (booking.isLoading) return <Screen><Header title="Avaliação" /><Loading /></Screen>;
-  if (booking.error || !booking.data) return <Screen><Header title="Avaliação" /><ErrorState error={booking.error} onRetry={() => booking.refetch()} /></Screen>;
+  if (booking.isLoading)
+    return (
+      <Screen>
+        <Header title="Avaliação" />
+        <Loading />
+      </Screen>
+    );
+  if (booking.error || !booking.data)
+    return (
+      <Screen>
+        <Header title="Avaliação" />
+        <ErrorState error={booking.error} onRetry={() => booking.refetch()} />
+      </Screen>
+    );
 
   const b = booking.data;
   // Professionals rate clients with stars only; clients rate the work and may add a comment.
@@ -53,7 +65,14 @@ export function ReviewScreen() {
         {LABELS[stars]}
       </AppText>
       {!ratingClient && (
-        <TextField label="Quer contar mais? (opcional)" placeholder="Pontualidade, capricho, atendimento…" multiline value={comment} onChangeText={setComment} maxLength={600} />
+        <TextField
+          label="Quer contar mais? (opcional)"
+          placeholder="Pontualidade, capricho, atendimento…"
+          multiline
+          value={comment}
+          onChangeText={setComment}
+          maxLength={600}
+        />
       )}
       <Sticker color={colors.purpleSoft} contentStyle={{ padding: spacing.lg, gap: 4 }}>
         <AppText variant="h3">{b.otherReviewed ? `${otherName} já avaliou você` : 'Avaliação às cegas'}</AppText>
@@ -63,7 +82,7 @@ export function ReviewScreen() {
             : `Nenhum dos dois vê a nota do outro até ambos avaliarem, ou até acabar o prazo de ${REVIEW_WINDOW_DAYS} dias. Assim ninguém dá nota para revidar.`}
         </AppText>
       </Sticker>
-      {send.error && <AppText color={colors.danger}>{(send.error as Error).message}</AppText>}
+      {send.error && <AppText color={colors.danger}>{send.error.message}</AppText>}
     </Screen>
   );
 }

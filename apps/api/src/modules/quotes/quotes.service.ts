@@ -35,7 +35,8 @@ export class QuotesService {
       const visible = await tx.orderVisibility.findUnique({
         where: { orderId_professionalId: { orderId, professionalId: pro.id } },
       });
-      if (!visible || (await isBlockedBetween(tx, pro.id, order.clientId))) throw new ForbiddenException('This order is not available to you');
+      if (!visible || (await isBlockedBetween(tx, pro.id, order.clientId)))
+        throw new ForbiddenException('This order is not available to you');
       // Who refused a direct order does not quote it after the client opens it to everyone.
       if (order.declinedAt && order.targetProfessionalId === pro.id) throw new ForbiddenException('You refused this order');
       if (order.type === 'OPEN' && pro.suspended) throw new ForbiddenException('You are suspended from open orders');
@@ -118,7 +119,10 @@ export class QuotesService {
     const isClient = order.clientId === user.id;
     return this.prisma.quote.findMany({
       // A professional the client blocked disappears from the order, except the one hired for it.
-      where: { orderId, ...(isClient ? { OR: [{ status: 'ACCEPTED' }, { professional: { user: notBlockedBy(user.id) } }] } : { professionalId: user.id }) },
+      where: {
+        orderId,
+        ...(isClient ? { OR: [{ status: 'ACCEPTED' }, { professional: { user: notBlockedBy(user.id) } }] } : { professionalId: user.id }),
+      },
       orderBy: { createdAt: 'asc' },
       include: {
         professional: {
@@ -179,12 +183,22 @@ export class QuotesService {
 
       await this.notifications.enqueue(
         [quote.professionalId],
-        { type: 'quote.accepted', title: 'Seu orçamento foi aceito', body: 'Veja o endereço e combine os detalhes', data: { orderId: order.id, bookingId: booking.id } },
+        {
+          type: 'quote.accepted',
+          title: 'Seu orçamento foi aceito',
+          body: 'Veja o endereço e combine os detalhes',
+          data: { orderId: order.id, bookingId: booking.id },
+        },
         tx,
       );
       await this.notifications.enqueue(
         others.map((o) => o.professionalId),
-        { type: 'quote.rejected', title: 'Orçamento não escolhido', body: 'O cliente escolheu outro profissional', data: { orderId: order.id } },
+        {
+          type: 'quote.rejected',
+          title: 'Orçamento não escolhido',
+          body: 'O cliente escolheu outro profissional',
+          data: { orderId: order.id },
+        },
         tx,
       );
       return { booking, chat, notify: [quote.professionalId, ...others.map((o) => o.professionalId)] };

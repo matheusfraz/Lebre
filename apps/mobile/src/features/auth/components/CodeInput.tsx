@@ -57,7 +57,16 @@ export function CodeInput({ value, onChange, onComplete, source }: CodeInputProp
         caretHidden
         selectionColor="transparent"
         // Covers the boxes so a tap or long press anywhere on them reaches the input; its own text stays invisible.
-        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, color: 'transparent', backgroundColor: 'transparent', fontSize: 1 }}
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          color: 'transparent',
+          backgroundColor: 'transparent',
+          fontSize: 1,
+        }}
       />
     </View>
   );

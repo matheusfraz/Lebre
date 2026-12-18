@@ -27,8 +27,20 @@ export function OrderDetailScreen() {
   const alert = useDemandAlert();
   const openToAll = useOpenToAll();
 
-  if (order.isLoading) return <Screen><Header /><Loading /></Screen>;
-  if (order.error || !order.data) return <Screen><Header /><ErrorState error={order.error} onRetry={() => order.refetch()} /></Screen>;
+  if (order.isLoading)
+    return (
+      <Screen>
+        <Header />
+        <Loading />
+      </Screen>
+    );
+  if (order.error || !order.data)
+    return (
+      <Screen>
+        <Header />
+        <ErrorState error={order.error} onRetry={() => order.refetch()} />
+      </Screen>
+    );
 
   const o = order.data;
   // The client sees the order's progress; a professional sees where their own quote stands.
@@ -60,7 +72,9 @@ export function OrderDetailScreen() {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 }}>
             {status.icon && <status.icon size={22} color={colors.ink} strokeWidth={2.5} />}
-            <AppText variant="h3" style={{ flexShrink: 1 }}>{status.label}</AppText>
+            <AppText variant="h3" style={{ flexShrink: 1 }}>
+              {status.label}
+            </AppText>
           </View>
           <AppText variant="small">{timeAgo(o.createdAt)}</AppText>
         </View>
@@ -69,9 +83,7 @@ export function OrderDetailScreen() {
             {quoteList.length} de {MAX_QUOTES_PER_ORDER} orçamentos recebidos{o.expiresAt ? ` · ${timeLeft(o.expiresAt)}` : ''}
           </AppText>
         )}
-        {isOwner && directWaiting && o.expiresAt && (
-          <AppText variant="small">Prazo para responder: {timeLeft(o.expiresAt)}</AppText>
-        )}
+        {isOwner && directWaiting && o.expiresAt && <AppText variant="small">Prazo para responder: {timeLeft(o.expiresAt)}</AppText>}
       </Sticker>
 
       {isOwner && direct && o.targetProfessional && (
@@ -81,9 +93,18 @@ export function OrderDetailScreen() {
             <AppText variant="caption" color={colors.muted}>
               PEDIDO DIRETO PARA
             </AppText>
-            <AppText variant="h3" color={targetGone ? colors.muted : undefined}>{personName(o.targetProfessional.user)}</AppText>
+            <AppText variant="h3" color={targetGone ? colors.muted : undefined}>
+              {personName(o.targetProfessional.user)}
+            </AppText>
           </View>
-          {!targetGone && <Button label="Perfil" compact variant="outline" onPress={() => router.push(`/professionals/${o.targetProfessional!.userId}`)} />}
+          {!targetGone && (
+            <Button
+              label="Perfil"
+              compact
+              variant="outline"
+              onPress={() => router.push(`/professionals/${o.targetProfessional!.userId}`)}
+            />
+          )}
         </Sticker>
       )}
 
@@ -113,7 +134,9 @@ export function OrderDetailScreen() {
       {!isOwner && !!o.clientCancellations && <ClientCancellations count={o.clientCancellations} />}
       {!isOwner && (
         <>
-          {!o.myQuote && openish && <Button label="Enviar orçamento" icon={Send} variant="secondary" onPress={() => router.push(`/pro/quote/${o.id}`)} />}
+          {!o.myQuote && openish && (
+            <Button label="Enviar orçamento" icon={Send} variant="secondary" onPress={() => router.push(`/pro/quote/${o.id}`)} />
+          )}
           {/* A direct order can also be refused, with a reason, so the client does not wait for the deadline. */}
           {directWaiting && !o.myQuote && o.targetProfessional?.userId === me?.id && <DeclineOrderBox orderId={o.id} />}
         </>
@@ -142,7 +165,8 @@ export function OrderDetailScreen() {
         <Sticker color={colors.white} contentStyle={{ padding: spacing.lg, gap: 4 }}>
           <AppText variant="h3">Só {targetFirst} vê este pedido</AppText>
           <AppText variant="small" color={colors.muted}>
-            O profissional tem {DIRECT_ORDER_DEADLINE_HOURS} horas para responder. Se não responder a tempo, você poderá abrir o pedido para todos os profissionais ou cancelar.
+            O profissional tem {DIRECT_ORDER_DEADLINE_HOURS} horas para responder. Se não responder a tempo, você poderá abrir o pedido para
+            todos os profissionais ou cancelar.
           </AppText>
         </Sticker>
       )}
@@ -168,7 +192,13 @@ export function OrderDetailScreen() {
         <>
           <SectionHeader title={o.declinedAt ? 'Mande para outros profissionais' : `${targetFirst} não respondeu a tempo`} />
           <AppText color={colors.muted}>O que você quer fazer com o pedido?</AppText>
-          <Button label="Abrir para todos os profissionais" icon={Users} variant="secondary" loading={openToAll.isPending} onPress={() => openToAll.mutate(o.id)} />
+          <Button
+            label="Abrir para todos os profissionais"
+            icon={Users}
+            variant="secondary"
+            loading={openToAll.isPending}
+            onPress={() => openToAll.mutate(o.id)}
+          />
           <CancelOrderBox orderId={o.id} variant="outline" />
         </>
       )}
@@ -177,9 +207,28 @@ export function OrderDetailScreen() {
         <>
           <SectionHeader title={o.status === 'EXPIRED' ? 'Pedido expirado' : 'Ainda sem orçamentos'} />
           <AppText color={colors.muted}>Algumas ideias para receber respostas:</AppText>
-          {o.status === 'EXPIRED' && !o.renewed && <Button label="Renovar por mais 3 dias" icon={RefreshCw} variant="secondary" loading={renew.isPending} onPress={() => renew.mutate(o.id)} />}
-          <Button label="Melhorar a descrição ou trocar a categoria" variant="outline" onPress={() => router.push({ pathname: '/orders/new', params: { categoryId: o.category.id } })} />
-          <Button label={alert.isSuccess ? 'Vamos te avisar' : 'Me avise quando houver profissional'} icon={Bell} variant="outline" disabled={alert.isSuccess} loading={alert.isPending} onPress={() => alert.mutate(o.id)} />
+          {o.status === 'EXPIRED' && !o.renewed && (
+            <Button
+              label="Renovar por mais 3 dias"
+              icon={RefreshCw}
+              variant="secondary"
+              loading={renew.isPending}
+              onPress={() => renew.mutate(o.id)}
+            />
+          )}
+          <Button
+            label="Melhorar a descrição ou trocar a categoria"
+            variant="outline"
+            onPress={() => router.push({ pathname: '/orders/new', params: { categoryId: o.category.id } })}
+          />
+          <Button
+            label={alert.isSuccess ? 'Vamos te avisar' : 'Me avise quando houver profissional'}
+            icon={Bell}
+            variant="outline"
+            disabled={alert.isSuccess}
+            loading={alert.isPending}
+            onPress={() => alert.mutate(o.id)}
+          />
         </>
       )}
 

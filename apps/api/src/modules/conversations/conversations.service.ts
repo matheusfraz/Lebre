@@ -40,7 +40,12 @@ export class ConversationsService {
     // A block (either way) keeps the history but hides the composer; `blockedByMe` lets the app offer to undo it.
     const others = conversations.map((c) => (c.clientId === user.id ? c.professionalId : c.clientId));
     const blocks = await this.prisma.block.findMany({
-      where: { OR: [{ blockerId: user.id, blockedId: { in: others } }, { blockedId: user.id, blockerId: { in: others } }] },
+      where: {
+        OR: [
+          { blockerId: user.id, blockedId: { in: others } },
+          { blockedId: user.id, blockerId: { in: others } },
+        ],
+      },
       select: { blockerId: true, blockedId: true },
     });
     const byMe = new Set(blocks.filter((b) => b.blockerId === user.id).map((b) => b.blockedId));
@@ -68,9 +73,16 @@ export class ConversationsService {
     if (!pairs.length) return deals;
     const where = pairs.map((p) => ({ clientId: p.clientId, professionalId: p.professionalId }));
     const [bookings, orders] = await Promise.all([
-      tx.booking.findMany({ where: { OR: where, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } }, select: { id: true, orderId: true, clientId: true, professionalId: true } }),
+      tx.booking.findMany({
+        where: { OR: where, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } },
+        select: { id: true, orderId: true, clientId: true, professionalId: true },
+      }),
       tx.order.findMany({
-        where: { type: 'DIRECT', status: { in: ['OPEN', 'NEGOTIATING'] }, OR: pairs.map((p) => ({ clientId: p.clientId, targetProfessionalId: p.professionalId })) },
+        where: {
+          type: 'DIRECT',
+          status: { in: ['OPEN', 'NEGOTIATING'] },
+          OR: pairs.map((p) => ({ clientId: p.clientId, targetProfessionalId: p.professionalId })),
+        },
         select: { id: true, clientId: true, targetProfessionalId: true },
       }),
     ]);
@@ -155,7 +167,12 @@ export class ConversationsService {
       update: { orderId: order.id, lastMessageAt: new Date() },
     });
     const message = await tx.message.create({
-      data: { conversationId: conversation.id, authorId: order.clientId, orderId: order.id, text: `Pedido de ${order.categoryName.toLowerCase()}` },
+      data: {
+        conversationId: conversation.id,
+        authorId: order.clientId,
+        orderId: order.id,
+        text: `Pedido de ${order.categoryName.toLowerCase()}`,
+      },
     });
     return { users: [order.clientId, order.professionalId], message };
   }

@@ -101,7 +101,8 @@ function productionErrors(env: EnvironmentVariables): string[] {
 
   if (!env.SUPABASE_SERVICE_ROLE_KEY) errors.push('SUPABASE_SERVICE_ROLE_KEY: required in production');
   if (!env.ASAAS_API_KEY) errors.push('ASAAS_API_KEY: required in production');
-  if (!env.ASAAS_WEBHOOK_TOKEN || env.ASAAS_WEBHOOK_TOKEN.length < 32) errors.push('ASAAS_WEBHOOK_TOKEN: required in production, at least 32 characters');
+  if (!env.ASAAS_WEBHOOK_TOKEN || env.ASAAS_WEBHOOK_TOKEN.length < 32)
+    errors.push('ASAAS_WEBHOOK_TOKEN: required in production, at least 32 characters');
   if (!env.DATA_ENCRYPTION_KEY) errors.push('DATA_ENCRYPTION_KEY: required in production');
   if (!env.DATA_HASH_KEY) errors.push('DATA_HASH_KEY: required in production');
   return errors;

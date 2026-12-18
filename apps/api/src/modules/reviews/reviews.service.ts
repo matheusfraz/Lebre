@@ -30,7 +30,13 @@ export function clientRating(stars: { avg: number | null; count: number }) {
  * The author of a review as lists show it. Tapping them opens their profile: the professional profile
  * when they work on Lebre (`isProfessional`), otherwise the client profile (`GET /users/:id/profile`).
  */
-export const reviewAuthorSelect = { id: true, name: true, photoPath: true, deletedAt: true, professional: { select: { status: true } } } as const;
+export const reviewAuthorSelect = {
+  id: true,
+  name: true,
+  photoPath: true,
+  deletedAt: true,
+  professional: { select: { status: true } },
+} as const;
 
 export function reviewAuthor(
   storage: SupabaseStorageService,
@@ -51,7 +57,11 @@ export const isActiveProfessional = (profile: { status: string } | null) => !!pr
 
 /** A user's rating as a client, from the visible stars professionals gave them. */
 export async function clientRatingOf(prisma: Pick<PrismaService, 'review'>, userId: string) {
-  const totals = await prisma.review.aggregate({ where: { targetId: userId, about: 'CLIENT', ...visibleReview() }, _avg: { stars: true }, _count: true });
+  const totals = await prisma.review.aggregate({
+    where: { targetId: userId, about: 'CLIENT', ...visibleReview() },
+    _avg: { stars: true },
+    _count: true,
+  });
   return clientRating({ avg: totals._avg.stars, count: totals._count });
 }
 
@@ -78,7 +88,8 @@ export class ReviewsService {
       const byClient = booking.clientId === user.id;
 
       const clientCancelled = booking.status === 'CANCELLED' && booking.cancelledById === booking.clientId;
-      if (booking.status !== 'COMPLETED' && !(clientCancelled && !byClient)) throw new BadRequestException('Reviews open after the job is completed');
+      if (booking.status !== 'COMPLETED' && !(clientCancelled && !byClient))
+        throw new BadRequestException('Reviews open after the job is completed');
       const windowEnd = reviewWindowEnd(booking)!;
       if (windowEnd <= new Date()) throw new BadRequestException('The time to review this job has ended');
       if (!byClient && dto.comment?.trim()) throw new BadRequestException('Clients are rated with stars only');

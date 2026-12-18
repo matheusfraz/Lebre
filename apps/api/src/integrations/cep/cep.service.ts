@@ -127,7 +127,13 @@ export class CepService {
       candidates[0];
     if (!best) return null;
     const digits = best.cep.replace(/\D/g, '');
-    return { zipCode: formatCep(digits), street: orNull(best.logradouro), neighborhood: orNull(best.bairro), city: best.localidade, state: best.uf };
+    return {
+      zipCode: formatCep(digits),
+      street: orNull(best.logradouro),
+      neighborhood: orNull(best.bairro),
+      city: best.localidade,
+      state: best.uf,
+    };
   }
 
   private async viaCep(digits: string): Promise<CepAddress | null> {
@@ -135,7 +141,13 @@ export class CepService {
     if (!response.ok) throw new Error(`status ${response.status}`);
     const json = (await response.json()) as ViaCepResponse;
     if (json.erro) return null;
-    return { zipCode: formatCep(digits), street: orNull(json.logradouro), neighborhood: orNull(json.bairro), city: json.localidade, state: json.uf };
+    return {
+      zipCode: formatCep(digits),
+      street: orNull(json.logradouro),
+      neighborhood: orNull(json.bairro),
+      city: json.localidade,
+      state: json.uf,
+    };
   }
 
   private async brasilApi(digits: string): Promise<CepAddress | null> {
@@ -143,6 +155,12 @@ export class CepService {
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`status ${response.status}`);
     const json = (await response.json()) as BrasilApiCepResponse;
-    return { zipCode: formatCep(digits), street: orNull(json.street), neighborhood: orNull(json.neighborhood), city: json.city, state: json.state };
+    return {
+      zipCode: formatCep(digits),
+      street: orNull(json.street),
+      neighborhood: orNull(json.neighborhood),
+      city: json.city,
+      state: json.state,
+    };
   }
 }

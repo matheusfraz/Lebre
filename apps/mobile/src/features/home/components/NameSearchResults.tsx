@@ -24,14 +24,7 @@ export function NameSearchResults({ text }: { text: string }) {
       ) : results.isPending ? (
         <Loading />
       ) : list.length ? (
-        list.map((p) => (
-          <ProfessionalCard
-            key={p.id}
-            pro={p}
-            city={p.city}
-            right={<CategoryCluster categories={p.categories} />}
-          />
-        ))
+        list.map((p) => <ProfessionalCard key={p.id} pro={p} city={p.city} right={<CategoryCluster categories={p.categories} />} />)
       ) : (
         <Sticker shadow={false} contentStyle={{ padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <SearchX size={22} color={colors.muted} strokeWidth={2.5} />

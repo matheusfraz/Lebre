@@ -51,7 +51,10 @@ export class AdminService {
           .filter((p) => !!p)
           .map((p) => ({
             ...p,
-            whatsapp: whatsappLink(p.phone, `Olá! Aqui é do Lebre. Tem um pedido de ${category} em ${item.order.address.neighborhood} esperando orçamento.`),
+            whatsapp: whatsappLink(
+              p.phone,
+              `Olá! Aqui é do Lebre. Tem um pedido de ${category} em ${item.order.address.neighborhood} esperando orçamento.`,
+            ),
           })),
       };
     });
@@ -79,7 +82,9 @@ export class AdminService {
     if (v.filesDeletedAt) throw new BadRequestException('Files were already deleted');
     this.logger.log(`Admin ${admin.id} opened verification files ${id}`);
     const [documentFront, documentBack, selfie] = await Promise.all(
-      [v.documentFrontPath, v.documentBackPath, v.selfiePath].map((p) => this.storage.createDownloadUrl(p, BusinessRules.DOCUMENT_URL_TTL_SECONDS)),
+      [v.documentFrontPath, v.documentBackPath, v.selfiePath].map((p) =>
+        this.storage.createDownloadUrl(p, BusinessRules.DOCUMENT_URL_TTL_SECONDS),
+      ),
     );
     return { documentFront, documentBack, selfie };
   }

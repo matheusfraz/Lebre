@@ -18,7 +18,11 @@ interface ProfessionalCardProps {
 
 export function ProfessionalCard({ pro, category, city, right }: ProfessionalCardProps) {
   return (
-    <Pressable onPress={() => router.push(`/professionals/${pro.id}`)} accessibilityRole="button" accessibilityLabel={`Ver perfil de ${pro.name}`}>
+    <Pressable
+      onPress={() => router.push(`/professionals/${pro.id}`)}
+      accessibilityRole="button"
+      accessibilityLabel={`Ver perfil de ${pro.name}`}
+    >
       <Sticker contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.lg, alignItems: 'center' }}>
         <Avatar name={pro.name} photoUrl={pro.photoUrl} size={64} />
         <View style={{ flex: 1, gap: 4 }}>

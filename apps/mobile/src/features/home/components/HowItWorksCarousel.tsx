@@ -127,9 +127,22 @@ export function HowItWorksCarousel() {
           ))}
         </ScrollView>
       )}
-      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }} accessibilityLabel={`Passo ${index + 1} de ${SLIDES.length}`}>
+      <View
+        style={{ flexDirection: 'row', justifyContent: 'center', gap: 6 }}
+        accessibilityLabel={`Passo ${index + 1} de ${SLIDES.length}`}
+      >
         {SLIDES.map((s, i) => (
-          <View key={s.title} style={{ width: i === index ? 22 : 8, height: 8, borderRadius: 4, borderWidth: 1.5, borderColor: colors.ink, backgroundColor: i === index ? colors.ink : colors.white }} />
+          <View
+            key={s.title}
+            style={{
+              width: i === index ? 22 : 8,
+              height: 8,
+              borderRadius: 4,
+              borderWidth: 1.5,
+              borderColor: colors.ink,
+              backgroundColor: i === index ? colors.ink : colors.white,
+            }}
+          />
         ))}
       </View>
     </View>
@@ -157,7 +170,19 @@ function SlideCard({ slide: s, width }: { slide: Slide; width: number }) {
           {s.text}
         </AppText>
         {s.cta && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 2, backgroundColor: colors.ink, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              alignSelf: 'flex-start',
+              marginTop: 2,
+              backgroundColor: colors.ink,
+              borderRadius: radius.pill,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+            }}
+          >
             <Zap size={14} color={colors.yellow} fill={colors.yellow} />
             <AppText variant="small" color={colors.white} style={{ fontWeight: '800' }}>
               {s.cta}
@@ -167,7 +192,17 @@ function SlideCard({ slide: s, width }: { slide: Slide; width: number }) {
       </View>
       {/* Same stage on every slide: a white disc with the hare standing on it, centered on the right. */}
       <View style={{ width: stage, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ position: 'absolute', width: disc, height: disc, borderRadius: disc / 2, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: colors.white }} />
+        <View
+          style={{
+            position: 'absolute',
+            width: disc,
+            height: disc,
+            borderRadius: disc / 2,
+            borderWidth: 2.5,
+            borderColor: colors.ink,
+            backgroundColor: colors.white,
+          }}
+        />
         <Image source={s.image} style={{ width: stage - spacing.sm, height: stage - spacing.sm }} contentFit="contain" />
       </View>
     </Sticker>

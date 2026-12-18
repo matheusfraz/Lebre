@@ -39,14 +39,20 @@ export function Screen({
               contentContainerStyle={content}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
-              refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.purple} /> : undefined}
+              refreshControl={
+                onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.purple} /> : undefined
+              }
             >
               {children}
             </ScrollView>
           ) : (
             <View style={[{ flex: 1 }, content]}>{children}</View>
           )}
-          {footer && <SafeAreaView edges={['bottom']} style={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.md, paddingTop: spacing.sm }}>{footer}</SafeAreaView>}
+          {footer && (
+            <SafeAreaView edges={['bottom']} style={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.md, paddingTop: spacing.sm }}>
+              {footer}
+            </SafeAreaView>
+          )}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>

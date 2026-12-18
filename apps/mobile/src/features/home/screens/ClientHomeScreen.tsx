@@ -35,7 +35,12 @@ export function ClientHomeScreen() {
           <AppText variant="small" color={colors.muted}>
             Olá{me?.name ? `, ${firstName(me.name)}` : ''} 👋
           </AppText>
-          <Pressable onPress={() => router.push('/addresses/pick')} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }} accessibilityRole="button" accessibilityLabel={address ? `Endereço: ${address.text}. Trocar endereço` : 'Adicionar endereço'}>
+          <Pressable
+            onPress={() => router.push('/addresses/pick')}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+            accessibilityRole="button"
+            accessibilityLabel={address ? `Endereço: ${address.text}. Trocar endereço` : 'Adicionar endereço'}
+          >
             <MapPin size={16} color={colors.purple} strokeWidth={2.75} />
             <AppText variant="h3" numberOfLines={1} style={{ flexShrink: 1 }}>
               {address ? address.text : 'Adicionar endereço'}
@@ -47,7 +52,10 @@ export function ClientHomeScreen() {
       </View>
 
       <AppText variant="h1">
-        Do que você{'\n'}precisa <AppText variant="h1" color={colors.purple}>hoje?</AppText>
+        Do que você{'\n'}precisa{' '}
+        <AppText variant="h1" color={colors.purple}>
+          hoje?
+        </AppText>
       </AppText>
 
       <Sticker contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, height: 58 }}>
@@ -62,7 +70,10 @@ export function ClientHomeScreen() {
           autoCapitalize="words"
           autoCorrect={false}
           returnKeyType="search"
-          style={[{ flex: 1, minWidth: 0, fontSize: 17, color: colors.text, height: '100%' }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+          style={[
+            { flex: 1, minWidth: 0, fontSize: 17, color: colors.text, height: '100%' },
+            Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
+          ]}
         />
         {search.length > 0 && (
           <Pressable onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Limpar busca" hitSlop={10}>
@@ -76,9 +87,24 @@ export function ClientHomeScreen() {
       ) : (
         <>
           {/* Ordering without a name in mind: describe the service, pick the category, get quotes. */}
-          <Pressable onPress={() => router.push('/orders/new')} accessibilityRole="button" accessibilityLabel="Fazer um pedido e receber orçamentos">
+          <Pressable
+            onPress={() => router.push('/orders/new')}
+            accessibilityRole="button"
+            accessibilityLabel="Fazer um pedido e receber orçamentos"
+          >
             <Sticker contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md }}>
-              <View style={{ width: 46, height: 46, borderRadius: 12, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.purple, alignItems: 'center', justifyContent: 'center' }}>
+              <View
+                style={{
+                  width: 46,
+                  height: 46,
+                  borderRadius: 12,
+                  borderWidth: 2,
+                  borderColor: colors.ink,
+                  backgroundColor: colors.purple,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
                 <Plus size={26} color={colors.white} strokeWidth={3} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
@@ -99,7 +125,11 @@ export function ClientHomeScreen() {
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 }}>
               {categories.data?.map((c) => (
-                <CategoryTile key={c.id} category={c} onPress={() => router.push({ pathname: '/professionals', params: { categoryId: c.id, name: c.name } })} />
+                <CategoryTile
+                  key={c.id}
+                  category={c}
+                  onPress={() => router.push({ pathname: '/professionals', params: { categoryId: c.id, name: c.name } })}
+                />
               ))}
             </View>
           )}
@@ -111,7 +141,11 @@ export function ClientHomeScreen() {
                 action="Ver todos"
                 onAction={() => router.push({ pathname: '/professionals', params: { categoryId: featured.id, name: featured.name } })}
               />
-              {nearby.isLoading ? <Loading /> : nearby.data?.slice(0, 3).map((p) => <ProfessionalCard key={p.id} pro={p} category={featured.name} />)}
+              {nearby.isLoading ? (
+                <Loading />
+              ) : (
+                nearby.data?.slice(0, 3).map((p) => <ProfessionalCard key={p.id} pro={p} category={featured.name} />)
+              )}
             </>
           )}
 

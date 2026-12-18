@@ -57,8 +57,15 @@ export class Fixtures {
 export class Flow {
   constructor(private readonly t: TestApp) {}
 
-  async openOrder(clientId: string, categoryId: string, addressId: string, description = 'Trocar o chuveiro do banheiro, parou de esquentar.') {
-    const res = await (await this.t.as(clientId))
+  async openOrder(
+    clientId: string,
+    categoryId: string,
+    addressId: string,
+    description = 'Trocar o chuveiro do banheiro, parou de esquentar.',
+  ) {
+    const res = await (
+      await this.t.as(clientId)
+    )
       .post('/orders')
       .send({ type: 'OPEN', categoryId, addressId, description, urgency: 'WITHIN_7D' });
     expect(res.status).toBe(201);
@@ -66,7 +73,9 @@ export class Flow {
   }
 
   async quote(proId: string, orderId: string, amountCents = 35_000) {
-    const res = await (await this.t.as(proId))
+    const res = await (
+      await this.t.as(proId)
+    )
       .post(`/orders/${orderId}/quotes`)
       .send({ amountCents, message: 'Levo o material.', proposedStartDate: inDays(2).toISOString() });
     expect(res.status).toBe(201);

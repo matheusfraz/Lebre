@@ -1,4 +1,11 @@
-import type { Category, FavoriteProfessional, ProfessionalNameResult, ProfessionalStatus, ProfessionalProfile, ProfessionalSearchResult } from '@lebre/shared';
+import type {
+  Category,
+  FavoriteProfessional,
+  ProfessionalNameResult,
+  ProfessionalStatus,
+  ProfessionalProfile,
+  ProfessionalSearchResult,
+} from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keys, queryClient } from '@/lib/query';
@@ -53,9 +60,9 @@ export function useUpdateProfessional() {
   return useMutation({
     mutationFn: (body: ProfessionalChanges) => api('/professionals/me', { method: 'PATCH', body }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['professional'] });
+      void queryClient.invalidateQueries({ queryKey: ['professional'] });
       // Another city changes which orders reach me.
-      queryClient.invalidateQueries({ queryKey: keys.availableOrders });
+      void queryClient.invalidateQueries({ queryKey: keys.availableOrders });
     },
   });
 }
@@ -69,13 +76,14 @@ export function useSetCategories() {
     onSuccess: (data) => {
       queryClient.setQueryData(keys.myProfessional, data);
       // My public profile and the orders I can quote follow the categories.
-      queryClient.invalidateQueries({ queryKey: ['professional'] });
-      queryClient.invalidateQueries({ queryKey: keys.availableOrders });
+      void queryClient.invalidateQueries({ queryKey: ['professional'] });
+      void queryClient.invalidateQueries({ queryKey: keys.availableOrders });
     },
   });
 }
 
-export const useFavorites = () => useQuery({ queryKey: keys.favorites, queryFn: () => api<FavoriteProfessional[]>('/professionals/favorites') });
+export const useFavorites = () =>
+  useQuery({ queryKey: keys.favorites, queryFn: () => api<FavoriteProfessional[]>('/professionals/favorites') });
 
 /** Heart on the profile. Updates the list right away and rolls back if the request fails. */
 export function useToggleFavorite() {
@@ -106,8 +114,8 @@ export function useBecomeProfessional() {
   return useMutation({
     mutationFn: (body: BecomeProfessional) => api('/professionals', { method: 'POST', body }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: keys.me });
-      queryClient.invalidateQueries({ queryKey: keys.subscription });
+      void queryClient.invalidateQueries({ queryKey: keys.me });
+      void queryClient.invalidateQueries({ queryKey: keys.subscription });
     },
   });
 }

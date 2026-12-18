@@ -53,7 +53,9 @@ export function ReportScreen() {
     <Screen>
       <Header title={`Denunciar ${who}`} />
 
-      <AppText color={colors.muted}>A equipe do Lebre analisa cada denúncia. {firstName(name) || 'A pessoa'} não fica sabendo quem denunciou.</AppText>
+      <AppText color={colors.muted}>
+        A equipe do Lebre analisa cada denúncia. {firstName(name) || 'A pessoa'} não fica sabendo quem denunciou.
+      </AppText>
 
       <AppText variant="h3">O que aconteceu?</AppText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
@@ -78,7 +80,16 @@ export function ReportScreen() {
         style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
       >
         <View
-          style={{ width: 28, height: 28, borderRadius: radius.sm, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: alsoBlock ? colors.purple : colors.white, alignItems: 'center', justifyContent: 'center' }}
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: radius.sm,
+            borderWidth: 2.5,
+            borderColor: colors.ink,
+            backgroundColor: alsoBlock ? colors.purple : colors.white,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
           {alsoBlock && <Check size={18} color={colors.white} strokeWidth={3} />}
         </View>

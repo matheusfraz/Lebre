@@ -53,17 +53,21 @@ export function useBlockActions() {
 
   function confirmUnblock(person: { id: string; name: string | null }, onDone?: () => void) {
     const who = firstName(person.name) || 'esta pessoa';
-    Alert.alert(`Desbloquear ${who}?`, 'Vocês voltam a poder trocar mensagens, pedidos e orçamentos. O que o bloqueio encerrou não volta.', [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Desbloquear',
-        onPress: () =>
-          unblock.mutate(person.id, {
-            onSuccess: () => onDone?.(),
-            onError: () => Alert.alert('Não foi possível desbloquear', 'Tente de novo em instantes.'),
-          }),
-      },
-    ]);
+    Alert.alert(
+      `Desbloquear ${who}?`,
+      'Vocês voltam a poder trocar mensagens, pedidos e orçamentos. O que o bloqueio encerrou não volta.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Desbloquear',
+          onPress: () =>
+            unblock.mutate(person.id, {
+              onSuccess: () => onDone?.(),
+              onError: () => Alert.alert('Não foi possível desbloquear', 'Tente de novo em instantes.'),
+            }),
+        },
+      ],
+    );
   }
 
   return { confirmBlock, confirmUnblock, announceBlocked, leaveProfile, busy: block.isPending || unblock.isPending };

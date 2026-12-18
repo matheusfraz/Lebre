@@ -24,11 +24,23 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
     <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
         {photos.map((uri, i) => (
-          <Pressable key={uri} onPress={() => setOpen(i)} accessibilityRole="imagebutton" accessibilityLabel={`Ampliar foto ${i + 1} de ${total}`}>
+          <Pressable
+            key={uri}
+            onPress={() => setOpen(i)}
+            accessibilityRole="imagebutton"
+            accessibilityLabel={`Ampliar foto ${i + 1} de ${total}`}
+          >
             <Image
               source={{ uri }}
               contentFit="cover"
-              style={{ width: 96, height: 96, borderRadius: radius.md, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: colors.lavender }}
+              style={{
+                width: 96,
+                height: 96,
+                borderRadius: radius.md,
+                borderWidth: 2.5,
+                borderColor: colors.ink,
+                backgroundColor: colors.lavender,
+              }}
             />
           </Pressable>
         ))}
@@ -38,14 +50,20 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
         <View style={{ flex: 1, backgroundColor: 'rgba(17,17,20,0.94)', alignItems: 'center', justifyContent: 'center' }}>
           <Pressable onPress={() => setOpen(null)} style={StyleSheet.absoluteFill} accessibilityLabel="Fechar" />
           {open !== null && (
-            <Image
-              source={{ uri: photos[open] }}
-              contentFit="contain"
-              style={{ width: viewerWidth, height: height * 0.72 }}
-            />
+            <Image source={{ uri: photos[open] }} contentFit="contain" style={{ width: viewerWidth, height: height * 0.72 }} />
           )}
 
-          <View style={{ position: 'absolute', top: spacing.xxl + spacing.lg, left: spacing.lg, right: spacing.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <View
+            style={{
+              position: 'absolute',
+              top: spacing.xxl + spacing.lg,
+              left: spacing.lg,
+              right: spacing.lg,
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
             <AppText variant="h3" color={colors.white}>
               {open !== null ? `${open + 1} de ${total}` : ''}
             </AppText>
@@ -71,7 +89,16 @@ function ViewerButton({ icon: Icon, label, onPress }: { icon: typeof X; label: s
       accessibilityRole="button"
       accessibilityLabel={label}
       hitSlop={8}
-      style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.white, borderWidth: 2.5, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' }}
+      style={{
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        backgroundColor: colors.white,
+        borderWidth: 2.5,
+        borderColor: colors.ink,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
     >
       <Icon size={24} color={colors.ink} strokeWidth={2.5} />
     </Pressable>

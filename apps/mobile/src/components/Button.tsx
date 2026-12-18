@@ -36,7 +36,10 @@ export function Button({ label, onPress, variant = 'primary', icon: Icon, loadin
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       onPress={onPress}
       disabled={inactive}
-      style={[{ paddingRight: p.shadow ? shadowOffset : 0, paddingBottom: p.shadow ? shadowOffset : 0, opacity: disabled ? 0.5 : 1 }, style]}
+      style={[
+        { paddingRight: p.shadow ? shadowOffset : 0, paddingBottom: p.shadow ? shadowOffset : 0, opacity: disabled ? 0.5 : 1 },
+        style,
+      ]}
     >
       {({ pressed }) => (
         <View>

@@ -51,7 +51,10 @@ export function DeleteAccountScreen() {
     <Screen>
       <Header title="Excluir conta" />
 
-      <Sticker color={colors.category.coral} contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
+      <Sticker
+        color={colors.category.coral}
+        contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}
+      >
         <TriangleAlert size={28} color={colors.ink} strokeWidth={2.5} />
         <AppText variant="h3" style={{ flex: 1 }}>
           Isso não pode ser desfeito. A conta e os seus dados são apagados para sempre.
@@ -70,7 +73,8 @@ export function DeleteAccountScreen() {
 
       <AppText variant="h3">O que continua, sem o seu nome</AppText>
       <AppText color={colors.muted}>
-        Conversas, avaliações e serviços já feitos continuam para quem trabalhou com você, como "Usuário do Lebre", sem nome, foto ou contato. Recibos de pagamento e o aceite dos termos ficam guardados porque a lei exige.
+        Conversas, avaliações e serviços já feitos continuam para quem trabalhou com você, como "Usuário do Lebre", sem nome, foto ou
+        contato. Recibos de pagamento e o aceite dos termos ficam guardados porque a lei exige.
       </AppText>
       <AppText color={colors.muted}>Você pode criar uma conta nova depois com o mesmo e-mail, mas ela começa do zero.</AppText>
 
@@ -84,7 +88,14 @@ export function DeleteAccountScreen() {
         error={error}
       />
 
-      <Button label="Excluir minha conta" variant="destructive" icon={Trash2} onPress={submit} disabled={!confirmed} loading={deleteAccount.isPending} />
+      <Button
+        label="Excluir minha conta"
+        variant="destructive"
+        icon={Trash2}
+        onPress={submit}
+        disabled={!confirmed}
+        loading={deleteAccount.isPending}
+      />
       <Button label="Voltar sem excluir" variant="ghost" onPress={() => router.back()} disabled={deleteAccount.isPending} />
     </Screen>
   );

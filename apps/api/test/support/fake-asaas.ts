@@ -60,7 +60,10 @@ export class FakeAsaasService {
     if (reject) throw new AsaasRejectedError(reject.codes, reject.descriptions);
     if (DECLINED_CARDS.includes(input.creditCard.number)) {
       // What the Asaas sandbox answers for these cards (checked on 12/12/2026).
-      throw new AsaasRejectedError(['invalid_action'], ['Transação não autorizada. Verifique os dados do cartão de crédito e tente novamente.']);
+      throw new AsaasRejectedError(
+        ['invalid_action'],
+        ['Transação não autorizada. Verifique os dados do cartão de crédito e tente novamente.'],
+      );
     }
 
     const subscription: StoredSubscription = {
@@ -84,7 +87,12 @@ export class FakeAsaasService {
   }
 
   async nextPendingDueDate(subscriptionId: string): Promise<string | null> {
-    return this.payments.filter((p) => p.subscription === subscriptionId && p.status === 'PENDING').map((p) => p.dueDate).sort()[0] ?? null;
+    return (
+      this.payments
+        .filter((p) => p.subscription === subscriptionId && p.status === 'PENDING')
+        .map((p) => p.dueDate)
+        .sort()[0] ?? null
+    );
   }
 
   async updateSubscriptionValue(subscriptionId: string, value: number): Promise<{ id: string }> {

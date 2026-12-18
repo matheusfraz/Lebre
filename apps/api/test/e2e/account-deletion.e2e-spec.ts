@@ -17,13 +17,15 @@ describe('Account deletion', () => {
     t = await createTestApp();
     fx = new Fixtures(t);
     flow = new Flow(t);
-    authAdmin = t.app.get(SupabaseAuthAdminService) as unknown as FakeAuthAdminService;
+    authAdmin = t.app.get<SupabaseAuthAdminService, FakeAuthAdminService>(SupabaseAuthAdminService);
   });
 
   afterAll(() => t.close());
 
   async function chat(clientId: string, proId: string) {
-    const conversation = await t.prisma.conversation.findUniqueOrThrow({ where: { clientId_professionalId: { clientId, professionalId: proId } } });
+    const conversation = await t.prisma.conversation.findUniqueOrThrow({
+      where: { clientId_professionalId: { clientId, professionalId: proId } },
+    });
     return t.prisma.message.findMany({ where: { conversationId: conversation.id }, orderBy: { createdAt: 'asc' } });
   }
 
@@ -32,7 +34,10 @@ describe('Account deletion', () => {
     const client = await fx.user('Cliente');
     const usedAddress = await fx.address(client, 'Rua das Flores, 120');
     const unusedAddress = await fx.address(client, 'Rua Sem Pedido, 5');
-    await t.prisma.user.update({ where: { id: client }, data: { email: 'cliente@example.com', phone: '+5532988887777', photoPath: `profiles/${client}/x.jpg` } });
+    await t.prisma.user.update({
+      where: { id: client },
+      data: { email: 'cliente@example.com', phone: '+5532988887777', photoPath: `profiles/${client}/x.jpg` },
+    });
     const pro = await fx.professional(category, 'Profissional');
 
     // A finished service with reviews from both sides, and an open order with a quote.
@@ -61,20 +66,31 @@ describe('Account deletion', () => {
     expect(kept.latitude).toBe(Math.round(kept.latitude * 100) / 100);
 
     // The open order was cancelled and the professional reads why in the chat.
-    expect(await t.prisma.order.findUniqueOrThrow({ where: { id: open.id } })).toMatchObject({ status: 'CANCELLED', cancelReason: 'Conta excluída' });
-    expect((await chat(client, pro)).at(-1)).toMatchObject({ event: 'ORDER_CANCELLED', text: 'Pedido cancelado: o cliente excluiu a conta.' });
+    expect(await t.prisma.order.findUniqueOrThrow({ where: { id: open.id } })).toMatchObject({
+      status: 'CANCELLED',
+      cancelReason: 'Conta excluída',
+    });
+    expect((await chat(client, pro)).at(-1)).toMatchObject({
+      event: 'ORDER_CANCELLED',
+      text: 'Pedido cancelado: o cliente excluiu a conta.',
+    });
 
     // The professional keeps the review, now without a name, and cannot message the deleted account.
     const profile = await (await t.as(await fx.user())).get(`/professionals/${pro}`);
     expect(profile.body.reviews[0].author).toMatchObject({ id: client, name: null, photoUrl: null });
-    const conversation = await t.prisma.conversation.findUniqueOrThrow({ where: { clientId_professionalId: { clientId: client, professionalId: pro } } });
+    const conversation = await t.prisma.conversation.findUniqueOrThrow({
+      where: { clientId_professionalId: { clientId: client, professionalId: pro } },
+    });
     expect((await (await t.as(pro)).post(`/conversations/${conversation.id}/messages`).send({ text: 'Oi?' })).status).toBe(409);
   });
 
   it('a professional: quotes withdrawn, waiting direct orders refused, profile out of search, CPF erased', async () => {
     const category = await fx.category();
     const pro = await fx.professional(category, 'Profissional');
-    await t.prisma.professionalProfile.update({ where: { userId: pro }, data: { cpfHash: `hash-${pro}`, cpfEncrypted: 'x', description: 'Faço tudo' } });
+    await t.prisma.professionalProfile.update({
+      where: { userId: pro },
+      data: { cpfHash: `hash-${pro}`, cpfEncrypted: 'x', description: 'Faço tudo' },
+    });
     const client = await fx.user('Cliente');
     const address = await fx.address(client);
     const quoted = await flow.openOrder(client, category, address);

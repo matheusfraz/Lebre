@@ -61,13 +61,17 @@ describe('Access control: orders and quotes', () => {
     });
 
     it("an order cannot be created on someone else's address", async () => {
-      const res = await (await t.as(c.stranger))
-        .post('/orders')
-        .send({ type: 'OPEN', categoryId: c.category, addressId: c.ownerAddress, description: 'Pedido no endereço de outra pessoa', urgency: 'WITHIN_7D' });
+      const res = await (await t.as(c.stranger)).post('/orders').send({
+        type: 'OPEN',
+        categoryId: c.category,
+        addressId: c.ownerAddress,
+        description: 'Pedido no endereço de outra pessoa',
+        urgency: 'WITHIN_7D',
+      });
       expectDenied(res);
     });
 
-    it("an order cannot use photos uploaded by someone else", async () => {
+    it('an order cannot use photos uploaded by someone else', async () => {
       const upload = await (await t.as(c.owner)).post('/orders/photos/upload-url');
       expect(upload.status).toBe(201);
       const res = await (await t.as(c.stranger)).post('/orders').send({
@@ -94,14 +98,18 @@ describe('Access control: orders and quotes', () => {
 
   describe('quotes', () => {
     it('a client without a professional profile cannot quote', async () => {
-      const res = await (await t.as(c.stranger))
+      const res = await (
+        await t.as(c.stranger)
+      )
         .post(`/orders/${orderId}/quotes`)
         .send({ amountCents: 10_000, proposedStartDate: new Date(Date.now() + 86_400_000).toISOString() });
       expect(res.status).toBe(403);
     });
 
     it('a professional who never saw the order cannot quote it', async () => {
-      const res = await (await t.as(c.outsiderPro))
+      const res = await (
+        await t.as(c.outsiderPro)
+      )
         .post(`/orders/${orderId}/quotes`)
         .send({ amountCents: 10_000, proposedStartDate: new Date(Date.now() + 86_400_000).toISOString() });
       expectDenied(res);
