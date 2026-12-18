@@ -47,3 +47,14 @@ pnpm --filter @lebre/api dev
 ```
 
 The API docs (Swagger) are served at `http://localhost:3000/docs` outside production.
+
+## Checks
+
+```bash
+pnpm format       # Prettier rewrites the files (pnpm format:check only reports)
+pnpm lint         # ESLint for the whole repository (eslint.config.mjs)
+pnpm typecheck
+pnpm --filter @lebre/api test
+```
+
+GitHub Actions runs all of them on every pull request and on `main` ([.github/workflows/ci.yml](.github/workflows/ci.yml)), with the API tests on a Postgres + PostGIS of its own, plus the API build and an Android bundle of the app.
