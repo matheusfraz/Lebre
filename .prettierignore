@@ -6,9 +6,3 @@ apps/api/src/generated/
 coverage/
 *.md
 infra/supabase/email-templates/
-
-# Temporary: being changed in work not committed yet (terms before name and phone at sign-up).
-# Format them and remove these lines once that work is on main.
-apps/api/test/access-control/addresses-and-documents.e2e-spec.ts
-apps/mobile/src/features/auth/screens/OnboardingScreen.tsx
-apps/mobile/src/features/legal/screens/UpdatedTermsScreen.tsx

@@ -37,7 +37,9 @@ describe('Access control: addresses, profile photo and verification documents', 
     });
 
     it('a new address always belongs to whoever creates it', async () => {
-      const res = await (await t.as(c.stranger))
+      const res = await (
+        await t.as(c.stranger)
+      )
         .post('/users/me/addresses')
         .send({ label: 'Casa', zipCode: '36700-100', number: '5', latitude: -21.53, longitude: -42.64, userId: c.owner });
       // userId is not a field of the body: validation refuses it.
@@ -45,7 +47,9 @@ describe('Access control: addresses, profile photo and verification documents', 
     });
 
     it('the classification ("Casa", "Trabalho") is optional: the address is named by its street', async () => {
-      const res = await (await t.as(c.stranger))
+      const res = await (
+        await t.as(c.stranger)
+      )
         .post('/users/me/addresses')
         .send({ zipCode: '36700100', number: '9', latitude: -21.53, longitude: -42.64 });
       expect(res.status).toBe(201);
@@ -75,13 +79,27 @@ describe('Access control: addresses, profile photo and verification documents', 
     });
 
     it('street, neighborhood, city and state come from the CEP, not from the body', async () => {
-      const res = await post({ zipCode: '36700100', number: '42', complement: 'Apto 3', street: 'Rua Inventada', neighborhood: 'Outro', city: 'São Paulo' });
+      const res = await post({
+        zipCode: '36700100',
+        number: '42',
+        complement: 'Apto 3',
+        street: 'Rua Inventada',
+        neighborhood: 'Outro',
+        city: 'São Paulo',
+      });
       // A city is not a field of the body: validation refuses it.
       expect(res.status).toBe(400);
 
       const ok = await post({ zipCode: '36700100', number: '42', complement: 'Apto 3', street: 'Rua Inventada', neighborhood: 'Outro' });
       expect(ok.status).toBe(201);
-      expect(ok.body).toMatchObject({ text: 'Rua do Teste, 42', complement: 'Apto 3', neighborhood: 'Centro', city: 'Leopoldina', state: 'MG', zipCode: '36700-100' });
+      expect(ok.body).toMatchObject({
+        text: 'Rua do Teste, 42',
+        complement: 'Apto 3',
+        neighborhood: 'Centro',
+        city: 'Leopoldina',
+        state: 'MG',
+        zipCode: '36700-100',
+      });
     });
 
     it('a CEP for the whole city needs the street and the neighborhood, and keeps its city', async () => {
@@ -117,7 +135,15 @@ describe('Access control: addresses, profile photo and verification documents', 
       const owner = await t.as(c.owner);
       expect((await owner.patch(`/users/me/addresses/${c.ownerAddress}`).send({ label: 'Trabalho' })).status).toBe(200);
       const extra = await t.prisma.address.create({
-        data: { userId: c.owner, label: 'Outro', text: 'Rua Extra, 3', neighborhood: 'Centro', city: 'Leopoldina', latitude: -21.53, longitude: -42.64 },
+        data: {
+          userId: c.owner,
+          label: 'Outro',
+          text: 'Rua Extra, 3',
+          neighborhood: 'Centro',
+          city: 'Leopoldina',
+          latitude: -21.53,
+          longitude: -42.64,
+        },
       });
       expect((await owner.delete(`/users/me/addresses/${extra.id}`)).status).toBe(204);
     });
@@ -126,7 +152,15 @@ describe('Access control: addresses, profile photo and verification documents', 
   describe('address used by an order', () => {
     it('cannot be deleted, so the order keeps its address', async () => {
       const address = await t.prisma.address.create({
-        data: { userId: c.stranger, label: 'Pedido', text: 'Rua do Pedido, 7', neighborhood: 'Centro', city: 'Leopoldina', latitude: -21.53, longitude: -42.64 },
+        data: {
+          userId: c.stranger,
+          label: 'Pedido',
+          text: 'Rua do Pedido, 7',
+          neighborhood: 'Centro',
+          city: 'Leopoldina',
+          latitude: -21.53,
+          longitude: -42.64,
+        },
       });
       await c.flow.openOrder(c.stranger, c.category, address.id);
       expect((await (await t.as(c.stranger)).delete(`/users/me/addresses/${address.id}`)).status).toBe(409);
@@ -139,7 +173,15 @@ describe('Access control: addresses, profile photo and verification documents', 
       const { booking } = await c.flow.booking(c.owner, c.pro, c.category, c.ownerAddress);
       await t.prisma.review.createMany({
         data: [
-          { bookingId: booking.id, authorId: c.owner, targetId: c.pro, stars: 4, comment: 'Bom serviço', about: 'PROFESSIONAL', revealAt: new Date() },
+          {
+            bookingId: booking.id,
+            authorId: c.owner,
+            targetId: c.pro,
+            stars: 4,
+            comment: 'Bom serviço',
+            about: 'PROFESSIONAL',
+            revealAt: new Date(),
+          },
           { bookingId: booking.id, authorId: c.pro, targetId: c.owner, stars: 5, comment: null, about: 'CLIENT', revealAt: new Date() },
         ],
       });
@@ -152,7 +194,9 @@ describe('Access control: addresses, profile photo and verification documents', 
       expect(res.body.average).toBe(4);
       // Exactly the fields that open the author's profile: no e-mail, phone or anything else of the account.
       const author = { id: c.owner, name: expect.stringMatching(/^Dono /), photoUrl: null, isProfessional: false, deletedAt: null };
-      expect(res.body.reviews).toEqual([{ stars: 4, comment: 'Bom serviço', about: 'PROFESSIONAL', createdAt: expect.any(String), author }]);
+      expect(res.body.reviews).toEqual([
+        { stars: 4, comment: 'Bom serviço', about: 'PROFESSIONAL', createdAt: expect.any(String), author },
+      ]);
 
       const owner = await (await t.as(c.owner)).get('/users/me/reviews');
       expect(owner.body.reviews.map((r: { stars: number; about: string }) => [r.stars, r.about])).toEqual([[5, 'CLIENT']]);
@@ -178,7 +222,11 @@ describe('Access control: addresses, profile photo and verification documents', 
     });
 
     it('a user cannot point the photo at any other file', async () => {
-      const res = await (await t.as(c.owner)).patch('/users/me').send({ photoPath: `orders/${c.owner}/00000000-0000-4000-8000-000000000000.jpg` });
+      const res = await (
+        await t.as(c.owner)
+      )
+        .patch('/users/me')
+        .send({ photoPath: `orders/${c.owner}/00000000-0000-4000-8000-000000000000.jpg` });
       expect(res.status).toBe(400);
       expect(await photoPath(c.owner)).toBeNull();
     });
@@ -209,7 +257,9 @@ describe('Access control: addresses, profile photo and verification documents', 
 
     it('a client without a professional profile cannot ask for upload links or submit documents', async () => {
       expect((await (await t.as(c.stranger)).post('/professionals/me/verification/upload-urls')).status).toBe(403);
-      expect((await (await t.as(c.stranger)).post('/professionals/me/verification').send({ cpf: TEST_CPF, ...ownerPaths })).status).toBe(403);
+      expect((await (await t.as(c.stranger)).post('/professionals/me/verification').send({ cpf: TEST_CPF, ...ownerPaths })).status).toBe(
+        403,
+      );
     });
 
     it("another professional cannot submit someone else's document files as their own", async () => {
@@ -235,7 +285,9 @@ describe('Access control: addresses, profile photo and verification documents', 
 
     it('files from different upload folders cannot be mixed', async () => {
       const other = await (await t.as(c.pro)).post('/professionals/me/verification/upload-urls');
-      const res = await (await t.as(c.pro))
+      const res = await (
+        await t.as(c.pro)
+      )
         .post('/professionals/me/verification')
         .send({ cpf: TEST_CPF, ...ownerPaths, selfiePath: other.body.selfie.path });
       expect(res.status).toBe(400);

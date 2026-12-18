@@ -2,7 +2,7 @@ import { normalizePhoneBR } from '@lebre/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ArrowRight, Phone, UserRound } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { type TextInput, View } from 'react-native';
 import { AppText, Button, Screen, TextField } from '@/components';
 import { useUpdateMe } from '@/features/profile/api';
 import { ApiError } from '@/lib/api';
@@ -55,7 +55,10 @@ export function OnboardingScreen() {
     >
       <SignUpSteps current={2} />
       <AppText variant="h1">Como podemos te chamar?</AppText>
-      <AppText color={colors.muted}>Seu nome aparece para o profissional quando você faz um pedido. O celular, só depois que você aceita um orçamento, para vocês combinarem o serviço.</AppText>
+      <AppText color={colors.muted}>
+        Seu nome aparece para o profissional quando você faz um pedido. O celular, só depois que você aceita um orçamento, para vocês
+        combinarem o serviço.
+      </AppText>
       <TextField
         label="Nome"
         icon={UserRound}

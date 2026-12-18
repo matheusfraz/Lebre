@@ -70,11 +70,5 @@ export default defineConfig(
       '@typescript-eslint/no-require-imports': 'off',
     },
   },
-  {
-    // Temporary: being changed in work not committed yet. Remove once that work is on main.
-    files: ['apps/mobile/src/features/auth/screens/OnboardingScreen.tsx'],
-    rules: { '@typescript-eslint/consistent-type-imports': 'off' },
-  },
-
   prettier,
 );

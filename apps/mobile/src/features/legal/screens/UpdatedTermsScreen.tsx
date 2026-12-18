@@ -12,8 +12,20 @@ import { useAcceptLegal } from '../api';
 import { TermsCheckbox } from '../components/TermsCheckbox';
 
 const DOCUMENTS: { document: LegalDocument; title: string; summary: string; icon: LucideIcon; color: string }[] = [
-  { document: 'terms', title: 'Termos de Uso', summary: 'Como funcionam pedidos, orçamentos, avaliações e a assinatura.', icon: FileText, color: colors.yellow },
-  { document: 'privacy', title: 'Política de Privacidade', summary: 'Quais dados usamos, quem vê cada um e os seus direitos.', icon: ShieldCheck, color: colors.category.mint },
+  {
+    document: 'terms',
+    title: 'Termos de Uso',
+    summary: 'Como funcionam pedidos, orçamentos, avaliações e a assinatura.',
+    icon: FileText,
+    color: colors.yellow,
+  },
+  {
+    document: 'privacy',
+    title: 'Política de Privacidade',
+    summary: 'Quais dados usamos, quem vê cada um e os seus direitos.',
+    icon: ShieldCheck,
+    color: colors.category.mint,
+  },
 ];
 
 const HIGHLIGHTS: { icon: LucideIcon; text: string }[] = [
@@ -101,7 +113,11 @@ export function UpdatedTermsScreen() {
   return (
     <Screen>
       <View style={{ alignItems: 'center', gap: spacing.md, paddingTop: spacing.sm }}>
-        <Sticker color={colors.purple} rounded={radius.xl} contentStyle={{ paddingVertical: spacing.md, paddingHorizontal: spacing.xl, alignItems: 'center' }}>
+        <Sticker
+          color={colors.purple}
+          rounded={radius.xl}
+          contentStyle={{ paddingVertical: spacing.md, paddingHorizontal: spacing.xl, alignItems: 'center' }}
+        >
           <Image source={require('../../../../assets/images/mascot.png')} style={{ width: 150, height: 112 }} contentFit="contain" />
         </Sticker>
         <View style={{ flexDirection: 'row', justifyContent: 'center' }}>
@@ -143,8 +159,20 @@ export function UpdatedTermsScreen() {
             {error}
           </AppText>
         )}
-        <Button label="Aceitar e continuar" icon={ArrowRight} onPress={submit} disabled={!checked || pending.length === 0} loading={accept.isPending} />
-        <Button label={signingUp ? 'Usar outro e-mail' : 'Sair da conta'} variant="ghost" compact onPress={signOut} disabled={accept.isPending} />
+        <Button
+          label="Aceitar e continuar"
+          icon={ArrowRight}
+          onPress={submit}
+          disabled={!checked || pending.length === 0}
+          loading={accept.isPending}
+        />
+        <Button
+          label={signingUp ? 'Usar outro e-mail' : 'Sair da conta'}
+          variant="ghost"
+          compact
+          onPress={signOut}
+          disabled={accept.isPending}
+        />
       </View>
     </Screen>
   );
