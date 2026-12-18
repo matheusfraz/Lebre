@@ -41,9 +41,13 @@ describe('Service city and default address', () => {
 
     it('a base point or a radius is no longer accepted', async () => {
       const user = await fx.user();
-      const res = await (await t.as(user))
-        .post('/professionals')
-        .send({ city: 'Leopoldina', categoryIds: [await fx.category()], baseLatitude: LEOPOLDINA.latitude, baseLongitude: LEOPOLDINA.longitude, radiusKm: 15 });
+      const res = await (await t.as(user)).post('/professionals').send({
+        city: 'Leopoldina',
+        categoryIds: [await fx.category()],
+        baseLatitude: LEOPOLDINA.latitude,
+        baseLongitude: LEOPOLDINA.longitude,
+        radiusKm: 15,
+      });
       expect(res.status).toBe(400);
     });
 
@@ -101,7 +105,8 @@ describe('Service city and default address', () => {
       const seen = await t.prisma.orderVisibility.findMany({ where: { orderId: order.id } });
       expect(seen.map((v) => v.professionalId)).toEqual([juizDeForaPro]);
 
-      const available = async (pro: string) => ((await (await t.as(pro)).get('/orders/available')).body as { id: string }[]).map((o) => o.id);
+      const available = async (pro: string) =>
+        ((await (await t.as(pro)).get('/orders/available')).body as { id: string }[]).map((o) => o.id);
       expect(await available(juizDeForaPro)).toContain(order.id);
       expect(await available(leopoldinaPro)).not.toContain(order.id);
       const card = ((await (await t.as(juizDeForaPro)).get('/orders/available')).body as { id: string }[]).find((o) => o.id === order.id);
@@ -117,7 +122,10 @@ describe('Service city and default address', () => {
       return res.body as { id: string; isDefault: boolean; city: string };
     };
     const list = async (userId: string) =>
-      ((await (await t.as(userId)).get('/users/me/addresses')).body as { id: string; isDefault: boolean }[]).map((a) => [a.id, a.isDefault]);
+      ((await (await t.as(userId)).get('/users/me/addresses')).body as { id: string; isDefault: boolean }[]).map((a) => [
+        a.id,
+        a.isDefault,
+      ]);
 
     it('the first address is the default one, the next ones are not', async () => {
       const user = await fx.user();
@@ -125,7 +133,10 @@ describe('Service city and default address', () => {
       const work = await create(user, '36010000', '2');
       expect(home.isDefault).toBe(true);
       expect(work.isDefault).toBe(false);
-      expect(await list(user)).toEqual([[home.id, true], [work.id, false]]);
+      expect(await list(user)).toEqual([
+        [home.id, true],
+        [work.id, false],
+      ]);
     });
 
     it('picking another default moves it, listed first', async () => {
@@ -135,7 +146,10 @@ describe('Service city and default address', () => {
       const res = await (await t.as(user)).patch(`/users/me/addresses/${work.id}/default`);
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ id: work.id, isDefault: true, city: 'Juiz de Fora' });
-      expect(await list(user)).toEqual([[work.id, true], [home.id, false]]);
+      expect(await list(user)).toEqual([
+        [work.id, true],
+        [home.id, false],
+      ]);
     });
 
     it('deleting the default passes it to the oldest remaining address', async () => {
@@ -144,7 +158,10 @@ describe('Service city and default address', () => {
       const work = await create(user, '36010000', '2');
       const third = await create(user, '36700100', '3');
       expect((await (await t.as(user)).delete(`/users/me/addresses/${home.id}`)).status).toBe(204);
-      expect(await list(user)).toEqual([[work.id, true], [third.id, false]]);
+      expect(await list(user)).toEqual([
+        [work.id, true],
+        [third.id, false],
+      ]);
     });
 
     it("another user cannot make someone else's address their default", async () => {

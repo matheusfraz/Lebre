@@ -17,18 +17,32 @@ export function AddressPickerScreen() {
   }
 
   return (
-    <Screen footer={<Button label="Adicionar endereço" icon={Plus} onPress={() => router.push({ pathname: '/addresses/new', params: { select: '1' } })} />}>
+    <Screen
+      footer={
+        <Button
+          label="Adicionar endereço"
+          icon={Plus}
+          onPress={() => router.push({ pathname: '/addresses/new', params: { select: '1' } })}
+        />
+      }
+    >
       <Header title="Onde é o serviço?" />
       {isLoading ? (
         <Loading />
       ) : !addresses.data?.length ? (
-        <EmptyState title="Nenhum endereço salvo" message="Adicione o endereço onde o serviço vai ser feito. Você pode salvar vários e trocar quando quiser." />
+        <EmptyState
+          title="Nenhum endereço salvo"
+          message="Adicione o endereço onde o serviço vai ser feito. Você pode salvar vários e trocar quando quiser."
+        />
       ) : (
         addresses.data.map((a) => {
           const selected = a.id === current?.id;
           return (
             <Pressable key={a.id} onPress={() => pick(a.id)} accessibilityRole="radio" accessibilityState={{ checked: selected }}>
-              <Sticker color={selected ? colors.yellowSoft : colors.white} contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}>
+              <Sticker
+                color={selected ? colors.yellowSoft : colors.white}
+                contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}
+              >
                 <AddressIcon label={a.label} selected={selected} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <AppText variant="h3" numberOfLines={1}>

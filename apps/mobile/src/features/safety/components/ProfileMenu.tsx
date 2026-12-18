@@ -45,9 +45,9 @@ export function ProfileMenu({ person, self }: ProfileMenuProps) {
   const link = profileLink(person.kind, person.id);
   const close = () => setOpen(false);
   // The sheet closes first: an alert or the share sheet over a closing modal does not show on iOS.
-  const afterClose = (action: () => void) => {
+  const afterClose = (action: () => void | Promise<void>) => {
     close();
-    setTimeout(action, 350);
+    setTimeout(() => void action(), 350);
   };
 
   const share = () => afterClose(() => void Share.share({ message: shareText(person, link) }).catch(() => undefined));
@@ -70,7 +70,11 @@ export function ProfileMenu({ person, self }: ProfileMenuProps) {
       <IconButton icon={MoreHorizontal} label="Mais opções" onPress={() => setOpen(true)} />
       <Modal visible={open} transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
         <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-          <Pressable onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(17,17,20,0.55)' }]} accessibilityLabel="Fechar" />
+          <Pressable
+            onPress={close}
+            style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(17,17,20,0.55)' }]}
+            accessibilityLabel="Fechar"
+          />
           <SafeAreaView
             edges={['bottom']}
             style={{
@@ -109,9 +113,27 @@ export function ProfileMenu({ person, self }: ProfileMenuProps) {
   );
 }
 
-const groupStyle = { backgroundColor: colors.white, borderWidth: 2.5, borderColor: colors.ink, borderRadius: radius.lg, overflow: 'hidden' } as const;
+const groupStyle = {
+  backgroundColor: colors.white,
+  borderWidth: 2.5,
+  borderColor: colors.ink,
+  borderRadius: radius.lg,
+  overflow: 'hidden',
+} as const;
 
-function MenuRow({ icon: Icon, label, onPress, danger, first }: { icon: LucideIcon; label: string; onPress: () => void; danger?: boolean; first?: boolean }) {
+function MenuRow({
+  icon: Icon,
+  label,
+  onPress,
+  danger,
+  first,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onPress: () => void;
+  danger?: boolean;
+  first?: boolean;
+}) {
   const tint = danger ? colors.danger : colors.ink;
   return (
     <Pressable

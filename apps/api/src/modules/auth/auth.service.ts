@@ -78,8 +78,7 @@ export class AuthService {
     if (user.isAdmin) roles.push('admin');
 
     const suspended =
-      user.professional?.status === 'SUSPENDED' ||
-      (!!user.professional?.suspendedUntil && user.professional.suspendedUntil > new Date());
+      user.professional?.status === 'SUSPENDED' || (!!user.professional?.suspendedUntil && user.professional.suspendedUntil > new Date());
 
     return { id: user.id, phone: user.phone, email: user.email, confirmedPhone, roles, suspended };
   }

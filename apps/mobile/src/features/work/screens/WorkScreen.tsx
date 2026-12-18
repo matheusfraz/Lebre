@@ -3,7 +3,21 @@ import { router } from 'expo-router';
 import { CreditCard } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { AppText, Avatar, Badge, Button, Chip, EmptyState, ErrorState, IconButton, Loading, Screen, SectionHeader, Sticker, TicketCard } from '@/components';
+import {
+  AppText,
+  Avatar,
+  Badge,
+  Button,
+  Chip,
+  EmptyState,
+  ErrorState,
+  IconButton,
+  Loading,
+  Screen,
+  SectionHeader,
+  Sticker,
+  TicketCard,
+} from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useBookings } from '@/features/bookings/api';
 import { BookingRow } from '@/features/bookings/components/BookingRow';
@@ -30,9 +44,17 @@ function Locked({ hasProfile }: { hasProfile: boolean }) {
       <AppText variant="h1">Trabalho</AppText>
       <EmptyState
         title={hasProfile ? 'Sua assinatura não está ativa' : 'Só para profissionais'}
-        message={hasProfile ? 'Reative a assinatura para voltar a receber pedidos de clientes.' : 'Cadastre-se como profissional para receber pedidos de clientes da sua região.'}
+        message={
+          hasProfile
+            ? 'Reative a assinatura para voltar a receber pedidos de clientes.'
+            : 'Cadastre-se como profissional para receber pedidos de clientes da sua região.'
+        }
       />
-      <Button label={hasProfile ? 'Ver assinatura' : 'Quero trabalhar no Lebre'} variant="secondary" onPress={() => router.push(hasProfile ? '/pro/subscription' : '/pro/become')} />
+      <Button
+        label={hasProfile ? 'Ver assinatura' : 'Quero trabalhar no Lebre'}
+        variant="secondary"
+        onPress={() => router.push(hasProfile ? '/pro/subscription' : '/pro/become')}
+      />
     </Screen>
   );
 }
@@ -62,7 +84,11 @@ function Work() {
       </View>
 
       <Sticker color={busy ? colors.category.coral : colors.purple} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
-        <Badge label={busy ? 'Ocupado' : 'Disponível'} color={busy ? colors.white : colors.category.mint} dotColor={busy ? colors.danger : colors.success} />
+        <Badge
+          label={busy ? 'Ocupado' : 'Disponível'}
+          color={busy ? colors.white : colors.category.mint}
+          dotColor={busy ? colors.danger : colors.success}
+        />
         <AppText variant="h2" color={busy ? colors.ink : colors.white}>
           {active} de {cap} serviços em andamento
         </AppText>
@@ -74,7 +100,11 @@ function Work() {
       </Sticker>
 
       <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
-        <Chip label={orders.data?.length ? `Novos (${orders.data.length})` : 'Novos'} selected={section === 'received'} onPress={() => setSection('received')} />
+        <Chip
+          label={orders.data?.length ? `Novos (${orders.data.length})` : 'Novos'}
+          selected={section === 'received'}
+          onPress={() => setSection('received')}
+        />
         <Chip label="Orçamentos" selected={section === 'quotes'} onPress={() => setSection('quotes')} />
         <Chip label="Agenda" selected={section === 'schedule'} onPress={() => setSection('schedule')} />
       </View>
@@ -98,7 +128,11 @@ function Work() {
       ) : all.length ? (
         <>
           <SectionHeader title={`Próximos (${upcoming.length})`} />
-          {upcoming.length ? upcoming.map((b) => <BookingRow key={b.id} booking={b} />) : <AppText color={colors.muted}>Nenhum serviço marcado agora.</AppText>}
+          {upcoming.length ? (
+            upcoming.map((b) => <BookingRow key={b.id} booking={b} />)
+          ) : (
+            <AppText color={colors.muted}>Nenhum serviço marcado agora.</AppText>
+          )}
           {past.length > 0 && (
             <>
               <SectionHeader title={`Anteriores (${past.length})`} />
@@ -131,7 +165,16 @@ function SentQuoteRow({ quote: q }: { quote: MyQuote }) {
         </AppText>
       </View>
       <AppText numberOfLines={2}>{q.order.description}</AppText>
-      <View style={{ gap: spacing.xs, padding: spacing.md, borderRadius: radius.sm, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.ink }}>
+      <View
+        style={{
+          gap: spacing.xs,
+          padding: spacing.md,
+          borderRadius: radius.sm,
+          borderWidth: 2,
+          borderStyle: 'dashed',
+          borderColor: colors.ink,
+        }}
+      >
         <AppText variant="small" style={{ fontWeight: '700' }}>
           Início proposto: {formatWhen(q.proposedStartDate)}
         </AppText>

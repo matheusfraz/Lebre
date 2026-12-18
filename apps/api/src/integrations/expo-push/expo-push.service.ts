@@ -12,6 +12,8 @@ export interface PushTicket {
   status: 'ok' | 'error';
   id?: string;
   message?: string;
+  // The known error codes, listed for whoever reads this; Expo may send others.
+  // eslint-disable-next-line @typescript-eslint/no-redundant-type-constituents
   details?: { error?: 'DeviceNotRegistered' | 'MessageTooBig' | 'MessageRateExceeded' | string };
 }
 

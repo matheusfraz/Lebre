@@ -3,7 +3,20 @@
  * Done by hand instead of Intl time zones, which not every Android build ships.
  */
 
-const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const MONTHS = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
 const BRASILIA_OFFSET_MS = 3 * 3600_000;
 const DAY_MS = 24 * 3600_000;
 

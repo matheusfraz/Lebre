@@ -3,7 +3,20 @@ import { useLocalSearchParams } from 'expo-router';
 import { Send } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { AppText, Badge, Button, Chip, EmptyState, ErrorState, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
+import {
+  AppText,
+  Badge,
+  Button,
+  Chip,
+  EmptyState,
+  ErrorState,
+  Header,
+  Loading,
+  Screen,
+  SectionHeader,
+  Sticker,
+  TextField,
+} from '@/components';
 import { useOrder } from '@/features/orders/api';
 import { formatWhen, urgencyLabel } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
@@ -58,17 +71,37 @@ export function SendQuoteScreen() {
     if (!cents) return;
     setError(undefined);
     const prefix =
-      format === 'range' && maxCents ? `Faixa de preço: ${formatBRL(cents)} a ${formatBRL(maxCents)}.` : format === 'visit' ? 'Valor da visita técnica. O orçamento final sai depois da visita.' : '';
+      format === 'range' && maxCents
+        ? `Faixa de preço: ${formatBRL(cents)} a ${formatBRL(maxCents)}.`
+        : format === 'visit'
+          ? 'Valor da visita técnica. O orçamento final sai depois da visita.'
+          : '';
     try {
-      await send.mutateAsync({ amountCents: cents, message: [prefix, message.trim()].filter(Boolean).join(' ') || undefined, proposedStartDate: start.toISOString() });
+      await send.mutateAsync({
+        amountCents: cents,
+        message: [prefix, message.trim()].filter(Boolean).join(' ') || undefined,
+        proposedStartDate: start.toISOString(),
+      });
       goBack();
     } catch (e) {
       setError((e as Error).message);
     }
   }
 
-  if (order.isLoading) return <Screen><Header /><Loading /></Screen>;
-  if (order.error || !order.data) return <Screen><Header /><ErrorState error={order.error} onRetry={() => order.refetch()} /></Screen>;
+  if (order.isLoading)
+    return (
+      <Screen>
+        <Header />
+        <Loading />
+      </Screen>
+    );
+  if (order.error || !order.data)
+    return (
+      <Screen>
+        <Header />
+        <ErrorState error={order.error} onRetry={() => order.refetch()} />
+      </Screen>
+    );
   const o = order.data;
   if (o.myQuote) {
     return (
@@ -111,7 +144,13 @@ export function SendQuoteScreen() {
 
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
         <View style={{ flex: 1 }}>
-          <TextField label={format === 'range' ? 'De' : format === 'visit' ? 'Valor da visita' : 'Valor'} placeholder="R$ 0,00" keyboardType="decimal-pad" value={amount} onChangeText={setAmount} />
+          <TextField
+            label={format === 'range' ? 'De' : format === 'visit' ? 'Valor da visita' : 'Valor'}
+            placeholder="R$ 0,00"
+            keyboardType="decimal-pad"
+            value={amount}
+            onChangeText={setAmount}
+          />
         </View>
         {format === 'range' && (
           <View style={{ flex: 1 }}>
@@ -135,7 +174,14 @@ export function SendQuoteScreen() {
         {startInPast ? 'Esse horário já passou. Escolha outro.' : `Início: ${formatWhen(start.toISOString())}`}
       </AppText>
 
-      <TextField label="Mensagem para o cliente" placeholder="Ex: levo o material, dou 90 dias de garantia." multiline value={message} onChangeText={setMessage} maxLength={800} />
+      <TextField
+        label="Mensagem para o cliente"
+        placeholder="Ex: levo o material, dou 90 dias de garantia."
+        multiline
+        value={message}
+        onChangeText={setMessage}
+        maxLength={800}
+      />
       {error && <AppText color={colors.danger}>{error}</AppText>}
     </Screen>
   );

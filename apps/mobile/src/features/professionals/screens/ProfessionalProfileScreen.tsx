@@ -25,12 +25,29 @@ export function ProfessionalProfileScreen() {
   // One order or service at a time with the same professional.
   const activeDeal = conversations.data?.find((c) => c.professionalId === id && c.clientId === me?.id)?.activeDeal;
 
-  if (isLoading) return <Screen><Header /><Loading /></Screen>;
+  if (isLoading)
+    return (
+      <Screen>
+        <Header />
+        <Loading />
+      </Screen>
+    );
   // A deleted account, or someone who blocked me, answers 404. The text does not say which.
   if (error instanceof ApiError && error.status === 404) {
-    return <Screen><Header /><EmptyState title="Perfil indisponível" message="Este perfil não está mais disponível no Lebre." /></Screen>;
+    return (
+      <Screen>
+        <Header />
+        <EmptyState title="Perfil indisponível" message="Este perfil não está mais disponível no Lebre." />
+      </Screen>
+    );
   }
-  if (error || !pro) return <Screen><Header /><ErrorState error={error} onRetry={() => refetch()} /></Screen>;
+  if (error || !pro)
+    return (
+      <Screen>
+        <Header />
+        <ErrorState error={error} onRetry={() => refetch()} />
+      </Screen>
+    );
 
   if (pro.blockedByMe) return <BlockedProfile />;
 
@@ -48,7 +65,12 @@ export function ProfessionalProfileScreen() {
             label={busy ? 'Agenda cheia no momento' : activeDeal ? 'Você já tem um pedido ativo' : 'Pedir orçamento'}
             icon={ClipboardPlus}
             disabled={busy || !!activeDeal}
-            onPress={() => router.push({ pathname: '/orders/new', params: { professionalId: pro.userId, categoryId: mainCategory?.id, name: pro.name ?? '' } })}
+            onPress={() =>
+              router.push({
+                pathname: '/orders/new',
+                params: { professionalId: pro.userId, categoryId: mainCategory?.id, name: pro.name ?? '' },
+              })
+            }
           />
           {busy && (
             <AppText variant="small" color={colors.muted} center>
@@ -66,7 +88,14 @@ export function ProfessionalProfileScreen() {
               label={favorite ? 'Remover dos favoritos' : 'Favoritar'}
               onPress={() =>
                 toggleFavorite.mutate({
-                  pro: { id: pro.userId, name: pro.name, photoUrl: pro.photoUrl, description: pro.description, rating: pro.metrics?.adjustedRating ?? null, ratingCount: pro.metrics?.ratingCount ?? 0 },
+                  pro: {
+                    id: pro.userId,
+                    name: pro.name,
+                    photoUrl: pro.photoUrl,
+                    description: pro.description,
+                    rating: pro.metrics?.adjustedRating ?? null,
+                    ratingCount: pro.metrics?.ratingCount ?? 0,
+                  },
                   favorite: !favorite,
                 })
               }
@@ -86,7 +115,14 @@ export function ProfessionalProfileScreen() {
             )}
             <ProfileMenu
               self={self}
-              person={{ id: pro.userId, name: pro.name, kind: 'professional', category: mainCategory?.name, city: pro.city, blockedByMe: pro.blockedByMe }}
+              person={{
+                id: pro.userId,
+                name: pro.name,
+                kind: 'professional',
+                category: mainCategory?.name,
+                city: pro.city,
+                blockedByMe: pro.blockedByMe,
+              }}
             />
           </View>
         }
@@ -102,7 +138,11 @@ export function ProfessionalProfileScreen() {
         badges={
           <>
             <Badge label="Profissional" color={colors.yellowSoft} icon={Briefcase} />
-            <Badge label={busy ? 'Ocupado' : 'Disponível'} color={busy ? colors.category.coral : colors.category.mint} dotColor={busy ? colors.danger : colors.success} />
+            <Badge
+              label={busy ? 'Ocupado' : 'Disponível'}
+              color={busy ? colors.category.coral : colors.category.mint}
+              dotColor={busy ? colors.danger : colors.success}
+            />
           </>
         }
       />
@@ -110,7 +150,12 @@ export function ProfessionalProfileScreen() {
       {/* A professional also hires services: one rating row for each role. */}
       <ProfileStats
         ratings={[
-          { as: 'PROFESSIONAL', average: isNew ? null : pro.metrics!.adjustedRating, count: pro.metrics?.ratingCount ?? 0, newHint: 'ainda sem notas' },
+          {
+            as: 'PROFESSIONAL',
+            average: isNew ? null : pro.metrics!.adjustedRating,
+            count: pro.metrics?.ratingCount ?? 0,
+            newHint: 'ainda sem notas',
+          },
           { as: 'CLIENT', ...pro.asClient, newHint: clientNewHint(pro.asClient.count) },
         ]}
         facts={[`${pro.completedBookings} ${pro.completedBookings === 1 ? 'serviço feito' : 'serviços feitos'}`, `no Lebre desde ${since}`]}

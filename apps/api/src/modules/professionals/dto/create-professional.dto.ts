@@ -14,7 +14,10 @@ export class CreateProfessionalDto {
   @Length(2, 80)
   city: string;
 
-  @ApiProperty({ type: [String], description: `Category ids this professional serves, at most ${BusinessRules.MAX_CATEGORIES_PER_PROFESSIONAL}` })
+  @ApiProperty({
+    type: [String],
+    description: `Category ids this professional serves, at most ${BusinessRules.MAX_CATEGORIES_PER_PROFESSIONAL}`,
+  })
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(BusinessRules.MAX_CATEGORIES_PER_PROFESSIONAL)

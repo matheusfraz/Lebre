@@ -41,7 +41,11 @@ interface NameSearchRow {
 }
 
 /** Lowercase without accents, so "Joao" finds "João". Keep in step with `foldSql`. */
-const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 
 /** The same folding in SQL, without the unaccent extension: the accented letters of Portuguese (upper case too, whatever the collation). */
 const foldSql = (column: Prisma.Sql) =>
@@ -221,7 +225,8 @@ export class ProfessionalsService {
     if (clientId === professionalId) throw new BadRequestException('You cannot favorite yourself');
     const exists = await this.prisma.professionalProfile.count({ where: { userId: professionalId, user: { deletedAt: null } } });
     if (!exists) throw new NotFoundException('Professional not found');
-    if (await isBlockedBetween(this.prisma, clientId, professionalId)) throw new ForbiddenException('You cannot favorite this professional');
+    if (await isBlockedBetween(this.prisma, clientId, professionalId))
+      throw new ForbiddenException('You cannot favorite this professional');
     await this.prisma.favoriteProfessional.upsert({
       where: { clientId_professionalId: { clientId, professionalId } },
       create: { clientId, professionalId },
@@ -250,7 +255,18 @@ export class ProfessionalsService {
         status: true,
         verifiedAt: true,
         createdAt: true,
-        user: { select: { name: true, photoPath: true, reviewsReceived: { where: { about: 'PROFESSIONAL', revealAt: { lte: new Date() }, author: notBlockedBy(viewerId) }, orderBy: { createdAt: 'desc' }, take: 10, select: { stars: true, comment: true, createdAt: true, author: { select: reviewAuthorSelect } } } } },
+        user: {
+          select: {
+            name: true,
+            photoPath: true,
+            reviewsReceived: {
+              where: { about: 'PROFESSIONAL', revealAt: { lte: new Date() }, author: notBlockedBy(viewerId) },
+              orderBy: { createdAt: 'desc' },
+              take: 10,
+              select: { stars: true, comment: true, createdAt: true, author: { select: reviewAuthorSelect } },
+            },
+          },
+        },
         categories: { select: { category: { select: { id: true, name: true, slug: true } } } },
         metrics: { select: { adjustedRating: true, ratingCount: true } },
         _count: { select: { bookings: { where: { status: 'COMPLETED' } } } },

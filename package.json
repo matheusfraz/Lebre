@@ -8,15 +8,24 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "lint": "turbo run lint",
+    "lint": "eslint .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "db:up": "docker compose --env-file apps/api/.env -f infra/docker/docker-compose.yml up -d --wait",
     "db:down": "docker compose --env-file apps/api/.env -f infra/docker/docker-compose.yml down",
     "db:logs": "docker compose --env-file apps/api/.env -f infra/docker/docker-compose.yml logs -f postgres",
-    "db:migrate": "pnpm --filter @lebre/api prisma:migrate"
+    "db:migrate": "pnpm --filter @lebre/api prisma:migrate",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "turbo": "^2.11.13"
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.13",
+    "typescript-eslint": "^8.76.0"
   }
 }

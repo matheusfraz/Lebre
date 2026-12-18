@@ -33,14 +33,40 @@ function InfoLine({ icon: Icon, text }: { icon: typeof MapPin; text: string }) {
 }
 
 /** The photo; on my own profile it opens the gallery, with a camera button on its corner. */
-function HeroPhoto({ name, photoUrl, onPress, busy }: { name: string | null; photoUrl: string | null; onPress?: () => void; busy?: boolean }) {
+function HeroPhoto({
+  name,
+  photoUrl,
+  onPress,
+  busy,
+}: {
+  name: string | null;
+  photoUrl: string | null;
+  onPress?: () => void;
+  busy?: boolean;
+}) {
   const photo = <Avatar name={name} photoUrl={photoUrl} size={84} />;
   if (!onPress) return photo;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={photoUrl ? 'Trocar foto de perfil' : 'Adicionar foto de perfil'}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={photoUrl ? 'Trocar foto de perfil' : 'Adicionar foto de perfil'}
+    >
       {photo}
       <View
-        style={{ position: 'absolute', right: -8, bottom: -8, width: 32, height: 32, borderRadius: 16, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' }}
+        style={{
+          position: 'absolute',
+          right: -8,
+          bottom: -8,
+          width: 32,
+          height: 32,
+          borderRadius: 16,
+          borderWidth: 2.5,
+          borderColor: colors.ink,
+          backgroundColor: colors.yellow,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
       >
         {busy ? <ActivityIndicator size="small" color={colors.ink} /> : <Camera size={16} color={colors.ink} strokeWidth={2.5} />}
       </View>
@@ -68,7 +94,18 @@ function CategoryTile({ category, stacked }: { category: Pick<Category, 'name' |
         backgroundColor: colors.purpleDark,
       }}
     >
-      <View style={{ width: 32, height: 32, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: radius.sm,
+          borderWidth: 2,
+          borderColor: colors.ink,
+          backgroundColor: color,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
         <Icon size={17} color={colors.ink} strokeWidth={2.5} />
       </View>
       <AppText variant="small" color={colors.white} center={stacked} numberOfLines={2} style={{ fontWeight: '800', flexShrink: 1 }}>
@@ -92,7 +129,9 @@ export function ProfileHero({ name, photoUrl, city, verified, badges, categories
             <AppText variant="h2" color={colors.white} numberOfLines={2} style={{ flexShrink: 1 }}>
               {name ?? 'Usuário do Lebre'}
             </AppText>
-            {verified && <BadgeCheck size={22} color={colors.ink} fill={colors.yellow} strokeWidth={2} accessibilityLabel="Documentos verificados" />}
+            {verified && (
+              <BadgeCheck size={22} color={colors.ink} fill={colors.yellow} strokeWidth={2} accessibilityLabel="Documentos verificados" />
+            )}
           </View>
           {city && <InfoLine icon={MapPin} text={city} />}
           {phone && <InfoLine icon={Phone} text={phone} />}

@@ -21,10 +21,18 @@ export function DeclineOrderBox({ orderId }: { orderId: string }) {
     <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
       <AppText variant="h3">Recusar o pedido?</AppText>
       <AppText variant="small">
-        O motivo fica na conversa com o cliente, que já pode mandar o pedido para outros profissionais. Recusar não mexe nas suas estrelas e conta como resposta rápida.
+        O motivo fica na conversa com o cliente, que já pode mandar o pedido para outros profissionais. Recusar não mexe nas suas estrelas e
+        conta como resposta rápida.
       </AppText>
-      <TextField label="Motivo" placeholder="Ex: estou com a agenda cheia esta semana" multiline value={reason} onChangeText={setReason} maxLength={300} />
-      {decline.error && <AppText color={colors.danger}>{(decline.error as Error).message}</AppText>}
+      <TextField
+        label="Motivo"
+        placeholder="Ex: estou com a agenda cheia esta semana"
+        multiline
+        value={reason}
+        onChangeText={setReason}
+        maxLength={300}
+      />
+      {decline.error && <AppText color={colors.danger}>{decline.error.message}</AppText>}
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <Button label="Voltar" variant="outline" compact style={{ flex: 1 }} onPress={() => setOpen(false)} />
         <Button

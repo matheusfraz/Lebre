@@ -9,7 +9,12 @@ import type { Tx } from '../../database/prisma.service';
 /** Whether either of the two blocked the other. */
 export async function isBlockedBetween(tx: Tx, a: string, b: string): Promise<boolean> {
   const count = await tx.block.count({
-    where: { OR: [{ blockerId: a, blockedId: b }, { blockerId: b, blockedId: a }] },
+    where: {
+      OR: [
+        { blockerId: a, blockedId: b },
+        { blockerId: b, blockedId: a },
+      ],
+    },
   });
   return count > 0;
 }

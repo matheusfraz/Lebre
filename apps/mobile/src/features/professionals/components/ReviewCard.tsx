@@ -35,7 +35,11 @@ export function ReviewCard({ review: r }: { review: ReviewItem }) {
       {canOpen ? (
         <Pressable
           onPress={() =>
-            router.push(author.isProfessional ? { pathname: '/professionals/[id]', params: { id: author.id } } : { pathname: '/users/[id]', params: { id: author.id } })
+            router.push(
+              author.isProfessional
+                ? { pathname: '/professionals/[id]', params: { id: author.id } }
+                : { pathname: '/users/[id]', params: { id: author.id } },
+            )
           }
           accessibilityRole="button"
           accessibilityLabel={`Ver o perfil de ${author.name}`}

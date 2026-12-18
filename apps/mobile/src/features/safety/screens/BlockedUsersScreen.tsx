@@ -21,7 +21,9 @@ export function BlockedUsersScreen() {
         <EmptyState title="Ninguém bloqueado" message="Para bloquear alguém, toque em ⋯ no perfil da pessoa." />
       ) : (
         <>
-          <AppText color={colors.muted}>Vocês não trocam mensagens, pedidos nem orçamentos, e um não aparece para o outro na busca e nos favoritos.</AppText>
+          <AppText color={colors.muted}>
+            Vocês não trocam mensagens, pedidos nem orçamentos, e um não aparece para o outro na busca e nos favoritos.
+          </AppText>
           {blocked.data.map((u) => (
             <Sticker key={u.id} contentStyle={{ padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
               <Avatar name={u.name} photoUrl={u.photoUrl} size={48} />

@@ -20,7 +20,11 @@ export function OrderModal({ orderId, onClose }: OrderModalProps) {
   return (
     <Modal visible={!!orderId} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-        <Pressable onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(17,17,20,0.55)' }]} accessibilityLabel="Fechar" />
+        <Pressable
+          onPress={onClose}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(17,17,20,0.55)' }]}
+          accessibilityLabel="Fechar"
+        />
         <View
           style={{
             maxHeight: height * 0.88,
@@ -48,7 +52,7 @@ function Content({ orderId, onClose }: { orderId: string; onClose: () => void })
 
   function go(path: string) {
     onClose();
-    router.push(path as never);
+    router.push(path);
   }
 
   const o = order.data;
@@ -58,14 +62,31 @@ function Content({ orderId, onClose }: { orderId: string; onClose: () => void })
 
   return (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: spacing.lg, paddingBottom: spacing.sm }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: spacing.lg,
+          paddingBottom: spacing.sm,
+        }}
+      >
         <AppText variant="h2">Pedido</AppText>
         <Pressable
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="Fechar pedido"
           hitSlop={8}
-          style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            borderWidth: 2.5,
+            borderColor: colors.ink,
+            backgroundColor: colors.white,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
           <X size={22} color={colors.ink} strokeWidth={2.5} />
         </Pressable>

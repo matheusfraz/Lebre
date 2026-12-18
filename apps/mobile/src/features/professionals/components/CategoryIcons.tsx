@@ -18,11 +18,27 @@ export function CategoryIcons({ categories, size = 44, labelColor = colors.ink, 
     const shown = categories.slice(0, max);
     const rest = categories.length - shown.length;
     return (
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }} accessible accessibilityLabel={categories.map((c) => c.name).join(', ')}>
+      <View
+        style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}
+        accessible
+        accessibilityLabel={categories.map((c) => c.name).join(', ')}
+      >
         {shown.map((c) => {
           const { icon: Icon, color } = categoryStyle(c.slug);
           return (
-            <View key={c.id} style={{ width: size, height: size, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+            <View
+              key={c.id}
+              style={{
+                width: size,
+                height: size,
+                borderRadius: radius.sm,
+                borderWidth: 2,
+                borderColor: colors.ink,
+                backgroundColor: color,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
               <Icon size={size * 0.55} color={colors.ink} strokeWidth={2.5} />
             </View>
           );
@@ -41,7 +57,11 @@ export function CategoryIcons({ categories, size = 44, labelColor = colors.ink, 
         const { icon: Icon, color } = categoryStyle(c.slug);
         return (
           <View key={c.id} style={{ alignItems: 'center', gap: 4, maxWidth: size + 32 }} accessible accessibilityLabel={c.name}>
-            <Sticker color={color} rounded={radius.sm} contentStyle={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+            <Sticker
+              color={color}
+              rounded={radius.sm}
+              contentStyle={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
+            >
               <Icon size={size * 0.5} color={colors.ink} strokeWidth={2.5} />
             </Sticker>
             <AppText variant="small" color={labelColor} center numberOfLines={1} style={{ fontWeight: '700' }}>

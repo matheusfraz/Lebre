@@ -8,7 +8,17 @@ import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, Sticker, T
 import { useSession } from '@/features/auth/session';
 import { colors, radius, spacing } from '@/theme';
 import { activationErrorMessage, useActivateSubscription, useSubscription } from '../api';
-import { BRAND_LABEL, cardBrand, expiresBefore, formatCardNumber, formatCpf, formatExpiry, isValidCardNumber, isValidCpf, parseExpiry } from '../card';
+import {
+  BRAND_LABEL,
+  cardBrand,
+  expiresBefore,
+  formatCardNumber,
+  formatCpf,
+  formatExpiry,
+  isValidCardNumber,
+  isValidCpf,
+  parseExpiry,
+} from '../card';
 import { ChargeTimeline } from '../components/ChargeTimeline';
 import { FreePeriodHero } from '../components/FreePeriodHero';
 import { lastFreeDay, shortDate } from '../dates';
@@ -25,8 +35,20 @@ export function SubscriptionPaymentScreen() {
   const afterSignup = from === 'signup';
   const sub = useSubscription(true);
 
-  if (sub.isLoading) return <Screen><Header back={!afterSignup} /><Loading /></Screen>;
-  if (sub.error || !sub.data) return <Screen><Header back={!afterSignup} /><ErrorState error={sub.error} onRetry={() => sub.refetch()} /></Screen>;
+  if (sub.isLoading)
+    return (
+      <Screen>
+        <Header back={!afterSignup} />
+        <Loading />
+      </Screen>
+    );
+  if (sub.error || !sub.data)
+    return (
+      <Screen>
+        <Header back={!afterSignup} />
+        <ErrorState error={sub.error} onRetry={() => sub.refetch()} />
+      </Screen>
+    );
 
   if (sub.data.card) return <Done subscription={sub.data} afterSignup={afterSignup} />;
   if (Platform.OS === 'ios') return <FreePeriodOnly subscription={sub.data} afterSignup={afterSignup} />;
@@ -62,7 +84,9 @@ function CardForm({ subscription, afterSignup }: { subscription: Subscription; a
   const problems = {
     number: digits.length >= 13 && !isValidCardNumber(digits) ? 'Confira o número do cartão.' : undefined,
     expiry: !parsedExpiry
-      ? expiry.length === 5 ? 'Validade inválida.' : undefined
+      ? expiry.length === 5
+        ? 'Validade inválida.'
+        : undefined
       : expiresBefore(parsedExpiry, new Date())
         ? 'Este cartão está vencido.'
         : expiresBefore(parsedExpiry, firstCharge)
@@ -243,7 +267,16 @@ function Done({ subscription, afterSignup }: { subscription: Subscription; after
   const brand = card?.brand ? card.brand.charAt(0) + card.brand.slice(1).toLowerCase() : 'Cartão';
 
   return (
-    <Screen footer={<Button label={afterSignup ? 'Ver pedidos da região' : 'Voltar'} variant="secondary" icon={ArrowRight} onPress={() => leave(afterSignup)} />}>
+    <Screen
+      footer={
+        <Button
+          label={afterSignup ? 'Ver pedidos da região' : 'Voltar'}
+          variant="secondary"
+          icon={ArrowRight}
+          onPress={() => leave(afterSignup)}
+        />
+      }
+    >
       <View style={{ alignItems: 'center', gap: spacing.md, paddingTop: spacing.lg }}>
         <Sticker color={colors.yellow} rounded={radius.xl} contentStyle={{ padding: spacing.md, alignItems: 'center', width: 200 }}>
           <Image source={require('../../../../assets/images/hare-hello.png')} style={{ width: 150, height: 150 }} contentFit="contain" />
@@ -252,7 +285,9 @@ function Done({ subscription, afterSignup }: { subscription: Subscription; after
           {name ? `Pronto, ${name}!` : 'Pronto!'}
         </AppText>
         <AppText color={colors.muted} center style={{ maxWidth: 320 }}>
-          {afterSignup ? 'Seu perfil de profissional está no ar. Agora é só esperar os pedidos da sua cidade.' : 'Seu cartão está cadastrado.'}
+          {afterSignup
+            ? 'Seu perfil de profissional está no ar. Agora é só esperar os pedidos da sua cidade.'
+            : 'Seu cartão está cadastrado.'}
         </AppText>
       </View>
       <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
@@ -263,7 +298,9 @@ function Done({ subscription, afterSignup }: { subscription: Subscription; after
           <Badge label={free ? 'Período grátis' : 'Ativa'} color={colors.category.mint} />
         </View>
         {free && <Line label="Grátis até" value={shortDate(subscription.trialEndsAt, -1)} />}
-        {subscription.nextChargeAt && <Line label={free ? 'Primeira cobrança' : 'Próxima cobrança'} value={shortDate(subscription.nextChargeAt)} />}
+        {subscription.nextChargeAt && (
+          <Line label={free ? 'Primeira cobrança' : 'Próxima cobrança'} value={shortDate(subscription.nextChargeAt)} />
+        )}
         {subscription.price && <Line label="Valor" value={`R$ ${subscription.price},00/mês`} />}
         {card?.last4 && <Line label="Cartão" value={`${brand} •••• ${card.last4}`} />}
       </Sticker>
@@ -285,8 +322,26 @@ function Line({ label, value }: { label: string; value: string }) {
 
 function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: (checked: boolean) => void; label: string }) {
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={label} onPress={() => onChange(!checked)} hitSlop={6} style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
-      <View style={{ width: 26, height: 26, borderRadius: radius.sm - 3, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: checked ? colors.yellow : colors.white, alignItems: 'center', justifyContent: 'center' }}>
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={label}
+      onPress={() => onChange(!checked)}
+      hitSlop={6}
+      style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}
+    >
+      <View
+        style={{
+          width: 26,
+          height: 26,
+          borderRadius: radius.sm - 3,
+          borderWidth: 2.5,
+          borderColor: colors.ink,
+          backgroundColor: checked ? colors.yellow : colors.white,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
         {checked && <Check size={18} color={colors.ink} strokeWidth={3} />}
       </View>
       <AppText style={{ flex: 1 }}>{label}</AppText>

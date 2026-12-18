@@ -1,7 +1,24 @@
 import type { Message, MessageEvent } from '@lebre/shared';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Ban, ChevronRight, UserX, ShieldBan, CircleX, ClipboardList, ClipboardPlus, Clock, Handshake, Info, Receipt, SendHorizontal, Undo2, UserRound, XCircle, type LucideIcon } from 'lucide-react-native';
+import {
+  Ban,
+  ChevronRight,
+  UserX,
+  ShieldBan,
+  CircleX,
+  ClipboardList,
+  ClipboardPlus,
+  Clock,
+  Handshake,
+  Info,
+  Receipt,
+  SendHorizontal,
+  Undo2,
+  UserRound,
+  XCircle,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -51,8 +68,10 @@ export function ChatScreen() {
       onError: (e) => {
         // The text comes back to the box, so nothing typed is lost.
         setText(value);
-        if (e instanceof ApiError && e.status === 409) Alert.alert('Conta excluída', 'Esta pessoa excluiu a conta e não recebe mais mensagens.');
-        else if (e instanceof ApiError && e.status === 403) Alert.alert('Mensagem não enviada', 'Não é possível mandar mensagens nesta conversa.');
+        if (e instanceof ApiError && e.status === 409)
+          Alert.alert('Conta excluída', 'Esta pessoa excluiu a conta e não recebe mais mensagens.');
+        else if (e instanceof ApiError && e.status === 403)
+          Alert.alert('Mensagem não enviada', 'Não é possível mandar mensagens nesta conversa.');
         else Alert.alert('Mensagem não enviada', 'Tente de novo em instantes.');
       },
     });
@@ -76,13 +95,30 @@ export function ChatScreen() {
               title={otherName || 'Conversa'}
               right={
                 isClient && !gone ? (
-                  <IconButton icon={UserRound} label="Ver perfil do profissional" size={48} onPress={() => router.push(`/professionals/${conversation!.professionalId}`)} />
+                  <IconButton
+                    icon={UserRound}
+                    label="Ver perfil do profissional"
+                    size={48}
+                    onPress={() => router.push(`/professionals/${conversation.professionalId}`)}
+                  />
                 ) : undefined
               }
             />
           </View>
           {gone && (
-            <View style={{ marginHorizontal: spacing.xl, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', backgroundColor: colors.gridLine, borderWidth: 2, borderColor: colors.ink, borderRadius: radius.md, padding: spacing.md }}>
+            <View
+              style={{
+                marginHorizontal: spacing.xl,
+                flexDirection: 'row',
+                gap: spacing.sm,
+                alignItems: 'center',
+                backgroundColor: colors.gridLine,
+                borderWidth: 2,
+                borderColor: colors.ink,
+                borderRadius: radius.md,
+                padding: spacing.md,
+              }}
+            >
               <UserX size={18} color={colors.ink} strokeWidth={2.5} />
               <AppText variant="small" style={{ flex: 1 }}>
                 Esta pessoa excluiu a conta. A conversa fica guardada para você, mas não dá para mandar mensagens nem fazer pedidos.
@@ -90,7 +126,17 @@ export function ChatScreen() {
             </View>
           )}
           {blocked && !gone && (
-            <View style={{ marginHorizontal: spacing.xl, gap: spacing.sm, backgroundColor: colors.gridLine, borderWidth: 2, borderColor: colors.ink, borderRadius: radius.md, padding: spacing.md }}>
+            <View
+              style={{
+                marginHorizontal: spacing.xl,
+                gap: spacing.sm,
+                backgroundColor: colors.gridLine,
+                borderWidth: 2,
+                borderColor: colors.ink,
+                borderRadius: radius.md,
+                padding: spacing.md,
+              }}
+            >
               <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
                 <ShieldBan size={18} color={colors.ink} strokeWidth={2.5} />
                 <AppText variant="small" style={{ flex: 1 }}>
@@ -104,13 +150,27 @@ export function ChatScreen() {
                   label="Desbloquear"
                   variant="secondary"
                   compact
-                  onPress={() => confirmUnblock({ id: isClient ? conversation.professionalId : conversation.clientId, name: otherName ?? null })}
+                  onPress={() =>
+                    confirmUnblock({ id: isClient ? conversation.professionalId : conversation.clientId, name: otherName ?? null })
+                  }
                 />
               )}
             </View>
           )}
           {conversation && !isClient && !closed && (
-            <View style={{ marginHorizontal: spacing.xl, flexDirection: 'row', gap: spacing.sm, alignItems: 'center', backgroundColor: colors.yellowSoft, borderWidth: 2, borderColor: colors.ink, borderRadius: radius.md, padding: spacing.md }}>
+            <View
+              style={{
+                marginHorizontal: spacing.xl,
+                flexDirection: 'row',
+                gap: spacing.sm,
+                alignItems: 'center',
+                backgroundColor: colors.yellowSoft,
+                borderWidth: 2,
+                borderColor: colors.ink,
+                borderRadius: radius.md,
+                padding: spacing.md,
+              }}
+            >
               <Info size={18} color={colors.ink} strokeWidth={2.5} />
               <AppText variant="small" style={{ flex: 1 }}>
                 Feche o serviço pelo orçamento: só assim ele conta no seu histórico e nas suas avaliações.
@@ -132,7 +192,16 @@ export function ChatScreen() {
               }
               renderItem={({ item }) =>
                 item.event ? (
-                  <EventNote message={item} onPress={item.bookingId ? () => router.push(`/bookings/${item.bookingId}`) : item.orderId ? () => setOpenOrder(item.orderId) : undefined} />
+                  <EventNote
+                    message={item}
+                    onPress={
+                      item.bookingId
+                        ? () => router.push(`/bookings/${item.bookingId}`)
+                        : item.orderId
+                          ? () => setOpenOrder(item.orderId)
+                          : undefined
+                    }
+                  />
                 ) : item.bookingId ? (
                   <BookingBubble message={item} bookingId={item.bookingId} />
                 ) : item.orderId ? (
@@ -148,23 +217,55 @@ export function ChatScreen() {
               <Button label="Fazer pedido" icon={ClipboardPlus} variant="secondary" compact onPress={makeOrder} disabled={busy} />
               {busy && (
                 <AppText variant="small" color={colors.muted} center>
-                  Você já tem um pedido ativo com {firstName(otherName) || 'este profissional'}. Dá para fazer outro quando ele for cancelado, expirar ou o serviço for concluído.
+                  Você já tem um pedido ativo com {firstName(otherName) || 'este profissional'}. Dá para fazer outro quando ele for
+                  cancelado, expirar ou o serviço for concluído.
                 </AppText>
               )}
             </View>
           )}
           {!closed && (
-            <View style={{ flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, alignItems: 'flex-end' }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                gap: spacing.sm,
+                paddingHorizontal: spacing.lg,
+                paddingVertical: spacing.sm,
+                alignItems: 'flex-end',
+              }}
+            >
               <TextInput
                 value={text}
                 onChangeText={setText}
                 placeholder="Escreva uma mensagem"
                 placeholderTextColor={colors.subtle}
                 multiline
-                style={{ flex: 1, minHeight: 50, maxHeight: 120, borderWidth: 2.5, borderColor: colors.ink, borderRadius: radius.lg, backgroundColor: colors.white, paddingHorizontal: spacing.lg, paddingTop: 13, fontSize: 16, color: colors.text }}
+                style={{
+                  flex: 1,
+                  minHeight: 50,
+                  maxHeight: 120,
+                  borderWidth: 2.5,
+                  borderColor: colors.ink,
+                  borderRadius: radius.lg,
+                  backgroundColor: colors.white,
+                  paddingHorizontal: spacing.lg,
+                  paddingTop: 13,
+                  fontSize: 16,
+                  color: colors.text,
+                }}
               />
               <Pressable onPress={submit} accessibilityRole="button" accessibilityLabel="Enviar" disabled={!text.trim()}>
-                <View style={{ width: 50, height: 50, borderRadius: radius.md, borderWidth: 2.5, borderColor: colors.ink, backgroundColor: text.trim() ? colors.yellow : colors.white, alignItems: 'center', justifyContent: 'center' }}>
+                <View
+                  style={{
+                    width: 50,
+                    height: 50,
+                    borderRadius: radius.md,
+                    borderWidth: 2.5,
+                    borderColor: colors.ink,
+                    backgroundColor: text.trim() ? colors.yellow : colors.white,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
                   <SendHorizontal size={22} color={colors.ink} strokeWidth={2.5} />
                 </View>
               </Pressable>
@@ -219,8 +320,25 @@ const EVENT_STYLE: Record<MessageEvent, { icon: LucideIcon; color: string }> = {
 function EventNote({ message: m, onPress }: { message: Message; onPress?: () => void }) {
   const { icon: Icon, color } = EVENT_STYLE[m.event!];
   return (
-    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : 'text'} style={{ alignSelf: 'center', maxWidth: '92%', marginVertical: 2 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: color, borderWidth: 2, borderColor: colors.ink, borderRadius: radius.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.md }}>
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : 'text'}
+      style={{ alignSelf: 'center', maxWidth: '92%', marginVertical: 2 }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.sm,
+          backgroundColor: color,
+          borderWidth: 2,
+          borderColor: colors.ink,
+          borderRadius: radius.md,
+          paddingVertical: spacing.sm,
+          paddingHorizontal: spacing.md,
+        }}
+      >
         <Icon size={18} color={colors.ink} strokeWidth={2.5} style={{ flexShrink: 0 }} />
         <AppText variant="small" style={{ flexShrink: 1, fontWeight: '700' }}>
           {m.text}
@@ -236,7 +354,12 @@ function EventNote({ message: m, onPress }: { message: Message; onPress?: () => 
 /** The order made from this chat, in yellow so it stands out from normal messages. Tap to see it. */
 function OrderBubble({ message: m, mine, onPress }: { message: Message; mine: boolean; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${m.text ?? 'Pedido'}. Ver detalhes`} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%' }}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${m.text ?? 'Pedido'}. Ver detalhes`}
+      style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%' }}
+    >
       <View
         style={{
           backgroundColor: colors.yellow,
@@ -250,7 +373,18 @@ function OrderBubble({ message: m, mine, onPress }: { message: Message; mine: bo
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <View style={{ width: 40, height: 40, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: radius.sm,
+              borderWidth: 2,
+              borderColor: colors.ink,
+              backgroundColor: colors.white,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
             <ClipboardList size={20} color={colors.ink} strokeWidth={2.5} />
           </View>
           <View style={{ flexShrink: 1 }}>
@@ -285,9 +419,29 @@ function BookingBubble({ message: m, bookingId }: { message: Message; bookingId:
       accessibilityLabel={`${m.text ?? 'Orçamento aceito'}. Ver serviço`}
       style={{ alignSelf: 'center', width: '92%' }}
     >
-      <View style={{ backgroundColor: status?.color ?? colors.successSoft, borderWidth: 2.5, borderColor: colors.ink, borderRadius: radius.lg, padding: spacing.md, gap: spacing.sm }}>
+      <View
+        style={{
+          backgroundColor: status?.color ?? colors.successSoft,
+          borderWidth: 2.5,
+          borderColor: colors.ink,
+          borderRadius: radius.lg,
+          padding: spacing.md,
+          gap: spacing.sm,
+        }}
+      >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <View style={{ width: 40, height: 40, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
+          <View
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: radius.sm,
+              borderWidth: 2,
+              borderColor: colors.ink,
+              backgroundColor: colors.white,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
             <Handshake size={20} color={colors.ink} strokeWidth={2.5} />
           </View>
           <View style={{ flexShrink: 1 }}>

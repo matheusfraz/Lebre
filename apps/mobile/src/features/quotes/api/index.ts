@@ -7,19 +7,21 @@ export const useQuotes = (orderId: string, enabled = true) =>
   useQuery({ queryKey: keys.quotes(orderId), queryFn: () => api<Quote[]>(`/orders/${orderId}/quotes`), enabled });
 
 /** Professional side: orders released to me (by wave or direct). */
-export const useAvailableOrders = () => useQuery({ queryKey: keys.availableOrders, queryFn: () => api<AvailableOrder[]>('/orders/available') });
+export const useAvailableOrders = () =>
+  useQuery({ queryKey: keys.availableOrders, queryFn: () => api<AvailableOrder[]>('/orders/available') });
 
 /** Professional side: quotes I sent, with their order. */
-export const useMyQuotes = (enabled = true) => useQuery({ queryKey: keys.myQuotes, queryFn: () => api<MyQuote[]>('/quotes/mine'), enabled });
+export const useMyQuotes = (enabled = true) =>
+  useQuery({ queryKey: keys.myQuotes, queryFn: () => api<MyQuote[]>('/quotes/mine'), enabled });
 
 export function useSendQuote(orderId: string) {
   return useMutation({
     mutationFn: (body: { amountCents: number; message?: string; proposedStartDate: string }) =>
       api<Quote>(`/orders/${orderId}/quotes`, { method: 'POST', body }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: keys.availableOrders });
-      queryClient.invalidateQueries({ queryKey: keys.myQuotes });
-      queryClient.invalidateQueries({ queryKey: keys.order(orderId) });
+      void queryClient.invalidateQueries({ queryKey: keys.availableOrders });
+      void queryClient.invalidateQueries({ queryKey: keys.myQuotes });
+      void queryClient.invalidateQueries({ queryKey: keys.order(orderId) });
     },
   });
 }
@@ -28,13 +30,13 @@ export function useAcceptQuote(orderId: string) {
   return useMutation({
     mutationFn: (quoteId: string) => api<BookingDetail>(`/quotes/${quoteId}/accept`, { method: 'POST' }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: keys.quotes(orderId) });
-      queryClient.invalidateQueries({ queryKey: keys.order(orderId) });
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+      void queryClient.invalidateQueries({ queryKey: keys.quotes(orderId) });
+      void queryClient.invalidateQueries({ queryKey: keys.order(orderId) });
+      void queryClient.invalidateQueries({ queryKey: ['orders'] });
+      void queryClient.invalidateQueries({ queryKey: ['bookings'] });
       // The accepted quote is posted in the chat with the professional.
-      queryClient.invalidateQueries({ queryKey: keys.conversations });
-      queryClient.invalidateQueries({ queryKey: ['messages'] });
+      void queryClient.invalidateQueries({ queryKey: keys.conversations });
+      void queryClient.invalidateQueries({ queryKey: ['messages'] });
     },
   });
 }

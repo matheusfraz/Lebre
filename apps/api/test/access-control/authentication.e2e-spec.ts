@@ -94,7 +94,9 @@ describe('Authentication', () => {
     expect(profile.body).toMatchObject({ name: 'Nova Cliente', phone: '+5532998765432', phoneVerifiedAt: null });
     expect((await api.get('/users/me')).body.onboarded).toBe(false);
 
-    const address = await api.post('/users/me/addresses').send({ zipCode: '36700100', number: '10', latitude: -21.5297, longitude: -42.6432 });
+    const address = await api
+      .post('/users/me/addresses')
+      .send({ zipCode: '36700100', number: '10', latitude: -21.5297, longitude: -42.6432 });
     expect(address.status).toBe(201);
     expect((await api.get('/users/me')).body.onboarded).toBe(true);
 

@@ -43,13 +43,21 @@ export function BecomeProfessionalScreen() {
   }
 
   return (
-    <Screen footer={<Button label="Criar meu perfil" icon={Check} onPress={submit} loading={create.isPending} disabled={!selected.length || !cityValue} />}>
+    <Screen
+      footer={
+        <Button
+          label="Criar meu perfil"
+          icon={Check}
+          onPress={submit}
+          loading={create.isPending}
+          disabled={!selected.length || !cityValue}
+        />
+      }
+    >
       <Header title="Trabalhar no Lebre" />
       <Sticker color={colors.yellow} contentStyle={{ padding: spacing.lg, gap: 4 }}>
         <AppText variant="h3">Grátis até {FREE_UNTIL_LABEL}</AppText>
-        <AppText variant="small">
-          Depois, R$ {SUBSCRIPTION_PRICE_STANDARD}/mês. Sem comissão: o cliente paga direto para você.
-        </AppText>
+        <AppText variant="small">Depois, R$ {SUBSCRIPTION_PRICE_STANDARD}/mês. Sem comissão: o cliente paga direto para você.</AppText>
       </Sticker>
 
       <SectionHeader title="O que você faz?" />
@@ -66,7 +74,14 @@ export function BecomeProfessionalScreen() {
         </View>
       )}
 
-      <TextField label="Conte sobre o seu trabalho" placeholder="Há quanto tempo trabalha, o que mais faz, se dá garantia…" multiline value={description} onChangeText={setDescription} maxLength={600} />
+      <TextField
+        label="Conte sobre o seu trabalho"
+        placeholder="Há quanto tempo trabalha, o que mais faz, se dá garantia…"
+        multiline
+        value={description}
+        onChangeText={setDescription}
+        maxLength={600}
+      />
 
       <SectionHeader title="Em qual cidade você atende?" />
       <AppText variant="small" color={colors.muted}>

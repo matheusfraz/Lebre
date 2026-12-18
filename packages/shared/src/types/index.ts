@@ -363,7 +363,8 @@ export interface BlockResult {
   bookedServices: number;
 }
 
-export type MessageEvent = 'QUOTE_SENT' | 'QUOTE_REJECTED' | 'QUOTE_WITHDRAWN' | 'ORDER_EXPIRED' | 'ORDER_DECLINED' | 'ORDER_CANCELLED' | 'BOOKING_CANCELLED';
+export type MessageEvent =
+  'QUOTE_SENT' | 'QUOTE_REJECTED' | 'QUOTE_WITHDRAWN' | 'ORDER_EXPIRED' | 'ORDER_DECLINED' | 'ORDER_CANCELLED' | 'BOOKING_CANCELLED';
 
 export interface Message {
   id: string;

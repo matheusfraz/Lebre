@@ -29,7 +29,18 @@ export function OrderInfo({ order: o, quoteCount, viewer = 'client' }: OrderInfo
   return (
     <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.lg }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <View style={{ width: 44, height: 44, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+        <View
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: radius.sm,
+            borderWidth: 2,
+            borderColor: colors.ink,
+            backgroundColor: color,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
           <CategoryIcon size={22} color={colors.ink} strokeWidth={2.5} />
         </View>
         <View style={{ flex: 1 }}>

@@ -7,8 +7,7 @@ import type { Tx } from './prisma.service';
  */
 export const RowLocks = {
   order: (tx: Tx, orderId: string) => tx.$executeRaw`SELECT 1 FROM orders WHERE id = ${orderId}::uuid FOR UPDATE`,
-  professional: (tx: Tx, userId: string) =>
-    tx.$executeRaw`SELECT 1 FROM professional_profiles WHERE user_id = ${userId}::uuid FOR UPDATE`,
+  professional: (tx: Tx, userId: string) => tx.$executeRaw`SELECT 1 FROM professional_profiles WHERE user_id = ${userId}::uuid FOR UPDATE`,
   booking: (tx: Tx, bookingId: string) => tx.$executeRaw`SELECT 1 FROM bookings WHERE id = ${bookingId}::uuid FOR UPDATE`,
   /** A user's addresses (which one is the default) change one request at a time. */
   userAddresses: (tx: Tx, userId: string) => tx.$executeRaw`SELECT 1 FROM users WHERE id = ${userId}::uuid FOR UPDATE`,

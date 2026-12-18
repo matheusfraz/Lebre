@@ -45,7 +45,7 @@ describe('Subscription payment', () => {
   beforeAll(async () => {
     t = await createTestApp();
     fx = new Fixtures(t);
-    asaas = t.app.get(AsaasService) as unknown as FakeAsaasService;
+    asaas = t.app.get<AsaasService, FakeAsaasService>(AsaasService);
   });
 
   afterAll(() => t.close());
@@ -96,7 +96,14 @@ describe('Subscription payment', () => {
     const pro = await professional();
     const res = await (await t.as(pro)).get('/subscriptions/me');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ status: 'TRIAL', plan: 'STANDARD', price: 25, card: null, cpfOnFile: false, trialEndsAt: '2027-04-01T03:00:00.000Z' });
+    expect(res.body).toMatchObject({
+      status: 'TRIAL',
+      plan: 'STANDARD',
+      price: 25,
+      card: null,
+      cpfOnFile: false,
+      trialEndsAt: '2027-04-01T03:00:00.000Z',
+    });
     expect(res.body).not.toHaveProperty('asaasCustomerId');
     expect(res.body).not.toHaveProperty('asaasSubscriptionId');
   });
@@ -104,7 +111,12 @@ describe('Subscription payment', () => {
   it('registers the card: nothing charged now, first charge on 01/04/2027, only the last digits kept', async () => {
     const pro = await professional();
     const proCpf = nextCpf();
-    const res = await (await t.as(pro)).post('/subscriptions/me/activate').set('X-Forwarded-For', '203.0.113.10').send(card({ cpf: proCpf }));
+    const res = await (
+      await t.as(pro)
+    )
+      .post('/subscriptions/me/activate')
+      .set('X-Forwarded-For', '203.0.113.10')
+      .send(card({ cpf: proCpf }));
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ status: 'TRIAL', card: { brand: 'MASTERCARD', last4: '8275' }, cpfOnFile: true });
     // The first charge, not the subscription's nextDueDate, which Asaas already moves to the month after it.
@@ -117,7 +129,13 @@ describe('Subscription payment', () => {
       value: 25,
       nextDueDate: '2027-04-01',
       creditCard: { number: GOOD_CARD, expiryMonth: '12', expiryYear: '2030', ccv: '318', holderName: 'MARIA A SOUZA' },
-      creditCardHolderInfo: { name: 'MARIA A SOUZA', cpfCnpj: proCpf, postalCode: '36700000', addressNumber: '120', mobilePhone: '32988887777' },
+      creditCardHolderInfo: {
+        name: 'MARIA A SOUZA',
+        cpfCnpj: proCpf,
+        postalCode: '36700000',
+        addressNumber: '120',
+        mobilePhone: '32988887777',
+      },
     });
     expect(sent.remoteIp).toEqual(expect.any(String));
     // The Asaas customer is the professional, with their CPF.
@@ -202,8 +220,13 @@ describe('Subscription payment', () => {
       request(t.app.getHttpServer())
         .post('/webhooks/asaas')
         .set('asaas-access-token', 'test-webhook-token')
-        .send({ id: `evt_${pro}_${++seq}`, event, payment: { id: payment, customer, subscription: sub.asaasSubscriptionId, value: 25, status: 'X', dueDate, ...extra } });
-    const nextCharge = async () => (await t.prisma.subscription.findUniqueOrThrow({ where: { professionalId: pro } })).nextChargeAt?.toISOString();
+        .send({
+          id: `evt_${pro}_${++seq}`,
+          event,
+          payment: { id: payment, customer, subscription: sub.asaasSubscriptionId, value: 25, status: 'X', dueDate, ...extra },
+        });
+    const nextCharge = async () =>
+      (await t.prisma.subscription.findUniqueOrThrow({ where: { professionalId: pro } })).nextChargeAt?.toISOString();
 
     // April paid before May's charge exists: next is a month later.
     expect((await event('PAYMENT_CONFIRMED', `pay_${pro}_1`, '2027-04-01', { confirmedDate: '2027-04-01' })).status).toBe(200);
@@ -232,7 +255,10 @@ describe('Subscription payment', () => {
     expect(early.body.code).toBe('activation_in_progress');
 
     // Two minutes later the retry finds the subscription Asaas did create and does not create another.
-    await t.prisma.subscription.update({ where: { professionalId: pro }, data: { activationStartedAt: new Date(Date.now() - 3 * 60_000) } });
+    await t.prisma.subscription.update({
+      where: { professionalId: pro },
+      data: { activationStartedAt: new Date(Date.now() - 3 * 60_000) },
+    });
     const retry = await (await t.as(pro)).post('/subscriptions/me/activate').send(card());
     expect(retry.status).toBe(201);
     expect(retry.body.card).toMatchObject({ last4: '8275' });
@@ -245,7 +271,10 @@ describe('Subscription payment', () => {
     const pro = await professional();
     asaas.loseNext = 'before';
     expect((await (await t.as(pro)).post('/subscriptions/me/activate').send(card({ cpf: nextCpf() }))).status).toBe(503);
-    await t.prisma.subscription.update({ where: { professionalId: pro }, data: { activationStartedAt: new Date(Date.now() - 3 * 60_000) } });
+    await t.prisma.subscription.update({
+      where: { professionalId: pro },
+      data: { activationStartedAt: new Date(Date.now() - 3 * 60_000) },
+    });
     expect((await (await t.as(pro)).post('/subscriptions/me/activate').send(card())).status).toBe(201);
     expect(await liveAsaasSubscriptions(pro)).toHaveLength(1);
   });
@@ -357,7 +386,10 @@ describe('Subscription payment', () => {
     expect((await (await t.as(withCard)).post('/subscriptions/me/activate').send(card({ cpf: nextCpf() }))).status).toBe(201);
     const withoutCard = await professional();
     const inSixAndAHalfDays = new Date(Date.now() + 6.5 * 86_400_000);
-    await t.prisma.subscription.updateMany({ where: { professionalId: { in: [withCard, withoutCard] } }, data: { trialEndsAt: inSixAndAHalfDays } });
+    await t.prisma.subscription.updateMany({
+      where: { professionalId: { in: [withCard, withoutCard] } },
+      data: { trialEndsAt: inSixAndAHalfDays },
+    });
 
     await t.app.get(SubscriptionsService).processTrialWarnings();
 

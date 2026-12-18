@@ -1,5 +1,11 @@
 packages:
-  - "apps/*"
-  - "packages/*"
+  - 'apps/*'
+  - 'packages/*'
 minimumReleaseAgeExclude:
   - jose@6.3.0
+# Dependencies allowed to run install scripts (pnpm 11 refuses the others).
+allowBuilds:
+  '@prisma/engines': true
+  prisma: true
+  '@parcel/watcher': false
+  '@scarf/scarf': false

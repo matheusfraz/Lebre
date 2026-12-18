@@ -64,7 +64,13 @@ function Picker() {
               {error}
             </AppText>
           )}
-          <Button label="Salvar categorias" icon={Check} onPress={submit} loading={save.isPending} disabled={!selected.length || tooMany || loading} />
+          <Button
+            label="Salvar categorias"
+            icon={Check}
+            onPress={submit}
+            loading={save.isPending}
+            disabled={!selected.length || tooMany || loading}
+          />
         </View>
       }
     >

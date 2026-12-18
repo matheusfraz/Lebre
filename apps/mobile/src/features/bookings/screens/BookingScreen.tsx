@@ -1,9 +1,35 @@
 import { formatBRL } from '@lebre/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarClock, CheckCircle2, CircleX, MapPin, MessageCircle, Phone, Play, Quote, Send, Star, TriangleAlert } from 'lucide-react-native';
+import {
+  CalendarClock,
+  CheckCircle2,
+  CircleX,
+  MapPin,
+  MessageCircle,
+  Phone,
+  Play,
+  Quote,
+  Send,
+  Star,
+  TriangleAlert,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
-import { AppText, Avatar, Badge, Button, ErrorState, Header, IconButton, Loading, Screen, SectionHeader, StatusSteps, Sticker, TextField } from '@/components';
+import {
+  AppText,
+  Avatar,
+  Badge,
+  Button,
+  ErrorState,
+  Header,
+  IconButton,
+  Loading,
+  Screen,
+  SectionHeader,
+  StatusSteps,
+  Sticker,
+  TextField,
+} from '@/components';
 import { useSession } from '@/features/auth/session';
 import { bookingStatus, formatWhen, isDeleted, personFirstName, personName } from '@/lib/format';
 import { colors, spacing } from '@/theme';
@@ -21,15 +47,31 @@ export function BookingScreen() {
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
 
-  if (booking.isLoading) return <Screen><Header /><Loading /></Screen>;
-  if (booking.error || !booking.data) return <Screen><Header /><ErrorState error={booking.error} onRetry={() => booking.refetch()} /></Screen>;
+  if (booking.isLoading)
+    return (
+      <Screen>
+        <Header />
+        <Loading />
+      </Screen>
+    );
+  if (booking.error || !booking.data)
+    return (
+      <Screen>
+        <Header />
+        <ErrorState error={booking.error} onRetry={() => booking.refetch()} />
+      </Screen>
+    );
 
   const b = booking.data;
   const isPro = b.professionalId === me?.id;
   const otherPerson = isPro ? b.client : b.professional.user;
   // The other side deleted the account: the service stays in the history, shown as "Conta excluída", with no contact and no review.
   const gone = isDeleted(otherPerson);
-  const other = { name: personName(otherPerson, isPro ? 'Cliente' : 'Profissional'), first: gone ? '' : personFirstName(otherPerson), phone: otherPerson.phone };
+  const other = {
+    name: personName(otherPerson, isPro ? 'Cliente' : 'Profissional'),
+    first: gone ? '' : personFirstName(otherPerson),
+    phone: otherPerson.phone,
+  };
   const step = b.status === 'COMPLETED' ? 3 : b.status === 'IN_PROGRESS' ? (b.completedByProAt ? 2 : 1) : 0;
   const ended = b.status === 'COMPLETED' || b.status === 'CANCELLED' || b.status === 'NO_SHOW';
   const late = b.status === 'SCHEDULED' && new Date(b.scheduledStart).getTime() < Date.now();
@@ -57,8 +99,21 @@ export function BookingScreen() {
           </View>
           {!ended && !gone && (
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              {phoneDigits && <IconButton icon={Phone} label="Ligar" size={46} color={colors.yellow} onPress={() => Linking.openURL(`tel:+${phoneDigits}`)} />}
-              <IconButton icon={MessageCircle} label="Conversar" size={46} onPress={() => router.push(b.conversationId ? `/chats/${b.conversationId}` : '/chats')} />
+              {phoneDigits && (
+                <IconButton
+                  icon={Phone}
+                  label="Ligar"
+                  size={46}
+                  color={colors.yellow}
+                  onPress={() => Linking.openURL(`tel:+${phoneDigits}`)}
+                />
+              )}
+              <IconButton
+                icon={MessageCircle}
+                label="Conversar"
+                size={46}
+                onPress={() => router.push(b.conversationId ? `/chats/${b.conversationId}` : '/chats')}
+              />
             </View>
           )}
         </View>
@@ -100,7 +155,11 @@ export function BookingScreen() {
             <AppText style={{ flex: 1 }}>{b.quote.message}</AppText>
           </View>
         ) : (
-          <AppText color={colors.muted}>{isPro ? 'Você não escreveu uma mensagem neste orçamento.' : `${other.first || 'O profissional'} não escreveu uma mensagem neste orçamento.`}</AppText>
+          <AppText color={colors.muted}>
+            {isPro
+              ? 'Você não escreveu uma mensagem neste orçamento.'
+              : `${other.first || 'O profissional'} não escreveu uma mensagem neste orçamento.`}
+          </AppText>
         )}
         <View style={{ borderTopWidth: 2, borderColor: colors.ink, borderStyle: 'dashed', paddingTop: spacing.md, gap: 6 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -131,7 +190,9 @@ export function BookingScreen() {
         </AppText>
       )}
 
-      {isPro && b.status === 'SCHEDULED' && <Button label="Iniciar serviço" icon={Play} variant="secondary" loading={action.isPending} onPress={() => action.mutate('start')} />}
+      {isPro && b.status === 'SCHEDULED' && (
+        <Button label="Iniciar serviço" icon={Play} variant="secondary" loading={action.isPending} onPress={() => action.mutate('start')} />
+      )}
       {isPro && b.status === 'IN_PROGRESS' && !b.completedByProAt && (
         <Button label="Marcar como concluído" icon={CheckCircle2} loading={action.isPending} onPress={() => action.mutate('done')} />
       )}
@@ -144,16 +205,37 @@ export function BookingScreen() {
         <>
           <SectionHeader title="O profissional não chegou?" />
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button label="Está atrasado" compact variant="outline" style={{ flex: 1 }} disabled={incident.isSuccess} onPress={() => incident.mutate('LATE')} />
-            <Button label="Não veio" icon={TriangleAlert} compact variant="outline" style={{ flex: 1 }} disabled={incident.isSuccess} onPress={() => incident.mutate('NO_SHOW')} />
+            <Button
+              label="Está atrasado"
+              compact
+              variant="outline"
+              style={{ flex: 1 }}
+              disabled={incident.isSuccess}
+              onPress={() => incident.mutate('LATE')}
+            />
+            <Button
+              label="Não veio"
+              icon={TriangleAlert}
+              compact
+              variant="outline"
+              style={{ flex: 1 }}
+              disabled={incident.isSuccess}
+              onPress={() => incident.mutate('NO_SHOW')}
+            />
           </View>
-          {incident.isSuccess && <AppText variant="small" color={colors.muted}>Registramos. Obrigado por avisar.</AppText>}
+          {incident.isSuccess && (
+            <AppText variant="small" color={colors.muted}>
+              Registramos. Obrigado por avisar.
+            </AppText>
+          )}
         </>
       )}
 
       {b.status === 'CANCELLED' && b.cancelReason && (
         <Sticker color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
-          <AppText variant="h3">{b.cancelledById === me?.id ? 'Você cancelou o serviço' : `${other.first || 'A outra parte'} cancelou o serviço`}</AppText>
+          <AppText variant="h3">
+            {b.cancelledById === me?.id ? 'Você cancelou o serviço' : `${other.first || 'A outra parte'} cancelou o serviço`}
+          </AppText>
           <AppText>Motivo: {b.cancelReason}</AppText>
           {b.cancelledAt && <AppText variant="small">{formatWhen(b.cancelledAt)}</AppText>}
         </Sticker>
@@ -166,10 +248,18 @@ export function BookingScreen() {
         <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
           <AppText variant="h3">Cancelar o serviço?</AppText>
           <AppText variant="small">
-            {other.first || 'O profissional'} já reservou esse horário para você. O cancelamento fica no seu histórico, aparece para os profissionais nos seus próximos pedidos, e {other.first || 'ele'} pode te avaliar.
+            {other.first || 'O profissional'} já reservou esse horário para você. O cancelamento fica no seu histórico, aparece para os
+            profissionais nos seus próximos pedidos, e {other.first || 'ele'} pode te avaliar.
           </AppText>
-          <TextField label="Motivo do cancelamento" placeholder="Ex: precisei viajar de última hora" multiline value={reason} onChangeText={setReason} maxLength={300} />
-          {cancel.error && <AppText color={colors.danger}>{(cancel.error as Error).message}</AppText>}
+          <TextField
+            label="Motivo do cancelamento"
+            placeholder="Ex: precisei viajar de última hora"
+            multiline
+            value={reason}
+            onChangeText={setReason}
+            maxLength={300}
+          />
+          {cancel.error && <AppText color={colors.danger}>{cancel.error.message}</AppText>}
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <Button label="Voltar" variant="outline" compact style={{ flex: 1 }} onPress={() => setCancelling(false)} />
             <Button

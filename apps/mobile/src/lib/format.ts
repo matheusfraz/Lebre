@@ -60,7 +60,8 @@ export const bookingStatusStyle: Record<BookingStatus, StatusStyle> = {
 
 /** Same, noting when the professional finished and the client still has to confirm. */
 export function bookingStatusFor(b: { status: BookingStatus; completedByProAt?: string | null }): StatusStyle {
-  if (b.status === 'IN_PROGRESS' && b.completedByProAt) return { ...bookingStatusStyle.IN_PROGRESS, label: 'Aguardando confirmação do cliente' };
+  if (b.status === 'IN_PROGRESS' && b.completedByProAt)
+    return { ...bookingStatusStyle.IN_PROGRESS, label: 'Aguardando confirmação do cliente' };
   return bookingStatusStyle[b.status];
 }
 
@@ -76,7 +77,8 @@ export const quoteStatusStyle: Record<QuoteStatus, StatusStyle> = {
 /** Same, noting when the order closed before the client chose. */
 export function quoteStatusFor(q: { status: QuoteStatus; order: { status: OrderStatus } }): StatusStyle {
   const waiting = q.status === 'SENT' || q.status === 'PAUSED';
-  if (waiting && (q.order.status === 'CANCELLED' || q.order.status === 'EXPIRED')) return { label: 'Pedido encerrado', color: colors.category.coral, icon: CircleX };
+  if (waiting && (q.order.status === 'CANCELLED' || q.order.status === 'EXPIRED'))
+    return { label: 'Pedido encerrado', color: colors.category.coral, icon: CircleX };
   return quoteStatusStyle[q.status];
 }
 
@@ -84,7 +86,11 @@ export function quoteStatusFor(q: { status: QuoteStatus; order: { status: OrderS
  * An order as the professional sees it: about their own quote ("Aguardando resposta do cliente", "Orçamento aceito"...),
  * never the client's "Aguardando orçamentos".
  */
-export function orderStatusForPro(o: { status: OrderStatus; myQuote: { status: QuoteStatus } | null; declinedAt?: string | null }): StatusStyle {
+export function orderStatusForPro(o: {
+  status: OrderStatus;
+  myQuote: { status: QuoteStatus } | null;
+  declinedAt?: string | null;
+}): StatusStyle {
   if (o.declinedAt) return { label: 'Você recusou este pedido', color: colors.category.coral, icon: CircleX };
   if (o.myQuote) return quoteStatusFor({ status: o.myQuote.status, order: { status: o.status } });
   if (o.status === 'OPEN' || o.status === 'NEGOTIATING') return { label: 'Aberto para orçamentos', color: colors.yellow };

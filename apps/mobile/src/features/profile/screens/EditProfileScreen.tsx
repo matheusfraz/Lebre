@@ -54,7 +54,10 @@ function Form({ pro }: { pro: MyProfessional | null }) {
     if (!isMobilePhoneBR(phone)) return setError('Informe um celular com DDD.');
     if (pro && !servedCityOf(city)) return setError('Escolha a cidade onde você atende.');
     try {
-      const changes = { ...(trimmedName !== (me?.name ?? '') ? { name: trimmedName } : {}), ...(phoneChanged ? { phone: normalizePhoneBR(phone) } : {}) };
+      const changes = {
+        ...(trimmedName !== (me?.name ?? '') ? { name: trimmedName } : {}),
+        ...(phoneChanged ? { phone: normalizePhoneBR(phone) } : {}),
+      };
       if (Object.keys(changes).length) await updateMe.mutateAsync(changes);
       if (pro) {
         const changes: ProfessionalChanges = {};
@@ -69,10 +72,17 @@ function Form({ pro }: { pro: MyProfessional | null }) {
   }
 
   function confirmDefault(id: string, label: string) {
-    Alert.alert(`Usar "${label}" como endereço principal?`, 'A cidade dele aparece no seu perfil. Os pedidos continuam usando o endereço que você escolher em cada um.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Usar como principal', onPress: () => setDefault.mutate(id, { onError: () => Alert.alert('Não foi possível trocar', 'Tente de novo em instantes.') }) },
-    ]);
+    Alert.alert(
+      `Usar "${label}" como endereço principal?`,
+      'A cidade dele aparece no seu perfil. Os pedidos continuam usando o endereço que você escolher em cada um.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Usar como principal',
+          onPress: () => setDefault.mutate(id, { onError: () => Alert.alert('Não foi possível trocar', 'Tente de novo em instantes.') }),
+        },
+      ],
+    );
   }
 
   function confirmDelete(id: string, label: string) {
@@ -86,7 +96,9 @@ function Form({ pro }: { pro: MyProfessional | null }) {
             onError: (e) =>
               Alert.alert(
                 'Não foi possível apagar',
-                e instanceof ApiError && e.status === 409 ? 'Esse endereço está em um pedido seu, por isso ele fica guardado.' : 'Tente de novo em instantes.',
+                e instanceof ApiError && e.status === 409
+                  ? 'Esse endereço está em um pedido seu, por isso ele fica guardado.'
+                  : 'Tente de novo em instantes.',
               ),
           }),
       },
@@ -133,7 +145,11 @@ function Form({ pro }: { pro: MyProfessional | null }) {
           <Pressable onPress={() => router.push('/pro/categories')} accessibilityRole="button" accessibilityLabel="Mudar profissões">
             <Sticker contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}>
               <View style={{ flex: 1, gap: spacing.sm }}>
-                {categories.length ? <CategoryIcons categories={categories} size={36} /> : <AppText color={colors.muted}>Escolha os serviços que você faz</AppText>}
+                {categories.length ? (
+                  <CategoryIcons categories={categories} size={36} />
+                ) : (
+                  <AppText color={colors.muted}>Escolha os serviços que você faz</AppText>
+                )}
               </View>
               <ChevronRight size={22} color={colors.ink} />
             </Sticker>
@@ -158,7 +174,8 @@ function Form({ pro }: { pro: MyProfessional | null }) {
 
       <SectionHeader title="Seus endereços" />
       <AppText variant="small" color={colors.muted}>
-        A cidade do endereço principal aparece no seu perfil. Toque em outro endereço para torná-lo o principal. Mudanças aqui valem na hora.
+        A cidade do endereço principal aparece no seu perfil. Toque em outro endereço para torná-lo o principal. Mudanças aqui valem na
+        hora.
       </AppText>
       {addresses.data?.map((a) => (
         <Pressable
@@ -168,7 +185,10 @@ function Form({ pro }: { pro: MyProfessional | null }) {
           accessibilityRole="button"
           accessibilityLabel={a.isDefault ? `${a.text}, endereço principal` : `Tornar ${a.text} o endereço principal`}
         >
-          <Sticker color={a.isDefault ? colors.yellowSoft : colors.white} contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}>
+          <Sticker
+            color={a.isDefault ? colors.yellowSoft : colors.white}
+            contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}
+          >
             <AddressIcon label={a.label} selected={a.isDefault} />
             <View style={{ flex: 1, gap: 2 }}>
               <AppText variant="h3" numberOfLines={1}>

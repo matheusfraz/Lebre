@@ -2,7 +2,6 @@ import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
-import { Prisma } from '../../generated/prisma/client.js';
 import type { PaymentStatus } from '../../generated/prisma/enums.js';
 import { fromAsaasDate, toAsaasDate } from '../../integrations/asaas/asaas-dates';
 import { AsaasService } from '../../integrations/asaas/asaas.service';
@@ -66,7 +65,7 @@ export class AsaasWebhookService {
     }
 
     const stored = await this.prisma.webhookEvent.createMany({
-      data: [{ id: envelope.id, event: envelope.event, payload: envelope as Prisma.InputJsonValue }],
+      data: [{ id: envelope.id, event: envelope.event, payload: envelope }],
       skipDuplicates: true,
     });
     if (stored.count === 0) return { received: true }; // Already received: processed or waiting for a retry.

@@ -33,7 +33,13 @@ describe('Public profile of a review author', () => {
 
     const res = await (await t.as(visitor)).get(`/users/${client}/profile`);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ id: client, city: 'Leopoldina', asClient: { average: null, count: 1 }, completedAsClient: 1, isProfessional: false });
+    expect(res.body).toMatchObject({
+      id: client,
+      city: 'Leopoldina',
+      asClient: { average: null, count: 1 },
+      completedAsClient: 1,
+      isProfessional: false,
+    });
     expect(JSON.stringify(res.body)).not.toContain('Rua Secreta');
     expect(res.body).not.toHaveProperty('email');
     expect(res.body).not.toHaveProperty('phone');

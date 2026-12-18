@@ -33,7 +33,12 @@ describe('Access control: bookings (services) and reviews', () => {
         expect(res.status).toBe(200);
         expect(res.body.order.address.text).toBe('Rua do Dono, 10');
         // The accepted quote as the professional sent it: price, message, proposed start and when it was sent.
-        expect(res.body.quote).toMatchObject({ amountCents: 35_000, message: 'Levo o material.', proposedStartDate: expect.any(String), createdAt: expect.any(String) });
+        expect(res.body.quote).toMatchObject({
+          amountCents: 35_000,
+          message: 'Levo o material.',
+          proposedStartDate: expect.any(String),
+          createdAt: expect.any(String),
+        });
       }
     });
 
@@ -97,8 +102,10 @@ describe('Access control: bookings (services) and reviews', () => {
       expect(await t.prisma.review.count({ where: { bookingId } })).toBe(0);
     });
 
-    it("a review always targets the other side, whatever the body says", async () => {
-      const res = await (await t.as(c.owner))
+    it('a review always targets the other side, whatever the body says', async () => {
+      const res = await (
+        await t.as(c.owner)
+      )
         .post(`/bookings/${bookingId}/reviews`)
         .send({ stars: 5, targetId: c.rivalPro, authorId: c.stranger });
       // Extra fields are refused by validation, so a review cannot be redirected.

@@ -112,7 +112,7 @@ export class OrdersService {
       include: {
         category: { select: { name: true, slug: true } },
         targetProfessional: { select: { userId: true, user: { select: { name: true, deletedAt: true } } } },
-        _count:{ select: { quotes: { where: { status: { in: [...ACTIVE_QUOTE] } } } } },
+        _count: { select: { quotes: { where: { status: { in: [...ACTIVE_QUOTE] } } } } },
       },
     });
   }
@@ -120,7 +120,23 @@ export class OrdersService {
   /** Orders a professional can see right now. Only the neighborhood, never the address. */
   async listAvailable(pro: AuthUser, query: ListOrdersDto) {
     const rows = await this.prisma.$queryRaw<
-      { id: string; type: string; description: string; urgency: string; created_at: Date; category: string; category_slug: string; neighborhood: string; quote_count: number; client_cancellations: number; client_rating_avg: number | null; client_rating_count: number; expires_at: Date | null; client_name: string | null; client_photo_path: string | null }[]
+      {
+        id: string;
+        type: string;
+        description: string;
+        urgency: string;
+        created_at: Date;
+        category: string;
+        category_slug: string;
+        neighborhood: string;
+        quote_count: number;
+        client_cancellations: number;
+        client_rating_avg: number | null;
+        client_rating_count: number;
+        expires_at: Date | null;
+        client_name: string | null;
+        client_photo_path: string | null;
+      }[]
     >`
       SELECT o.id, o.type, o.description, o.urgency, o.created_at, o.expires_at, c.name AS category, c.slug AS category_slug, a.neighborhood,
              (SELECT COUNT(*)::int FROM quotes q WHERE q.order_id = o.id AND q.status IN ('SENT', 'PAUSED')) AS quote_count,
@@ -190,7 +206,11 @@ export class OrdersService {
     // ...and the stars professionals gave this client ("Novo no Lebre" below the minimum).
     const ratingTotals = isClient
       ? null
-      : await this.prisma.review.aggregate({ where: { targetId: order.clientId, about: 'CLIENT', ...visibleReview() }, _avg: { stars: true }, _count: true });
+      : await this.prisma.review.aggregate({
+          where: { targetId: order.clientId, about: 'CLIENT', ...visibleReview() },
+          _avg: { stars: true },
+          _count: true,
+        });
     return {
       ...rest,
       clientCancellations,
@@ -210,7 +230,10 @@ export class OrdersService {
       if (!expiredDirect && !ACTIVE_ORDER.includes(order.status as (typeof ACTIVE_ORDER)[number])) {
         throw new BadRequestException('Only open orders can be cancelled');
       }
-      const quoted = await tx.quote.findMany({ where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } }, select: { professionalId: true } });
+      const quoted = await tx.quote.findMany({
+        where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } },
+        select: { professionalId: true },
+      });
       await tx.quote.updateMany({ where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } }, data: { status: 'REJECTED' } });
       const cancelReason = reason?.trim() || null;
       const cancelled = await tx.order.update({
@@ -218,12 +241,24 @@ export class OrdersService {
         data: { status: 'CANCELLED', nextStageAt: null, expiresAt: null, cancelReason, cancelledAt: new Date() },
       });
       // Kept in the chat with the professional the order was sent to and with each one who had quoted it.
-      const professionals = new Set([...(order.targetProfessionalId ? [order.targetProfessionalId] : []), ...quoted.map((q) => q.professionalId)]);
+      const professionals = new Set([
+        ...(order.targetProfessionalId ? [order.targetProfessionalId] : []),
+        ...quoted.map((q) => q.professionalId),
+      ]);
       const name = await this.conversations.firstName(tx, client.id);
       const text = `Pedido cancelado por ${name}.${cancelReason ? ` Motivo: ${cancelReason}` : ''}`;
       const notes = [];
       for (const professionalId of professionals) {
-        notes.push(await this.conversations.postEvent(tx, { clientId: client.id, professionalId, authorId: client.id, event: 'ORDER_CANCELLED', text, orderId: id }));
+        notes.push(
+          await this.conversations.postEvent(tx, {
+            clientId: client.id,
+            professionalId,
+            authorId: client.id,
+            event: 'ORDER_CANCELLED',
+            text,
+            orderId: id,
+          }),
+        );
       }
       return { cancelled, notes };
     });
@@ -287,7 +322,14 @@ export class OrdersService {
       }
       const opened = await tx.order.update({
         where: { id },
-        data: { type: 'OPEN', status: 'OPEN', expiresAt: null, noQuoteStage: 0, currentWave: 1, nextStageAt: this.firstStageAt(order.urgency) },
+        data: {
+          type: 'OPEN',
+          status: 'OPEN',
+          expiresAt: null,
+          noQuoteStage: 0,
+          currentWave: 1,
+          nextStageAt: this.firstStageAt(order.urgency),
+        },
       });
       await this.ranking.releaseFirstWave(id, tx);
       return opened;
@@ -298,7 +340,8 @@ export class OrdersService {
   async renew(client: AuthUser, id: string) {
     return this.prisma.$transaction(async (tx) => {
       const order = await this.lockOwn(client.id, id, tx);
-      if (order.type !== 'OPEN' || order.status !== 'EXPIRED' || order.renewed) throw new BadRequestException('This order cannot be renewed');
+      if (order.type !== 'OPEN' || order.status !== 'EXPIRED' || order.renewed)
+        throw new BadRequestException('This order cannot be renewed');
       const renewed = await tx.order.update({
         where: { id },
         data: {
@@ -321,7 +364,13 @@ export class OrdersService {
     const order = await this.findOwn(client.id, id);
     const address = await this.prisma.address.findUniqueOrThrow({ where: { id: order.addressId } });
     return this.prisma.demandAlert.create({
-      data: { clientId: client.id, categoryId: order.categoryId, city: address.city, latitude: address.latitude, longitude: address.longitude },
+      data: {
+        clientId: client.id,
+        categoryId: order.categoryId,
+        city: address.city,
+        latitude: address.latitude,
+        longitude: address.longitude,
+      },
     });
   }
 
@@ -420,7 +469,12 @@ export class OrdersService {
           await this.ranking.releaseSecondWave(order.id, tx);
           await this.notifications.enqueue(
             [order.clientId],
-            { type: 'order.no_quotes', title: 'Ainda sem orçamentos', body: 'Avisamos todos os profissionais perto de você', data: { orderId: order.id } },
+            {
+              type: 'order.no_quotes',
+              title: 'Ainda sem orçamentos',
+              body: 'Avisamos todos os profissionais perto de você',
+              data: { orderId: order.id },
+            },
             tx,
           );
         } else if (stage === 2) {
@@ -429,7 +483,12 @@ export class OrdersService {
         } else if (stage >= 3) {
           await this.notifications.enqueue(
             [order.clientId],
-            { type: 'order.no_quotes', title: 'Seu pedido expirou', body: 'Você pode renovar o pedido uma vez', data: { orderId: order.id } },
+            {
+              type: 'order.no_quotes',
+              title: 'Seu pedido expirou',
+              body: 'Você pode renovar o pedido uma vez',
+              data: { orderId: order.id },
+            },
             tx,
           );
         }
@@ -461,8 +520,7 @@ export class OrdersService {
   }
 
   private firstStageAt(urgency: Urgency): Date {
-    const delay =
-      urgency === 'WITHIN_24H' ? BusinessRules.NO_QUOTE_FIRST_STAGE_URGENT_MS : BusinessRules.NO_QUOTE_STAGE_DELAYS_MS[0];
+    const delay = urgency === 'WITHIN_24H' ? BusinessRules.NO_QUOTE_FIRST_STAGE_URGENT_MS : BusinessRules.NO_QUOTE_STAGE_DELAYS_MS[0];
     return new Date(Date.now() + delay);
   }
 
@@ -480,7 +538,8 @@ export class OrdersService {
       },
     });
     if (!pro) throw new BadRequestException('This professional cannot take this order right now');
-    if (await isBlockedBetween(tx, clientId, dto.targetProfessionalId)) throw new ForbiddenException('You cannot order from this professional');
+    if (await isBlockedBetween(tx, clientId, dto.targetProfessionalId))
+      throw new ForbiddenException('You cannot order from this professional');
   }
 
   /** The client's own order, with its row locked until the transaction ends. */

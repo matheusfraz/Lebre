@@ -32,7 +32,12 @@ export class UsersService {
       where: { id: userId },
       include: {
         professional: {
-          select: { status: true, plan: true, verifiedAt: true, subscription: { select: { status: true, trialEndsAt: true, overdueSince: true } } },
+          select: {
+            status: true,
+            plan: true,
+            verifiedAt: true,
+            subscription: { select: { status: true, trialEndsAt: true, overdueSince: true } },
+          },
         },
         _count: { select: { addresses: true } },
         consents: {
@@ -66,9 +71,13 @@ export class UsersService {
     const before = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true, phone: true } });
     // Another number is no longer the one confirmed by SMS.
     const phoneChanged = dto.phone !== undefined && dto.phone !== before.phone;
-    const user = await this.prisma.user.update({ where: { id: userId }, data: { ...dto, ...(phoneChanged ? { phoneVerifiedAt: null } : {}) } });
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { ...dto, ...(phoneChanged ? { phoneVerifiedAt: null } : {}) },
+    });
     // The replaced photo is no longer shown anywhere. Best effort: a failure only leaves an orphan file.
-    if (dto.photoPath && before.photoPath && before.photoPath !== user.photoPath) await this.storage.remove('public', [before.photoPath]).catch(() => undefined);
+    if (dto.photoPath && before.photoPath && before.photoPath !== user.photoPath)
+      await this.storage.remove('public', [before.photoPath]).catch(() => undefined);
     return user;
   }
 

@@ -14,7 +14,9 @@ export function ProfessionalListScreen() {
 
   return (
     <Screen
-      footer={<Button label="Pedir orçamentos" icon={Plus} onPress={() => router.push({ pathname: '/orders/new', params: { categoryId } })} />}
+      footer={
+        <Button label="Pedir orçamentos" icon={Plus} onPress={() => router.push({ pathname: '/orders/new', params: { categoryId } })} />
+      }
       onRefresh={() => list.refetch()}
       refreshing={list.isRefetching}
     >
@@ -23,7 +25,12 @@ export function ProfessionalListScreen() {
         {address ? `Em ${address.city}. ` : ''}Escolha alguém para um pedido direto, ou peça orçamentos para até 5 profissionais de uma vez.
       </AppText>
       {!address && !addresses.isLoading ? (
-        <EmptyState title="Onde é o serviço?" message="Cadastre um endereço para ver quem atende na sua cidade." action="Adicionar endereço" onAction={() => router.push('/addresses/new')} />
+        <EmptyState
+          title="Onde é o serviço?"
+          message="Cadastre um endereço para ver quem atende na sua cidade."
+          action="Adicionar endereço"
+          onAction={() => router.push('/addresses/new')}
+        />
       ) : list.isLoading ? (
         <Loading />
       ) : list.error ? (
@@ -31,7 +38,10 @@ export function ProfessionalListScreen() {
       ) : list.data?.length ? (
         list.data.map((p) => <ProfessionalCard key={p.id} pro={p} category={name} />)
       ) : (
-        <EmptyState title="Ninguém por aqui ainda" message="Faça um pedido mesmo assim: avisamos você quando um profissional chegar na sua cidade." />
+        <EmptyState
+          title="Ninguém por aqui ainda"
+          message="Faça um pedido mesmo assim: avisamos você quando um profissional chegar na sua cidade."
+        />
       )}
     </Screen>
   );

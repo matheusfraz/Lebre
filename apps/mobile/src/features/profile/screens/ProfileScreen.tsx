@@ -1,7 +1,19 @@
 import { CLIENT_RATING_MIN_REVIEWS, FREE_UNTIL_LABEL, PHONE_SMS_VERIFICATION, REVIEW_WINDOW_DAYS } from '@lebre/shared';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { Ban, BadgeCheck, Briefcase, ChevronRight, EyeOff, CreditCard, LogOut, Pencil, Phone, Trash2, type LucideIcon } from 'lucide-react-native';
+import {
+  Ban,
+  BadgeCheck,
+  Briefcase,
+  ChevronRight,
+  EyeOff,
+  CreditCard,
+  LogOut,
+  Pencil,
+  Phone,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { AppText, Badge, IconButton, Screen, SectionHeader, Sticker } from '@/components';
@@ -17,14 +29,47 @@ import { colors, radius, spacing } from '@/theme';
 import { defaultAddressOf, useAddresses, useMyReviews, useUpdatePhoto } from '../api';
 
 /** A line of the account list: rows share one sticker, split by thin rules. */
-function AccountRow({ icon: Icon, label, detail, onPress, first, tint = colors.yellow }: { icon: LucideIcon; label: string; detail?: string; onPress: () => void; first?: boolean; tint?: string }) {
+function AccountRow({
+  icon: Icon,
+  label,
+  detail,
+  onPress,
+  first,
+  tint = colors.yellow,
+}: {
+  icon: LucideIcon;
+  label: string;
+  detail?: string;
+  onPress: () => void;
+  first?: boolean;
+  tint?: string;
+}) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg, borderTopWidth: first ? 0 : 2, borderColor: colors.gridLine, backgroundColor: pressed ? colors.lavender : 'transparent' })}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.md,
+        padding: spacing.lg,
+        borderTopWidth: first ? 0 : 2,
+        borderColor: colors.gridLine,
+        backgroundColor: pressed ? colors.lavender : 'transparent',
+      })}
     >
-      <View style={{ width: 40, height: 40, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink, backgroundColor: tint, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: radius.sm,
+          borderWidth: 2,
+          borderColor: colors.ink,
+          backgroundColor: tint,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
         <Icon size={20} color={colors.ink} strokeWidth={2.5} />
       </View>
       <View style={{ flex: 1 }}>
@@ -76,8 +121,18 @@ export function ProfileScreen() {
   const workReviews = reviews.data?.reviews.filter((r) => r.about !== 'CLIENT') ?? [];
   const clientReviews = reviews.data?.reviews.filter((r) => r.about === 'CLIENT') ?? [];
   const waiting = reviews.data?.waiting ?? 0;
-  const clientRatingRow: ProfileRating = { as: 'CLIENT', average: asClient?.average ?? null, count: asClient?.count ?? 0, newHint: clientNewHint(asClient?.count ?? 0) };
-  const workRating: ProfileRating = { as: 'PROFESSIONAL', average: ratingCount && ratingValue != null ? ratingValue : null, count: ratingCount, newHint: 'ainda sem notas' };
+  const clientRatingRow: ProfileRating = {
+    as: 'CLIENT',
+    average: asClient?.average ?? null,
+    count: asClient?.count ?? 0,
+    newHint: clientNewHint(asClient?.count ?? 0),
+  };
+  const workRating: ProfileRating = {
+    as: 'PROFESSIONAL',
+    average: ratingCount && ratingValue != null ? ratingValue : null,
+    count: ratingCount,
+    newHint: 'ainda sem notas',
+  };
   const done = myPro.data?.completedBookings ?? 0;
   const joined = pro ? myPro.data?.createdAt : me?.createdAt;
   const facts = [
@@ -86,7 +141,10 @@ export function ProfileScreen() {
   ];
 
   return (
-    <Screen onRefresh={() => Promise.all([reviews.refetch(), pro ? myPro.refetch() : null])} refreshing={reviews.isRefetching || myPro.isRefetching}>
+    <Screen
+      onRefresh={() => Promise.all([reviews.refetch(), pro ? myPro.refetch() : null])}
+      refreshing={reviews.isRefetching || myPro.isRefetching}
+    >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <AppText variant="h1">Perfil</AppText>
         <IconButton icon={Pencil} label="Editar perfil" size={48} onPress={() => router.push('/profile/edit')} />
@@ -105,7 +163,13 @@ export function ProfileScreen() {
           pro ? (
             <>
               <Badge label="Profissional" color={colors.yellowSoft} icon={Briefcase} />
-              {myPro.data && <Badge label={busy ? 'Ocupado' : 'Disponível'} color={busy ? colors.category.coral : colors.category.mint} dotColor={busy ? colors.danger : colors.success} />}
+              {myPro.data && (
+                <Badge
+                  label={busy ? 'Ocupado' : 'Disponível'}
+                  color={busy ? colors.category.coral : colors.category.mint}
+                  dotColor={busy ? colors.danger : colors.success}
+                />
+              )}
             </>
           ) : (
             <Badge label="Cliente" color={colors.white} />
@@ -130,7 +194,16 @@ export function ProfileScreen() {
             </Sticker>
           ) : (
             <Pressable onPress={() => router.push('/profile/edit')} accessibilityRole="button">
-              <View style={{ borderWidth: 2, borderStyle: 'dashed', borderColor: colors.ink, borderRadius: radius.lg, padding: spacing.lg, gap: 4 }}>
+              <View
+                style={{
+                  borderWidth: 2,
+                  borderStyle: 'dashed',
+                  borderColor: colors.ink,
+                  borderRadius: radius.lg,
+                  padding: spacing.lg,
+                  gap: 4,
+                }}
+              >
                 <AppText variant="h3">Conte sobre o seu trabalho</AppText>
                 <AppText variant="small" color={colors.muted}>
                   Clientes escolhem melhor quando sabem há quanto tempo você trabalha e o que mais faz.
@@ -153,10 +226,14 @@ export function ProfileScreen() {
       )}
 
       {waiting > 0 && (
-        <Sticker color={colors.purpleSoft} contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
+        <Sticker
+          color={colors.purpleSoft}
+          contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}
+        >
           <EyeOff size={22} color={colors.ink} strokeWidth={2.5} />
           <AppText variant="small" style={{ flex: 1 }}>
-            {waiting === 1 ? 'Uma avaliação sobre você aparece' : `${waiting} avaliações sobre você aparecem`} quando você avaliar também, ou em até {REVIEW_WINDOW_DAYS} dias.
+            {waiting === 1 ? 'Uma avaliação sobre você aparece' : `${waiting} avaliações sobre você aparecem`} quando você avaliar também,
+            ou em até {REVIEW_WINDOW_DAYS} dias.
           </AppText>
         </Sticker>
       )}
@@ -168,11 +245,29 @@ export function ProfileScreen() {
       <Sticker>
         {/* "Trabalho" has its own tab, so it is not repeated here. */}
         {working ? (
-          <AccountRow first icon={CreditCard} label="Assinatura" detail={`Plano ${pro.plan === 'PLUS' ? 'Plus' : 'Padrão'}`} onPress={() => router.push('/pro/subscription')} />
+          <AccountRow
+            first
+            icon={CreditCard}
+            label="Assinatura"
+            detail={`Plano ${pro.plan === 'PLUS' ? 'Plus' : 'Padrão'}`}
+            onPress={() => router.push('/pro/subscription')}
+          />
         ) : pro ? (
-          <AccountRow first icon={Briefcase} label="Assinatura inativa" detail="Reative para voltar a receber pedidos" onPress={() => router.push('/pro/subscription')} />
+          <AccountRow
+            first
+            icon={Briefcase}
+            label="Assinatura inativa"
+            detail="Reative para voltar a receber pedidos"
+            onPress={() => router.push('/pro/subscription')}
+          />
         ) : (
-          <AccountRow first icon={Briefcase} label="Quero trabalhar no Lebre" detail={`Grátis até ${FREE_UNTIL_LABEL} para profissionais`} onPress={() => router.push('/pro/become')} />
+          <AccountRow
+            first
+            icon={Briefcase}
+            label="Quero trabalhar no Lebre"
+            detail={`Grátis até ${FREE_UNTIL_LABEL} para profissionais`}
+            onPress={() => router.push('/pro/become')}
+          />
         )}
         {/* The number clients call: professionals confirm it by SMS before verifying their documents (while SMS is on). */}
         {pro && PHONE_SMS_VERIFICATION && (
@@ -195,7 +290,13 @@ export function ProfileScreen() {
           }}
         />
         {/* Required by the app stores: the screen says what is erased and asks for a typed confirmation. */}
-        <AccountRow icon={Trash2} label="Excluir conta" detail="Apaga a conta e os seus dados" tint={colors.category.coral} onPress={() => router.push('/profile/delete')} />
+        <AccountRow
+          icon={Trash2}
+          label="Excluir conta"
+          detail="Apaga a conta e os seus dados"
+          tint={colors.category.coral}
+          onPress={() => router.push('/profile/delete')}
+        />
       </Sticker>
       {env.demo && (
         <AppText variant="small" color={colors.muted} center>

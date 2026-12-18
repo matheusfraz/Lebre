@@ -31,7 +31,10 @@ export function ConfirmPhoneScreen() {
     return (
       <Screen footer={<Button label="Voltar" onPress={() => router.back()} />}>
         <Header title="Celular" />
-        <Sticker color={colors.category.mint} contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
+        <Sticker
+          color={colors.category.mint}
+          contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}
+        >
           <BadgeCheck size={28} color={colors.ink} fill={colors.yellow} strokeWidth={2} />
           <View style={{ flex: 1 }}>
             <AppText variant="h3">{maskPhoneBR(me.phone ?? '')}</AppText>
@@ -85,10 +88,23 @@ function ConfirmForm({ savedPhone }: { savedPhone: string | null }) {
 
   if (!sentTo) {
     return (
-      <Screen footer={<Button label="Enviar código por SMS" icon={MessageSquareText} onPress={send} loading={sending} disabled={!isMobilePhoneBR(phone)} />}>
+      <Screen
+        footer={
+          <Button
+            label="Enviar código por SMS"
+            icon={MessageSquareText}
+            onPress={send}
+            loading={sending}
+            disabled={!isMobilePhoneBR(phone)}
+          />
+        }
+      >
         <Header title="Confirmar celular" />
         <AppText variant="h1">Confirme o seu celular</AppText>
-        <AppText color={colors.muted}>É o número que o cliente usa para falar com você depois de fechar o serviço. Por isso, antes de verificar os seus documentos, mandamos um código por SMS.</AppText>
+        <AppText color={colors.muted}>
+          É o número que o cliente usa para falar com você depois de fechar o serviço. Por isso, antes de verificar os seus documentos,
+          mandamos um código por SMS.
+        </AppText>
         <TextField
           label="Celular"
           icon={Phone}
@@ -110,7 +126,8 @@ function ConfirmForm({ savedPhone }: { savedPhone: string | null }) {
       <Header title="Confirmar celular" />
       <AppText variant="h1">Digite o código</AppText>
       <AppText color={colors.muted}>
-        Mandamos um SMS para <AppText style={{ fontWeight: '800' }}>{maskPhoneBR(sentTo)}</AppText>.{env.demo ? ` No modo demonstração, use ${DEMO_CODE}.` : ''}
+        Mandamos um SMS para <AppText style={{ fontWeight: '800' }}>{maskPhoneBR(sentTo)}</AppText>.
+        {env.demo ? ` No modo demonstração, use ${DEMO_CODE}.` : ''}
       </AppText>
       <CodeInput source="sms" value={code} onChange={setCode} onComplete={submit} />
       {error && <AppText color={colors.danger}>{error}</AppText>}

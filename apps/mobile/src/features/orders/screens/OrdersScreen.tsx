@@ -26,7 +26,10 @@ function OrderRow({ order }: { order: OrderSummary }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           <Avatar name={order.targetProfessional.user.name} size={32} round deleted={isDeleted(order.targetProfessional.user)} />
           <AppText variant="small" style={{ flex: 1 }}>
-            Enviado para <AppText variant="small" style={{ fontWeight: '800' }}>{personName(order.targetProfessional.user)}</AppText>
+            Enviado para{' '}
+            <AppText variant="small" style={{ fontWeight: '800' }}>
+              {personName(order.targetProfessional.user)}
+            </AppText>
           </AppText>
         </View>
       )}
@@ -36,7 +39,17 @@ function OrderRow({ order }: { order: OrderSummary }) {
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: 'row', gap: 4 }}>
             {Array.from({ length: MAX_QUOTES_PER_ORDER }, (_, i) => (
-              <View key={i} style={{ flex: 1, height: 10, borderRadius: 5, borderWidth: 2, borderColor: colors.ink, backgroundColor: i < received ? colors.purple : colors.white }} />
+              <View
+                key={i}
+                style={{
+                  flex: 1,
+                  height: 10,
+                  borderRadius: 5,
+                  borderWidth: 2,
+                  borderColor: colors.ink,
+                  backgroundColor: i < received ? colors.purple : colors.white,
+                }}
+              />
             ))}
           </View>
           <AppText variant="small" style={{ fontWeight: '700' }}>

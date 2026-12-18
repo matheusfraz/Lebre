@@ -15,11 +15,12 @@ const PUBLIC_ROUTES = new Set<string>(['welcome', 'sign-in', 'verify', 'legal'])
 function RootStack() {
   const { status, me } = useSession();
   const signedIn = status === 'signedIn';
-  // After the e-mail code, a new account fills in name, phone and address before anything else.
+  // Terms or privacy policy not accepted in their current version: only that screen. For a new account it is
+  // the step right after the e-mail code; for an existing one it shows after a new version.
+  const needsTerms = signedIn && !!me && !!me.pendingConsents?.length;
+  // Then a new account fills in name, phone and address before anything else.
   // While `me` is still loading, the app screens stay available and the index route waits for it.
-  const signingUp = signedIn && !!me && !me.onboarded;
-  // A finished account with terms or privacy policy not accepted in their current version sees only that screen.
-  const needsTerms = signedIn && !!me && me.onboarded && !!me.pendingConsents?.length;
+  const signingUp = signedIn && !!me && !me.onboarded && !needsTerms;
 
   const segments = useSegments();
 

@@ -1,4 +1,4 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { type INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type CryptoKey, type JWK } from 'jose';
 import request from 'supertest';
@@ -66,7 +66,7 @@ export async function createTestApp(): Promise<TestApp> {
   const trusted = await newKey();
   const untrusted = await newKey();
   // The token check itself stays real; only where the public key comes from changes.
-  (app.get(AuthService) as unknown as { jwks: unknown }).jwks = createLocalJWKSet({ keys: [trusted.publicJwk] });
+  app.get<AuthService, { jwks: unknown }>(AuthService).jwks = createLocalJWKSet({ keys: [trusted.publicJwk] });
 
   const server = app.getHttpServer();
   const tokenFor = (userId: string, claims?: TokenClaims) => sign(userId, trusted.privateKey, claims);

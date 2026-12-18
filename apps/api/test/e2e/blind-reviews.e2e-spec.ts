@@ -32,7 +32,8 @@ describe('Blind reviews and client ratings', () => {
     return { category, client, address, pro, booking };
   }
 
-  const review = async (userId: string, bookingId: string, body: object) => (await t.as(userId)).post(`/bookings/${bookingId}/reviews`).send(body);
+  const review = async (userId: string, bookingId: string, body: object) =>
+    (await t.as(userId)).post(`/bookings/${bookingId}/reviews`).send(body);
 
   it('a review stays hidden from the other side until both review', async () => {
     const { client, pro, booking } = await completedJob();
@@ -54,8 +55,17 @@ describe('Blind reviews and client ratings', () => {
     expect((await review(pro, booking.id, { stars: 4 })).status).toBe(201);
 
     // Both show now.
-    expect((await (await t.as(pro)).get('/users/me/reviews')).body).toMatchObject({ count: 1, waiting: 0, reviews: [{ stars: 5, comment: 'Caprichou muito', about: 'PROFESSIONAL' }] });
-    expect((await (await t.as(client)).get('/users/me/reviews')).body).toMatchObject({ count: 0, average: null, asClient: { average: null, count: 1 }, reviews: [{ stars: 4, comment: null, about: 'CLIENT' }] });
+    expect((await (await t.as(pro)).get('/users/me/reviews')).body).toMatchObject({
+      count: 1,
+      waiting: 0,
+      reviews: [{ stars: 5, comment: 'Caprichou muito', about: 'PROFESSIONAL' }],
+    });
+    expect((await (await t.as(client)).get('/users/me/reviews')).body).toMatchObject({
+      count: 0,
+      average: null,
+      asClient: { average: null, count: 1 },
+      reviews: [{ stars: 4, comment: null, about: 'CLIENT' }],
+    });
     expect((await (await t.as(client)).get(`/professionals/${pro}`)).body.reviews).toHaveLength(1);
   });
 
@@ -71,7 +81,9 @@ describe('Blind reviews and client ratings', () => {
     expect((await (await t.as(pro)).get('/users/me/reviews')).body).toMatchObject({ count: 1, waiting: 0 });
     const late = await review(pro, booking.id, { stars: 1 });
     expect(late.status).toBe(400);
-    expect((await (await t.as(pro)).get(`/bookings/${booking.id}`)).body.reviewUntil).toBe(new Date(ended.getTime() + 7 * DAY).toISOString());
+    expect((await (await t.as(pro)).get(`/bookings/${booking.id}`)).body.reviewUntil).toBe(
+      new Date(ended.getTime() + 7 * DAY).toISOString(),
+    );
   });
 
   it('the ranking counts only revealed reviews of the professional work', async () => {
@@ -106,7 +118,11 @@ describe('Blind reviews and client ratings', () => {
       const seen = await (await t.as(viewer)).get(`/orders/${order.id}`);
       const expected = i + 1 < 3 ? { average: null, count: i + 1 } : { average: 4, count: 3 };
       expect(seen.body.clientRating).toEqual(expected);
-      const available = (await (await t.as(viewer)).get('/orders/available')).body as { id: string; clientRating: unknown; client: unknown }[];
+      const available = (await (await t.as(viewer)).get('/orders/available')).body as {
+        id: string;
+        clientRating: unknown;
+        client: unknown;
+      }[];
       expect(available.find((o) => o.id === order.id)?.clientRating).toEqual(expected);
       // Like ride apps: the client's first name only, never the full name.
       expect(available.find((o) => o.id === order.id)?.client).toEqual({ firstName: 'Cliente', photoUrl: null, deletedAt: null });

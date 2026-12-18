@@ -40,10 +40,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!supabase) {
-      AsyncStorage.getItem(DEMO_KEY).then((v) => setStatus(v ? 'signedIn' : 'signedOut'));
+      void AsyncStorage.getItem(DEMO_KEY).then((v) => setStatus(v ? 'signedIn' : 'signedOut'));
       return;
     }
-    supabase.auth.getSession().then(({ data }) => setStatus(data.session ? 'signedIn' : 'signedOut'));
+    void supabase.auth.getSession().then(({ data }) => setStatus(data.session ? 'signedIn' : 'signedOut'));
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setStatus(session ? 'signedIn' : 'signedOut'));
     return () => data.subscription.unsubscribe();
   }, []);
@@ -52,7 +52,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useRealtime(status === 'signedIn');
   useEffect(() => {
-    if (status === 'signedIn') registerForPush();
+    if (status === 'signedIn') void registerForPush();
   }, [status]);
 
   const sendCode = useCallback(async (email: string) => {

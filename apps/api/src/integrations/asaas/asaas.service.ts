@@ -139,7 +139,10 @@ export class AsaasService {
       'GET',
       `/subscriptions/${subscriptionId}/payments?status=PENDING&limit=20`,
     );
-    const dates = page.data.filter((p) => !p.deleted).map((p) => p.dueDate).sort();
+    const dates = page.data
+      .filter((p) => !p.deleted)
+      .map((p) => p.dueDate)
+      .sort();
     return dates[0] ?? null;
   }
 
@@ -149,7 +152,11 @@ export class AsaasService {
 
   /** A subscription already removed in Asaas (404) counts as cancelled: nothing more will be charged. */
   async cancelSubscription(subscriptionId: string): Promise<{ deleted: boolean }> {
-    return (await this.request<{ deleted: boolean }>('DELETE', `/subscriptions/${subscriptionId}`, undefined, { notFoundOk: true })) ?? { deleted: true };
+    return (
+      (await this.request<{ deleted: boolean }>('DELETE', `/subscriptions/${subscriptionId}`, undefined, { notFoundOk: true })) ?? {
+        deleted: true,
+      }
+    );
   }
 
   /** Asaas sends the token configured on the webhook in the `asaas-access-token` header. */

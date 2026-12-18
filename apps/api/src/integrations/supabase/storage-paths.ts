@@ -21,8 +21,7 @@ const matches = (path: string, pattern: string) => new RegExp(`^${pattern}$`).te
 
 export const isProfilePhotoPath = (path: string, userId: string) => matches(path, `profiles/${userId}/${UUID}\\.jpg`);
 export const isOrderPhotoPath = (path: string, userId: string) => matches(path, `orders/${userId}/${UUID}\\.jpg`);
-export const isChatPhotoPath = (path: string, conversationId: string) =>
-  matches(path, `conversations/${conversationId}/${UUID}\\.jpg`);
+export const isChatPhotoPath = (path: string, conversationId: string) => matches(path, `conversations/${conversationId}/${UUID}\\.jpg`);
 
 /** The three verification files must sit in one folder created for this user, each with its own name. */
 export function isVerificationSet(userId: string, files: Record<VerificationFile, string>): boolean {

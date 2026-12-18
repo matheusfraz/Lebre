@@ -132,7 +132,12 @@ export class BookingsService {
         });
         await this.notifications.enqueue(
           [booking.professionalId],
-          { type: 'professional.suspended', title: 'Você foi suspenso por 7 dias', body: 'Duas faltas em 30 dias tiram você dos pedidos abertos', data: {} },
+          {
+            type: 'professional.suspended',
+            title: 'Você foi suspenso por 7 dias',
+            body: 'Duas faltas em 30 dias tiram você dos pedidos abertos',
+            data: {},
+          },
           tx,
         );
       }
@@ -253,7 +258,12 @@ export class BookingsService {
   private async reopenOrder(orderId: string, tx: Tx): Promise<void> {
     await tx.order.update({
       where: { id: orderId },
-      data: { status: 'OPEN', type: 'OPEN', noQuoteStage: 0, nextStageAt: new Date(Date.now() + BusinessRules.NO_QUOTE_STAGE_DELAYS_MS[0]) },
+      data: {
+        status: 'OPEN',
+        type: 'OPEN',
+        noQuoteStage: 0,
+        nextStageAt: new Date(Date.now() + BusinessRules.NO_QUOTE_STAGE_DELAYS_MS[0]),
+      },
     });
     await this.ranking.releaseFirstWave(orderId, tx);
   }

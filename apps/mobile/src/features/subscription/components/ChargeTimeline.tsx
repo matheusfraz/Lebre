@@ -14,13 +14,26 @@ export function ChargeTimeline({ trialEndsAt, price }: { trialEndsAt: string; pr
     { title: shortDate(trialEndsAt), detail: price ? `R$ ${price},00` : 'primeira cobrança', active: false },
   ];
   return (
-    <View style={{ flexDirection: 'row' }} accessible accessibilityLabel={`Hoje nada é cobrado. Avisamos você em ${steps[1].title}. Primeira cobrança em ${steps[2].title}.`}>
+    <View
+      style={{ flexDirection: 'row' }}
+      accessible
+      accessibilityLabel={`Hoje nada é cobrado. Avisamos você em ${steps[1].title}. Primeira cobrança em ${steps[2].title}.`}
+    >
       {steps.map((step, i) => (
         <View key={step.title} style={{ flex: 1, alignItems: 'center' }}>
           {i < steps.length - 1 && (
             <View style={{ position: 'absolute', top: 6, left: '50%', width: '100%', height: border.width, backgroundColor: colors.ink }} />
           )}
-          <View style={{ width: 15, height: 15, borderRadius: 8, borderWidth: border.width, borderColor: colors.ink, backgroundColor: step.active ? colors.yellow : colors.white }} />
+          <View
+            style={{
+              width: 15,
+              height: 15,
+              borderRadius: 8,
+              borderWidth: border.width,
+              borderColor: colors.ink,
+              backgroundColor: step.active ? colors.yellow : colors.white,
+            }}
+          />
           <AppText variant="small" style={{ fontWeight: '900', marginTop: spacing.xs }}>
             {step.title}
           </AppText>

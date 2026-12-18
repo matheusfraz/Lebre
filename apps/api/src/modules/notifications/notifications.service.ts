@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BusinessRules } from '../../config/business-rules';
-import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { ExpoPushService } from '../../integrations/expo-push/expo-push.service';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
@@ -54,7 +53,7 @@ export class NotificationsService {
         userId,
         title: input.title,
         body: input.body,
-        data: { type: input.type, ...input.data } as Prisma.InputJsonValue,
+        data: { type: input.type, ...input.data },
       })),
     });
   }
@@ -76,9 +75,7 @@ export class NotificationsService {
       },
       _count: { _all: true },
     });
-    const overLimit = new Set(
-      counts.filter((c) => c._count._all >= BusinessRules.MAX_NEW_ORDER_PUSHES_PER_HOUR).map((c) => c.userId),
-    );
+    const overLimit = new Set(counts.filter((c) => c._count._all >= BusinessRules.MAX_NEW_ORDER_PUSHES_PER_HOUR).map((c) => c.userId));
     await this.enqueue(
       optedIn.map((p) => p.userId).filter((id) => !overLimit.has(id)),
       input,

@@ -16,7 +16,10 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
   // Five tabs need tighter bubbles to fit a small phone.
   const compact = state.routes.filter((r) => (descriptors[r.key].options as { href?: string | null }).href !== null).length > 4;
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, spacing.md), alignItems: 'center' }}>
+    <View
+      pointerEvents="box-none"
+      style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, spacing.md), alignItems: 'center' }}
+    >
       <View
         style={{
           flexDirection: 'row',

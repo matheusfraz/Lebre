@@ -18,6 +18,8 @@ export class FakeCepService {
   /** Only the streets above that have their own CEP. */
   async findByStreet(state: string, city: string, street: string): Promise<CepAddress | null> {
     const wanted = normalizeStreet(street);
-    return Object.values(TEST_CEPS).find((c) => c.street && normalizeStreet(c.street) === wanted && c.city === city && c.state === state) ?? null;
+    return (
+      Object.values(TEST_CEPS).find((c) => c.street && normalizeStreet(c.street) === wanted && c.city === city && c.state === state) ?? null
+    );
   }
 }

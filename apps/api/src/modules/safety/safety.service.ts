@@ -91,7 +91,7 @@ export class SafetyService {
       data: { authorId: userId, targetId, reason: dto.reason, details: dto.details?.trim() || null },
       select: { id: true, reason: true, status: true, createdAt: true },
     });
-    const blocked = dto.block ? (await this.block(userId, targetId)) : null;
+    const blocked = dto.block ? await this.block(userId, targetId) : null;
     return { report, blocked: !!blocked, bookedServices: blocked?.bookedServices ?? 0 };
   }
 
@@ -106,7 +106,11 @@ export class SafetyService {
       where: {
         clientId,
         status: { in: [...ACTIVE_ORDER] },
-        OR: [{ visibility: { some: { professionalId } } }, { quotes: { some: { professionalId } } }, { targetProfessionalId: professionalId }],
+        OR: [
+          { visibility: { some: { professionalId } } },
+          { quotes: { some: { professionalId } } },
+          { targetProfessionalId: professionalId },
+        ],
       },
       select: { id: true },
     });
@@ -116,17 +120,26 @@ export class SafetyService {
       const order = await tx.order.findUniqueOrThrow({ where: { id } });
       if (!ACTIVE_ORDER.includes(order.status as (typeof ACTIVE_ORDER)[number])) continue;
 
-      await tx.quote.updateMany({ where: { orderId: id, professionalId, status: { in: [...ACTIVE_QUOTE] } }, data: { status: 'WITHDRAWN' } });
+      await tx.quote.updateMany({
+        where: { orderId: id, professionalId, status: { in: [...ACTIVE_QUOTE] } },
+        data: { status: 'WITHDRAWN' },
+      });
       await tx.orderVisibility.deleteMany({ where: { orderId: id, professionalId } });
 
       if (order.type === 'DIRECT' && order.targetProfessionalId === professionalId) {
         if (blockerId === clientId) {
           // The client does not want this professional anymore: the order is simply cancelled.
-          await tx.order.update({ where: { id }, data: { status: 'CANCELLED', nextStageAt: null, expiresAt: null, cancelledAt: new Date() } });
+          await tx.order.update({
+            where: { id },
+            data: { status: 'CANCELLED', nextStageAt: null, expiresAt: null, cancelledAt: new Date() },
+          });
         } else {
           // The professional blocked the client: like a refusal without a reason (no ranking penalty), so
           // the client can open the order to everyone or cancel it. The notice does not mention the block.
-          await tx.order.update({ where: { id }, data: { status: 'EXPIRED', expiresAt: null, declinedAt: new Date(), declineReason: null } });
+          await tx.order.update({
+            where: { id },
+            data: { status: 'EXPIRED', expiresAt: null, declinedAt: new Date(), declineReason: null },
+          });
           await this.notifications.enqueue(
             [clientId],
             {

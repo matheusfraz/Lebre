@@ -12,12 +12,7 @@ import { BusinessRules } from '../../config/business-rules';
 import { PrismaService } from '../../database/prisma.service';
 import type { Plan } from '../../generated/prisma/enums.js';
 import { fromAsaasDate, toAsaasDate } from '../../integrations/asaas/asaas-dates';
-import {
-  AsaasRejectedError,
-  AsaasService,
-  AsaasUnavailableError,
-  type AsaasCustomerInput,
-} from '../../integrations/asaas/asaas.service';
+import { AsaasRejectedError, AsaasService, AsaasUnavailableError, type AsaasCustomerInput } from '../../integrations/asaas/asaas.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CapacityService } from '../professionals/capacity.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
@@ -69,11 +64,15 @@ export class SubscriptionsService {
       nextChargeAt: subscription.nextChargeAt,
       overdueSince: subscription.overdueSince,
       price: this.priceOf(subscription.plan),
-      card: subscription.asaasSubscriptionId
-        ? { brand: subscription.cardBrand, last4: subscription.cardLast4 }
-        : null,
+      card: subscription.asaasSubscriptionId ? { brand: subscription.cardBrand, last4: subscription.cardLast4 } : null,
       cpfOnFile,
-      payments: subscription.payments.map((p) => ({ id: p.id, amountCents: p.amountCents, status: p.status, paidAt: p.paidAt, dueDate: p.dueDate })),
+      payments: subscription.payments.map((p) => ({
+        id: p.id,
+        amountCents: p.amountCents,
+        status: p.status,
+        paidAt: p.paidAt,
+        dueDate: p.dueDate,
+      })),
     };
   }
 
@@ -103,7 +102,10 @@ export class SubscriptionsService {
       throw new UnprocessableEntityException({ message: 'The card has expired', code: 'card_expired' });
     }
     if (expiresBefore(dto.expiryMonth, dto.expiryYear, firstCharge)) {
-      throw new UnprocessableEntityException({ message: 'The card expires before the first charge', code: 'card_expires_before_first_charge' });
+      throw new UnprocessableEntityException({
+        message: 'The card expires before the first charge',
+        code: 'card_expires_before_first_charge',
+      });
     }
 
     // The professional's CPF: the one on file, or the one typed now (saved for the verification too).
@@ -227,7 +229,12 @@ export class SubscriptionsService {
   }
 
   /** The Asaas customer of this professional: the one saved, one created before whose answer was lost, or a new one. */
-  private async customerFor(professionalId: string, saved: string | null, subscriptionId: string, input: AsaasCustomerInput): Promise<string> {
+  private async customerFor(
+    professionalId: string,
+    saved: string | null,
+    subscriptionId: string,
+    input: AsaasCustomerInput,
+  ): Promise<string> {
     if (saved) return saved;
     const customerId = (await this.asaas.findCustomer(professionalId))?.id ?? (await this.asaas.createCustomer(input)).id;
     // Saved right away, so a retry after a failure reuses the customer instead of creating another.
@@ -269,7 +276,10 @@ export class SubscriptionsService {
     const ending = await this.prisma.subscription.findMany({
       where: {
         status: 'TRIAL',
-        trialEndsAt: { gt: new Date(now + (BusinessRules.TRIAL_WARNING_DAYS - 1) * day), lte: new Date(now + BusinessRules.TRIAL_WARNING_DAYS * day) },
+        trialEndsAt: {
+          gt: new Date(now + (BusinessRules.TRIAL_WARNING_DAYS - 1) * day),
+          lte: new Date(now + BusinessRules.TRIAL_WARNING_DAYS * day),
+        },
       },
       select: { professionalId: true, asaasSubscriptionId: true, plan: true },
     });
@@ -297,7 +307,8 @@ export class SubscriptionsService {
 
   /** Monthly price of a plan, or null while the plan has no price set. */
   private priceOf(plan: Plan): number | null {
-    const value = plan === 'PLUS' ? this.config.get<number>('SUBSCRIPTION_PRICE_PLUS') : this.config.get<number>('SUBSCRIPTION_PRICE_STANDARD', 20);
+    const value =
+      plan === 'PLUS' ? this.config.get<number>('SUBSCRIPTION_PRICE_PLUS') : this.config.get<number>('SUBSCRIPTION_PRICE_STANDARD', 20);
     return value ? Number(value) : null;
   }
 

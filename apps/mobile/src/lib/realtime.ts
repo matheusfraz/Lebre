@@ -18,11 +18,11 @@ export function useRealtime(enabled: boolean) {
     // (re)connection send the current token, which Supabase keeps refreshed.
     let serverCloses: number[] = [];
 
-    getAccessToken().then((token) => {
+    void getAccessToken().then((token) => {
       if (!active || !token) return;
       socket = io(env.apiUrl, {
         auth: (cb) => {
-          getAccessToken().then((fresh) => cb({ token: fresh ?? '' }));
+          void getAccessToken().then((fresh) => cb({ token: fresh ?? '' }));
         },
         transports: ['websocket'],
       });
@@ -37,22 +37,22 @@ export function useRealtime(enabled: boolean) {
       });
 
       socket.on('quote.created', ({ orderId }: { orderId: string }) => {
-        queryClient.invalidateQueries({ queryKey: keys.quotes(orderId) });
-        queryClient.invalidateQueries({ queryKey: keys.myOrders });
+        void queryClient.invalidateQueries({ queryKey: keys.quotes(orderId) });
+        void queryClient.invalidateQueries({ queryKey: keys.myOrders });
       });
       socket.on('quote.updated', () => {
-        queryClient.invalidateQueries({ queryKey: ['quotes'] });
-        queryClient.invalidateQueries({ queryKey: ['orders'] });
-        queryClient.invalidateQueries({ queryKey: ['bookings'] });
+        void queryClient.invalidateQueries({ queryKey: ['quotes'] });
+        void queryClient.invalidateQueries({ queryKey: ['orders'] });
+        void queryClient.invalidateQueries({ queryKey: ['bookings'] });
       });
       socket.on('booking.updated', ({ bookingId }: { bookingId: string }) => {
-        queryClient.invalidateQueries({ queryKey: keys.booking(bookingId) });
-        queryClient.invalidateQueries({ queryKey: ['bookings'] });
+        void queryClient.invalidateQueries({ queryKey: keys.booking(bookingId) });
+        void queryClient.invalidateQueries({ queryKey: ['bookings'] });
       });
       socket.on('order.available', () => queryClient.invalidateQueries({ queryKey: keys.availableOrders }));
       socket.on('message.created', ({ conversationId }: { conversationId: string }) => {
-        queryClient.invalidateQueries({ queryKey: keys.messages(conversationId) });
-        queryClient.invalidateQueries({ queryKey: keys.conversations });
+        void queryClient.invalidateQueries({ queryKey: keys.messages(conversationId) });
+        void queryClient.invalidateQueries({ queryKey: keys.conversations });
       });
     });
 

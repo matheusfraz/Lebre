@@ -9,7 +9,8 @@ import { IsLatitude, IsLongitude, IsOptional, IsString, Length, Matches } from '
 export class CreateAddressDto {
   @ApiPropertyOptional({
     example: -21.5297,
-    description: "Where the phone found the address. Optional: without it, or when it falls outside the CEP's city, the city's center is used",
+    description:
+      "Where the phone found the address. Optional: without it, or when it falls outside the CEP's city, the city's center is used",
   })
   @IsOptional()
   @Type(() => Number)

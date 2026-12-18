@@ -20,7 +20,15 @@ export const TextField = forwardRef<React.ComponentRef<typeof TextInput>, TextFi
   return (
     <View style={{ gap: spacing.sm }}>
       {label && <AppText variant="h3">{label}</AppText>}
-      <Sticker rounded={radius.lg} contentStyle={{ flexDirection: 'row', alignItems: multiline ? 'flex-start' : 'center', paddingHorizontal: spacing.lg, gap: spacing.md }}>
+      <Sticker
+        rounded={radius.lg}
+        contentStyle={{
+          flexDirection: 'row',
+          alignItems: multiline ? 'flex-start' : 'center',
+          paddingHorizontal: spacing.lg,
+          gap: spacing.md,
+        }}
+      >
         {Icon && <Icon size={24} color={colors.ink} strokeWidth={2.5} style={multiline ? { marginTop: 16 } : undefined} />}
         <TextInput
           ref={ref}

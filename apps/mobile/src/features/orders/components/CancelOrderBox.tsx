@@ -20,8 +20,15 @@ export function CancelOrderBox({ orderId, variant }: { orderId: string; variant:
     <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
       <AppText variant="h3">Cancelar o pedido?</AppText>
       <AppText variant="small">Os profissionais deixam de ver o pedido. O motivo fica registrado na conversa com eles.</AppText>
-      <TextField label="Motivo do cancelamento" placeholder="Ex: resolvi de outro jeito" multiline value={reason} onChangeText={setReason} maxLength={300} />
-      {cancel.error && <AppText color={colors.danger}>{(cancel.error as Error).message}</AppText>}
+      <TextField
+        label="Motivo do cancelamento"
+        placeholder="Ex: resolvi de outro jeito"
+        multiline
+        value={reason}
+        onChangeText={setReason}
+        maxLength={300}
+      />
+      {cancel.error && <AppText color={colors.danger}>{cancel.error.message}</AppText>}
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
         <Button label="Voltar" variant="outline" compact style={{ flex: 1 }} onPress={() => setOpen(false)} />
         <Button

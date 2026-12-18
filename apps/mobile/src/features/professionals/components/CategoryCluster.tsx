@@ -12,8 +12,21 @@ const SHADOW = 3;
  */
 const LAYOUTS: Record<1 | 2 | 3, { size: number; spots: { left: number; top: number }[] }> = {
   1: { size: 48, spots: [{ left: 10, top: 6 }] },
-  2: { size: 38, spots: [{ left: 2, top: 0 }, { left: 27, top: 23 }] },
-  3: { size: 31, spots: [{ left: 0, top: 0 }, { left: 34, top: 0 }, { left: 17, top: 29 }] },
+  2: {
+    size: 38,
+    spots: [
+      { left: 2, top: 0 },
+      { left: 27, top: 23 },
+    ],
+  },
+  3: {
+    size: 31,
+    spots: [
+      { left: 0, top: 0 },
+      { left: 34, top: 0 },
+      { left: 17, top: 29 },
+    ],
+  },
 };
 
 /**
@@ -28,11 +41,23 @@ export function CategoryCluster({ categories }: { categories: Pick<Category, 'id
     <View style={BOX} accessible accessibilityLabel={shown.map((c) => c.name).join(', ')}>
       {shown.map((c, i) => {
         const { icon: Icon, color } = categoryStyle(c.slug);
-        const tile = { position: 'absolute' as const, left: spots[i].left, top: spots[i].top, width: size, height: size, borderRadius: size * 0.28 };
+        const tile = {
+          position: 'absolute' as const,
+          left: spots[i].left,
+          top: spots[i].top,
+          width: size,
+          height: size,
+          borderRadius: size * 0.28,
+        };
         return (
           <View key={c.id} style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }} pointerEvents="none">
             <View style={[tile, { left: tile.left + SHADOW, top: tile.top + SHADOW, backgroundColor: colors.ink }]} />
-            <View style={[tile, { backgroundColor: color, borderWidth: 2, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' }]}>
+            <View
+              style={[
+                tile,
+                { backgroundColor: color, borderWidth: 2, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
+              ]}
+            >
               <Icon size={size * 0.52} color={colors.ink} strokeWidth={2.5} />
             </View>
           </View>

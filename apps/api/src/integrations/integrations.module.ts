@@ -7,7 +7,15 @@ import { GeocodingService } from './geocoding/geocoding.service';
 import { SupabaseAuthAdminService } from './supabase/supabase-auth-admin.service';
 import { SupabaseStorageService } from './supabase/supabase-storage.service';
 
-const providers = [SupabaseStorageService, SupabaseAuthAdminService, AsaasService, ExpoPushService, GeocodingService, EncryptionService, CepService];
+const providers = [
+  SupabaseStorageService,
+  SupabaseAuthAdminService,
+  AsaasService,
+  ExpoPushService,
+  GeocodingService,
+  EncryptionService,
+  CepService,
+];
 
 @Global()
 @Module({

@@ -5,7 +5,14 @@ import { View } from 'react-native';
 import { colors, radius } from '@/theme';
 import { AppText } from './AppText';
 
-const tints = [colors.category.yellow, colors.category.mint, colors.category.lilac, colors.category.sky, colors.category.coral, colors.category.pink];
+const tints = [
+  colors.category.yellow,
+  colors.category.mint,
+  colors.category.lilac,
+  colors.category.sky,
+  colors.category.coral,
+  colors.category.pink,
+];
 
 function tintFor(seed: string): string {
   let hash = 0;
@@ -24,7 +31,13 @@ interface AvatarProps {
 
 /** Photo, or initials on a soft color square (as in the concept cards). */
 export function Avatar({ name, photoUrl, size = 64, round, deleted }: AvatarProps) {
-  const shape = { width: size, height: size, borderRadius: round ? size / 2 : Math.min(radius.lg, size * 0.3), borderWidth: 2.5, borderColor: colors.ink };
+  const shape = {
+    width: size,
+    height: size,
+    borderRadius: round ? size / 2 : Math.min(radius.lg, size * 0.3),
+    borderWidth: 2.5,
+    borderColor: colors.ink,
+  };
   if (deleted) {
     return (
       <View style={[shape, { backgroundColor: colors.gridLine, alignItems: 'center', justifyContent: 'center' }]}>
@@ -36,7 +49,16 @@ export function Avatar({ name, photoUrl, size = 64, round, deleted }: AvatarProp
   return (
     <View style={[shape, { backgroundColor: tintFor(name ?? '?'), alignItems: 'center', justifyContent: 'center' }]}>
       {/* The line height follows the font size: the body line height would cut the letters in half on iOS. */}
-      <AppText style={{ fontSize: Math.round(size * 0.34), lineHeight: Math.round(size * 0.34 * 1.2), fontWeight: '900', includeFontPadding: false }}>{initials(name)}</AppText>
+      <AppText
+        style={{
+          fontSize: Math.round(size * 0.34),
+          lineHeight: Math.round(size * 0.34 * 1.2),
+          fontWeight: '900',
+          includeFontPadding: false,
+        }}
+      >
+        {initials(name)}
+      </AppText>
     </View>
   );
 }

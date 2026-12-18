@@ -45,7 +45,9 @@ describe('Order flow', () => {
     expect(again.body.map((o: { id: string }) => o.id)).not.toContain(order.id);
 
     // 4. A professional quotes only once.
-    const duplicate = await (await t.as(pro))
+    const duplicate = await (
+      await t.as(pro)
+    )
       .post(`/orders/${order.id}/quotes`)
       .send({ amountCents: 30_000, proposedStartDate: inDays(3).toISOString() });
     expect(duplicate.status).toBe(409);
@@ -118,7 +120,9 @@ describe('Order flow', () => {
       expect(res.body.status).toBe('CANCELLED');
       expect((await db().quote.findUniqueOrThrow({ where: { id: quote.id } })).status).toBe('REJECTED');
 
-      const lateQuote = await (await t.as(late))
+      const lateQuote = await (
+        await t.as(late)
+      )
         .post(`/orders/${order.id}/quotes`)
         .send({ amountCents: 20_000, proposedStartDate: inDays(1).toISOString() });
       expect(lateQuote.status).toBe(400);
@@ -150,7 +154,9 @@ describe('Order flow', () => {
       // Reviews: the professional may review the client; the client may not review.
       expect((await (await t.as(client)).post(`/bookings/${booking.id}/reviews`).send({ stars: 1 })).status).toBe(400);
       // A client is rated with stars only.
-      expect((await (await t.as(pro)).post(`/bookings/${booking.id}/reviews`).send({ stars: 2, comment: 'Cancelou em cima da hora' })).status).toBe(400);
+      expect(
+        (await (await t.as(pro)).post(`/bookings/${booking.id}/reviews`).send({ stars: 2, comment: 'Cancelou em cima da hora' })).status,
+      ).toBe(400);
       const proReview = await (await t.as(pro)).post(`/bookings/${booking.id}/reviews`).send({ stars: 2 });
       expect(proReview.status).toBe(201);
       expect(proReview.body).toMatchObject({ targetId: client, about: 'CLIENT', comment: null });

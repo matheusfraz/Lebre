@@ -15,16 +15,36 @@ const STATUS = {
 } as const;
 
 const PLANS: { plan: Plan; title: string; perks: string[] }[] = [
-  { plan: 'STANDARD', title: 'Padrão', perks: [`Até ${BOOKING_CAP.STANDARD} serviços ao mesmo tempo`, 'Pedidos da sua região', 'Sem comissão por serviço'] },
-  { plan: 'PLUS', title: 'Plus', perks: [`Até ${BOOKING_CAP.PLUS} serviços ao mesmo tempo`, 'Para quem tem equipe', 'Sem comissão por serviço'] },
+  {
+    plan: 'STANDARD',
+    title: 'Padrão',
+    perks: [`Até ${BOOKING_CAP.STANDARD} serviços ao mesmo tempo`, 'Pedidos da sua região', 'Sem comissão por serviço'],
+  },
+  {
+    plan: 'PLUS',
+    title: 'Plus',
+    perks: [`Até ${BOOKING_CAP.PLUS} serviços ao mesmo tempo`, 'Para quem tem equipe', 'Sem comissão por serviço'],
+  },
 ];
 
 export function SubscriptionScreen() {
   const sub = useSubscription(true);
   const change = useChangePlan();
 
-  if (sub.isLoading) return <Screen><Header /><Loading /></Screen>;
-  if (sub.error || !sub.data) return <Screen><Header /><ErrorState error={sub.error} onRetry={() => sub.refetch()} /></Screen>;
+  if (sub.isLoading)
+    return (
+      <Screen>
+        <Header />
+        <Loading />
+      </Screen>
+    );
+  if (sub.error || !sub.data)
+    return (
+      <Screen>
+        <Header />
+        <ErrorState error={sub.error} onRetry={() => sub.refetch()} />
+      </Screen>
+    );
 
   const s = sub.data;
   const status = STATUS[s.status];
@@ -65,12 +85,16 @@ export function SubscriptionScreen() {
         </Sticker>
       ) : Platform.OS === 'ios' ? (
         <AppText color={colors.muted}>
-          {free ? `Você não precisa cadastrar cartão agora. Antes de ${shortDate(s.trialEndsAt, -1)} avisamos você sobre como continuar.` : 'Fale com o suporte do Lebre para reativar sua assinatura.'}
+          {free
+            ? `Você não precisa cadastrar cartão agora. Antes de ${shortDate(s.trialEndsAt, -1)} avisamos você sobre como continuar.`
+            : 'Fale com o suporte do Lebre para reativar sua assinatura.'}
         </AppText>
       ) : (
         <View style={{ gap: spacing.sm }}>
           <AppText color={colors.muted}>
-            {free ? 'Cadastre o cartão agora e não se preocupe quando o período grátis acabar. Nada é cobrado antes.' : 'Cadastre um cartão para voltar a receber pedidos.'}
+            {free
+              ? 'Cadastre o cartão agora e não se preocupe quando o período grátis acabar. Nada é cobrado antes.'
+              : 'Cadastre um cartão para voltar a receber pedidos.'}
           </AppText>
           <Button label="Cadastrar cartão" icon={CreditCard} onPress={() => router.push('/pro/payment')} />
         </View>
@@ -80,11 +104,23 @@ export function SubscriptionScreen() {
       {PLANS.map((p) => {
         const current = s.plan === p.plan;
         return (
-          <Pressable key={p.plan} onPress={() => !current && change.mutate(p.plan)} disabled={current || change.isPending} accessibilityRole="button" accessibilityState={{ selected: current }}>
+          <Pressable
+            key={p.plan}
+            onPress={() => !current && change.mutate(p.plan)}
+            disabled={current || change.isPending}
+            accessibilityRole="button"
+            accessibilityState={{ selected: current }}
+          >
             <Sticker color={current ? colors.yellowSoft : colors.white} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <AppText variant="h2">{p.title}</AppText>
-                {current ? <Badge label="Seu plano" color={colors.yellow} /> : <AppText color={colors.purple} style={{ fontWeight: '800' }}>Trocar</AppText>}
+                {current ? (
+                  <Badge label="Seu plano" color={colors.yellow} />
+                ) : (
+                  <AppText color={colors.purple} style={{ fontWeight: '800' }}>
+                    Trocar
+                  </AppText>
+                )}
               </View>
               {p.perks.map((perk) => (
                 <View key={perk} style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
@@ -96,7 +132,7 @@ export function SubscriptionScreen() {
           </Pressable>
         );
       })}
-      {change.error && <AppText color={colors.danger}>{(change.error as Error).message}</AppText>}
+      {change.error && <AppText color={colors.danger}>{change.error.message}</AppText>}
     </Screen>
   );
 }
