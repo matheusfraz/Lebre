@@ -8,6 +8,23 @@ import { useLoad } from '../lib/useLoad';
 
 type Tab = 'PENDING' | 'REVIEWED';
 
+/**
+ * Receita Federal's free page that shows the name of a CPF, given the CPF and the birth date (with a captcha,
+ * so it is filled by hand). There is no free official API for it; a paid one (Serpro) can come later.
+ */
+const RECEITA_CPF_URL = 'https://servicos.receita.fazenda.gov.br/Servicos/CPF/ConsultaSituacao/ConsultaPublica.asp';
+
+const fmtCpf = (cpf: string) => cpf.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+const fmtBirth = (iso: string) => iso.split('-').reverse().join('/');
+
+/** Full years on today's date. */
+function ageOf(iso: string): number {
+  const [y, m, d] = iso.split('-').map(Number);
+  const now = new Date();
+  const hadBirthday = now.getMonth() + 1 > m || (now.getMonth() + 1 === m && now.getDate() >= d);
+  return now.getFullYear() - y - (hadBirthday ? 0 : 1);
+}
+
 /** Requests to become a verified professional: documents + selfie, approved or refused by hand. */
 export function VerificationsPage() {
   const [tab, setTab] = useState<Tab>('PENDING');
@@ -162,6 +179,7 @@ function ReviewModal({ verification: v, onClose, onDone }: { verification: Verif
                 <DocImage src={files.selfie} label="Selfie" />
               </div>
               <p className="muted small">Os links valem por poucos minutos. Clique numa imagem para ver em tamanho real.</p>
+              <CpfCheck files={files} name={u.name} />
             </>
           ) : (
             <>
@@ -214,6 +232,61 @@ function ReviewModal({ verification: v, onClose, onDone }: { verification: Verif
         )}
       </div>
     </Modal>
+  );
+}
+
+/** What to compare before approving, with the CPF and birth date ready to paste on the Receita site. */
+function CpfCheck({ files, name }: { files: VerificationFiles; name: string | null }) {
+  const [copied, setCopied] = useState('');
+  async function copy(label: string, text: string) {
+    await navigator.clipboard.writeText(text).catch(() => undefined);
+    setCopied(label);
+  }
+  return (
+    <div className="stack">
+      <h3>Conferir o CPF</h3>
+      <dl className="kv">
+        <dt>CPF digitado</dt>
+        <dd>
+          {files.cpf ? (
+            <>
+              {fmtCpf(files.cpf)}{' '}
+              <button className="ghost" onClick={() => void copy('cpf', files.cpf!)}>
+                {copied === 'cpf' ? 'Copiado' : 'Copiar'}
+              </button>
+            </>
+          ) : (
+            '—'
+          )}
+        </dd>
+        <dt>Nascimento</dt>
+        <dd>
+          {files.birthDate ? (
+            <>
+              {fmtBirth(files.birthDate)} ({ageOf(files.birthDate)} anos){' '}
+              <button className="ghost" onClick={() => void copy('birth', fmtBirth(files.birthDate!))}>
+                {copied === 'birth' ? 'Copiado' : 'Copiar'}
+              </button>
+            </>
+          ) : (
+            'não informado (pedido antigo)'
+          )}
+        </dd>
+        <dt>Nome no cadastro</dt>
+        <dd>{name ?? '—'}</dd>
+      </dl>
+      <p className="small">
+        <a href={RECEITA_CPF_URL} target="_blank" rel="noopener noreferrer">
+          Abrir a consulta de CPF da Receita Federal
+        </a>{' '}
+        (cole o CPF e a data, resolva o captcha e veja o nome).
+      </p>
+      <ul className="small">
+        <li>O nome da Receita é o mesmo do documento e do cadastro?</li>
+        <li>O CPF do documento é o mesmo digitado? A situação na Receita está “Regular”?</li>
+        <li>O rosto da selfie é o da foto do documento, e a pessoa está segurando esse documento?</li>
+      </ul>
+    </div>
   );
 }
 

@@ -19,6 +19,8 @@ export interface Verification {
   reviewerId: string | null;
   reviewedAt: string | null;
   filesDeletedAt: string | null;
+  /** Typed in the app with the CPF (YYYY-MM-DD). Empty on requests sent before it was asked. */
+  birthDate: string | null;
   createdAt: string;
   professional: {
     city: string;
@@ -41,6 +43,9 @@ export interface VerificationFiles {
   documentFront: string;
   documentBack: string;
   selfie: string;
+  /** The CPF typed in the app, 11 digits. Only with the files, so seeing it is logged too. */
+  cpf: string | null;
+  birthDate: string | null;
 }
 
 export interface Person {
