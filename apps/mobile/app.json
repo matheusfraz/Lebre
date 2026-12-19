@@ -61,6 +61,17 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "bc47848a-1abc-4a44-b350-e3891a00317e"
+      }
+    },
+    "owner": "matheusferrazl"
   }
 }
