@@ -24,8 +24,9 @@ import { FreePeriodHero } from '../components/FreePeriodHero';
 import { lastFreeDay, shortDate } from '../dates';
 
 /**
- * Card registration of the professional's subscription. Opens right after "Criar meu perfil" (from the
- * end of the sign-up or from "Quero trabalhar no Lebre", `?from=signup`) and from Perfil > Assinatura.
+ * Card registration of the professional's subscription. Comes after the identity verification is approved
+ * (from the verification screen and the profile notice near the end of the free period) and from Perfil >
+ * Assinatura. `?from=signup` sends to the Trabalho tab when done.
  *
  * iPhone: no card is asked for now (App Store rules on payments outside Apple), only the free period.
  * The card is never saved on the phone: it lives in this screen's state and goes once to the API.

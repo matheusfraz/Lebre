@@ -4,8 +4,9 @@ import { useSession } from '@/features/auth/session';
 
 export default function TabsLayout() {
   const { me } = useSession();
-  // Everyone gets the client tabs; professionals with the subscription in good standing (or in the free trial) also get "Trabalho".
-  const pro = !!me?.professional?.subscriptionActive;
+  // Everyone gets the client tabs. "Trabalho" is for professionals who take work (verified, subscription in good
+  // standing or free period), and stays for a paused one while services booked before are not finished.
+  const pro = !!me?.professional?.working || (me?.professional?.activeJobs ?? 0) > 0;
   return (
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
       <Tabs.Screen name="home" options={{ title: 'Início' }} />

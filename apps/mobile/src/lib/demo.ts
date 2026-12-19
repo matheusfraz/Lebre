@@ -9,6 +9,7 @@ import type {
   LegalDocument,
   LegalDocumentContent,
   Me,
+  MeProfessional,
   MyQuote,
   Message,
   OrderDetail,
@@ -20,7 +21,7 @@ import type {
   Quote,
   Subscription,
 } from '@lebre/shared';
-import { CLIENT_RATING_MIN_REVIEWS, REVIEW_WINDOW_DAYS } from '@lebre/shared';
+import { CLIENT_RATING_MIN_REVIEWS, FREE_UNTIL, REVIEW_WINDOW_DAYS } from '@lebre/shared';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiError } from './api-error';
 
@@ -1103,6 +1104,40 @@ const routes: [string, RegExp, Handler][] = [
       return meResponse();
     },
   ],
+  [
+    'POST',
+    /^\/professionals\/me\/cpf\/check$/,
+    (_m, b) => {
+      if (String(b.cpf).replace(/\D/g, '').length !== 11) throw new ApiError(400, 'Invalid CPF', 'invalid_cpf');
+      return { valid: true };
+    },
+  ],
+  [
+    'POST',
+    /^\/professionals\/me\/verification\/upload-urls$/,
+    () => {
+      const folder = `demo/verifications/${id('v')}`;
+      const file = (name: string) => ({ path: `${folder}/${name}.jpg`, uploadUrl: '' });
+      return { documentFront: file('document-front'), documentBack: file('document-back'), selfie: file('selfie') };
+    },
+  ],
+  [
+    'POST',
+    /^\/professionals\/me\/verification$/,
+    async () => {
+      const pro = me.professional;
+      if (!pro) throw new ApiError(403, 'Forbidden');
+      pro.verification = { status: 'PENDING', reason: null, createdAt: new Date().toISOString() };
+      await saveAccount();
+      // The demo has no admin: the documents are approved a few seconds later (pull to refresh to see it).
+      setTimeout(() => {
+        Object.assign(pro, { verifiedAt: new Date().toISOString(), working: pro.subscriptionActive });
+        pro.verification = { status: 'APPROVED', reason: null, createdAt: pro.verification?.createdAt ?? new Date().toISOString() };
+        void saveAccount();
+      }, 5000);
+      return { id: id('verification'), ...pro.verification };
+    },
+  ],
   ['POST', /^\/users\/me\/photo\/upload-url$/, () => ({ path: `demo/${id('photo')}.jpg`, uploadUrl: '' })],
   ['GET', /^\/users\/me\/addresses$/, () => addresses],
   [
@@ -1273,7 +1308,7 @@ const routes: [string, RegExp, Handler][] = [
     'POST',
     /^\/professionals$/,
     async () => {
-      me.professional = { status: 'AVAILABLE', plan: 'STANDARD', verifiedAt: null, subscriptionActive: true };
+      me.professional = newDemoProfessional();
       await saveAccount();
       return me.professional;
     },
@@ -1632,7 +1667,7 @@ const routes: [string, RegExp, Handler][] = [
     'POST',
     /^\/subscriptions\/me\/cancel$/,
     () => {
-      if (me.professional) me.professional.subscriptionActive = false;
+      if (me.professional) Object.assign(me.professional, { subscriptionActive: false, working: false });
       return Object.assign(subscription, { status: 'CANCELLED', card: null, nextChargeAt: null });
     },
   ],
@@ -1647,6 +1682,20 @@ export const DEMO_CODE = '123456';
  * The demo account (e-mail, name, phone and addresses) survives a reload and a sign-out. As in the real
  * app, signing in again with the same e-mail goes straight in; another e-mail is a new account.
  */
+/** Right after "Criar meu perfil": free period without a card, documents not sent yet. */
+function newDemoProfessional(): MeProfessional {
+  return {
+    status: 'AVAILABLE',
+    plan: 'STANDARD',
+    verifiedAt: null,
+    verification: null,
+    subscriptionActive: true,
+    working: false,
+    activeJobs: 0,
+    cardRequiredBy: new Date(new Date(`${FREE_UNTIL}T00:00:00-03:00`).getTime() + 86_400_000).toISOString(),
+  };
+}
+
 export const DEMO_ACCOUNT_KEY = 'lebre.demo.account';
 let accountLoaded = false;
 
@@ -1665,7 +1714,8 @@ async function loadAccount(): Promise<void> {
     phone: account.phone ?? null,
     phoneVerifiedAt: account.phoneVerifiedAt ?? null,
     photoUrl: account.photoUrl ?? null,
-    professional: account.professional ?? null,
+    // Accounts saved before the verification step get its fields (documents not sent yet).
+    professional: account.professional ? { ...newDemoProfessional(), ...account.professional } : null,
   });
   addresses.splice(0, addresses.length, ...(account.addresses ?? []));
   acceptedLegal = account.acceptedLegal ?? {};

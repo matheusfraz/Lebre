@@ -34,9 +34,9 @@ export function BecomeProfessionalScreen() {
     setError(undefined);
     try {
       await create.mutateAsync({ description: description || undefined, city: cityValue, categoryIds: selected });
-      // Next, the subscription (card on Android, the free period on iPhone); it then opens the new
-      // "Trabalho" tab, with the orders of the region, the quotes and the schedule.
-      router.replace('/pro/payment?from=signup');
+      // Next, the identity verification (CPF, document, selfie). The card only comes after the approval:
+      // nobody registers a card to be refused, and during the free period it is not charged anyway.
+      router.replace('/pro/verification?from=signup');
     } catch (e) {
       setError((e as Error).message);
     }

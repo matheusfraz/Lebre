@@ -1,5 +1,5 @@
 import { BOOKING_CAP, formatBRL, type MyQuote } from '@lebre/shared';
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { CreditCard } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -30,39 +30,64 @@ type Section = 'received' | 'quotes' | 'schedule';
 
 const ACTIVE = ['SCHEDULED', 'IN_PROGRESS'];
 
-/** The "Trabalho" tab, only for subscribed professionals: new orders from the region, quotes sent and the schedule. */
+/**
+ * The "Trabalho" tab, for professionals who take work (verified, subscription in good standing or free period):
+ * new orders from the region, quotes sent and the schedule. A paused professional (no subscription) keeps it,
+ * with only the schedule, until the services booked before are done.
+ */
 export function WorkScreen() {
   const { me } = useSession();
-  if (!me?.professional?.subscriptionActive) return <Locked hasProfile={!!me?.professional} />;
-  return <Work />;
+  const pro = me?.professional;
+  if (pro?.working) return <Work />;
+  if (pro && pro.verifiedAt && pro.activeJobs > 0) return <Work paused />;
+  return <Locked />;
 }
 
-/** Reached by a link while the subscription is not active: the tab itself is hidden then. */
-function Locked({ hasProfile }: { hasProfile: boolean }) {
+/** Reached by a link while the professional does not take work: the tab itself is hidden then. */
+function Locked() {
+  const { me } = useSession();
+  const pro = me?.professional;
+  const content: { title: string; message: string; label: string; path: Href } = !pro
+    ? {
+        title: 'Só para profissionais',
+        message: 'Cadastre-se como profissional para receber pedidos de clientes da sua região.',
+        label: 'Quero trabalhar no Lebre',
+        path: '/pro/become',
+      }
+    : !pro.verifiedAt
+      ? pro.verification?.status === 'PENDING'
+        ? {
+            title: 'Documentos em análise',
+            message: 'Você recebe um aviso assim que a análise terminar. Depois disso, os pedidos aparecem aqui.',
+            label: 'Ver verificação',
+            path: '/pro/verification',
+          }
+        : {
+            title: 'Falta verificar sua identidade',
+            message: 'Envie seu CPF, o documento e uma selfie. Seu perfil aparece para os clientes depois da aprovação.',
+            label: 'Verificar identidade',
+            path: '/pro/verification',
+          }
+      : {
+          title: 'Sua assinatura não está ativa',
+          message:
+            'Cadastre o cartão para voltar a aparecer para os clientes e receber pedidos. Seu perfil e suas avaliações continuam guardados.',
+          label: 'Ver assinatura',
+          path: '/pro/subscription',
+        };
   return (
     <Screen>
       <AppText variant="h1">Trabalho</AppText>
-      <EmptyState
-        title={hasProfile ? 'Sua assinatura não está ativa' : 'Só para profissionais'}
-        message={
-          hasProfile
-            ? 'Reative a assinatura para voltar a receber pedidos de clientes.'
-            : 'Cadastre-se como profissional para receber pedidos de clientes da sua região.'
-        }
-      />
-      <Button
-        label={hasProfile ? 'Ver assinatura' : 'Quero trabalhar no Lebre'}
-        variant="secondary"
-        onPress={() => router.push(hasProfile ? '/pro/subscription' : '/pro/become')}
-      />
+      <EmptyState title={content.title} message={content.message} />
+      <Button label={content.label} variant="secondary" onPress={() => router.push(content.path)} />
     </Screen>
   );
 }
 
-function Work() {
+function Work({ paused = false }: { paused?: boolean }) {
   const { me } = useSession();
   const pro = me?.professional;
-  const [section, setSection] = useState<Section>('received');
+  const [section, setSection] = useState<Section>(paused ? 'schedule' : 'received');
   const orders = useAvailableOrders();
   const quotes = useMyQuotes();
   const bookings = useBookings('professional');
@@ -83,31 +108,43 @@ function Work() {
         <IconButton icon={CreditCard} label="Assinatura" size={48} onPress={() => router.push('/pro/subscription')} />
       </View>
 
-      <Sticker color={busy ? colors.category.coral : colors.purple} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
-        <Badge
-          label={busy ? 'Ocupado' : 'Disponível'}
-          color={busy ? colors.white : colors.category.mint}
-          dotColor={busy ? colors.danger : colors.success}
-        />
-        <AppText variant="h2" color={busy ? colors.ink : colors.white}>
-          {active} de {cap} serviços em andamento
-        </AppText>
-        <AppText variant="small" color={busy ? colors.ink : colors.purpleSoft}>
-          {busy
-            ? 'Você atingiu o limite do seu plano. Seus orçamentos ficam pausados até liberar uma vaga.'
-            : 'Novos pedidos da sua região aparecem aqui. Os mais bem avaliados recebem primeiro.'}
-        </AppText>
-      </Sticker>
+      {paused ? (
+        <Sticker color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
+          <AppText variant="h3">Assinatura inativa</AppText>
+          <AppText variant="small">
+            Você termina os serviços que já estavam marcados, mas não recebe pedidos novos. Cadastre o cartão para voltar na hora.
+          </AppText>
+          <Button label="Cadastrar cartão" icon={CreditCard} compact onPress={() => router.push('/pro/subscription')} />
+        </Sticker>
+      ) : (
+        <Sticker color={busy ? colors.category.coral : colors.purple} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
+          <Badge
+            label={busy ? 'Ocupado' : 'Disponível'}
+            color={busy ? colors.white : colors.category.mint}
+            dotColor={busy ? colors.danger : colors.success}
+          />
+          <AppText variant="h2" color={busy ? colors.ink : colors.white}>
+            {active} de {cap} serviços em andamento
+          </AppText>
+          <AppText variant="small" color={busy ? colors.ink : colors.purpleSoft}>
+            {busy
+              ? 'Você atingiu o limite do seu plano. Seus orçamentos ficam pausados até liberar uma vaga.'
+              : 'Novos pedidos da sua região aparecem aqui. Os mais bem avaliados recebem primeiro.'}
+          </AppText>
+        </Sticker>
+      )}
 
-      <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
-        <Chip
-          label={orders.data?.length ? `Novos (${orders.data.length})` : 'Novos'}
-          selected={section === 'received'}
-          onPress={() => setSection('received')}
-        />
-        <Chip label="Orçamentos" selected={section === 'quotes'} onPress={() => setSection('quotes')} />
-        <Chip label="Agenda" selected={section === 'schedule'} onPress={() => setSection('schedule')} />
-      </View>
+      {!paused && (
+        <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
+          <Chip
+            label={orders.data?.length ? `Novos (${orders.data.length})` : 'Novos'}
+            selected={section === 'received'}
+            onPress={() => setSection('received')}
+          />
+          <Chip label="Orçamentos" selected={section === 'quotes'} onPress={() => setSection('quotes')} />
+          <Chip label="Agenda" selected={section === 'schedule'} onPress={() => setSection('schedule')} />
+        </View>
+      )}
 
       {current.isLoading ? (
         <Loading />

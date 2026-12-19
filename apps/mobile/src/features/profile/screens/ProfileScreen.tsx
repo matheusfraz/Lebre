@@ -1,4 +1,10 @@
-import { CLIENT_RATING_MIN_REVIEWS, FREE_UNTIL_LABEL, PHONE_SMS_VERIFICATION, REVIEW_WINDOW_DAYS } from '@lebre/shared';
+import {
+  CLIENT_RATING_MIN_REVIEWS,
+  FREE_UNTIL_LABEL,
+  PHONE_SMS_VERIFICATION,
+  REVIEW_WINDOW_DAYS,
+  type MeProfessional,
+} from '@lebre/shared';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -6,16 +12,19 @@ import {
   BadgeCheck,
   Briefcase,
   ChevronRight,
+  Clock,
   EyeOff,
+  IdCard,
   CreditCard,
   LogOut,
   Pencil,
   Phone,
   Trash2,
+  XCircle,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, Platform, Pressable, View } from 'react-native';
 import { AppText, Badge, IconButton, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useMyProfessional } from '@/features/professionals/api';
@@ -85,11 +94,29 @@ function AccountRow({
   );
 }
 
+/** The verification row of a professional not approved yet, by the state of the documents sent. */
+function verificationRow(pro: MeProfessional | null | undefined): { icon: LucideIcon; label: string; detail: string; tint: string } | null {
+  if (!pro || pro.verifiedAt) return null;
+  switch (pro.verification?.status) {
+    case 'PENDING':
+      return { icon: Clock, label: 'Documentos em análise', detail: 'Avisamos você quando terminar', tint: colors.purpleSoft };
+    case 'REJECTED':
+      return { icon: XCircle, label: 'Verificação recusada', detail: 'Veja o motivo e envie de novo', tint: colors.category.coral };
+    default:
+      return { icon: IdCard, label: 'Verificar identidade', detail: 'CPF, documento e selfie, para receber pedidos', tint: colors.yellow };
+  }
+}
+
 /** My own profile, laid out like the profile other people see, plus the account rows. */
 export function ProfileScreen() {
   const { me, signOut } = useSession();
   const pro = me?.professional;
-  const working = !!pro?.subscriptionActive;
+  const working = !!pro?.working;
+  const verification = verificationRow(pro);
+  // Free period ending without a card: a notice from 30 days before (pushes go out 30, 7 and 1 day before too).
+  const daysToCard =
+    pro?.verifiedAt && pro.cardRequiredBy ? Math.ceil((new Date(pro.cardRequiredBy).getTime() - Date.now()) / 86_400_000) : null;
+  const cardNotice = daysToCard !== null && daysToCard > 0 && daysToCard <= 30 && Platform.OS !== 'ios';
   const updatePhoto = useUpdatePhoto();
   const myPro = useMyProfessional(!!pro);
   const reviews = useMyReviews();
@@ -241,10 +268,32 @@ export function ProfileScreen() {
       {!pro && clientReviews.length > 0 && <SectionHeader title="Avaliações" />}
       {!pro && clientReviews.map((r, i) => <ReviewCard key={i} review={r} />)}
 
+      {cardNotice && (
+        <Pressable onPress={() => router.push('/pro/payment')} accessibilityRole="button">
+          <Sticker color={colors.yellow} contentStyle={{ padding: spacing.lg, gap: 4 }}>
+            <AppText variant="h3">Seu período grátis acaba {daysToCard === 1 ? 'amanhã' : `em ${daysToCard} dias`}</AppText>
+            <AppText variant="small">
+              Cadastre o cartão para continuar aparecendo para os clientes e recebendo pedidos depois de {FREE_UNTIL_LABEL}. Toque aqui.
+            </AppText>
+          </Sticker>
+        </Pressable>
+      )}
+
       <SectionHeader title="Conta" />
       <Sticker>
-        {/* "Trabalho" has its own tab, so it is not repeated here. */}
-        {working ? (
+        {/* Before the approval: the verification (documents, then "em análise", or refused with "envie de novo"). */}
+        {verification && (
+          <AccountRow
+            first
+            icon={verification.icon}
+            label={verification.label}
+            detail={verification.detail}
+            tint={verification.tint}
+            onPress={() => router.push('/pro/verification')}
+          />
+        )}
+        {/* "Trabalho" has its own tab, so it is not repeated here. The card only comes after the approval. */}
+        {verification ? null : working ? (
           <AccountRow
             first
             icon={CreditCard}
@@ -257,7 +306,7 @@ export function ProfileScreen() {
             first
             icon={Briefcase}
             label="Assinatura inativa"
-            detail="Reative para voltar a receber pedidos"
+            detail="Cadastre o cartão para voltar a receber pedidos"
             onPress={() => router.push('/pro/subscription')}
           />
         ) : (

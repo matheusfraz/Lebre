@@ -7,7 +7,9 @@ import type {
   ProfessionalSearchResult,
 } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { ApiError, api, uploadToSignedUrl } from '@/lib/api';
+import { env } from '@/lib/env';
+import { shrinkPhoto } from '@/lib/shrink-photo';
 import { keys, queryClient } from '@/lib/query';
 
 /** Professionals of a category in the city of the address picked on the home screen. */
@@ -117,5 +119,79 @@ export function useBecomeProfessional() {
       void queryClient.invalidateQueries({ queryKey: keys.me });
       void queryClient.invalidateQueries({ queryKey: keys.subscription });
     },
+  });
+}
+
+/** What the person reads when the CPF check or the verification fails, by the API's `code`. */
+const VERIFICATION_ERRORS: Record<string, string> = {
+  invalid_cpf: 'Confira o CPF: os números não batem.',
+  cpf_in_use: 'Este CPF já está ligado a outra conta de profissional do Lebre. Se ela é sua, fale com o suporte.',
+  cpf_mismatch: 'Este CPF é diferente do que você cadastrou na assinatura.',
+  invalid_birth_date: 'Confira a data de nascimento.',
+  underage: 'Para trabalhar no Lebre é preciso ter 18 anos ou mais.',
+  verification_pending: 'Seus documentos já estão em análise.',
+  already_verified: 'Sua identidade já foi verificada.',
+};
+
+/** Message in Portuguese for an error of the verification screen. */
+export function verificationErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code && VERIFICATION_ERRORS[error.code]) return VERIFICATION_ERRORS[error.code];
+    if (error.status === 429) return 'Muitas tentativas. Tente de novo daqui a uma hora.';
+    if (error.status === 400) return 'Confira os dados e as fotos.';
+  }
+  return (error as Error)?.message || 'Não foi possível enviar. Tente de novo em instantes.';
+}
+
+/** Checks a typed CPF (check digits, not used by another professional) before the photos are sent. */
+export function useCheckCpf() {
+  return useMutation({
+    mutationFn: (cpf: string) => api<{ valid: true }>('/professionals/me/cpf/check', { method: 'POST', body: { cpf } }),
+    retry: false,
+  });
+}
+
+export interface VerificationInput {
+  cpf: string;
+  /** YYYY-MM-DD. */
+  birthDate: string;
+  documentFrontUri: string;
+  documentBackUri: string;
+  selfieUri: string;
+}
+
+/**
+ * Sends the identity verification: asks for the three upload links (one private folder), uploads a smaller
+ * copy of each photo, then the CPF, birth date and the paths. The profile is then "em análise".
+ */
+export function useSubmitVerification() {
+  return useMutation({
+    mutationFn: async ({ cpf, birthDate, documentFrontUri, documentBackUri, selfieUri }: VerificationInput) => {
+      const urls = await api<Record<'documentFront' | 'documentBack' | 'selfie', { path: string; uploadUrl: string }>>(
+        '/professionals/me/verification/upload-urls',
+        { method: 'POST' },
+      );
+      try {
+        await Promise.all([
+          uploadToSignedUrl(urls.documentFront.uploadUrl, env.demo ? documentFrontUri : await shrinkPhoto(documentFrontUri)),
+          uploadToSignedUrl(urls.documentBack.uploadUrl, env.demo ? documentBackUri : await shrinkPhoto(documentBackUri)),
+          uploadToSignedUrl(urls.selfie.uploadUrl, env.demo ? selfieUri : await shrinkPhoto(selfieUri)),
+        ]);
+      } catch (e) {
+        throw new Error('Não conseguimos enviar as fotos. Confira a internet e tente de novo.', { cause: e });
+      }
+      return api('/professionals/me/verification', {
+        method: 'POST',
+        body: {
+          cpf,
+          birthDate,
+          documentFrontPath: urls.documentFront.path,
+          documentBackPath: urls.documentBack.path,
+          selfiePath: urls.selfie.path,
+        },
+      });
+    },
+    retry: false,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: keys.me }),
   });
 }
