@@ -27,3 +27,6 @@ export const PHONE_SMS_VERIFICATION: boolean = false;
  */
 export const SERVICE_CITIES = ['Leopoldina', 'Juiz de Fora'] as const;
 export type ServiceCity = (typeof SERVICE_CITIES)[number];
+
+/** A professional must be this old (birth date typed on the verification). Same as BusinessRules.MIN_PROFESSIONAL_AGE in the API. */
+export const MIN_PROFESSIONAL_AGE = 18;

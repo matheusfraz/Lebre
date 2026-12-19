@@ -5,6 +5,7 @@ import { buildCast, expectDenied } from '../support/scenario';
 
 /** A valid CPF (check digits) used only in tests. */
 const TEST_CPF = '529.982.247-25';
+const BIRTH_DATE = '1990-05-21';
 
 describe('Access control: addresses, profile photo and verification documents', () => {
   let t: TestApp;
@@ -246,6 +247,8 @@ describe('Access control: addresses, profile photo and verification documents', 
     let ownerPaths: { documentFrontPath: string; documentBackPath: string; selfiePath: string };
 
     beforeAll(async () => {
+      // Fixture professionals come verified; documents are sent before the approval.
+      await t.prisma.professionalProfile.updateMany({ where: { userId: { in: [c.pro, c.rivalPro] } }, data: { verifiedAt: null } });
       const res = await (await t.as(c.pro)).post('/professionals/me/verification/upload-urls');
       expect(res.status).toBe(201);
       ownerPaths = {
@@ -255,15 +258,29 @@ describe('Access control: addresses, profile photo and verification documents', 
       };
     });
 
+    afterAll(async () => {
+      await t.prisma.professionalProfile.updateMany({ where: { userId: { in: [c.pro, c.rivalPro] } }, data: { verifiedAt: new Date() } });
+    });
+
     it('a client without a professional profile cannot ask for upload links or submit documents', async () => {
       expect((await (await t.as(c.stranger)).post('/professionals/me/verification/upload-urls')).status).toBe(403);
-      expect((await (await t.as(c.stranger)).post('/professionals/me/verification').send({ cpf: TEST_CPF, ...ownerPaths })).status).toBe(
-        403,
-      );
+      expect(
+        (
+          await (
+            await t.as(c.stranger)
+          )
+            .post('/professionals/me/verification')
+            .send({ cpf: TEST_CPF, birthDate: BIRTH_DATE, ...ownerPaths })
+        ).status,
+      ).toBe(403);
     });
 
     it("another professional cannot submit someone else's document files as their own", async () => {
-      const res = await (await t.as(c.rivalPro)).post('/professionals/me/verification').send({ cpf: TEST_CPF, ...ownerPaths });
+      const res = await (
+        await t.as(c.rivalPro)
+      )
+        .post('/professionals/me/verification')
+        .send({ cpf: TEST_CPF, birthDate: BIRTH_DATE, ...ownerPaths });
       expect(res.status).toBe(400);
       expect(await t.prisma.verification.count({ where: { professionalId: c.rivalPro } })).toBe(0);
     });
@@ -274,7 +291,11 @@ describe('Access control: addresses, profile photo and verification documents', 
       rules.PHONE_SMS_VERIFICATION = true;
       await t.prisma.user.update({ where: { id: c.pro }, data: { phoneVerifiedAt: null } });
       try {
-        const res = await (await t.as(c.pro)).post('/professionals/me/verification').send({ cpf: TEST_CPF, ...ownerPaths });
+        const res = await (
+          await t.as(c.pro)
+        )
+          .post('/professionals/me/verification')
+          .send({ cpf: TEST_CPF, birthDate: BIRTH_DATE, ...ownerPaths });
         expect(res.status).toBe(409);
         expect(await t.prisma.verification.count({ where: { professionalId: c.pro } })).toBe(0);
       } finally {
@@ -289,7 +310,7 @@ describe('Access control: addresses, profile photo and verification documents', 
         await t.as(c.pro)
       )
         .post('/professionals/me/verification')
-        .send({ cpf: TEST_CPF, ...ownerPaths, selfiePath: other.body.selfie.path });
+        .send({ cpf: TEST_CPF, birthDate: BIRTH_DATE, ...ownerPaths, selfiePath: other.body.selfie.path });
       expect(res.status).toBe(400);
     });
 
@@ -300,7 +321,11 @@ describe('Access control: addresses, profile photo and verification documents', 
         // SMS is off (BusinessRules.PHONE_SMS_VERIFICATION): an unconfirmed phone does not hold the documents back.
         expect(BusinessRules.PHONE_SMS_VERIFICATION).toBe(false);
         await t.prisma.user.update({ where: { id: c.pro }, data: { phoneVerifiedAt: null } });
-        const res = await (await t.as(c.pro)).post('/professionals/me/verification').send({ cpf: TEST_CPF, ...ownerPaths });
+        const res = await (
+          await t.as(c.pro)
+        )
+          .post('/professionals/me/verification')
+          .send({ cpf: TEST_CPF, birthDate: BIRTH_DATE, ...ownerPaths });
         await t.prisma.user.update({ where: { id: c.pro }, data: { phoneVerifiedAt: new Date() } });
         expect(res.status).toBe(201);
         verificationId = res.body.id;
@@ -310,6 +335,7 @@ describe('Access control: addresses, profile photo and verification documents', 
         const rival = await (await t.as(c.rivalPro)).post('/professionals/me/verification/upload-urls');
         const res = await (await t.as(c.rivalPro)).post('/professionals/me/verification').send({
           cpf: TEST_CPF,
+          birthDate: BIRTH_DATE,
           documentFrontPath: rival.body.documentFront.path,
           documentBackPath: rival.body.documentBack.path,
           selfiePath: rival.body.selfie.path,

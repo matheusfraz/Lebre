@@ -9,6 +9,7 @@ import { SupabaseStorageService } from '../../integrations/supabase/supabase-sto
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { RowLocks } from '../../database/row-locks';
 import { clientRatingOf, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
+import { ageOn, parseBirthDate } from './birth-date';
 import { CPF_HASH_PURPOSE, cpfContext, isValidCpf } from './cpf';
 import { eligibleProfessional, inCity, listedProfessional, notSuspended, score } from '../ranking/ranking.sql';
 import { hasBlocked, isBlockedBetween, notBlockedBy, notBlockedSql, notBlockedWith } from '../safety/blocks';
@@ -335,6 +336,22 @@ export class ProfessionalsService {
       });
   }
 
+  /**
+   * Checks a CPF typed on the verification screen before the photos are sent: the check digits (catches a
+   * typo or an invented number) and whether another professional account already uses it. No free official
+   * service says whether a CPF exists or whose name it is: the admin compares it with the document photo and,
+   * with the birth date, on the Receita Federal site. A paid lookup (Serpro "Consulta CPF" or similar) would
+   * plug in here, returning the name and birth date to compare, once the volume justifies it.
+   */
+  async checkCpf(userId: string, typed: string): Promise<{ valid: true }> {
+    const cpf = typed.replace(/\D/g, '');
+    if (!isValidCpf(cpf)) throw new BadRequestException({ message: 'Invalid CPF', code: 'invalid_cpf' });
+    const cpfHash = this.encryption.lookupHash(cpf, CPF_HASH_PURPOSE);
+    const otherAccount = await this.prisma.professionalProfile.count({ where: { cpfHash, userId: { not: userId } } });
+    if (otherAccount) throw new ConflictException({ message: 'This CPF is already linked to another account', code: 'cpf_in_use' });
+    return { valid: true };
+  }
+
   /** Signed upload URLs for the verification files (private bucket). */
   async createVerificationUploadUrls(userId: string) {
     const folder = StoragePaths.verificationFolder(userId);
@@ -348,7 +365,12 @@ export class ProfessionalsService {
     const files = { 'document-front': dto.documentFrontPath, 'document-back': dto.documentBackPath, selfie: dto.selfiePath };
     if (!isVerificationSet(userId, files)) throw new BadRequestException('Invalid file paths');
     const cpf = dto.cpf.replace(/\D/g, '');
-    if (!isValidCpf(cpf)) throw new BadRequestException('Invalid CPF');
+    if (!isValidCpf(cpf)) throw new BadRequestException({ message: 'Invalid CPF', code: 'invalid_cpf' });
+    const birthDate = parseBirthDate(dto.birthDate);
+    if (!birthDate) throw new BadRequestException({ message: 'Invalid birth date', code: 'invalid_birth_date' });
+    const age = ageOn(birthDate);
+    if (age < BusinessRules.MIN_PROFESSIONAL_AGE) throw new BadRequestException({ message: 'Must be 18 or older', code: 'underage' });
+    if (age > 120) throw new BadRequestException({ message: 'Invalid birth date', code: 'invalid_birth_date' });
 
     // The client calls this number after a booking, so it must really be theirs (when SMS is on).
     if (BusinessRules.PHONE_SMS_VERIFICATION) {
@@ -360,7 +382,10 @@ export class ProfessionalsService {
       // Row lock on the profile: two submissions at once cannot both pass the "already under review" check.
       await RowLocks.professional(tx, userId);
       const pending = await tx.verification.findFirst({ where: { professionalId: userId, status: 'PENDING' } });
-      if (pending) throw new ConflictException('A verification is already under review');
+      if (pending) throw new ConflictException({ message: 'A verification is already under review', code: 'verification_pending' });
+      // Approved once is for good: a paused professional comes back by registering the card, without new documents.
+      const { verifiedAt } = await tx.professionalProfile.findUniqueOrThrow({ where: { userId }, select: { verifiedAt: true } });
+      if (verifiedAt) throw new ConflictException({ message: 'Already verified', code: 'already_verified' });
 
       await this.storeCpf(tx, userId, cpf);
       return tx.verification.create({
@@ -369,8 +394,9 @@ export class ProfessionalsService {
           documentFrontPath: dto.documentFrontPath,
           documentBackPath: dto.documentBackPath,
           selfiePath: dto.selfiePath,
+          birthDate,
         },
-        select: { id: true, status: true, createdAt: true },
+        select: { id: true, status: true, reason: true, createdAt: true },
       });
     });
   }

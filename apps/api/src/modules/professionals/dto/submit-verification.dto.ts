@@ -6,6 +6,10 @@ export class SubmitVerificationDto {
   @Matches(/^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/)
   cpf: string;
 
+  @ApiProperty({ example: '1990-05-21', description: 'Birth date (YYYY-MM-DD). Must be 18 or older.' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  birthDate: string;
+
   @ApiProperty({ description: 'Private storage path of the document front photo' })
   @IsString()
   documentFrontPath: string;

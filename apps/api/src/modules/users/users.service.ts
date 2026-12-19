@@ -1,7 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { addressPoint } from '../../common/geo/service-area';
 import type { AuthUser } from '../../common/types/auth-user';
-import { BusinessRules } from '../../config/business-rules';
 import { PrismaService } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
 import { clientRating, clientRatingOf, isActiveProfessional, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
@@ -17,6 +16,8 @@ import { CreateConsentDto } from './dto/create-consent.dto';
 import { RegisterDeviceDto } from './dto/register-device.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { subscriptionInGoodStanding } from '../subscriptions/standing';
+import type { Plan, ProfessionalStatus } from '../../generated/prisma/enums.js';
 
 @Injectable()
 export class UsersService {
@@ -36,7 +37,9 @@ export class UsersService {
             status: true,
             plan: true,
             verifiedAt: true,
-            subscription: { select: { status: true, trialEndsAt: true, overdueSince: true } },
+            subscription: { select: { status: true, trialEndsAt: true, overdueSince: true, asaasSubscriptionId: true } },
+            verifications: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, reason: true, createdAt: true } },
+            _count: { select: { bookings: { where: { status: { in: ['SCHEDULED', 'IN_PROGRESS'] } } } } },
           },
         },
         _count: { select: { addresses: true } },
@@ -55,13 +58,37 @@ export class UsersService {
       // Terms and privacy policy whose current version was not accepted yet: the app asks before going on.
       pendingConsents: LEGAL_DOCUMENTS.filter((d) => !accepted.has(d)),
       photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
-      professional: professional && {
-        status: professional.status,
-        plan: professional.plan,
-        verifiedAt: professional.verifiedAt,
-        // The app shows the "Trabalho" tab only while this is true.
-        subscriptionActive: subscriptionInGoodStanding(professional.subscription),
-      },
+      professional: professional && this.professionalState(professional),
+    };
+  }
+
+  /**
+   * Where a professional stands: verification (documents sent, approved or refused with a reason), subscription,
+   * and from these whether they take new work. The app builds the "Trabalho" tab and the profile notices from it.
+   */
+  private professionalState(professional: {
+    status: ProfessionalStatus;
+    plan: Plan;
+    verifiedAt: Date | null;
+    subscription: { status: string; trialEndsAt: Date; overdueSince: Date | null; asaasSubscriptionId: string | null } | null;
+    verifications: { status: string; reason: string | null; createdAt: Date }[];
+    _count: { bookings: number };
+  }) {
+    const { subscription: s } = professional;
+    const subscriptionActive = subscriptionInGoodStanding(s);
+    return {
+      status: professional.status,
+      plan: professional.plan,
+      verifiedAt: professional.verifiedAt,
+      // The latest documents sent: PENDING (em análise), APPROVED, or REJECTED with the reason (send again).
+      verification: professional.verifications[0] ?? null,
+      subscriptionActive,
+      // Verified and subscription in good standing: shows to clients, gets orders, sends quotes.
+      working: !!professional.verifiedAt && subscriptionActive,
+      // Services booked and not finished yet: they go on even while the professional is paused.
+      activeJobs: professional._count.bookings,
+      // Free period without a card: the day it ends, when the professional is paused unless they register one.
+      cardRequiredBy: s?.status === 'TRIAL' && !s.asaasSubscriptionId ? s.trialEndsAt : null,
     };
   }
 
@@ -290,17 +317,4 @@ export class UsersService {
     if (!address) throw new NotFoundException('Address not found');
     return address;
   }
-}
-
-/**
- * Same rule as `eligibleProfessional` in ranking.sql.ts: free trial still running, paid, or payment late
- * for less than the grace period. Outside it the professional stops getting orders and keeps using the app as a client.
- */
-function subscriptionInGoodStanding(s: { status: string; trialEndsAt: Date; overdueSince: Date | null } | null): boolean {
-  if (!s) return false;
-  const now = Date.now();
-  if (s.status === 'TRIAL') return s.trialEndsAt.getTime() > now;
-  if (s.status === 'ACTIVE') return true;
-  if (s.status === 'OVERDUE') return !!s.overdueSince && s.overdueSince.getTime() > now - BusinessRules.OVERDUE_GRACE_DAYS * 86_400_000;
-  return false;
 }

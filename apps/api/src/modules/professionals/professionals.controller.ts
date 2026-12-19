@@ -5,6 +5,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
+import { CheckCpfDto } from './dto/check-cpf.dto';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
 import { SearchByNameDto } from './dto/search-by-name.dto';
 import { SearchProfessionalsDto } from './dto/search-professionals.dto';
@@ -54,6 +55,14 @@ export class ProfessionalsController {
   @Roles('professional')
   setCategories(@CurrentUser() user: AuthUser, @Body() dto: SetCategoriesDto) {
     return this.professionals.setCategories(user.id, dto.categoryIds);
+  }
+
+  /** Checks the CPF typed on the verification screen: check digits and not used by another professional. */
+  @Post('me/cpf/check')
+  @RateLimit(BusinessRules.RATE_LIMITS.CPF_CHECK)
+  @Roles('professional')
+  checkCpf(@CurrentUser() user: AuthUser, @Body() dto: CheckCpfDto) {
+    return this.professionals.checkCpf(user.id, dto.cpf);
   }
 
   @Post('me/verification/upload-urls')

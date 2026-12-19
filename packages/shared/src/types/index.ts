@@ -72,8 +72,32 @@ export interface Me {
    * and after a new version on a screen of its own, before anything else in the app.
    */
   pendingConsents: LegalDocument[];
-  /** `subscriptionActive`: trial running, paid, or within the grace days of a late payment. Unlocks the "Trabalho" tab. */
-  professional: { status: ProfessionalStatus; plan: Plan; verifiedAt: string | null; subscriptionActive: boolean } | null;
+  professional: MeProfessional | null;
+}
+
+/** The latest identity documents a professional sent: under review, approved, or refused with the reason (send again). */
+export interface VerificationState {
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  reason: string | null;
+  createdAt: string;
+}
+
+/** Where a professional stands, in `Me`. */
+export interface MeProfessional {
+  status: ProfessionalStatus;
+  plan: Plan;
+  /** When the admin approved the documents. Approved once is for good. */
+  verifiedAt: string | null;
+  /** Null until the documents are sent. */
+  verification: VerificationState | null;
+  /** Free period running, paid, or within the grace days of a late payment. */
+  subscriptionActive: boolean;
+  /** Verified and subscription active: shows to clients, gets orders, sends quotes. */
+  working: boolean;
+  /** Services booked and not finished: they go on while the professional is paused, in the "Trabalho" tab. */
+  activeJobs: number;
+  /** Free period without a card: the day it ends. After it the professional is paused until a card is registered. */
+  cardRequiredBy: string | null;
 }
 
 /** Termos de Uso and Política de Privacidade, accepted at sign-up and again after each new version. */

@@ -7,6 +7,7 @@ import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CapacityService } from '../professionals/capacity.service';
+import { assertTakesNewWork } from '../professionals/takes-work';
 import { isBlockedBetween, notBlockedBy } from '../safety/blocks';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 
@@ -41,6 +42,7 @@ export class QuotesService {
       if (order.declinedAt && order.targetProfessionalId === pro.id) throw new ForbiddenException('You refused this order');
       if (order.type === 'OPEN' && pro.suspended) throw new ForbiddenException('You are suspended from open orders');
 
+      await assertTakesNewWork(tx, pro.id);
       const profile = await tx.professionalProfile.findUniqueOrThrow({ where: { userId: pro.id } });
       if (profile.status !== 'AVAILABLE') throw new BadRequestException('You are busy and cannot send new quotes');
 

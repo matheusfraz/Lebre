@@ -356,6 +356,8 @@ model Verification {
   documentFrontPath String             @map("document_front_path")
   documentBackPath  String             @map("document_back_path")
   selfiePath        String             @map("selfie_path")
+  /// Typed with the CPF: must be 18 or older. With CPF and birth date the admin checks the name on the Receita Federal site.
+  birthDate         DateTime?          @map("birth_date") @db.Date
   reviewedAt        DateTime?          @map("reviewed_at")
   filesDeletedAt    DateTime?          @map("files_deleted_at")
   createdAt         DateTime           @default(now()) @map("created_at")

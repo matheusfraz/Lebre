@@ -359,10 +359,11 @@ describe('Subscription payment', () => {
 
   it('once billing has a CPF, the verification cannot switch to another one', async () => {
     const pro = await professional();
+    await t.prisma.professionalProfile.update({ where: { userId: pro }, data: { verifiedAt: null } });
     expect((await (await t.as(pro)).post('/subscriptions/me/activate').send(card({ cpf: nextCpf() }))).status).toBe(201);
     const urls = (await (await t.as(pro)).post('/professionals/me/verification/upload-urls')).body;
     const paths = { documentFrontPath: urls.documentFront.path, documentBackPath: urls.documentBack.path, selfiePath: urls.selfie.path };
-    const res = await (await t.as(pro)).post('/professionals/me/verification').send({ cpf: nextCpf(), ...paths });
+    const res = await (await t.as(pro)).post('/professionals/me/verification').send({ cpf: nextCpf(), birthDate: '1990-05-21', ...paths });
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('cpf_mismatch');
   });

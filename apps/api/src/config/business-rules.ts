@@ -37,8 +37,14 @@ export const BusinessRules = {
    * Keep in step with FREE_UNTIL in packages/shared.
    */
   FREE_UNTIL: '2027-03-31',
-  /** Warn the professional this many days before the free trial ends. */
-  TRIAL_WARNING_DAYS: 7,
+  /**
+   * Days before the free period ends when the professional is warned. Without a card, on each of them (after the
+   * last day the professional is paused); with a card, only on FIRST_CHARGE_WARNING_DAY, about the first charge.
+   */
+  TRIAL_WARNING_DAYS: [30, 7, 1] as readonly number[],
+  FIRST_CHARGE_WARNING_DAY: 7,
+  /** A professional must be this old (birth date typed on the verification). */
+  MIN_PROFESSIONAL_AGE: 18,
   /**
    * Whether a professional must confirm their phone by SMS before sending the verification documents.
    * Off for now because of the SMS cost: verification is the document + selfie, reviewed by hand in the
@@ -87,6 +93,8 @@ export const BusinessRules = {
     CREATE_QUOTE: { limit: 30, windowMs: 3_600_000 },
     UPLOAD_URL: { limit: 30, windowMs: 600_000 },
     VERIFICATION: { limit: 5, windowMs: 3_600_000 },
+    // The verification screen checks the CPF as soon as it is typed; a guesser still gets few tries.
+    CPF_CHECK: { limit: 20, windowMs: 3_600_000 },
     REVIEW_OR_INCIDENT: { limit: 20, windowMs: 3_600_000 },
     BILLING: { limit: 10, windowMs: 3_600_000 },
     // Admin site: asking for the e-mail code, per IP (signed out).

@@ -267,42 +267,49 @@ export class SubscriptionsService {
   }
 
   /**
-   * Daily: warn professionals whose free period ends in 7 days. With a card: when the first charge comes
-   * and how much (the terms promise a warning before it). Without one: to register it.
+   * Daily: warn professionals whose free period is ending. Without a card, 30, 7 and 1 days before (the
+   * terms promise a warning; after the last day they are paused until they register one), only those already
+   * verified, since the others do not get orders anyway. With a card, 7 days before: when the first charge
+   * comes and how much.
    */
   async processTrialWarnings(): Promise<number> {
     const now = Date.now();
     const day = 24 * 3600_000;
-    const ending = await this.prisma.subscription.findMany({
-      where: {
-        status: 'TRIAL',
-        trialEndsAt: {
-          gt: new Date(now + (BusinessRules.TRIAL_WARNING_DAYS - 1) * day),
-          lte: new Date(now + BusinessRules.TRIAL_WARNING_DAYS * day),
+    const endingIn = (days: number) => ({ gt: new Date(now + (days - 1) * day), lte: new Date(now + days * day) });
+    let warned = 0;
+
+    for (const days of BusinessRules.TRIAL_WARNING_DAYS) {
+      const withoutCard = await this.prisma.subscription.findMany({
+        where: { status: 'TRIAL', asaasSubscriptionId: null, trialEndsAt: endingIn(days), professional: { verifiedAt: { not: null } } },
+        select: { professionalId: true },
+      });
+      const when = days === 1 ? 'amanhã' : `em ${days} dias`;
+      await this.notifications.enqueue(
+        withoutCard.map((s) => s.professionalId),
+        {
+          type: 'subscription.trial_ending',
+          title: `Seu período grátis acaba ${when}`,
+          body: 'Cadastre o cartão para continuar aparecendo para os clientes e recebendo pedidos.',
         },
-      },
-      select: { professionalId: true, asaasSubscriptionId: true, plan: true },
+      );
+      warned += withoutCard.length;
+    }
+
+    const days = BusinessRules.FIRST_CHARGE_WARNING_DAY;
+    const withCard = await this.prisma.subscription.findMany({
+      where: { status: 'TRIAL', asaasSubscriptionId: { not: null }, trialEndsAt: endingIn(days) },
+      select: { professionalId: true, plan: true },
     });
-    const withCard = ending.filter((s) => s.asaasSubscriptionId);
-    const withoutCard = ending.filter((s) => !s.asaasSubscriptionId);
     for (const plan of ['STANDARD', 'PLUS'] as const) {
       const ids = withCard.filter((s) => s.plan === plan).map((s) => s.professionalId);
       if (!ids.length) continue;
       await this.notifications.enqueue(ids, {
         type: 'subscription.first_charge_soon',
-        title: `Seu período grátis acaba em ${BusinessRules.TRIAL_WARNING_DAYS} dias`,
-        body: `A primeira cobrança de R$ ${this.priceOf(plan) ?? ''} no seu cartão é daqui a ${BusinessRules.TRIAL_WARNING_DAYS} dias. Para cancelar, vá em Perfil > Assinatura.`,
+        title: `Seu período grátis acaba em ${days} dias`,
+        body: `A primeira cobrança de R$ ${this.priceOf(plan) ?? ''} no seu cartão é daqui a ${days} dias. Para cancelar, vá em Perfil > Assinatura.`,
       });
     }
-    await this.notifications.enqueue(
-      withoutCard.map((s) => s.professionalId),
-      {
-        type: 'subscription.trial_ending',
-        title: `Seu período grátis acaba em ${BusinessRules.TRIAL_WARNING_DAYS} dias`,
-        body: 'Cadastre o cartão para continuar recebendo pedidos',
-      },
-    );
-    return ending.length;
+    return warned + withCard.length;
   }
 
   /** Monthly price of a plan, or null while the plan has no price set. */

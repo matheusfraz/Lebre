@@ -5,6 +5,9 @@ import { BusinessRules } from '../../config/business-rules';
 import { parseAdminEmails } from '../../config/env.validation';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service';
+import { EncryptionService } from '../../integrations/crypto/encryption.service';
+import { cpfContext } from '../professionals/cpf';
+import { subscriptionInGoodStanding } from '../subscriptions/standing';
 import { SupabaseAuthAdminService } from '../../integrations/supabase/supabase-auth-admin.service';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -38,6 +41,7 @@ export class AdminService {
     private readonly notifications: NotificationsService,
     private readonly actions: AdminActionsService,
     private readonly authAdmin: SupabaseAuthAdminService,
+    private readonly encryption: EncryptionService,
   ) {
     this.adminEmails = parseAdminEmails(config.get<string>('ADMIN_EMAILS'));
   }
@@ -238,7 +242,10 @@ export class AdminService {
     }));
   }
 
-  /** Temporary links to the documents. Every opening is written to the admin history (LGPD). */
+  /**
+   * Temporary links to the documents, with the CPF and birth date typed in the app, to compare with the
+   * document and check the name on the Receita Federal site. Every opening is written to the admin history (LGPD).
+   */
   async getVerificationFiles(admin: AuthUser, id: string) {
     const v = await this.prisma.verification.findUnique({ where: { id } });
     if (!v) throw new NotFoundException('Verification not found');
@@ -255,7 +262,12 @@ export class AdminService {
         this.storage.createDownloadUrl(p, BusinessRules.DOCUMENT_URL_TTL_SECONDS),
       ),
     );
-    return { documentFront, documentBack, selfie };
+    const { cpfEncrypted } = await this.prisma.professionalProfile.findUniqueOrThrow({
+      where: { userId: v.professionalId },
+      select: { cpfEncrypted: true },
+    });
+    const cpf = cpfEncrypted ? this.encryption.decrypt(cpfEncrypted, cpfContext(v.professionalId)) : null;
+    return { documentFront, documentBack, selfie, cpf, birthDate: v.birthDate?.toISOString().slice(0, 10) ?? null };
   }
 
   async reviewVerification(admin: AuthUser, id: string, dto: ReviewVerificationDto) {
@@ -283,6 +295,28 @@ export class AdminService {
           subjectId: v.professionalId,
           note: dto.reason,
         },
+        tx,
+      );
+      // During the free period an approved professional starts right away; after it, once the card is registered.
+      const subscription = await tx.subscription.findUnique({
+        where: { professionalId: v.professionalId },
+        select: { status: true, trialEndsAt: true, overdueSince: true },
+      });
+      await this.notifications.enqueue(
+        [v.professionalId],
+        dto.decision === 'APPROVED'
+          ? {
+              type: 'verification.approved',
+              title: 'Você foi aprovado no Lebre!',
+              body: subscriptionInGoodStanding(subscription)
+                ? 'Seu perfil já aparece para os clientes da sua cidade e você já pode receber pedidos.'
+                : 'Cadastre o cartão da assinatura para aparecer para os clientes e receber pedidos.',
+            }
+          : {
+              type: 'verification.rejected',
+              title: 'Não conseguimos aprovar seus documentos',
+              body: `${dto.reason ?? ''} Abra o app para enviar de novo.`.trim(),
+            },
         tx,
       );
       if (dto.decision === 'APPROVED') {

@@ -22,6 +22,8 @@ export type NotificationType =
   | 'subscription.first_charge_soon'
   | 'subscription.payment_failed'
   | 'professional.suspended'
+  | 'verification.approved'
+  | 'verification.rejected'
   | 'demand.professional_available';
 
 export interface NotificationInput {

@@ -11,6 +11,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { RankingService } from '../ranking/ranking.service';
 import { eligibleProfessional, inCity, score } from '../ranking/ranking.sql';
+import { takesNewWork } from '../professionals/takes-work';
 import { Prisma } from '../../generated/prisma/client.js';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
@@ -119,6 +120,8 @@ export class OrdersService {
 
   /** Orders a professional can see right now. Only the neighborhood, never the address. */
   async listAvailable(pro: AuthUser, query: ListOrdersDto) {
+    // A professional not verified yet or paused (no subscription) sees no new orders, even ones shown to them before.
+    if (!(await takesNewWork(this.prisma, pro.id))) return [];
     const rows = await this.prisma.$queryRaw<
       {
         id: string;
@@ -539,7 +542,9 @@ export class OrdersService {
         'Esse profissional ainda não foi verificado (documento e selfie em análise). Ele poderá receber pedidos assim que for aprovado.',
       );
     }
-    if (pro.status === 'SUSPENDED') throw new BadRequestException('Esse profissional não está recebendo pedidos no momento.');
+    if (pro.status === 'SUSPENDED' || !(await takesNewWork(tx, dto.targetProfessionalId))) {
+      throw new BadRequestException('Esse profissional não está recebendo pedidos no momento.');
+    }
     if (pro.status === 'BUSY') {
       throw new BadRequestException(
         'Esse profissional está com a agenda cheia agora. Tente de novo mais tarde ou peça orçamentos a outros.',
