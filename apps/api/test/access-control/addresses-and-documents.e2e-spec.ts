@@ -1,5 +1,5 @@
 import { BusinessRules } from '../../src/config/business-rules';
-import { createTestApp, type TestApp } from '../support/app';
+import { ADMIN_CLAIMS, createTestApp, type TestApp } from '../support/app';
 import { LEOPOLDINA } from '../support/fixtures';
 import { buildCast, expectDenied } from '../support/scenario';
 
@@ -330,7 +330,7 @@ describe('Access control: addresses, profile photo and verification documents', 
 
       it('an admin can open them', async () => {
         const admin = await c.fx.admin();
-        const res = await (await t.as(admin)).get(`/admin/verifications/${verificationId}/files`);
+        const res = await (await t.as(admin, ADMIN_CLAIMS)).get(`/admin/verifications/${verificationId}/files`);
         expect(res.status).toBe(200);
         expect(res.body.selfie).toContain(ownerPaths.selfiePath);
       });

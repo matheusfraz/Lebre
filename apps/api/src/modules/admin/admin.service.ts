@@ -1,26 +1,144 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
+import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { listedProfessional } from '../ranking/ranking.sql';
+import { AdminActionsService } from './admin-actions.service';
+import { type ListVerificationsDto } from './dto/list-verifications.dto';
+import { type CloseReportDto, type ListReportsDto } from './dto/report.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
 import { UpdateQueueItemDto } from './dto/update-queue-item.dto';
 
 const VERIFICATION_FILES_RETENTION_DAYS = 30;
+
+/**
+ * "Active professional" on the dashboard: verified, subscription in good standing (free period, paid, or overdue
+ * within the grace days) and not suspended in any way. Expects professional_profiles as `p`, subscriptions as `s`.
+ */
+const activeProfessional = Prisma.sql`(${listedProfessional} AND p.status <> 'SUSPENDED')`;
 
 const whatsappLink = (phone: string | null, text: string) =>
   phone ? `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}` : null;
 
 @Injectable()
 export class AdminService {
-  private readonly logger = new Logger(AdminService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: SupabaseStorageService,
     private readonly notifications: NotificationsService,
+    private readonly actions: AdminActionsService,
   ) {}
+
+  /** Who is signed in on the admin site, and whether this session already passed the authenticator app code. */
+  session(admin: AuthUser) {
+    return { id: admin.id, email: admin.email, mfa: admin.mfa };
+  }
+
+  /** Numbers for the admin site's first page. Every count leaves out deleted accounts. */
+  async dashboard() {
+    const [accounts] = await this.prisma.$queryRaw<
+      { total: number; last7: number; last30: number; clients_only: number; professionals: number }[]
+    >`
+      SELECT COUNT(*)::int AS total,
+             COUNT(*) FILTER (WHERE u.created_at > now() - interval '7 days')::int AS last7,
+             COUNT(*) FILTER (WHERE u.created_at > now() - interval '30 days')::int AS last30,
+             COUNT(*) FILTER (WHERE p.user_id IS NULL)::int AS clients_only,
+             COUNT(p.user_id)::int AS professionals
+      FROM users u
+      LEFT JOIN professional_profiles p ON p.user_id = u.id
+      WHERE u.deleted_at IS NULL
+    `;
+    const [pros] = await this.prisma.$queryRaw<
+      { active: number; verified: number; available_now: number; suspended: number; never_verified: number }[]
+    >`
+      SELECT COUNT(*) FILTER (WHERE ${activeProfessional})::int AS active,
+             COUNT(*) FILTER (WHERE p.verified_at IS NOT NULL)::int AS verified,
+             COUNT(*) FILTER (WHERE ${activeProfessional} AND p.status = 'AVAILABLE' AND p.on_leave = false)::int AS available_now,
+             COUNT(*) FILTER (WHERE p.status = 'SUSPENDED' OR p.suspended_until > now())::int AS suspended,
+             COUNT(*) FILTER (WHERE p.verified_at IS NULL)::int AS never_verified
+      FROM professional_profiles p
+      JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
+      LEFT JOIN subscriptions s ON s.professional_id = p.user_id
+    `;
+    const subscriptions = await this.prisma.$queryRaw<{ status: string; count: number }[]>`
+      SELECT s.status::text AS status, COUNT(*)::int AS count
+      FROM subscriptions s
+      JOIN users u ON u.id = s.professional_id AND u.deleted_at IS NULL
+      GROUP BY s.status
+    `;
+    const byCity = await this.prisma.$queryRaw<{ city: string; accounts: number; professionals: number; active_professionals: number }[]>`
+      WITH account_city AS (
+        SELECT u.id, a.city
+        FROM users u
+        JOIN addresses a ON a.user_id = u.id AND a.is_default
+        WHERE u.deleted_at IS NULL
+      ),
+      pro_city AS (
+        SELECT p.city, (${activeProfessional}) AS active
+        FROM professional_profiles p
+        JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
+        LEFT JOIN subscriptions s ON s.professional_id = p.user_id
+      ),
+      cities AS (SELECT city FROM account_city UNION SELECT city FROM pro_city)
+      SELECT c.city,
+             (SELECT COUNT(*)::int FROM account_city ac WHERE ac.city = c.city) AS accounts,
+             (SELECT COUNT(*)::int FROM pro_city pc WHERE pc.city = c.city) AS professionals,
+             (SELECT COUNT(*)::int FROM pro_city pc WHERE pc.city = c.city AND pc.active) AS active_professionals
+      FROM cities c
+      ORDER BY accounts DESC, c.city
+      LIMIT 20
+    `;
+    const signups = await this.prisma.$queryRaw<{ day: string; accounts: number; professionals: number }[]>`
+      SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
+             (SELECT COUNT(*)::int FROM users u
+               WHERE u.deleted_at IS NULL AND (u.created_at AT TIME ZONE 'America/Sao_Paulo')::date = d.day) AS accounts,
+             (SELECT COUNT(*)::int FROM professional_profiles p JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
+               WHERE (p.created_at AT TIME ZONE 'America/Sao_Paulo')::date = d.day) AS professionals
+      FROM generate_series((now() AT TIME ZONE 'America/Sao_Paulo')::date - 29, (now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 day') AS d(day)
+      ORDER BY d.day
+    `;
+    const orders = await this.prisma.$queryRaw<{ status: string; count: number }[]>`
+      SELECT o.status::text AS status, COUNT(*)::int AS count
+      FROM orders o
+      WHERE o.created_at > now() - interval '30 days'
+      GROUP BY o.status
+    `;
+    const [pendingVerifications, openReports] = await Promise.all([
+      this.prisma.verification.count({ where: { status: 'PENDING' } }),
+      this.prisma.report.count({ where: { status: 'OPEN' } }),
+    ]);
+
+    return {
+      accounts: {
+        total: accounts.total,
+        last7Days: accounts.last7,
+        last30Days: accounts.last30,
+        clientsOnly: accounts.clients_only,
+        professionals: accounts.professionals,
+      },
+      professionals: {
+        active: pros.active,
+        availableNow: pros.available_now,
+        verified: pros.verified,
+        notVerified: pros.never_verified,
+        suspended: pros.suspended,
+      },
+      subscriptions: Object.fromEntries(subscriptions.map((r) => [r.status, r.count])),
+      ordersLast30Days: Object.fromEntries(orders.map((r) => [r.status, r.count])),
+      byCity: byCity.map((r) => ({
+        city: r.city,
+        accounts: r.accounts,
+        professionals: r.professionals,
+        activeProfessionals: r.active_professionals,
+      })),
+      signupsLast30Days: signups,
+      pending: { verifications: pendingVerifications, reports: openReports },
+      generatedAt: new Date().toISOString(),
+    };
+  }
 
   /** Orders without quotes that need a manual contact, with ready-made WhatsApp links. */
   async listQueue() {
@@ -67,20 +185,45 @@ export class AdminService {
     });
   }
 
-  listPendingVerifications() {
-    return this.prisma.verification.findMany({
-      where: { status: 'PENDING' },
-      orderBy: { createdAt: 'asc' },
-      include: { professional: { select: { city: true, user: { select: { name: true, phone: true } } } } },
+  /** Requests to become a verified professional: the pending ones (oldest first) or the last reviewed ones. */
+  async listVerifications(query: ListVerificationsDto = {}) {
+    const pending = (query.status ?? 'PENDING') === 'PENDING';
+    const rows = await this.prisma.verification.findMany({
+      where: pending ? { status: 'PENDING' } : { status: { not: 'PENDING' } },
+      orderBy: pending ? { createdAt: 'asc' } : { reviewedAt: 'desc' },
+      take: pending ? 200 : 50,
+      // Never the document paths: the files are only reachable through the logged, short-lived links below.
+      omit: { documentFrontPath: true, documentBackPath: true, selfiePath: true },
+      include: {
+        professional: {
+          select: {
+            city: true,
+            description: true,
+            createdAt: true,
+            categories: { select: { category: { select: { name: true } } } },
+            user: { select: { id: true, name: true, email: true, phone: true, phoneVerifiedAt: true, createdAt: true, deletedAt: true } },
+          },
+        },
+      },
     });
+    return rows.map(({ professional: { categories, ...professional }, ...v }) => ({
+      ...v,
+      professional: { ...professional, categories: categories.map((c) => c.category.name) },
+    }));
   }
 
-  /** Temporary links to the documents. Every access is logged (LGPD). */
+  /** Temporary links to the documents. Every opening is written to the admin history (LGPD). */
   async getVerificationFiles(admin: AuthUser, id: string) {
     const v = await this.prisma.verification.findUnique({ where: { id } });
     if (!v) throw new NotFoundException('Verification not found');
     if (v.filesDeletedAt) throw new BadRequestException('Files were already deleted');
-    this.logger.log(`Admin ${admin.id} opened verification files ${id}`);
+    await this.actions.record({
+      admin,
+      action: 'verification.files_opened',
+      targetType: 'verification',
+      targetId: id,
+      subjectId: v.professionalId,
+    });
     const [documentFront, documentBack, selfie] = await Promise.all(
       [v.documentFrontPath, v.documentBackPath, v.selfiePath].map((p) =>
         this.storage.createDownloadUrl(p, BusinessRules.DOCUMENT_URL_TTL_SECONDS),
@@ -101,7 +244,21 @@ export class AdminService {
         data: { status: dto.decision, reason: dto.reason, reviewerId: admin.id, reviewedAt: new Date() },
       });
       if (claimed.count === 0) throw new ConflictException('Already reviewed');
-      const updated = await tx.verification.findUniqueOrThrow({ where: { id } });
+      const updated = await tx.verification.findUniqueOrThrow({
+        where: { id },
+        omit: { documentFrontPath: true, documentBackPath: true, selfiePath: true },
+      });
+      await this.actions.record(
+        {
+          admin,
+          action: dto.decision === 'APPROVED' ? 'verification.approved' : 'verification.rejected',
+          targetType: 'verification',
+          targetId: id,
+          subjectId: v.professionalId,
+          note: dto.reason,
+        },
+        tx,
+      );
       if (dto.decision === 'APPROVED') {
         await tx.professionalProfile.update({ where: { userId: v.professionalId }, data: { verifiedAt: new Date() } });
         // Clients who asked to be told when a professional of this category is available in their city.
@@ -140,13 +297,64 @@ export class AdminService {
     `;
   }
 
-  listReports() {
-    return this.prisma.report.findMany({
-      where: { status: 'OPEN' },
-      orderBy: { createdAt: 'asc' },
+  /**
+   * Reports made from the profile menu: the open ones (oldest first) or the last closed ones. Each one says how
+   * many reports in total the reported person got, so repeat cases stand out.
+   */
+  async listReports(query: ListReportsDto = {}) {
+    const open = (query.status ?? 'OPEN') === 'OPEN';
+    const person = {
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        createdAt: true,
+        deletedAt: true,
+        professional: { select: { city: true } },
+      },
+    };
+    const rows = await this.prisma.report.findMany({
+      where: open ? { status: 'OPEN' } : { status: { not: 'OPEN' } },
+      orderBy: open ? { createdAt: 'asc' } : { reviewedAt: 'desc' },
+      take: open ? 200 : 50,
       // `reason` is a code (HARASSMENT, SCAM, FAKE_PROFILE, SPAM, OTHER) and `details` what the author wrote.
-      include: { author: { select: { name: true } }, target: { select: { name: true, phone: true, deletedAt: true } } },
+      include: { author: person, target: person },
     });
+    const targetIds = [...new Set(rows.map((r) => r.targetId))];
+    const totals = await this.prisma.report.groupBy({ by: ['targetId'], where: { targetId: { in: targetIds } }, _count: { _all: true } });
+    const totalBy = new Map(totals.map((t) => [t.targetId, t._count._all]));
+    return rows.map((r) => ({ ...r, reportsAgainstTarget: totalBy.get(r.targetId) ?? 1 }));
+  }
+
+  /** Closes an open report: REVIEWED (something was done or it was checked) or DISMISSED (nothing wrong). */
+  async closeReport(admin: AuthUser, id: string, dto: CloseReportDto) {
+    return this.prisma.$transaction(async (tx) => {
+      const report = await tx.report.findUnique({ where: { id } });
+      if (!report) throw new NotFoundException('Report not found');
+      const closed = await tx.report.updateMany({
+        where: { id, status: 'OPEN' },
+        data: { status: dto.status, reviewerId: admin.id, reviewedAt: new Date(), resolutionNote: dto.note },
+      });
+      if (closed.count === 0) throw new ConflictException('Report already closed');
+      await this.actions.record(
+        {
+          admin,
+          action: dto.status === 'REVIEWED' ? 'report.reviewed' : 'report.dismissed',
+          targetType: 'report',
+          targetId: id,
+          subjectId: report.targetId,
+          note: dto.note,
+        },
+        tx,
+      );
+      return tx.report.findUniqueOrThrow({ where: { id } });
+    });
+  }
+
+  /** The admin history, newest first. */
+  listActions() {
+    return this.actions.list();
   }
 
   /** Daily: delete verification documents some days after review (LGPD data minimization). */

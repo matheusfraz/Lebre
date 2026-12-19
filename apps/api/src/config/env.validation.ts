@@ -10,9 +10,18 @@ export class EnvironmentVariables {
   @IsInt()
   PORT = 3000;
 
+  /** Sites allowed to call the API from a browser: only the admin site (the mobile app does not need CORS). Comma-separated. */
   @IsOptional()
   @IsString()
   CORS_ORIGINS?: string;
+
+  /**
+   * Sign-in e-mails allowed into the admin site, comma-separated. An account is admin only when it is on this list
+   * AND has is_admin in the database, so a change in either one alone gives no access. Empty: nobody is admin.
+   */
+  @IsOptional()
+  @IsString()
+  ADMIN_EMAILS?: string;
 
   @IsString()
   @MinLength(1)
@@ -117,6 +126,14 @@ export class EnvironmentVariables {
   DATA_HASH_KEY?: string;
 }
 
+/** ADMIN_EMAILS as a list of lowercase e-mails. */
+export function parseAdminEmails(value?: string): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter((e) => e.includes('@'));
+}
+
 const is32ByteKey = (value?: string) => !!value && Buffer.from(value, 'base64').length === 32;
 
 /** Secrets the API cannot run without in production: missing ones stop the boot instead of failing later. */
@@ -126,6 +143,9 @@ function productionErrors(env: EnvironmentVariables): string[] {
   if (env.DATA_HASH_KEY && !is32ByteKey(env.DATA_HASH_KEY)) errors.push('DATA_HASH_KEY: must be 32 bytes, base64');
   if (!!env.REVIEW_ACCOUNT_EMAIL !== !!env.REVIEW_ACCOUNT_PIN)
     errors.push('REVIEW_ACCOUNT_EMAIL and REVIEW_ACCOUNT_PIN: set both or neither');
+  const adminEmails = parseAdminEmails(env.ADMIN_EMAILS);
+  if (env.REVIEW_ACCOUNT_EMAIL && adminEmails.includes(env.REVIEW_ACCOUNT_EMAIL.trim().toLowerCase()))
+    errors.push('ADMIN_EMAILS: must not contain REVIEW_ACCOUNT_EMAIL (that account signs in with a fixed PIN)');
   if (env.NODE_ENV !== 'production') return errors;
 
   if (!env.SUPABASE_SERVICE_ROLE_KEY) errors.push('SUPABASE_SERVICE_ROLE_KEY: required in production');

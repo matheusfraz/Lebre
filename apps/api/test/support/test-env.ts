@@ -73,6 +73,8 @@ export function applyTestEnv(): void {
     DATA_ENCRYPTION_KEY_ID: 'k1',
     DATA_ENCRYPTION_OLD_KEYS: '',
     DATA_HASH_KEY: Buffer.alloc(32, 2).toString('base64'),
+    // The admin e-mail the tests' admin tokens carry (ADMIN_CLAIMS in app.ts).
+    ADMIN_EMAILS: 'admin@teste.lebre.invalid',
     APPLE_TEAM_ID: '',
     APPLE_KEY_ID: '',
     APPLE_PRIVATE_KEY: '',

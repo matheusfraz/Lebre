@@ -597,15 +597,20 @@ model Review {
 
 /// A person reported from the "⋯" menu of their profile, reviewed in the admin panel.
 model Report {
-  id        String       @id @default(uuid()) @db.Uuid
-  authorId  String       @map("author_id") @db.Uuid
-  targetId  String       @map("target_id") @db.Uuid
+  id             String       @id @default(uuid()) @db.Uuid
+  authorId       String       @map("author_id") @db.Uuid
+  targetId       String       @map("target_id") @db.Uuid
   /// HARASSMENT | SCAM | FAKE_PROFILE | SPAM | OTHER (see ReportReason in the safety module).
-  reason    String
+  reason         String
   /// What the author wrote, optional.
-  details   String?
-  status    ReportStatus @default(OPEN)
-  createdAt DateTime     @default(now()) @map("created_at")
+  details        String?
+  status         ReportStatus @default(OPEN)
+  createdAt      DateTime     @default(now()) @map("created_at")
+  /// Set by the admin site when the report is closed (REVIEWED or DISMISSED).
+  reviewerId     String?      @map("reviewer_id") @db.Uuid
+  reviewedAt     DateTime?    @map("reviewed_at")
+  /// What the admin wrote when closing it. Never shown to the people involved.
+  resolutionNote String?      @map("resolution_note")
 
   author User @relation("ReportAuthor", fields: [authorId], references: [id])
   target User @relation("ReportTarget", fields: [targetId], references: [id])
@@ -755,4 +760,28 @@ model AdminQueueItem {
 
   @@index([status])
   @@map("admin_queue_items")
+}
+
+/**
+ * What an admin did on the admin site: opened someone's documents, approved or refused a professional,
+ * closed a report. Kept for the LGPD (who saw the documents) and to know who did what. Never updated or
+ * deleted by the API. No foreign keys, so the history stays even if an account goes away.
+ */
+model AdminAction {
+  id         String   @id @default(uuid()) @db.Uuid
+  adminId    String   @map("admin_id") @db.Uuid
+  /// verification.files_opened | verification.approved | verification.rejected | report.reviewed | report.dismissed
+  action     String
+  /// verification | report
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id") @db.Uuid
+  /// The user the action is about (the professional, the reported person), to find everything about someone.
+  subjectId  String?  @map("subject_id") @db.Uuid
+  /// The reason or note the admin wrote, when there is one.
+  note       String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@index([subjectId])
+  @@map("admin_actions")
 }

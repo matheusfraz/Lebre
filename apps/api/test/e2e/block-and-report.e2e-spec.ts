@@ -1,4 +1,4 @@
-import { createTestApp, type TestApp } from '../support/app';
+import { ADMIN_CLAIMS, createTestApp, type TestApp } from '../support/app';
 import { Fixtures, Flow } from '../support/fixtures';
 
 /**
@@ -190,7 +190,7 @@ describe('Block and report', () => {
     expect(res.body).toMatchObject({ blocked: true, bookedServices: 0, report: { reason: 'SCAM', status: 'OPEN' } });
     expect(await t.prisma.block.count({ where: { blockerId: author, blockedId: target } })).toBe(1);
 
-    const reports = (await (await t.as(admin)).get('/admin/reports')).body as {
+    const reports = (await (await t.as(admin, ADMIN_CLAIMS)).get('/admin/reports')).body as {
       targetId: string;
       reason: string;
       details: string | null;

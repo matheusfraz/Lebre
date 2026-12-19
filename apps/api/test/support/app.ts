@@ -38,9 +38,17 @@ export interface TestApp {
  */
 export interface TokenClaims {
   email?: string;
+  /** `aal2` once the session passed the authenticator app code (MFA). */
+  aal?: string;
   phone?: string;
   user_metadata?: Record<string, unknown>;
 }
+
+/**
+ * What an admin's token carries on the admin site: an e-mail on ADMIN_EMAILS (see test-env.ts) and the second
+ * step done. The account also needs is_admin (Fixtures.admin).
+ */
+export const ADMIN_CLAIMS: TokenClaims = { email: 'admin@teste.lebre.invalid', aal: 'aal2' };
 
 type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 export type AuthedAgent = Record<Method, (path: string) => request.Test>;

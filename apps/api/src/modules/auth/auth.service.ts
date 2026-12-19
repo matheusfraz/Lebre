@@ -2,12 +2,15 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import type { AuthUser, Role } from '../../common/types/auth-user';
+import { parseAdminEmails } from '../../config/env.validation';
 import { PrismaService } from '../../database/prisma.service';
 
 interface SupabaseClaims extends JWTPayload {
   sub: string;
   phone?: string;
   email?: string;
+  /** Authenticator assurance level: `aal2` once the session also passed the authenticator app code (MFA). */
+  aal?: string;
   /** Profile data of the sign-in provider: Google puts the person's name here (Apple does not). */
   user_metadata?: { full_name?: unknown; name?: unknown };
 }
@@ -27,11 +30,13 @@ function providerName(claims: SupabaseClaims): string | null {
 export class AuthService {
   private readonly jwks: ReturnType<typeof createRemoteJWKSet>;
   private readonly issuer: string;
+  private readonly adminEmails: string[];
 
   constructor(
     config: ConfigService,
     private readonly prisma: PrismaService,
   ) {
+    this.adminEmails = parseAdminEmails(config.get<string>('ADMIN_EMAILS'));
     const supabaseUrl = config.getOrThrow<string>('SUPABASE_URL').replace(/\/$/, '');
     this.issuer = `${supabaseUrl}/auth/v1`;
     this.jwks = createRemoteJWKSet(new URL(`${this.issuer}/.well-known/jwks.json`));
@@ -95,11 +100,13 @@ export class AuthService {
 
     const roles: Role[] = ['client'];
     if (user.professional) roles.push('professional');
-    if (user.isAdmin) roles.push('admin');
+    // Admin needs both the database flag and the e-mail on ADMIN_EMAILS (the e-mail of the token, the one
+    // Supabase Auth confirmed), so a database change alone, or a leaked .env alone, makes nobody admin.
+    if (user.isAdmin && !!email && this.adminEmails.includes(email)) roles.push('admin');
 
     const suspended =
       user.professional?.status === 'SUSPENDED' || (!!user.professional?.suspendedUntil && user.professional.suspendedUntil > new Date());
 
-    return { id: user.id, phone: user.phone, email: user.email, confirmedPhone, roles, suspended };
+    return { id: user.id, phone: user.phone, email: user.email, confirmedPhone, roles, suspended, mfa: claims.aal === 'aal2' };
   }
 }

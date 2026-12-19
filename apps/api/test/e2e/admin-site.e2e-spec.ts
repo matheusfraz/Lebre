@@ -1,0 +1,208 @@
+import { randomUUID } from 'node:crypto';
+import { ADMIN_CLAIMS, createTestApp, type TestApp } from '../support/app';
+import { Fixtures } from '../support/fixtures';
+
+/**
+ * The admin site (apps/admin): only an account with is_admin AND its e-mail on ADMIN_EMAILS gets in, and only
+ * after the authenticator app code. It shows the numbers of the app, the requests to become a verified
+ * professional and the reports, and keeps a history of what the admin did.
+ */
+describe('Admin site', () => {
+  let t: TestApp;
+  let fx: Fixtures;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    fx = new Fixtures(t);
+  });
+
+  afterAll(() => t.close());
+
+  /** A professional who sent documents and waits for the review. */
+  async function pendingVerification() {
+    const category = await fx.category();
+    const pro = await fx.professional(category, 'Novo profissional');
+    await t.prisma.professionalProfile.update({ where: { userId: pro }, data: { verifiedAt: null } });
+    const v = await t.prisma.verification.create({
+      data: {
+        professionalId: pro,
+        documentFrontPath: `verification/${pro}/front.jpg`,
+        documentBackPath: `verification/${pro}/back.jpg`,
+        selfiePath: `verification/${pro}/selfie.jpg`,
+      },
+    });
+    return { pro, verificationId: v.id };
+  }
+
+  describe('who gets in', () => {
+    it('an ordinary account cannot use any admin route', async () => {
+      const user = await t.as(await fx.user(), { email: 'cliente@teste.lebre.invalid', aal: 'aal2' });
+      for (const path of ['/admin/session', '/admin/dashboard', '/admin/verifications', '/admin/reports', '/admin/actions']) {
+        expect((await user.get(path)).status).toBe(403);
+      }
+    });
+
+    it('is_admin without the e-mail on ADMIN_EMAILS is not admin', async () => {
+      const admin = await fx.admin();
+      const res = await (await t.as(admin, { email: 'outro@teste.lebre.invalid', aal: 'aal2' })).get('/admin/dashboard');
+      expect(res.status).toBe(403);
+      // No e-mail in the token at all.
+      expect((await (await t.as(admin, { aal: 'aal2' })).get('/admin/dashboard')).status).toBe(403);
+    });
+
+    it('the e-mail on ADMIN_EMAILS without is_admin is not admin', async () => {
+      const user = await fx.user();
+      expect((await (await t.as(user, ADMIN_CLAIMS)).get('/admin/dashboard')).status).toBe(403);
+    });
+
+    it('a deleted admin account is refused', async () => {
+      const admin = await fx.admin();
+      await t.prisma.user.update({ where: { id: admin }, data: { deletedAt: new Date() } });
+      expect((await (await t.as(admin, ADMIN_CLAIMS)).get('/admin/session')).status).toBe(401);
+    });
+
+    it('without the authenticator app code, only the session route answers, and says the code is missing', async () => {
+      const admin = await fx.admin();
+      const agent = await t.as(admin, { email: ADMIN_CLAIMS.email });
+
+      const session = await agent.get('/admin/session');
+      expect(session.status).toBe(200);
+      expect(session.body).toMatchObject({ id: admin, mfa: false });
+
+      for (const path of ['/admin/dashboard', '/admin/verifications', '/admin/reports', '/admin/actions', '/admin/queue']) {
+        const res = await agent.get(path);
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('mfa_required');
+      }
+    });
+
+    it('with both and the code, everything answers', async () => {
+      const admin = await t.as(await fx.admin(), ADMIN_CLAIMS);
+      expect((await admin.get('/admin/session')).body.mfa).toBe(true);
+      for (const path of ['/admin/dashboard', '/admin/verifications', '/admin/reports', '/admin/actions']) {
+        expect((await admin.get(path)).status).toBe(200);
+      }
+    });
+  });
+
+  describe('dashboard', () => {
+    it('counts accounts and active professionals, leaving out deleted accounts', async () => {
+      const admin = await t.as(await fx.admin(), ADMIN_CLAIMS);
+      const before = (await admin.get('/admin/dashboard')).body;
+
+      const category = await fx.category();
+      await fx.user('Cliente novo');
+      const deleted = await fx.user('Apagado');
+      await t.prisma.user.update({ where: { id: deleted }, data: { deletedAt: new Date() } });
+      await fx.professional(category, 'Ativo');
+      // Not active: not verified yet, free period over, and suspended.
+      const unverified = await fx.professional(category, 'Sem verificação');
+      await t.prisma.professionalProfile.update({ where: { userId: unverified }, data: { verifiedAt: null } });
+      const expired = await fx.professional(category, 'Período grátis acabou');
+      await t.prisma.subscription.update({ where: { professionalId: expired }, data: { trialEndsAt: new Date(Date.now() - 86_400_000) } });
+      const suspended = await fx.professional(category, 'Suspenso');
+      await t.prisma.professionalProfile.update({ where: { userId: suspended }, data: { status: 'SUSPENDED' } });
+
+      const after = (await admin.get('/admin/dashboard')).body;
+      expect(after.accounts.total - before.accounts.total).toBe(5);
+      expect(after.accounts.last7Days - before.accounts.last7Days).toBe(5);
+      expect(after.accounts.clientsOnly - before.accounts.clientsOnly).toBe(1);
+      expect(after.accounts.professionals - before.accounts.professionals).toBe(4);
+      expect(after.professionals.active - before.professionals.active).toBe(1);
+      expect(after.professionals.suspended - before.professionals.suspended).toBe(1);
+      expect(after.professionals.notVerified - before.professionals.notVerified).toBe(1);
+      expect(after.signupsLast30Days).toHaveLength(30);
+      expect(after.byCity.find((c: { city: string }) => c.city === 'Leopoldina').professionals).toBeGreaterThanOrEqual(4);
+    });
+  });
+
+  describe('requests to become a professional', () => {
+    it('lists the pending ones without the document paths, and opening the files goes to the history', async () => {
+      const adminId = await fx.admin();
+      const admin = await t.as(adminId, ADMIN_CLAIMS);
+      const { pro, verificationId } = await pendingVerification();
+
+      const list = (await admin.get('/admin/verifications')).body as Record<string, unknown>[];
+      const item = list.find((v) => v.id === verificationId);
+      expect(item).toMatchObject({ status: 'PENDING', professional: { city: 'Leopoldina', user: { id: pro } } });
+      expect((item!.professional as { categories: string[] }).categories).toHaveLength(1);
+      expect(JSON.stringify(item)).not.toContain('front.jpg');
+
+      const files = await admin.get(`/admin/verifications/${verificationId}/files`);
+      expect(files.status).toBe(200);
+      expect(files.body.selfie).toContain('selfie.jpg');
+
+      const history = (await admin.get('/admin/actions')).body as Record<string, unknown>[];
+      expect(history[0]).toMatchObject({ action: 'verification.files_opened', targetId: verificationId, subjectId: pro, adminId });
+    });
+
+    it('approving verifies the professional; it leaves the pending list and goes to the history', async () => {
+      const admin = await t.as(await fx.admin(), ADMIN_CLAIMS);
+      const { pro, verificationId } = await pendingVerification();
+
+      const res = await admin.post(`/admin/verifications/${verificationId}/review`).send({ decision: 'APPROVED' });
+      expect(res.status).toBe(201);
+      expect(res.body.documentFrontPath).toBeUndefined();
+      expect((await t.prisma.professionalProfile.findUniqueOrThrow({ where: { userId: pro } })).verifiedAt).not.toBeNull();
+
+      expect(((await admin.get('/admin/verifications')).body as { id: string }[]).some((v) => v.id === verificationId)).toBe(false);
+      const reviewed = (await admin.get('/admin/verifications').query({ status: 'REVIEWED' })).body as { id: string; status: string }[];
+      expect(reviewed.find((v) => v.id === verificationId)?.status).toBe('APPROVED');
+      expect((await admin.get('/admin/actions')).body[0]).toMatchObject({ action: 'verification.approved', subjectId: pro });
+
+      // Twice is refused.
+      expect(
+        (await admin.post(`/admin/verifications/${verificationId}/review`).send({ decision: 'REJECTED', reason: 'Foto' })).status,
+      ).toBe(400);
+    });
+
+    it('refusing needs a reason, which goes to the history', async () => {
+      const admin = await t.as(await fx.admin(), ADMIN_CLAIMS);
+      const { pro, verificationId } = await pendingVerification();
+
+      expect((await admin.post(`/admin/verifications/${verificationId}/review`).send({ decision: 'REJECTED' })).status).toBe(400);
+      const res = await admin
+        .post(`/admin/verifications/${verificationId}/review`)
+        .send({ decision: 'REJECTED', reason: 'Selfie borrada' });
+      expect(res.status).toBe(201);
+      expect((await t.prisma.professionalProfile.findUniqueOrThrow({ where: { userId: pro } })).verifiedAt).toBeNull();
+      expect((await admin.get('/admin/actions')).body[0]).toMatchObject({ action: 'verification.rejected', note: 'Selfie borrada' });
+    });
+  });
+
+  describe('reports', () => {
+    it('lists open reports with how many the person got, and closing one records who and why', async () => {
+      const adminId = await fx.admin();
+      const admin = await t.as(adminId, ADMIN_CLAIMS);
+      const target = await fx.user('Denunciado');
+      const first = await fx.user('Autor');
+      const second = await fx.user('Outro autor');
+      await (await t.as(first)).post(`/users/${target}/reports`).send({ reason: 'SCAM', details: 'Pediu Pix adiantado' });
+      await (await t.as(second)).post(`/users/${target}/reports`).send({ reason: 'HARASSMENT' });
+
+      const open = (
+        (await admin.get('/admin/reports')).body as { id: string; targetId: string; reason: string; reportsAgainstTarget: number }[]
+      ).filter((r) => r.targetId === target);
+      expect(open).toHaveLength(2);
+      expect(open.every((r) => r.reportsAgainstTarget === 2)).toBe(true);
+      const scam = open.find((r) => r.reason === 'SCAM')!;
+
+      expect((await admin.patch(`/admin/reports/${scam.id}`).send({ status: 'OPEN' })).status).toBe(400);
+      const closed = await admin.patch(`/admin/reports/${scam.id}`).send({ status: 'REVIEWED', note: 'Avisei o usuário' });
+      expect(closed.status).toBe(200);
+      expect(closed.body).toMatchObject({ status: 'REVIEWED', reviewerId: adminId, resolutionNote: 'Avisei o usuário' });
+      expect((await admin.patch(`/admin/reports/${scam.id}`).send({ status: 'DISMISSED' })).status).toBe(409);
+
+      expect(((await admin.get('/admin/reports')).body as { id: string }[]).some((r) => r.id === scam.id)).toBe(false);
+      expect(((await admin.get('/admin/reports').query({ status: 'CLOSED' })).body as { id: string }[]).some((r) => r.id === scam.id)).toBe(
+        true,
+      );
+      expect((await admin.get('/admin/actions')).body[0]).toMatchObject({
+        action: 'report.reviewed',
+        subjectId: target,
+        note: 'Avisei o usuário',
+      });
+      expect((await admin.patch(`/admin/reports/${randomUUID()}`).send({ status: 'DISMISSED' })).status).toBe(404);
+    });
+  });
+});

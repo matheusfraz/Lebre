@@ -70,5 +70,14 @@ export default defineConfig(
       '@typescript-eslint/no-require-imports': 'off',
     },
   },
+  {
+    files: ['apps/admin/**/*.{ts,tsx}'],
+    languageOptions: { globals: globals.browser },
+    plugins: { 'react-hooks': reactHooks },
+    rules: {
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'error',
+    },
+  },
   prettier,
 );

@@ -62,6 +62,12 @@ jobs:
         run: pnpm --filter @lebre/api test
       - name: API build
         run: pnpm --filter @lebre/api build
+      - name: Admin site build
+        run: pnpm --filter @lebre/admin build
+        env:
+          VITE_API_URL: https://api.example.invalid
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_ANON_KEY: ci
 
   app-bundle:
     name: App bundle (Android)
