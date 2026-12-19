@@ -49,7 +49,7 @@ export function OnboardingScreen() {
       footer={
         <View style={{ gap: spacing.md }}>
           <Button label="Continuar" icon={ArrowRight} onPress={submit} disabled={!nameOk || !phoneOk} loading={update.isPending} />
-          <Button label="Usar outro e-mail" variant="ghost" onPress={signOut} />
+          <Button label="Entrar com outra conta" variant="ghost" onPress={signOut} />
         </View>
       }
     >

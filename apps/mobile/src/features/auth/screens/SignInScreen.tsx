@@ -6,15 +6,22 @@ import { DEMO_CODE } from '@/lib/demo';
 import { env } from '@/lib/env';
 import { isEmail } from '@/lib/format';
 import { colors } from '@/theme';
+import { SocialButtons } from '../components/SocialButtons';
 import { useSession } from '../session';
+import { SignInCancelled } from '../social';
 
-/** Sign-in and sign-up: the e-mail, then a 6-digit code sent to it. */
+/**
+ * Sign-in and sign-up: Apple (iPhone) or Google in one tap, or the e-mail and then a 6-digit code sent to it.
+ * Whichever way, a new account goes through the same sign-up steps (terms, name and phone, address).
+ */
 export function SignInScreen() {
   const { pro } = useLocalSearchParams<{ pro?: string }>();
-  const { sendCode } = useSession();
+  const { sendCode, signInWithGoogle, signInWithApple } = useSession();
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string>();
+  const [socialError, setSocialError] = useState<string>();
   const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState<'google' | 'apple'>();
   const clean = email.trim().toLowerCase();
   const valid = isEmail(clean);
 
@@ -31,11 +38,29 @@ export function SignInScreen() {
     }
   }
 
+  async function social(provider: 'google' | 'apple') {
+    setBusy(provider);
+    setSocialError(undefined);
+    try {
+      await (provider === 'google' ? signInWithGoogle() : signInWithApple());
+      // The index route sends a new account to the sign-up steps, and anyone else in.
+      router.replace({ pathname: '/', params: pro ? { pro } : {} });
+    } catch (e) {
+      if (!(e instanceof SignInCancelled)) setSocialError((e as Error).message);
+    } finally {
+      setBusy(undefined);
+    }
+  }
+
   return (
-    <Screen footer={<Button label="Receber código" icon={ArrowRight} onPress={submit} disabled={!valid} loading={loading} />}>
+    <Screen footer={<Button label="Receber código" icon={ArrowRight} onPress={submit} disabled={!valid || !!busy} loading={loading} />}>
       <Header />
-      <AppText variant="h1">Qual é o seu e-mail?</AppText>
-      <AppText color={colors.muted}>Vamos mandar um código de 6 dígitos para você entrar. Sem senha para lembrar.</AppText>
+      <AppText variant="h1">Entre no Lebre</AppText>
+      <AppText color={colors.muted}>
+        Use sua conta Google ou Apple, ou receba um código de 6 dígitos no e-mail. Sem senha para lembrar.
+      </AppText>
+      <SocialButtons onSignIn={social} busy={busy} disabled={loading} />
+      {socialError && <AppText color={colors.danger}>{socialError}</AppText>}
       <TextField
         icon={AtSign}
         placeholder="voce@email.com"
@@ -44,7 +69,6 @@ export function SignInScreen() {
         autoCorrect={false}
         autoComplete="email"
         textContentType="emailAddress"
-        autoFocus
         maxLength={254}
         value={email}
         onChangeText={setEmail}

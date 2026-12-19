@@ -9,6 +9,7 @@ import { registerForPush } from '@/lib/push';
 import { keys, queryClient } from '@/lib/query';
 import { useRealtime } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
+import { signInWithApple as appleSignIn, signInWithGoogle as googleSignIn, signOutGoogle } from './social';
 
 /**
  * The signed-in user. Screens that fetch it again (sign-up steps) pass these same options:
@@ -25,9 +26,12 @@ interface SessionContextValue {
   /** Loading `me` failed (signed in): the app shows a retry instead of guessing the sign-up state. */
   meError: Error | null;
   reloadMe: () => void;
-  /** Sign-in and sign-up are the same: a 6-digit code sent to the e-mail (Supabase Auth). */
+  /** Sign-in and sign-up are the same: a 6-digit code sent to the e-mail (Supabase Auth), or Google, or Apple (iPhone). */
   sendCode: (email: string) => Promise<void>;
   verifyCode: (email: string, code: string) => Promise<void>;
+  /** Throw `SignInCancelled` when the person closes the sheet. A new account then goes through the same sign-up steps. */
+  signInWithGoogle: () => Promise<void>;
+  signInWithApple: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -73,10 +77,25 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       throw new Error('Código inválido.');
     }
     const { error } = await supabase.auth.verifyOtp({ email, token: code, type: 'email' });
-    if (error) throw new Error('Código inválido ou expirado.');
+    if (!error) return;
+    // The App Store review account types a fixed PIN here instead of the code (the API knows which e-mail).
+    const review = await api<{ tokenHash: string }>('/auth/review-sign-in', { method: 'POST', body: { email, code } }).catch(() => null);
+    if (review && !(await supabase.auth.verifyOtp({ token_hash: review.tokenHash, type: 'magiclink' })).error) return;
+    throw new Error('Código inválido ou expirado.');
+  }, []);
+
+  // `me` is fetched again once the API has the name (Apple sends it after the session opens), so the sign-up step shows it.
+  const signInWithGoogle = useCallback(async () => {
+    await googleSignIn();
+    await queryClient.invalidateQueries({ queryKey: keys.me });
+  }, []);
+  const signInWithApple = useCallback(async () => {
+    await appleSignIn();
+    await queryClient.invalidateQueries({ queryKey: keys.me });
   }, []);
 
   const signOut = useCallback(async () => {
+    await signOutGoogle();
     await supabase?.auth.signOut();
     await AsyncStorage.removeItem(DEMO_KEY);
     queryClient.clear();
@@ -85,8 +104,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const reloadMe = meQuery.refetch;
   const value = useMemo(
-    () => ({ status, me: meQuery.data, meError: meQuery.error, reloadMe: () => void reloadMe(), sendCode, verifyCode, signOut }),
-    [status, meQuery.data, meQuery.error, reloadMe, sendCode, verifyCode, signOut],
+    () => ({
+      status,
+      me: meQuery.data,
+      meError: meQuery.error,
+      reloadMe: () => void reloadMe(),
+      sendCode,
+      verifyCode,
+      signInWithGoogle,
+      signInWithApple,
+      signOut,
+    }),
+    [status, meQuery.data, meQuery.error, reloadMe, sendCode, verifyCode, signInWithGoogle, signInWithApple, signOut],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

@@ -13,5 +13,11 @@ export const env = {
    * that opens the app (universal links / app links). Without it, links use the app scheme (lebre://),
    * which opens only where the app is installed and WhatsApp does not show as a link.
    */
+  /**
+   * Google sign-in: the OAuth client ids from Google Cloud. The web one is also set in Supabase (Auth > Google)
+   * and is the audience of the token; the iOS one only on iPhone. Empty: the Google button is hidden.
+   */
+  googleWebClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '',
+  googleIosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '',
   profileLinkBase: (process.env.EXPO_PUBLIC_PROFILE_LINK_BASE ?? '').replace(/\/$/, '') || null,
 } as const;

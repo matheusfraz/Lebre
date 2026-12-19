@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { AppText, Button, Header, Screen, Sticker, TextField } from '@/components';
 import { useSession } from '@/features/auth/session';
+import { revokeGoogle } from '@/features/auth/social';
 import { ApiError } from '@/lib/api';
 import { colors, spacing } from '@/theme';
 import { useDeleteAccount } from '../api';
@@ -42,6 +43,8 @@ export function DeleteAccountScreen() {
       }
       return setError('Não foi possível excluir a conta agora. Nada foi apagado. Tente de novo em instantes.');
     }
+    // The API already revoked a Sign in with Apple; Google's is revoked here, where the Google session is.
+    await revokeGoogle();
     await signOut();
     router.replace('/welcome');
     Alert.alert('Conta excluída', 'Seus dados foram apagados. Obrigado por ter usado o Lebre.');
@@ -76,7 +79,10 @@ export function DeleteAccountScreen() {
         Conversas, avaliações e serviços já feitos continuam para quem trabalhou com você, como "Usuário do Lebre", sem nome, foto ou
         contato. Recibos de pagamento e o aceite dos termos ficam guardados porque a lei exige.
       </AppText>
-      <AppText color={colors.muted}>Você pode criar uma conta nova depois com o mesmo e-mail, mas ela começa do zero.</AppText>
+      <AppText color={colors.muted}>
+        Se você entrou com Google ou Apple, o Lebre também sai da lista de apps conectados da sua conta. Você pode criar uma conta nova
+        depois com o mesmo e-mail, Google ou Apple, mas ela começa do zero.
+      </AppText>
 
       <TextField
         label={`Para confirmar, digite ${CONFIRM_WORD}`}
