@@ -1,0 +1,63 @@
+import { useState } from 'react';
+import { AuthGate } from './auth/AuthGate';
+import { envMissing } from './lib/env';
+import { DashboardPage } from './pages/DashboardPage';
+import { HistoryPage } from './pages/HistoryPage';
+import { ReportsPage } from './pages/ReportsPage';
+import { VerificationsPage } from './pages/VerificationsPage';
+
+const PAGES = {
+  dashboard: 'Painel',
+  verifications: 'Profissionais',
+  reports: 'Denúncias',
+  history: 'Histórico',
+} as const;
+type Page = keyof typeof PAGES;
+
+export function App() {
+  if (envMissing) {
+    return (
+      <main className="auth">
+        <div className="auth-card">
+          <h1>Falta configurar</h1>
+          <p className="muted">
+            Copie <code>apps/admin/.env.example</code> para <code>apps/admin/.env</code> e preencha os valores.
+          </p>
+        </div>
+      </main>
+    );
+  }
+  return <AuthGate>{({ email, signOut }) => <Shell email={email} signOut={signOut} />}</AuthGate>;
+}
+
+function Shell({ email, signOut }: { email: string; signOut: () => void }) {
+  const [page, setPage] = useState<Page>('dashboard');
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">L</span> Lebre <span className="brand-tag">Admin</span>
+        </div>
+        <nav>
+          {(Object.keys(PAGES) as Page[]).map((p) => (
+            <button key={p} className={page === p ? 'on' : ''} onClick={() => setPage(p)}>
+              {PAGES[p]}
+            </button>
+          ))}
+        </nav>
+        <div className="who">
+          <span className="muted">{email}</span>
+          <button className="ghost" onClick={signOut}>
+            Sair
+          </button>
+        </div>
+      </header>
+      <main className="content">
+        {page === 'dashboard' && <DashboardPage go={setPage} />}
+        {page === 'verifications' && <VerificationsPage />}
+        {page === 'reports' && <ReportsPage />}
+        {page === 'history' && <HistoryPage />}
+      </main>
+    </div>
+  );
+}

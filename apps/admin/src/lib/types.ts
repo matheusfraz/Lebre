@@ -1,0 +1,83 @@
+/** Answers of the API's /admin routes (apps/api/src/modules/admin). */
+
+export interface Dashboard {
+  accounts: { total: number; last7Days: number; last30Days: number; clientsOnly: number; professionals: number };
+  professionals: { active: number; availableNow: number; verified: number; notVerified: number; suspended: number };
+  subscriptions: Partial<Record<'TRIAL' | 'ACTIVE' | 'OVERDUE' | 'CANCELLED', number>>;
+  ordersLast30Days: Partial<Record<string, number>>;
+  byCity: { city: string; accounts: number; professionals: number; activeProfessionals: number }[];
+  signupsLast30Days: { day: string; accounts: number; professionals: number }[];
+  pending: { verifications: number; reports: number };
+  generatedAt: string;
+}
+
+export interface Verification {
+  id: string;
+  professionalId: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  reason: string | null;
+  reviewerId: string | null;
+  reviewedAt: string | null;
+  filesDeletedAt: string | null;
+  createdAt: string;
+  professional: {
+    city: string;
+    description: string | null;
+    createdAt: string;
+    categories: string[];
+    user: {
+      id: string;
+      name: string | null;
+      email: string | null;
+      phone: string | null;
+      phoneVerifiedAt: string | null;
+      createdAt: string;
+      deletedAt: string | null;
+    };
+  };
+}
+
+export interface VerificationFiles {
+  documentFront: string;
+  documentBack: string;
+  selfie: string;
+}
+
+export interface Person {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  createdAt: string;
+  deletedAt: string | null;
+  professional: { city: string } | null;
+}
+
+export interface Report {
+  id: string;
+  authorId: string;
+  targetId: string;
+  /** HARASSMENT | SCAM | FAKE_PROFILE | SPAM | OTHER */
+  reason: string;
+  details: string | null;
+  status: 'OPEN' | 'REVIEWED' | 'DISMISSED';
+  createdAt: string;
+  reviewedAt: string | null;
+  resolutionNote: string | null;
+  author: Person;
+  target: Person;
+  reportsAgainstTarget: number;
+}
+
+export interface AdminAction {
+  id: string;
+  adminId: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  subjectId: string | null;
+  note: string | null;
+  createdAt: string;
+  admin: { id: string; name: string | null; email: string | null } | null;
+  subject: { id: string; name: string | null; email: string | null } | null;
+}

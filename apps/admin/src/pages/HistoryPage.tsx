@@ -1,0 +1,56 @@
+import { useCallback } from 'react';
+import { api } from '../lib/api';
+import { fmtDateTime } from '../lib/format';
+import type { AdminAction } from '../lib/types';
+import { useLoad } from '../lib/useLoad';
+
+const ACTIONS: Record<string, string> = {
+  'verification.files_opened': 'Abriu os documentos de',
+  'verification.approved': 'Aprovou como profissional',
+  'verification.rejected': 'Recusou como profissional',
+  'report.reviewed': 'Resolveu denúncia contra',
+  'report.dismissed': 'Arquivou denúncia contra',
+};
+
+/** Everything done on this site, newest first. Kept by the API; nothing here can change or delete it. */
+export function HistoryPage() {
+  const { data, error, loading } = useLoad(useCallback(() => api<AdminAction[]>('/admin/actions'), []));
+
+  return (
+    <div className="stack-lg">
+      <div className="page-head">
+        <h1>Histórico</h1>
+      </div>
+      <p className="muted small">
+        Tudo o que foi feito no painel, do mais novo para o mais antigo (últimas 200 ações). Ninguém consegue apagar.
+      </p>
+      {error && <p className="error">{error}</p>}
+      {loading && !data && <p className="muted">Carregando…</p>}
+      {data?.length === 0 && <p className="empty">Nada feito ainda.</p>}
+      {data && data.length > 0 && (
+        <table className="card">
+          <thead>
+            <tr>
+              <th>Quando</th>
+              <th>Quem</th>
+              <th>O quê</th>
+              <th>Observação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((a) => (
+              <tr key={a.id}>
+                <td className="nowrap">{fmtDateTime(a.createdAt)}</td>
+                <td>{a.admin?.email ?? a.admin?.name ?? a.adminId.slice(0, 8)}</td>
+                <td>
+                  {ACTIONS[a.action] ?? a.action} <strong>{a.subject?.name ?? a.subject?.email ?? '—'}</strong>
+                </td>
+                <td className="muted">{a.note ?? ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}

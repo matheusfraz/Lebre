@@ -10,6 +10,7 @@ TypeScript monorepo, from the app to the server, managed with **pnpm workspaces*
 apps/
   mobile/        React Native + Expo app (client and professional), organized by feature
   api/           NestJS API, one module per domain, Prisma + raw SQL for PostGIS
+  admin/         Admin website (React + Vite): professional verification, reports, dashboard
 packages/
   shared/        Shared types, enums, business constants and validation (app and API)
   config/        Shared tool configuration (tsconfig, ESLint, Prettier)
