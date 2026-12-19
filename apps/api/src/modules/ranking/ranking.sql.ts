@@ -21,8 +21,8 @@ const subscriptionInGoodStanding = Prisma.sql`(
 export const notSuspended = Prisma.sql`(p.suspended_until IS NULL OR p.suspended_until < now())`;
 
 /**
- * Verified, not suspended, subscription in good standing: who the search by name shows once
- * NAME_SEARCH.VERIFIED_ONLY is on. Busy or on leave still count (their profile says so).
+ * Verified, not suspended, subscription in good standing: who the search by name shows.
+ * Busy or on leave still count (their profile says so).
  */
 export const listedProfessional = Prisma.sql`
   p.verified_at IS NOT NULL

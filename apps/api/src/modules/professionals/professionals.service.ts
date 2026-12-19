@@ -11,7 +11,7 @@ import { RowLocks } from '../../database/row-locks';
 import { clientRatingOf, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
 import { ageOn, parseBirthDate } from './birth-date';
 import { CPF_HASH_PURPOSE, cpfContext, isValidCpf } from './cpf';
-import { eligibleProfessional, inCity, listedProfessional, notSuspended, score } from '../ranking/ranking.sql';
+import { eligibleProfessional, inCity, listedProfessional, score } from '../ranking/ranking.sql';
 import { hasBlocked, isBlockedBetween, notBlockedBy, notBlockedSql, notBlockedWith } from '../safety/blocks';
 import { trialEndFor } from '../subscriptions/free-trial';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
@@ -160,8 +160,8 @@ export class ProfessionalsService {
 
   /**
    * Search bar of the home screen: professionals whose name contains the text, accents and case aside, from
-   * any city. Names that start with it come first, then the best score. Every professional account while
-   * NAME_SEARCH.VERIFIED_ONLY is off, only verified ones in good standing once it is on; never suspended ones,
+   * any city. Names that start with it come first, then the best score. Only verified professionals with the
+   * subscription in good standing (as in the showcase): not one under review, refused or paused; never suspended ones,
    * nobody the viewer blocked or who blocked them, and not the viewer themselves. Only the city is shown.
    */
   async searchByName(viewerId: string, { q }: SearchByNameDto) {
@@ -177,7 +177,7 @@ export class ProfessionalsService {
       JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
       LEFT JOIN subscriptions s ON s.professional_id = p.user_id
       LEFT JOIN professional_metrics m ON m.professional_id = p.user_id
-      WHERE ${BusinessRules.NAME_SEARCH.VERIFIED_ONLY ? listedProfessional : notSuspended}
+      WHERE ${listedProfessional}
         AND p.user_id <> ${viewerId}::uuid
         AND ${name} LIKE ${`%${term}%`}
         AND ${notBlockedSql(Prisma.sql`p.user_id`, Prisma.sql`${viewerId}::uuid`)}

@@ -110,12 +110,11 @@ export const BusinessRules = {
   /** Wrong PINs for the App Store review account, from anywhere, before it stops signing in for the rest of the hour. */
   REVIEW_ACCOUNT_MAX_FAILURES_PER_HOUR: 10,
   /**
-   * Search by name on the home screen: letters needed before it runs, and most results returned.
-   * VERIFIED_ONLY off (launch, decided 13/12): every professional account shows up, verified or not, whatever
-   * the subscription. Turn it on to show only verified professionals in good standing (the showcase rules).
-   * Deleted accounts, suspended professionals and blocks (either way) never show up.
+   * Search by name on the home screen: letters needed before it runs, and most results returned. Only verified
+   * professionals with the subscription in good standing show up, as in the showcase (decided 19/12, replacing
+   * "everyone at launch"); deleted accounts, suspended professionals and blocks (either way) never do.
    */
-  NAME_SEARCH: { MIN_CHARS: 2, MAX_RESULTS: 20, VERIFIED_ONLY: false } as const,
+  NAME_SEARCH: { MIN_CHARS: 2, MAX_RESULTS: 20 } as const,
   /** Lifetime of signed download links for private files (seconds). The app asks again when it needs them. */
   DOWNLOAD_URL_TTL_SECONDS: 600,
   /** Lifetime of the admin links to verification documents (seconds). */

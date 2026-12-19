@@ -1,11 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { BusinessRules } from '../../src/config/business-rules';
 import { createTestApp, type TestApp } from '../support/app';
 import { Fixtures } from '../support/fixtures';
 
 /**
- * Search bar of the home screen: professionals by name, accents and case aside, from any city. Every professional
- * account for now (NAME_SEARCH.VERIFIED_ONLY off), never suspended ones; nobody blocked either way; never an address.
+ * Search bar of the home screen: professionals by name, accents and case aside, from any city. Only verified
+ * professionals in good standing, never suspended ones; nobody blocked either way; never an address.
  */
 describe('Search professionals by name', () => {
   let t: TestApp;
@@ -52,7 +51,7 @@ describe('Search professionals by name', () => {
     expect((await search(client, s.toUpperCase())).map((p) => p.id).sort()).toEqual([joao, maria].sort());
   });
 
-  it('shows unverified and lapsed professionals for now, never suspended ones, deleted accounts or the viewer', async () => {
+  it('shows only verified professionals in good standing: never under review, refused, paused, suspended, deleted or the viewer', async () => {
     const category = await fx.category();
     const s = surname();
     const listed = await named(category, `Listado ${s}`);
@@ -60,6 +59,18 @@ describe('Search professionals by name', () => {
     await t.prisma.professionalProfile.update({ where: { userId: busy }, data: { status: 'BUSY' } });
     const unverified = await named(category, `Pendente ${s}`);
     await t.prisma.professionalProfile.update({ where: { userId: unverified }, data: { verifiedAt: null } });
+    const refused = await named(category, `Recusado ${s}`);
+    await t.prisma.professionalProfile.update({ where: { userId: refused }, data: { verifiedAt: null } });
+    await t.prisma.verification.create({
+      data: {
+        professionalId: refused,
+        status: 'REJECTED',
+        reason: 'Foto borrada',
+        documentFrontPath: 'x/front.jpg',
+        documentBackPath: 'x/back.jpg',
+        selfiePath: 'x/selfie.jpg',
+      },
+    });
     const lapsed = await named(category, `Vencido ${s}`);
     await t.prisma.subscription.update({ where: { professionalId: lapsed }, data: { trialEndsAt: new Date(Date.now() - 86_400_000) } });
     const suspended = await named(category, `Suspenso ${s}`);
@@ -70,10 +81,16 @@ describe('Search professionals by name', () => {
     const deleted = await named(category, `Excluido ${s}`);
     await t.prisma.user.update({ where: { id: deleted }, data: { deletedAt: new Date() } });
 
-    // NAME_SEARCH.VERIFIED_ONLY is off at launch: pending verification and lapsed subscriptions still show.
-    expect(BusinessRules.NAME_SEARCH.VERIFIED_ONLY).toBe(false);
-    expect((await search(await fx.user(), s)).map((p) => p.id).sort()).toEqual([listed, busy, unverified, lapsed].sort());
-    expect((await search(listed, s)).map((p) => p.id).sort()).toEqual([busy, unverified, lapsed].sort());
+    // Busy still shows (the profile says so); under review, refused and paused (free period over, no card) do not.
+    expect((await search(await fx.user(), s)).map((p) => p.id).sort()).toEqual([listed, busy].sort());
+    expect((await search(listed, s)).map((p) => p.id)).toEqual([busy]);
+    expect((await search(await fx.user(), `Pendente ${s}`)).map((p) => p.id)).not.toContain(unverified);
+    expect((await search(await fx.user(), `Vencido ${s}`)).map((p) => p.id)).not.toContain(lapsed);
+    expect((await search(await fx.user(), `Recusado ${s}`)).map((p) => p.id)).not.toContain(refused);
+
+    // Once approved, the one under review shows up.
+    await t.prisma.professionalProfile.update({ where: { userId: unverified }, data: { verifiedAt: new Date() } });
+    expect((await search(await fx.user(), `Pendente ${s}`)).map((p) => p.id)).toEqual([unverified]);
   });
 
   it('hides professionals blocked either way', async () => {
