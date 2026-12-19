@@ -6,7 +6,7 @@ Admin website of the Lebre: requests to become a verified professional (document
 
 Four locks, all needed:
 
-1. **E-mail code** (Supabase Auth, same as the app). Only an e-mail that already has an account gets a code; the site never creates accounts.
+1. **E-mail code.** The site asks the API (`POST /admin/sign-in-code`), which sends it through Supabase only to an existing account that also passes 2 and 3. The screen says the same thing for any e-mail ("if this e-mail has access, the code arrives in a moment"), so it never tells who has an account; 5 tries per 15 minutes from the same place. Needs `SUPABASE_SERVICE_ROLE_KEY` in the API.
 2. **`is_admin` in the database** for that account.
 3. **The e-mail on `ADMIN_EMAILS`** in the API's environment. A database change alone, or a leaked `.env` alone, makes nobody admin.
 4. **Authenticator app code** (Google Authenticator, Microsoft Authenticator, Authy). Set up with a QR code on the first sign-in, asked on every sign-in after that. The API refuses every admin route without it.

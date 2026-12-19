@@ -1,8 +1,11 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
+import { parseAdminEmails } from '../../config/env.validation';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service';
+import { SupabaseAuthAdminService } from '../../integrations/supabase/supabase-auth-admin.service';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { listedProfessional } from '../ranking/ranking.sql';
@@ -25,12 +28,35 @@ const whatsappLink = (phone: string | null, text: string) =>
 
 @Injectable()
 export class AdminService {
+  private readonly logger = new Logger(AdminService.name);
+  private readonly adminEmails: string[];
+
   constructor(
+    config: ConfigService,
     private readonly prisma: PrismaService,
     private readonly storage: SupabaseStorageService,
     private readonly notifications: NotificationsService,
     private readonly actions: AdminActionsService,
-  ) {}
+    private readonly authAdmin: SupabaseAuthAdminService,
+  ) {
+    this.adminEmails = parseAdminEmails(config.get<string>('ADMIN_EMAILS'));
+  }
+
+  /**
+   * First step of the admin site: the e-mail code goes out only to an existing account with is_admin and the
+   * e-mail on ADMIN_EMAILS. The answer is the same for every e-mail and comes before the e-mail is sent, so
+   * neither the text nor the time it takes tells who has an account or who is admin.
+   */
+  async requestSignInCode(rawEmail: string): Promise<{ sent: true }> {
+    const email = rawEmail.trim().toLowerCase();
+    if (this.adminEmails.includes(email)) {
+      const user = await this.prisma.user.findUnique({ where: { email }, select: { isAdmin: true, deletedAt: true } });
+      if (user?.isAdmin && !user.deletedAt) {
+        void this.authAdmin.sendEmailCode(email).catch((e: unknown) => this.logger.error(`Admin sign-in code not sent: ${String(e)}`));
+      }
+    }
+    return { sent: true };
+  }
 
   /** Who is signed in on the admin site, and whether this session already passed the authenticator app code. */
   session(admin: AuthUser) {

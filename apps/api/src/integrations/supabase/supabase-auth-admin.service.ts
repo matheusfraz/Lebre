@@ -3,8 +3,8 @@ import { ConfigService } from '@nestjs/config';
 
 /**
  * Supabase Auth admin calls, made with the server-only service role key. Used to remove the sign-in
- * itself when an account is deleted, so the e-mail can start a new account later, and to sign the App Store
- * review account in without sending it an e-mail.
+ * itself when an account is deleted, so the e-mail can start a new account later, to sign the App Store
+ * review account in without sending it an e-mail, and to send the admin site's e-mail code.
  */
 @Injectable()
 export class SupabaseAuthAdminService {
@@ -35,6 +35,23 @@ export class SupabaseAuthAdminService {
       throw new InternalServerErrorException('Could not create the sign-in');
     }
     return hash;
+  }
+
+  /**
+   * Sends the 6-digit sign-in code by e-mail (Supabase's own e-mail), only to an Auth user that already exists:
+   * never creates one. Used by the admin site, after the API checked that the e-mail may get in.
+   */
+  async sendEmailCode(email: string): Promise<void> {
+    if (!this.serviceKey) throw new InternalServerErrorException('Auth admin is not configured (SUPABASE_SERVICE_ROLE_KEY)');
+    const response = await fetch(`${this.baseUrl}/otp`, {
+      method: 'POST',
+      headers: { apikey: this.serviceKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, create_user: false }),
+    });
+    if (!response.ok) {
+      this.logger.error(`Auth send e-mail code failed: ${response.status}`);
+      throw new InternalServerErrorException('Could not send the code');
+    }
   }
 
   private admin(method: string, path: string, body: unknown): Promise<Response> {

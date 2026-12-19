@@ -89,6 +89,8 @@ export const BusinessRules = {
     VERIFICATION: { limit: 5, windowMs: 3_600_000 },
     REVIEW_OR_INCIDENT: { limit: 20, windowMs: 3_600_000 },
     BILLING: { limit: 10, windowMs: 3_600_000 },
+    // Admin site: asking for the e-mail code, per IP (signed out).
+    ADMIN_SIGN_IN_CODE: { limit: 5, windowMs: 900_000 },
     // Block, unblock and report from a profile menu.
     SAFETY: { limit: 30, windowMs: 3_600_000 },
     SOCKET_HANDSHAKE: { limit: 20, windowMs: 60_000 },

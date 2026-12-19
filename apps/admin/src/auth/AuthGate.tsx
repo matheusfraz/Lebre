@@ -1,5 +1,6 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react';
 import { api, ApiError, errorText } from '../lib/api';
+import { env } from '../lib/env';
 import { supabase } from '../lib/supabase';
 
 type Stage =
@@ -14,9 +15,10 @@ type Stage =
 const IDLE_LIMIT_MS = 30 * 60_000;
 
 /**
- * Three locks before anything shows: the e-mail code (only for an account that already exists), the API saying
- * this account is admin (is_admin in the database AND the e-mail on the API's ADMIN_EMAILS), and the 6-digit
- * code of an authenticator app (Google Authenticator, Authy...), set up on the first sign-in.
+ * Locks before anything shows: the e-mail code, which the API sends only to an existing account with is_admin
+ * in the database AND the e-mail on the API's ADMIN_EMAILS (same answer for any e-mail, so the page never tells
+ * who has an account), the API checking that again on the session, and the 6-digit code of an authenticator app
+ * (Google Authenticator, Authy...), set up on the first sign-in.
  */
 export function AuthGate({ children }: { children: (props: { email: string; signOut: () => void }) => ReactNode }) {
   const [stage, setStage] = useState<Stage>({ name: 'loading' });
@@ -101,13 +103,26 @@ function EmailStep({ notice, onSent }: { notice?: string; onSent: (email: string
     setBusy(true);
     setError('');
     const clean = email.trim().toLowerCase();
-    // Never creates an account: only an e-mail that already signed in to the app gets a code.
-    const { error } = await supabase.auth.signInWithOtp({ email: clean, options: { shouldCreateUser: false } });
-    setBusy(false);
-    // Same answer whether or not the e-mail exists, so the page does not tell who has an account.
-    if (error && error.status !== 400 && error.status !== 422)
-      return setError('Não foi possível enviar o código agora. Tente em alguns minutos.');
-    onSent(clean);
+    try {
+      // The API sends the code only if this e-mail may get in, and answers the same for any e-mail.
+      const res = await fetch(`${env.apiUrl}/admin/sign-in-code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: clean }),
+        credentials: 'omit',
+      });
+      if (res.status === 429) {
+        const minutes = Math.max(1, Math.ceil(Number(res.headers.get('Retry-After') ?? 900) / 60));
+        return setError(`Muitas tentativas. Espere ${minutes} min e tente de novo.`);
+      }
+      if (res.status === 400) return setError('Digite um e-mail válido.');
+      if (!res.ok) return setError('Não foi possível pedir o código agora. Tente em alguns minutos.');
+      onSent(clean);
+    } catch {
+      setError('Não foi possível falar com a API. Ela está no ar?');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -144,7 +159,7 @@ function CodeStep({ email, onBack, onVerified }: { email: string; onBack: () => 
   return (
     <form onSubmit={submit} className="stack">
       <h1>Código do e-mail</h1>
-      <p className="muted">Se este e-mail tiver acesso, chegou um código de 6 dígitos em {email}.</p>
+      <p className="muted">Se esse e-mail tiver acesso ao painel, o código de 6 dígitos chega em instantes em {email}.</p>
       <CodeInput value={code} onChange={setCode} />
       {error && <p className="error">{error}</p>}
       <button className="primary" disabled={busy || code.length !== 6}>

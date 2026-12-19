@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { SupabaseAuthAdminService } from '../../src/integrations/supabase/supabase-auth-admin.service';
 import { ADMIN_CLAIMS, createTestApp, type TestApp } from '../support/app';
+import type { FakeAuthAdminService } from '../support/fake-auth-admin';
 import { Fixtures } from '../support/fixtures';
 
 /**
@@ -33,6 +36,51 @@ describe('Admin site', () => {
     });
     return { pro, verificationId: v.id };
   }
+
+  describe('e-mail code', () => {
+    const ask = (email: string, ip = '10.0.0.1') =>
+      request(t.app.getHttpServer()).post('/admin/sign-in-code').set('X-Forwarded-For', ip).send({ email });
+    const sent = () => t.app.get<SupabaseAuthAdminService, FakeAuthAdminService>(SupabaseAuthAdminService).emailCodes;
+    const flush = () => new Promise((r) => setTimeout(r, 20));
+
+    // As behind Fly's proxy (main.ts), so each test can ask from its own address.
+    beforeAll(() => {
+      (t.app.getHttpAdapter().getInstance() as { set: (k: string, v: unknown) => void }).set('trust proxy', true);
+    });
+
+    it('goes out only to an existing admin account on ADMIN_EMAILS, with the same answer for every e-mail', async () => {
+      const admin = await fx.admin();
+      await t.prisma.user.update({ where: { id: admin }, data: { email: ADMIN_CLAIMS.email } });
+      const notAdmin = await fx.user();
+      await t.prisma.user.update({ where: { id: notAdmin }, data: { email: 'cliente-codigo@teste.lebre.invalid' } });
+      const before = sent().length;
+
+      const answers = [
+        await ask('ninguem@teste.lebre.invalid'), // no account
+        await ask('cliente-codigo@teste.lebre.invalid'), // account, not admin
+        await ask('  ADMIN@teste.lebre.invalid '), // admin: spaces and capitals do not matter
+      ];
+      await flush();
+      for (const res of answers) {
+        expect(res.status).toBe(202);
+        expect(res.body).toEqual({ sent: true });
+      }
+      expect(sent().slice(before)).toEqual([ADMIN_CLAIMS.email]);
+
+      // is_admin taken away: no code any more.
+      await t.prisma.user.update({ where: { id: admin }, data: { isAdmin: false } });
+      await ask(ADMIN_CLAIMS.email!, '10.0.0.2');
+      await flush();
+      expect(sent().slice(before)).toHaveLength(1);
+      await t.prisma.user.update({ where: { id: admin }, data: { email: null } });
+    });
+
+    it('refuses what is not an e-mail and stops after 5 tries in 15 minutes from the same place', async () => {
+      expect((await ask('isso nao e email', '10.0.0.3')).status).toBe(400);
+      for (let i = 0; i < 4; i++) expect((await ask(`x${i}@teste.lebre.invalid`, '10.0.0.3')).status).toBe(202);
+      expect((await ask('y@teste.lebre.invalid', '10.0.0.3')).status).toBe(429);
+    });
+  });
 
   describe('who gets in', () => {
     it('an ordinary account cannot use any admin route', async () => {

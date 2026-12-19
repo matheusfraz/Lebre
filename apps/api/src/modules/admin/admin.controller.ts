@@ -1,9 +1,13 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Public } from '../../common/decorators/public.decorator';
 import { AdminWithoutMfa, Roles } from '../../common/decorators/roles.decorator';
+import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
+import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
 import { AdminService } from './admin.service';
+import { SignInCodeDto } from './dto/sign-in-code.dto';
 import { ListVerificationsDto } from './dto/list-verifications.dto';
 import { CloseReportDto, ListReportsDto } from './dto/report.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
@@ -13,12 +17,23 @@ import { UpdateQueueItemDto } from './dto/update-queue-item.dto';
 @ApiBearerAuth()
 /**
  * Used by the admin site (apps/admin). Every route needs an account that is admin (is_admin in the database
- * AND its e-mail on ADMIN_EMAILS) and a session that passed the authenticator app code, except `session`.
+ * AND its e-mail on ADMIN_EMAILS) and a session that passed the authenticator app code, except `session`
+ * (needs the account, not the code) and `sign-in-code` (signed out).
  */
 @Roles('admin')
 @Controller('admin')
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
+
+  /** Signed out on purpose: the e-mail code is sent only if the e-mail may get in, with the same answer for all. */
+  @Post('sign-in-code')
+  @Public()
+  @Roles()
+  @RateLimit(BusinessRules.RATE_LIMITS.ADMIN_SIGN_IN_CODE)
+  @HttpCode(202)
+  signInCode(@Body() dto: SignInCodeDto) {
+    return this.admin.requestSignInCode(dto.email);
+  }
 
   @Get('session')
   @AdminWithoutMfa()
