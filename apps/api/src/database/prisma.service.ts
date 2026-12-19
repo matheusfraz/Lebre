@@ -10,8 +10,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   constructor(config: ConfigService) {
     super({
       adapter: new PrismaPg({ connectionString: config.getOrThrow<string>('DATABASE_URL') }),
-      // Never sent to anyone, not even the owner. Code that needs them asks with `omit: { cpfEncrypted: false }`.
-      omit: { professionalProfile: { cpfEncrypted: true, cpfHash: true } },
+      // Never sent to anyone, not even the owner. Code that needs them asks with `omit: { cpfEncrypted: false }` or `select`.
+      omit: { professionalProfile: { cpfEncrypted: true, cpfHash: true }, user: { appleRefreshToken: true } },
     });
   }
 

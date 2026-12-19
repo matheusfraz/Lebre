@@ -84,6 +84,33 @@ export class EnvironmentVariables {
   @IsString()
   DATA_ENCRYPTION_OLD_KEYS?: string;
 
+  /** Sign in with Apple, to revoke the sign-in when an account is deleted (see integrations/apple). */
+  @IsOptional()
+  @IsString()
+  APPLE_TEAM_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  APPLE_KEY_ID?: string;
+
+  /** The .p8 key, on one line with literal \n between its lines. */
+  @IsOptional()
+  @IsString()
+  APPLE_PRIVATE_KEY?: string;
+
+  /** The app's bundle id, the audience of Apple's tokens. */
+  @IsString()
+  APPLE_CLIENT_ID = 'com.lebre.app';
+
+  /** App Store review account: this e-mail signs in with REVIEW_ACCOUNT_PIN instead of the e-mail code. Both or neither. */
+  @IsOptional()
+  @IsString()
+  REVIEW_ACCOUNT_EMAIL?: string;
+
+  @IsOptional()
+  @Matches(/^\d{6}$/, { message: 'REVIEW_ACCOUNT_PIN must be 6 digits, like the e-mail code' })
+  REVIEW_ACCOUNT_PIN?: string;
+
   /** Separate 32-byte base64 key for the CPF lookup hash (finds the same CPF in two accounts). Never rotate it. */
   @IsOptional()
   @IsString()
@@ -97,6 +124,8 @@ function productionErrors(env: EnvironmentVariables): string[] {
   const errors: string[] = [];
   if (env.DATA_ENCRYPTION_KEY && !is32ByteKey(env.DATA_ENCRYPTION_KEY)) errors.push('DATA_ENCRYPTION_KEY: must be 32 bytes, base64');
   if (env.DATA_HASH_KEY && !is32ByteKey(env.DATA_HASH_KEY)) errors.push('DATA_HASH_KEY: must be 32 bytes, base64');
+  if (!!env.REVIEW_ACCOUNT_EMAIL !== !!env.REVIEW_ACCOUNT_PIN)
+    errors.push('REVIEW_ACCOUNT_EMAIL and REVIEW_ACCOUNT_PIN: set both or neither');
   if (env.NODE_ENV !== 'production') return errors;
 
   if (!env.SUPABASE_SERVICE_ROLE_KEY) errors.push('SUPABASE_SERVICE_ROLE_KEY: required in production');

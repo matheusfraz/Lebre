@@ -6,10 +6,12 @@ import { AppModule } from '../../src/app.module';
 import { PrismaService } from '../../src/database/prisma.service';
 import { SupabaseAuthAdminService } from '../../src/integrations/supabase/supabase-auth-admin.service';
 import { SupabaseStorageService } from '../../src/integrations/supabase/supabase-storage.service';
+import { AppleAuthService } from '../../src/integrations/apple/apple-auth.service';
 import { AsaasService } from '../../src/integrations/asaas/asaas.service';
 import { CepService } from '../../src/integrations/cep/cep.service';
 import { AuthService } from '../../src/modules/auth/auth.service';
 import { SchedulerService } from '../../src/modules/jobs/scheduler.service';
+import { FakeAppleAuthService } from './fake-apple';
 import { FakeAsaasService } from './fake-asaas';
 import { FakeAuthAdminService } from './fake-auth-admin';
 import { FakeCepService } from './fake-cep';
@@ -30,17 +32,21 @@ export interface TestApp {
   close(): Promise<void>;
 }
 
-/** Claims Supabase Auth puts in the token: the sign-in e-mail, and the phone once confirmed by SMS (digits, no "+"). */
+/**
+ * Claims Supabase Auth puts in the token: the sign-in e-mail, the phone once confirmed by SMS (digits, no "+"),
+ * and the provider's profile (Google's name) in `user_metadata`.
+ */
 export interface TokenClaims {
   email?: string;
   phone?: string;
+  user_metadata?: Record<string, unknown>;
 }
 
 type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 export type AuthedAgent = Record<Method, (path: string) => request.Test>;
 
 /**
- * Boots the real AppModule with these test-only changes: Supabase Storage, the Supabase Auth admin API, the CEP lookup and Asaas are faked, scheduled jobs are off
+ * Boots the real AppModule with these test-only changes: Supabase Storage, the Supabase Auth admin API, Apple's sign-in endpoints, the CEP lookup and Asaas are faked, scheduled jobs are off
  * (they would change orders and bookings under the tests) and the auth service trusts a local test key
  * instead of fetching Supabase's public keys. Everything else (guards, validation, services, Postgres) is real.
  */
@@ -54,6 +60,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useClass(FakeCepService)
     .overrideProvider(AsaasService)
     .useClass(FakeAsaasService)
+    .overrideProvider(AppleAuthService)
+    .useClass(FakeAppleAuthService)
     .overrideProvider(SchedulerService)
     .useValue({})
     .compile();

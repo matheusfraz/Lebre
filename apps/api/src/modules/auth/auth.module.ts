@@ -5,11 +5,15 @@ import { RateLimitGuard } from '../../common/rate-limit/rate-limit.guard';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
+import { ReviewAccountService } from './review-account.service';
+import { SocialSignInService } from './social-sign-in.service';
 
 @Module({
   controllers: [AuthController],
   providers: [
     AuthService,
+    SocialSignInService,
+    ReviewAccountService,
     // Order matters: authenticate first, then count the request per user, then check roles.
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: RateLimitGuard },

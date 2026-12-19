@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { AppleAuthService } from './apple/apple-auth.service';
 import { AsaasService } from './asaas/asaas.service';
 import { CepService } from './cep/cep.service';
 import { EncryptionService } from './crypto/encryption.service';
@@ -15,6 +16,7 @@ const providers = [
   GeocodingService,
   EncryptionService,
   CepService,
+  AppleAuthService,
 ];
 
 @Global()

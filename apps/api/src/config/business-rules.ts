@@ -92,7 +92,13 @@ export const BusinessRules = {
     // Block, unblock and report from a profile menu.
     SAFETY: { limit: 30, windowMs: 3_600_000 },
     SOCKET_HANDSHAKE: { limit: 20, windowMs: 60_000 },
+    // The app tries the review PIN only after Supabase refused the e-mail code, so this counts wrong codes per IP.
+    REVIEW_SIGN_IN: { limit: 20, windowMs: 3_600_000 },
+    // The Apple authorization code is sent once per Apple sign-in.
+    APPLE_TOKEN: { limit: 10, windowMs: 3_600_000 },
   },
+  /** Wrong PINs for the App Store review account, from anywhere, before it stops signing in for the rest of the hour. */
+  REVIEW_ACCOUNT_MAX_FAILURES_PER_HOUR: 10,
   /**
    * Search by name on the home screen: letters needed before it runs, and most results returned.
    * VERIFIED_ONLY off (launch, decided 13/12): every professional account shows up, verified or not, whatever

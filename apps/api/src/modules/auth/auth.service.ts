@@ -8,6 +8,15 @@ interface SupabaseClaims extends JWTPayload {
   sub: string;
   phone?: string;
   email?: string;
+  /** Profile data of the sign-in provider: Google puts the person's name here (Apple does not). */
+  user_metadata?: { full_name?: unknown; name?: unknown };
+}
+
+/** The name Google gave, for a new account (the sign-up step still shows it to confirm). */
+function providerName(claims: SupabaseClaims): string | null {
+  const raw = claims.user_metadata?.full_name ?? claims.user_metadata?.name;
+  const name = typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ').slice(0, 80) : '';
+  return name.length >= 2 ? name : null;
 }
 
 /**
@@ -55,7 +64,7 @@ export class AuthService {
 
   /**
    * The first request after sign-up creates the user row (same id as Supabase Auth) with the e-mail used
-   * to sign in. The phone is typed in the sign-up steps; the one in the token is only there once confirmed by SMS.
+   * to sign in (typed for the code, or Google's or Apple's), and the name when Google gave one. The phone is typed in the sign-up steps; the one in the token is only there once confirmed by SMS.
    */
   private async loadUser(claims: SupabaseClaims): Promise<AuthUser> {
     const confirmedPhone = claims.phone ? `+${claims.phone.replace(/^\+/, '')}` : null;
@@ -66,10 +75,21 @@ export class AuthService {
       include: { professional: { select: { status: true, suspendedUntil: true } } },
     });
     if (!user) {
-      user = await this.prisma.user.create({
-        data: { id: claims.sub, email },
-        include: { professional: { select: { status: true, suspendedUntil: true } } },
-      });
+      // Right after a sign-in the app can send two requests at once (Apple: the token and `me`): the second
+      // finds the row the first created.
+      user = await this.prisma.user
+        .create({
+          data: { id: claims.sub, email, name: providerName(claims) },
+          include: { professional: { select: { status: true, suspendedUntil: true } } },
+        })
+        .catch(async (error: unknown) => {
+          const again = await this.prisma.user.findUnique({
+            where: { id: claims.sub },
+            include: { professional: { select: { status: true, suspendedUntil: true } } },
+          });
+          if (!again) throw error;
+          return again;
+        });
     }
     if (user.deletedAt) throw new UnauthorizedException('This account was deleted');
 

@@ -141,18 +141,20 @@ enum ReportStatus {
 
 /// One account per person. The id is the Supabase Auth user id.
 model User {
-  id        String    @id @db.Uuid
-  name      String?
+  id                String    @id @db.Uuid
+  name              String?
   /// Typed at sign-up, not unique: only a professional confirms it by SMS (`phoneVerifiedAt`), and Supabase Auth keeps confirmed numbers unique.
-  phone           String?
-  phoneVerifiedAt DateTime? @map("phone_verified_at")
-  /// The sign-in: an e-mail code (Supabase Auth).
-  email           String?   @unique
-  photoPath       String?   @map("photo_path")
-  isAdmin   Boolean   @default(false) @map("is_admin")
-  deletedAt DateTime? @map("deleted_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
+  phone             String?
+  phoneVerifiedAt   DateTime? @map("phone_verified_at")
+  /// The sign-in e-mail (Supabase Auth): typed for the e-mail code, or the one Google or Apple gave (an Apple relay address when the person hid theirs).
+  email             String?   @unique
+  /// Sign in with Apple only: Apple's refresh token for the app, encrypted (`apple:<user id>`), revoked when the account is deleted.
+  appleRefreshToken String?   @map("apple_refresh_token")
+  photoPath         String?   @map("photo_path")
+  isAdmin           Boolean   @default(false) @map("is_admin")
+  deletedAt         DateTime? @map("deleted_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
 
   professional     ProfessionalProfile?
   addresses        Address[]
@@ -267,23 +269,23 @@ model RelatedCategory {
 }
 
 model ProfessionalProfile {
-  userId          String                                 @id @map("user_id") @db.Uuid
+  userId          String             @id @map("user_id") @db.Uuid
   description     String?
   /// The one served city (BusinessRules.SERVICE_AREAS) where the professional works, spelled as there.
   /// Clients see the professionals of the city of the address they picked; open orders go to the same city.
   city            String
-  plan            Plan                                   @default(STANDARD)
-  status          ProfessionalStatus                     @default(AVAILABLE)
-  suspendedUntil  DateTime?                              @map("suspended_until")
-  onLeave         Boolean                                @default(false) @map("on_leave")
-  verifiedAt      DateTime?                              @map("verified_at")
+  plan            Plan               @default(STANDARD)
+  status          ProfessionalStatus @default(AVAILABLE)
+  suspendedUntil  DateTime?          @map("suspended_until")
+  onLeave         Boolean            @default(false) @map("on_leave")
+  verifiedAt      DateTime?          @map("verified_at")
   /// Encrypted by EncryptionService. Never returned by the API (omitted in PrismaService).
-  cpfEncrypted    String?                                @map("cpf_encrypted")
+  cpfEncrypted    String?            @map("cpf_encrypted")
   /// Keyed hash of the CPF, to refuse the same CPF on two accounts. Never returned by the API.
-  cpfHash         String?                                @unique @map("cpf_hash")
-  notifyNewOrders Boolean                                @default(true) @map("notify_new_orders")
-  createdAt       DateTime                               @default(now()) @map("created_at")
-  updatedAt       DateTime                               @updatedAt @map("updated_at")
+  cpfHash         String?            @unique @map("cpf_hash")
+  notifyNewOrders Boolean            @default(true) @map("notify_new_orders")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
 
   user          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   categories    ProfessionalCategory[]
@@ -540,19 +542,19 @@ model Conversation {
 }
 
 model Message {
-  id             String    @id @default(uuid()) @db.Uuid
-  conversationId String    @map("conversation_id") @db.Uuid
-  authorId       String    @map("author_id") @db.Uuid
+  id             String        @id @default(uuid()) @db.Uuid
+  conversationId String        @map("conversation_id") @db.Uuid
+  authorId       String        @map("author_id") @db.Uuid
   text           String?
-  photoPath      String?   @map("photo_path")
+  photoPath      String?       @map("photo_path")
   /// Set on the card posted when the client makes an order from the chat (or any direct order).
-  orderId        String?   @map("order_id") @db.Uuid
+  orderId        String?       @map("order_id") @db.Uuid
   /// Set on the card posted when the client accepts the professional's quote.
-  bookingId      String?   @map("booking_id") @db.Uuid
+  bookingId      String?       @map("booking_id") @db.Uuid
   /// Set on a system note (quote sent, order expired or cancelled...). The author is who did it; the text says what happened.
   event          MessageEvent?
-  readAt         DateTime? @map("read_at")
-  createdAt      DateTime  @default(now()) @map("created_at")
+  readAt         DateTime?     @map("read_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   author       User         @relation(fields: [authorId], references: [id])
@@ -571,18 +573,18 @@ model Message {
 
 /// Only exists for a completed booking; one per side.
 model Review {
-  id        String   @id @default(uuid()) @db.Uuid
-  bookingId String   @map("booking_id") @db.Uuid
-  authorId  String   @map("author_id") @db.Uuid
-  targetId  String   @map("target_id") @db.Uuid
+  id        String      @id @default(uuid()) @db.Uuid
+  bookingId String      @map("booking_id") @db.Uuid
+  authorId  String      @map("author_id") @db.Uuid
+  targetId  String      @map("target_id") @db.Uuid
   stars     Int
   /// Only for reviews about a professional: a client is rated with stars alone.
   comment   String?
   /// Whether the review is about the professional or about the client of the booking.
   about     ReviewAbout
   /// Blind reviews: hidden from everyone but the author until both sides reviewed or the 7-day window ended.
-  revealAt  DateTime @map("reveal_at")
-  createdAt DateTime @default(now()) @map("created_at")
+  revealAt  DateTime    @map("reveal_at")
+  createdAt DateTime    @default(now()) @map("created_at")
 
   booking Booking @relation(fields: [bookingId], references: [id])
   author  User    @relation("ReviewAuthor", fields: [authorId], references: [id])

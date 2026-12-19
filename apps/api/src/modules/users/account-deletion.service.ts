@@ -1,7 +1,9 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
+import { AppleAuthService, appleTokenContext } from '../../integrations/apple/apple-auth.service';
 import { AsaasService } from '../../integrations/asaas/asaas.service';
+import { EncryptionService } from '../../integrations/crypto/encryption.service';
 import { SupabaseAuthAdminService } from '../../integrations/supabase/supabase-auth-admin.service';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
@@ -33,7 +35,9 @@ export function scrubName(text: string, first: string): string {
  * Erased: name, e-mail, phone, profile photo, addresses (an address an order used keeps only the
  * neighborhood, the city and a point rounded to about 1 km), the CPF, the identity documents and selfie,
  * order photos, push devices, notifications, favorites and demand alerts, and the Supabase Auth sign-in,
- * so the same e-mail can start a new account. The professional subscription is cancelled in Asaas.
+ * so the same e-mail (or Google or Apple account) can start a new account. The professional subscription is
+ * cancelled in Asaas, and a Sign in with Apple is revoked at Apple (App Store rule). Google's "connected apps"
+ * entry is removed by the app, which holds the Google session.
  *
  * Kept, without name or photo: what the other side of a service also owns (orders they quoted, chats,
  * reviews, finished or cancelled services), marked with the person's `deletedAt` so the app shows
@@ -53,6 +57,8 @@ export class AccountDeletionService {
     private readonly storage: SupabaseStorageService,
     private readonly authAdmin: SupabaseAuthAdminService,
     private readonly asaas: AsaasService,
+    private readonly apple: AppleAuthService,
+    private readonly encryption: EncryptionService,
     private readonly conversations: ConversationsService,
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeService,
@@ -71,6 +77,8 @@ export class AccountDeletionService {
     if (subscription?.asaasSubscriptionId) await this.asaas.cancelSubscription(subscription.asaasSubscriptionId);
 
     const files = await this.filesOf(userId);
+    // Read before the erase, which clears it; revoked only once the deletion went through.
+    const { appleRefreshToken } = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { appleRefreshToken: true } });
 
     const notes = await this.prisma.$transaction(
       async (tx) => {
@@ -85,10 +93,23 @@ export class AccountDeletionService {
 
     this.conversations.emitMessages(notes);
     this.realtime.disconnectUser(userId);
+    if (appleRefreshToken) await this.revokeApple(userId, appleRefreshToken);
     // The rows no longer point at these files; a failure here only leaves orphan files, so it is logged.
     await Promise.all([this.storage.remove('public', files.public), this.storage.remove('private', files.private)]).catch((error) =>
       this.logger.error(`Files of deleted account ${userId} were not removed: ${error}`),
     );
+  }
+
+  /**
+   * The Lebre leaves the person's Apple account ("Sign in with Apple" list). A failure is logged and does
+   * not undo the deletion: the Supabase sign-in is gone anyway, so the old Apple link opens nothing.
+   */
+  private async revokeApple(userId: string, encrypted: string): Promise<void> {
+    try {
+      await this.apple.revoke(this.encryption.decrypt(encrypted, appleTokenContext(userId)));
+    } catch (error) {
+      this.logger.error(`Apple sign-in of deleted account ${userId} was not revoked: ${String(error)}`);
+    }
   }
 
   private async filesOf(userId: string) {
@@ -263,7 +284,7 @@ export class AccountDeletionService {
 
     await tx.user.update({
       where: { id: userId },
-      data: { name: null, phone: null, phoneVerifiedAt: null, email: null, photoPath: null, deletedAt: now },
+      data: { name: null, phone: null, phoneVerifiedAt: null, email: null, appleRefreshToken: null, photoPath: null, deletedAt: now },
     });
   }
 }
