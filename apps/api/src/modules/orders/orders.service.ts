@@ -526,20 +526,29 @@ export class OrdersService {
 
   private async assertDirectTarget(dto: CreateOrderDto, clientId: string, tx: Tx): Promise<void> {
     if (!dto.targetProfessionalId || dto.targetProfessionalId === clientId) {
-      throw new BadRequestException('Choose a professional for a direct order');
+      throw new BadRequestException('Escolha um profissional para o pedido direto.');
     }
-    const pro = await tx.professionalProfile.findFirst({
-      where: {
-        userId: dto.targetProfessionalId,
-        status: 'AVAILABLE',
-        onLeave: false,
-        verifiedAt: { not: null },
-        categories: { some: { categoryId: dto.categoryId } },
-      },
+    const pro = await tx.professionalProfile.findUnique({
+      where: { userId: dto.targetProfessionalId },
+      select: { status: true, onLeave: true, verifiedAt: true, categories: { select: { categoryId: true } } },
     });
-    if (!pro) throw new BadRequestException('This professional cannot take this order right now');
+    // Messages go straight to the client's screen, so they are in Portuguese and say why.
+    if (!pro) throw new BadRequestException('Esse profissional não foi encontrado.');
+    if (!pro.verifiedAt) {
+      throw new BadRequestException(
+        'Esse profissional ainda não foi verificado (documento e selfie em análise). Ele poderá receber pedidos assim que for aprovado.',
+      );
+    }
+    if (pro.status === 'SUSPENDED') throw new BadRequestException('Esse profissional não está recebendo pedidos no momento.');
+    if (pro.status === 'BUSY') {
+      throw new BadRequestException('Esse profissional está com a agenda cheia agora. Tente de novo mais tarde ou peça orçamentos a outros.');
+    }
+    if (pro.onLeave) throw new BadRequestException('Esse profissional está de folga e não está recebendo pedidos agora.');
+    if (!pro.categories.some((c) => c.categoryId === dto.categoryId)) {
+      throw new BadRequestException('Esse profissional não atende essa categoria. Escolha uma das categorias dele.');
+    }
     if (await isBlockedBetween(tx, clientId, dto.targetProfessionalId))
-      throw new ForbiddenException('You cannot order from this professional');
+      throw new ForbiddenException('Você não pode fazer pedidos a esse profissional.');
   }
 
   /** The client's own order, with its row locked until the transaction ends. */
