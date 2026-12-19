@@ -541,7 +541,9 @@ export class OrdersService {
     }
     if (pro.status === 'SUSPENDED') throw new BadRequestException('Esse profissional não está recebendo pedidos no momento.');
     if (pro.status === 'BUSY') {
-      throw new BadRequestException('Esse profissional está com a agenda cheia agora. Tente de novo mais tarde ou peça orçamentos a outros.');
+      throw new BadRequestException(
+        'Esse profissional está com a agenda cheia agora. Tente de novo mais tarde ou peça orçamentos a outros.',
+      );
     }
     if (pro.onLeave) throw new BadRequestException('Esse profissional está de folga e não está recebendo pedidos agora.');
     if (!pro.categories.some((c) => c.categoryId === dto.categoryId)) {
