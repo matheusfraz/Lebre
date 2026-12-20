@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import mascot from './assets/mascot.png';
 import { AuthGate } from './auth/AuthGate';
 import { envMissing } from './lib/env';
 import { DashboardPage } from './pages/DashboardPage';
@@ -35,8 +36,9 @@ function Shell({ email, signOut }: { email: string; signOut: () => void }) {
   return (
     <div className="shell">
       <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">L</span> Lebre <span className="brand-tag">Admin</span>
+        <div className="topbar-brand">
+          <img src={mascot} alt="Lebre" />
+          <span>Admin</span>
         </div>
         <nav>
           {(Object.keys(PAGES) as Page[]).map((p) => (
