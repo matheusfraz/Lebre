@@ -3,6 +3,7 @@ import { api } from '../lib/api';
 import { fmtDateTime, fmtNumber } from '../lib/format';
 import type { Dashboard } from '../lib/types';
 import { useLoad } from '../lib/useLoad';
+import mascot from '../assets/mascot.png';
 
 const ORDER_STATUS: Record<string, string> = {
   OPEN: 'Abertos',
@@ -21,6 +22,7 @@ export function DashboardPage({ go }: { go: (page: 'verifications' | 'reports') 
   const { accounts, professionals, subscriptions, pending } = data;
   const orders = Object.entries(data.ordersLast30Days).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
   const ordersTotal = orders.reduce((sum, [, n]) => sum + (n ?? 0), 0);
+  const hasPending = pending.verifications > 0 || pending.reports > 0;
 
   return (
     <div className="stack-lg">
@@ -35,21 +37,37 @@ export function DashboardPage({ go }: { go: (page: 'verifications' | 'reports') 
       </div>
       {error && <p className="error">{error}</p>}
 
-      {(pending.verifications > 0 || pending.reports > 0) && (
-        <div className="row wrap">
-          {pending.verifications > 0 && (
-            <button className="todo" onClick={() => go('verifications')}>
-              <strong>{pending.verifications}</strong> {pending.verifications === 1 ? 'pedido de profissional' : 'pedidos de profissional'}{' '}
-              esperando análise →
-            </button>
-          )}
-          {pending.reports > 0 && (
-            <button className="todo warn" onClick={() => go('reports')}>
-              <strong>{pending.reports}</strong> {pending.reports === 1 ? 'denúncia aberta' : 'denúncias abertas'} →
-            </button>
+      <section className="hero">
+        <div>
+          <h2>{hasPending ? 'Tem coisa esperando você' : 'Tudo em dia por aqui'}</h2>
+          <p>
+            {hasPending
+              ? [
+                  pending.verifications > 0 &&
+                    `${fmtNumber(pending.verifications)} ${pending.verifications === 1 ? 'pedido de profissional esperando análise' : 'pedidos de profissional esperando análise'}`,
+                  pending.reports > 0 && `${fmtNumber(pending.reports)} ${pending.reports === 1 ? 'denúncia aberta' : 'denúncias abertas'}`,
+                ]
+                  .filter(Boolean)
+                  .join(' e ') + '.'
+              : 'Nenhum pedido de profissional nem denúncia esperando análise.'}
+          </p>
+          {hasPending && (
+            <div className="row wrap">
+              {pending.verifications > 0 && (
+                <button className="yellow" onClick={() => go('verifications')}>
+                  {pending.verifications === 1 ? 'Analisar o pedido' : 'Analisar os pedidos'}
+                </button>
+              )}
+              {pending.reports > 0 && (
+                <button onClick={() => go('reports')}>{pending.reports === 1 ? 'Ver a denúncia' : 'Ver as denúncias'}</button>
+              )}
+            </div>
           )}
         </div>
-      )}
+        <div className="hero-art" aria-hidden="true">
+          <img src={mascot} alt="" />
+        </div>
+      </section>
 
       <section className="tiles">
         <Tile
@@ -61,7 +79,6 @@ export function DashboardPage({ go }: { go: (page: 'verifications' | 'reports') 
           label="Profissionais ativos"
           value={professionals.active}
           hint={`${fmtNumber(professionals.availableNow)} disponíveis agora`}
-          accent
         />
         <Tile label="Só clientes" value={accounts.clientsOnly} hint="contas sem perfil de profissional" />
         <Tile
@@ -122,35 +139,37 @@ export function DashboardPage({ go }: { go: (page: 'verifications' | 'reports') 
         {data.byCity.length === 0 ? (
           <p className="muted">Nenhuma cidade ainda.</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Cidade</th>
-                <th className="num">Contas (endereço principal)</th>
-                <th className="num">Perfis de profissional</th>
-                <th className="num">Profissionais ativos</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.byCity.map((c) => (
-                <tr key={c.city}>
-                  <td>{c.city}</td>
-                  <td className="num">{fmtNumber(c.accounts)}</td>
-                  <td className="num">{fmtNumber(c.professionals)}</td>
-                  <td className="num">{fmtNumber(c.activeProfessionals)}</td>
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Cidade</th>
+                  <th className="num">Contas (endereço principal)</th>
+                  <th className="num">Perfis de profissional</th>
+                  <th className="num">Profissionais ativos</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {data.byCity.map((c) => (
+                  <tr key={c.city}>
+                    <td>{c.city}</td>
+                    <td className="num">{fmtNumber(c.accounts)}</td>
+                    <td className="num">{fmtNumber(c.professionals)}</td>
+                    <td className="num">{fmtNumber(c.activeProfessionals)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>
   );
 }
 
-function Tile({ label, value, hint, accent }: { label: string; value: number; hint: string; accent?: boolean }) {
+function Tile({ label, value, hint }: { label: string; value: number; hint: string }) {
   return (
-    <div className={`tile ${accent ? 'accent' : ''}`}>
+    <div className="tile">
       <span className="tile-label">{label}</span>
       <span className="tile-value">{fmtNumber(value)}</span>
       <span className="tile-hint">{hint}</span>

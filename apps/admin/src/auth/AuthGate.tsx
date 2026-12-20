@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from
 import { api, ApiError, errorText } from '../lib/api';
 import { env } from '../lib/env';
 import { supabase } from '../lib/supabase';
+import mascot from '../assets/mascot.png';
 
 type Stage =
   | { name: 'loading' }
@@ -80,6 +81,7 @@ export function AuthGate({ children }: { children: (props: { email: string; sign
   return (
     <main className="auth">
       <div className="auth-card">
+        <img className="auth-mascot" src={mascot} alt="" />
         <div className="brand">
           <span className="brand-mark">L</span> Lebre <span className="brand-tag">Admin</span>
         </div>
