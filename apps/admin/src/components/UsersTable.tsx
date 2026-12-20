@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, errorText } from '../lib/api';
 import { fmtDateTime, fmtNumber, fmtPhone } from '../lib/format';
 import type { AdminUser, Page } from '../lib/types';
@@ -115,8 +115,17 @@ export function UsersTable({ day, onClearDay }: { day: string | null; onClearDay
                     <td className="cut" title={u.name ?? undefined}>
                       <strong>{u.name ?? 'Sem nome'}</strong>
                     </td>
-                    <td className="cut" title={u.email ?? undefined}>
-                      {u.email ?? '—'}
+                    <td>
+                      {u.email ? (
+                        <div className="cell-copy">
+                          <span className="cut-text" title={u.email}>
+                            {u.email}
+                          </span>
+                          <CopyButton text={u.email} />
+                        </div>
+                      ) : (
+                        '—'
+                      )}
                     </td>
                     <td>{fmtPhone(u.phone)}</td>
                     <td className="cut" title={u.city ?? undefined}>
@@ -170,5 +179,29 @@ function KindBadge({ user }: { user: AdminUser }) {
     <span className="badge yellow" title="Profissional que ainda não foi verificado">
       Não verificado
     </span>
+  );
+}
+
+/** Copies the whole e-mail, even when the cell shows it cut, and says so for a moment. */
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      return;
+    }
+    setCopied(true);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setCopied(false), 1500);
+  }
+
+  return (
+    <button className={`copy ${copied ? 'done' : ''}`} onClick={() => void copy()} aria-label={`Copiar ${text}`}>
+      <span aria-live="polite">{copied ? 'Copiado' : 'Copiar'}</span>
+    </button>
   );
 }

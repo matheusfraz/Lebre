@@ -648,10 +648,10 @@ button.chip {
   min-width: 940px;
 }
 .users-table .w-email {
-  width: 220px;
+  width: 270px;
 }
 .users-table .w-phone {
-  width: 165px;
+  width: 160px;
 }
 .users-table .w-city {
   width: 110px;
@@ -678,6 +678,32 @@ button.chip {
 .users-table td.cut {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.cell-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cut-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.copy {
+  flex: none;
+  width: 72px;
+  padding: 2px 0;
+  font-size: 0.75rem;
+  border-width: 2px;
+  border-radius: 999px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+button.copy:hover:not(.done) {
+  background: var(--purple-soft);
+}
+button.copy.done {
+  background: var(--yellow);
 }
 .users-table .badge {
   margin-left: 0;
