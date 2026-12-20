@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, errorText } from '../lib/api';
-import { fmtDateTime, fmtNumber, fmtPhone } from '../lib/format';
+import { fmtDate, fmtNumber, fmtPhone } from '../lib/format';
 import type { AdminUser, Page } from '../lib/types';
 import { Segmented } from './Segmented';
 
@@ -52,38 +52,44 @@ export function UsersTable({ day, onClearDay }: { day: string | null; onClearDay
 
   return (
     <section className="users">
-      <div className="users-head">
-        <h2>{day ? `Contas criadas em ${dayLabel(day)}` : 'Todas as contas'}</h2>
-        {day && (
-          <button className="chip" onClick={onClearDay}>
-            Ver todas as contas
-          </button>
-        )}
-      </div>
-      <div className="users-filters">
-        <input
-          type="search"
-          placeholder="Buscar pelo nome ou e-mail"
-          aria-label="Buscar pelo nome ou e-mail"
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          maxLength={80}
-        />
-        <Segmented
-          value={kind}
-          onChange={setKind}
-          options={[
-            ['all', 'Todos'],
-            ['professional', 'Profissionais'],
-            ['client', 'Só clientes'],
-          ]}
-        />
+      <div className="users-bar">
+        <div className="users-title">
+          <h2>{day ? `Contas criadas em ${dayLabel(day)}` : 'Todas as contas'}</h2>
+          {data && <span className="users-count">{fmtNumber(data.total)}</span>}
+          {day && (
+            <button className="link" onClick={onClearDay}>
+              Ver todas
+            </button>
+          )}
+        </div>
+        <div className="users-filters">
+          <label className="search">
+            <SearchIcon />
+            <input
+              type="search"
+              placeholder="Buscar nome ou e-mail"
+              aria-label="Buscar pelo nome ou e-mail"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              maxLength={80}
+            />
+          </label>
+          <Segmented
+            value={kind}
+            onChange={setKind}
+            options={[
+              ['all', 'Todos'],
+              ['professional', 'Profissionais'],
+              ['client', 'Clientes'],
+            ]}
+          />
+        </div>
       </div>
 
       {error && <p className="error">{error}</p>}
       {!data && loading && <p className="muted">Carregando…</p>}
       {data && data.total === 0 && (
-        <p className="empty">
+        <p className="users-empty">
           {q ? `Nenhuma conta com “${q}”${day ? ' nesse dia' : ''}.` : day ? 'Nenhuma conta criada nesse dia.' : 'Nenhuma conta ainda.'}
         </p>
       )}
@@ -91,74 +97,102 @@ export function UsersTable({ day, onClearDay }: { day: string | null; onClearDay
         <>
           <div className={`table-scroll ${loading ? 'is-loading' : ''}`}>
             <table className="users-table">
-              <colgroup>
-                <col />
-                <col className="w-email" />
-                <col className="w-phone" />
-                <col className="w-city" />
-                <col className="w-kind" />
-                <col className="w-date" />
-              </colgroup>
               <thead>
                 <tr>
-                  <th>Nome</th>
-                  <th>E-mail</th>
+                  <th>Conta</th>
                   <th>Telefone</th>
                   <th>Cidade</th>
                   <th>Tipo</th>
-                  <th>Criada em</th>
+                  <th className="right">Criada em</th>
                 </tr>
               </thead>
               <tbody>
                 {data.items.map((u) => (
                   <tr key={u.id}>
-                    <td className="cut" title={u.name ?? undefined}>
-                      <strong>{u.name ?? 'Sem nome'}</strong>
-                    </td>
                     <td>
-                      {u.email ? (
-                        <div className="cell-copy">
-                          <span className="cut-text" title={u.email}>
-                            {u.email}
-                          </span>
-                          <CopyButton text={u.email} />
+                      <div className="who-cell">
+                        <span className={`avatar ${u.professional ? 'pro' : ''}`} aria-hidden="true">
+                          {initials(u.name)}
+                        </span>
+                        <div className="who-text">
+                          <strong title={u.name ?? undefined}>{u.name ?? 'Sem nome'}</strong>
+                          {u.email ? (
+                            <span className="email">
+                              <span title={u.email}>{u.email}</span>
+                              <CopyButton text={u.email} />
+                            </span>
+                          ) : (
+                            <span className="email muted">sem e-mail</span>
+                          )}
                         </div>
-                      ) : (
-                        '—'
-                      )}
+                      </div>
                     </td>
-                    <td>{fmtPhone(u.phone)}</td>
-                    <td className="cut" title={u.city ?? undefined}>
-                      {u.city ?? '—'}
-                    </td>
+                    <td className="nowrap">{fmtPhone(u.phone)}</td>
+                    <td>{u.city ?? '—'}</td>
                     <td>
                       <KindBadge user={u} />
                     </td>
-                    <td>{fmtDateTime(u.createdAt)}</td>
+                    <td className="right">
+                      <span className="date">{fmtDate(u.createdAt)}</span>
+                      <span className="time">{fmtTime(u.createdAt)}</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <div className="pager">
-            <span className="muted small">
-              {fmtNumber(first)}–{fmtNumber(last)} de {fmtNumber(data.total)} {data.total === 1 ? 'conta' : 'contas'}
-            </span>
-            <div className="row">
-              <button className="ghost" onClick={() => setPage((p) => p - 1)} disabled={page <= 1 || loading}>
-                Anterior
-              </button>
-              <span className="small nowrap">
-                Página {fmtNumber(page)} de {fmtNumber(pages)}
+          {pages > 1 && (
+            <div className="pager">
+              <span className="muted small">
+                {fmtNumber(first)}–{fmtNumber(last)} de {fmtNumber(data.total)}
               </span>
-              <button className="ghost" onClick={() => setPage((p) => p + 1)} disabled={page >= pages || loading}>
-                Próxima
-              </button>
+              <div className="pager-nav">
+                <button
+                  className="round"
+                  onClick={() => setPage((p) => p - 1)}
+                  disabled={page <= 1 || loading}
+                  aria-label="Página anterior"
+                >
+                  ‹
+                </button>
+                <span className="small nowrap">
+                  {fmtNumber(page)} de {fmtNumber(pages)}
+                </span>
+                <button
+                  className="round"
+                  onClick={() => setPage((p) => p + 1)}
+                  disabled={page >= pages || loading}
+                  aria-label="Próxima página"
+                >
+                  ›
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
     </section>
+  );
+}
+
+const initials = (name: string | null) =>
+  (name ?? '?')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('') || '?';
+
+const time = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
+const fmtTime = (value: string) => time.format(new Date(value));
+
+function SearchIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" strokeWidth="2.5" />
+      <path d="M16.5 16.5 21 21" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
   );
 }
 
@@ -182,7 +216,7 @@ function KindBadge({ user }: { user: AdminUser }) {
   );
 }
 
-/** Copies the whole e-mail, even when the cell shows it cut, and says so for a moment. */
+/** Copies the whole e-mail, even when it shows cut, and says so for a moment. */
 function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<number | undefined>(undefined);
@@ -200,8 +234,28 @@ function CopyButton({ text }: { text: string }) {
   }
 
   return (
-    <button className={`copy ${copied ? 'done' : ''}`} onClick={() => void copy()} aria-label={`Copiar ${text}`}>
-      <span aria-live="polite">{copied ? 'Copiado' : 'Copiar'}</span>
+    <button
+      className={`copy ${copied ? 'done' : ''}`}
+      onClick={() => void copy()}
+      aria-label={copied ? 'E-mail copiado' : `Copiar ${text}`}
+      title={copied ? 'Copiado' : 'Copiar e-mail'}
+    >
+      {copied ? (
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+          <path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+          <rect x="8.5" y="8.5" width="11" height="11" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
+          <path
+            d="M15.5 5.5V5a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 5v8A1.5 1.5 0 0 0 6 14.5h.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+          />
+        </svg>
+      )}
+      {copied && <span className="copied-tip">Copiado</span>}
     </button>
   );
 }
