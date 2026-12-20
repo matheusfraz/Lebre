@@ -278,7 +278,7 @@ export class AccountDeletionService {
     });
     await tx.subscription.updateMany({
       where: { professionalId: userId },
-      data: { status: 'CANCELLED', asaasSubscriptionId: null, nextChargeAt: null, activationStartedAt: null },
+      data: { status: 'CANCELLED', asaasSubscriptionId: null, nextChargeAt: null, activationStartedAt: null, accessUntil: null },
     });
     await tx.verification.updateMany({ where: { professionalId: userId, filesDeletedAt: null }, data: { filesDeletedAt: now } });
 

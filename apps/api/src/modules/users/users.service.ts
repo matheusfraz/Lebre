@@ -16,7 +16,7 @@ import { CreateConsentDto } from './dto/create-consent.dto';
 import { RegisterDeviceDto } from './dto/register-device.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { subscriptionInGoodStanding } from '../subscriptions/standing';
+import { standingSelect, subscriptionInGoodStanding, type SubscriptionStanding } from '../subscriptions/standing';
 import type { Plan, ProfessionalStatus } from '../../generated/prisma/enums.js';
 
 @Injectable()
@@ -37,7 +37,7 @@ export class UsersService {
             status: true,
             plan: true,
             verifiedAt: true,
-            subscription: { select: { status: true, trialEndsAt: true, overdueSince: true, asaasSubscriptionId: true } },
+            subscription: { select: standingSelect },
             verifications: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, reason: true, createdAt: true } },
             _count: { select: { bookings: { where: { status: { in: ['SCHEDULED', 'IN_PROGRESS'] } } } } },
           },
@@ -70,7 +70,7 @@ export class UsersService {
     status: ProfessionalStatus;
     plan: Plan;
     verifiedAt: Date | null;
-    subscription: { status: string; trialEndsAt: Date; overdueSince: Date | null; asaasSubscriptionId: string | null } | null;
+    subscription: SubscriptionStanding | null;
     verifications: { status: string; reason: string | null; createdAt: Date }[];
     _count: { bookings: number };
   }) {

@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { AsaasService } from '../../src/integrations/asaas/asaas.service';
+import { toAsaasDate } from '../../src/integrations/asaas/asaas-dates';
 import { FREE_PERIOD_END, trialEndFor } from '../../src/modules/subscriptions/free-trial';
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
 import { createTestApp, type TestApp } from '../support/app';
@@ -368,18 +369,127 @@ describe('Subscription payment', () => {
     expect(res.body.code).toBe('cpf_mismatch');
   });
 
-  it('cancelling stops the Asaas subscription and forgets the card', async () => {
-    const pro = await professional();
-    expect((await (await t.as(pro)).post('/subscriptions/me/activate').send(card({ cpf: nextCpf() }))).status).toBe(201);
-    const res = await (await t.as(pro)).post('/subscriptions/me/cancel');
-    expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({ status: 'CANCELLED', card: null });
-    expect(await liveAsaasSubscriptions(pro)).toHaveLength(0);
-    // Coming back later registers a new subscription, and still only one is live.
-    const again = await (await t.as(pro)).post('/subscriptions/me/activate').send(card());
-    expect(again.status).toBe(201);
-    expect(again.body).toMatchObject({ status: 'TRIAL', card: { last4: '8275' } });
-    expect(await liveAsaasSubscriptions(pro)).toHaveLength(1);
+  describe('end of the free period and cancelling', () => {
+    const DAY = 86_400_000;
+    const working = async (pro: string): Promise<boolean> => (await (await t.as(pro)).get('/users/me')).body.professional.working;
+    const subscriptionOf = (pro: string) => t.prisma.subscription.findUniqueOrThrow({ where: { professionalId: pro } });
+    const register = async (pro: string) =>
+      expect((await (await t.as(pro)).post('/subscriptions/me/activate').send(card({ cpf: nextCpf() }))).status).toBe(201);
+
+    /** Whether a client looking at the pro's category in Leopoldina finds them in the showcase. */
+    async function listed(pro: string): Promise<boolean> {
+      const { categoryId } = await t.prisma.professionalCategory.findFirstOrThrow({ where: { professionalId: pro } });
+      const client = await fx.user('Cliente');
+      const res = await (await t.as(client)).get('/professionals').query({ categoryId, city: 'Leopoldina' });
+      expect(res.status).toBe(200);
+      return (res.body as { id: string }[]).some((p) => p.id === pro);
+    }
+
+    it('with a card, the professional keeps working while the first charge is being confirmed', async () => {
+      const pro = await professional();
+      await register(pro);
+      // Midnight of 01/04 has passed and Asaas has not confirmed the charge yet: still TRIAL, still working.
+      await t.prisma.subscription.update({ where: { professionalId: pro }, data: { trialEndsAt: new Date(Date.now() - 2 * 3600_000) } });
+      expect(await working(pro)).toBe(true);
+      expect(await listed(pro)).toBe(true);
+      // Days later with no answer at all (more than the grace days): paused, like a late payment.
+      await t.prisma.subscription.update({ where: { professionalId: pro }, data: { trialEndsAt: new Date(Date.now() - 6 * DAY) } });
+      expect(await working(pro)).toBe(false);
+      expect(await listed(pro)).toBe(false);
+    });
+
+    it('without a card, the professional is paused as soon as the free period ends', async () => {
+      const pro = await professional();
+      await t.prisma.subscription.update({ where: { professionalId: pro }, data: { trialEndsAt: new Date(Date.now() - 2 * 3600_000) } });
+      expect(await working(pro)).toBe(false);
+      expect(await listed(pro)).toBe(false);
+    });
+
+    it('the first charge confirmed after the free period makes the subscription active', async () => {
+      const pro = await professional();
+      await register(pro);
+      await t.prisma.subscription.update({ where: { professionalId: pro }, data: { trialEndsAt: new Date(Date.now() - 2 * 3600_000) } });
+      const sub = await subscriptionOf(pro);
+      const customer = asaas.customers.find((c) => c.externalReference === pro)!.id;
+      const today = toAsaasDate(new Date());
+      const res = await request(t.app.getHttpServer())
+        .post('/webhooks/asaas')
+        .set('asaas-access-token', 'test-webhook-token')
+        .send({
+          id: `evt_${pro}_first`,
+          event: 'PAYMENT_CONFIRMED',
+          payment: {
+            id: `pay_${pro}_first`,
+            customer,
+            subscription: sub.asaasSubscriptionId,
+            value: 25,
+            dueDate: today,
+            confirmedDate: today,
+          },
+        });
+      expect(res.status).toBe(200);
+      expect((await subscriptionOf(pro)).status).toBe('ACTIVE');
+      expect(await working(pro)).toBe(true);
+    });
+
+    it('cancelling during the free period stops Asaas and forgets the card, and it stays free until its last day', async () => {
+      const pro = await professional();
+      await register(pro);
+      const res = await (await t.as(pro)).post('/subscriptions/me/cancel');
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ status: 'TRIAL', card: null, nextChargeAt: null, accessUntil: null });
+      expect(await liveAsaasSubscriptions(pro)).toHaveLength(0);
+      // Still working, and now warned like anyone without a card.
+      const me = (await (await t.as(pro)).get('/users/me')).body.professional;
+      expect(me.working).toBe(true);
+      expect(me.cardRequiredBy).toBe(FREE_PERIOD_END.toISOString());
+      // Coming back later registers a new subscription, and still only one is live.
+      const again = await (await t.as(pro)).post('/subscriptions/me/activate').send(card());
+      expect(again.status).toBe(201);
+      expect(again.body).toMatchObject({ status: 'TRIAL', card: { last4: '8275' } });
+      expect(await liveAsaasSubscriptions(pro)).toHaveLength(1);
+    });
+
+    it('cancelling with a month already paid keeps the professional working until it ends, and a new card is charged only then', async () => {
+      const pro = await professional();
+      await register(pro);
+      const paidUntil = new Date(Date.now() + 10 * DAY);
+      await t.prisma.subscription.update({
+        where: { professionalId: pro },
+        data: { status: 'ACTIVE', trialEndsAt: new Date(Date.now() - 20 * DAY), nextChargeAt: paidUntil },
+      });
+
+      const res = await (await t.as(pro)).post('/subscriptions/me/cancel');
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ status: 'CANCELLED', card: null, nextChargeAt: null, accessUntil: paidUntil.toISOString() });
+      expect(await liveAsaasSubscriptions(pro)).toHaveLength(0);
+      expect(await working(pro)).toBe(true);
+      expect(await listed(pro)).toBe(true);
+
+      // A new card during the paid time: first charged when it runs out, not today.
+      const again = await (await t.as(pro)).post('/subscriptions/me/activate').send(card());
+      expect(again.status).toBe(201);
+      expect(again.body).toMatchObject({ status: 'ACTIVE', accessUntil: null });
+      expect((await requestsFor(pro)).at(-1)!.nextDueDate).toBe(toAsaasDate(paidUntil));
+
+      // Cancelled again and the paid time over: paused.
+      await (await t.as(pro)).post('/subscriptions/me/cancel');
+      await t.prisma.subscription.update({ where: { professionalId: pro }, data: { accessUntil: new Date(Date.now() - 60_000) } });
+      expect(await working(pro)).toBe(false);
+      expect(await listed(pro)).toBe(false);
+    });
+
+    it('cancelling with a late payment pauses at once: there is no paid time left', async () => {
+      const pro = await professional();
+      await register(pro);
+      await t.prisma.subscription.update({
+        where: { professionalId: pro },
+        data: { status: 'OVERDUE', trialEndsAt: new Date(Date.now() - 20 * DAY), overdueSince: new Date(Date.now() - DAY) },
+      });
+      const res = await (await t.as(pro)).post('/subscriptions/me/cancel');
+      expect(res.body).toMatchObject({ status: 'CANCELLED', accessUntil: null });
+      expect(await working(pro)).toBe(false);
+    });
   });
 
   it('7 days before the first charge: card holders hear when and how much, the others to register a card', async () => {

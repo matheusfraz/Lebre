@@ -7,7 +7,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service';
 import { EncryptionService } from '../../integrations/crypto/encryption.service';
 import { cpfContext } from '../professionals/cpf';
-import { subscriptionInGoodStanding } from '../subscriptions/standing';
+import { standingSelect, subscriptionInGoodStanding } from '../subscriptions/standing';
 import { SupabaseAuthAdminService } from '../../integrations/supabase/supabase-auth-admin.service';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -300,7 +300,7 @@ export class AdminService {
       // During the free period an approved professional starts right away; after it, once the card is registered.
       const subscription = await tx.subscription.findUnique({
         where: { professionalId: v.professionalId },
-        select: { status: true, trialEndsAt: true, overdueSince: true },
+        select: standingSelect,
       });
       await this.notifications.enqueue(
         [v.professionalId],

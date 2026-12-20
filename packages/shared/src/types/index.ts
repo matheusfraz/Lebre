@@ -415,6 +415,8 @@ export interface Subscription {
   trialEndsAt: string;
   nextChargeAt: string | null;
   overdueSince: string | null;
+  /** Cancelled with a month already paid: the professional keeps working until this moment. */
+  accessUntil: string | null;
   /** Monthly price in reais, or null while the plan has no price. */
   price: number | null;
   /** The card registered with Asaas (brand and last digits only), or null while there is none. */

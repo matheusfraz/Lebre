@@ -1,6 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { Tx } from '../../database/prisma.service';
-import { subscriptionInGoodStanding } from '../subscriptions/standing';
+import { standingSelect, subscriptionInGoodStanding } from '../subscriptions/standing';
 
 /**
  * Whether a professional takes new work (quotes, direct orders): verified by the admin and with the
@@ -10,7 +10,7 @@ import { subscriptionInGoodStanding } from '../subscriptions/standing';
 export async function takesNewWork(tx: Pick<Tx, 'professionalProfile'>, userId: string): Promise<boolean> {
   const profile = await tx.professionalProfile.findUnique({
     where: { userId },
-    select: { verifiedAt: true, subscription: { select: { status: true, trialEndsAt: true, overdueSince: true } } },
+    select: { verifiedAt: true, subscription: { select: standingSelect } },
   });
   return !!profile?.verifiedAt && subscriptionInGoodStanding(profile.subscription);
 }

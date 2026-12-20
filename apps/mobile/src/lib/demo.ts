@@ -850,6 +850,7 @@ const subscription: Subscription = {
   trialEndsAt: '2027-04-01T03:00:00.000Z',
   nextChargeAt: null,
   overdueSince: null,
+  accessUntil: null,
   price: 25,
   card: null,
   cpfOnFile: false,
@@ -1666,7 +1667,10 @@ const routes: [string, RegExp, Handler][] = [
   [
     'POST',
     /^\/subscriptions\/me\/cancel$/,
+    // As the API: during the free period it stays free until its last day; otherwise new work stops.
     () => {
+      if (subscription.status === 'TRIAL' && new Date(subscription.trialEndsAt).getTime() > Date.now())
+        return Object.assign(subscription, { card: null, nextChargeAt: null });
       if (me.professional) Object.assign(me.professional, { subscriptionActive: false, working: false });
       return Object.assign(subscription, { status: 'CANCELLED', card: null, nextChargeAt: null });
     },

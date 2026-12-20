@@ -1,10 +1,10 @@
-import { BOOKING_CAP, type Plan } from '@lebre/shared';
+import { BOOKING_CAP, type Plan, type Subscription } from '@lebre/shared';
 import { router } from 'expo-router';
 import { Check, CreditCard } from 'lucide-react-native';
-import { Platform, Pressable, View } from 'react-native';
+import { Alert, Platform, Pressable, View } from 'react-native';
 import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { colors, spacing } from '@/theme';
-import { useChangePlan, useSubscription } from '../api';
+import { useCancelSubscription, useChangePlan, useSubscription } from '../api';
 import { lastFreeDay, shortDate } from '../dates';
 
 const STATUS = {
@@ -27,9 +27,19 @@ const PLANS: { plan: Plan; title: string; perks: string[] }[] = [
   },
 ];
 
+/** What happens when the card subscription is cancelled now, as the API does it (subscriptions.service `cancel`). */
+function cancelSummary(s: Subscription, free: boolean): string {
+  if (free)
+    return `Nada será cobrado. Você continua grátis até ${lastFreeDay(s.trialEndsAt)}; depois, para continuar recebendo pedidos, cadastre um cartão de novo.`;
+  if (s.status === 'ACTIVE' && s.nextChargeAt && new Date(s.nextChargeAt).getTime() > Date.now())
+    return `A próxima cobrança não acontece. Você continua recebendo pedidos até ${shortDate(s.nextChargeAt)}, o fim do mês já pago.`;
+  return 'Nada mais será cobrado, e você para de receber pedidos novos agora. Os serviços já agendados continuam.';
+}
+
 export function SubscriptionScreen() {
   const sub = useSubscription(true);
   const change = useChangePlan();
+  const cancel = useCancelSubscription();
 
   if (sub.isLoading)
     return (
@@ -50,6 +60,14 @@ export function SubscriptionScreen() {
   const status = STATUS[s.status];
   const free = s.status === 'TRIAL' && new Date(s.trialEndsAt).getTime() > Date.now();
   const brand = s.card?.brand ? s.card.brand.charAt(0) + s.card.brand.slice(1).toLowerCase() : 'Cartão';
+  // Cancelled with a month already paid: still working until it ends.
+  const paidUntil = s.status === 'CANCELLED' && s.accessUntil && new Date(s.accessUntil).getTime() > Date.now() ? s.accessUntil : null;
+
+  const confirmCancel = () =>
+    Alert.alert('Cancelar assinatura?', cancelSummary(s, free), [
+      { text: 'Voltar', style: 'cancel' },
+      { text: 'Cancelar assinatura', style: 'destructive', onPress: () => cancel.mutate() },
+    ]);
 
   return (
     <Screen>
@@ -62,9 +80,11 @@ export function SubscriptionScreen() {
         <AppText color={colors.purpleSoft}>
           {free
             ? `Depois, R$ ${s.price ?? '–'}/mês. Avisamos 7 dias antes da primeira cobrança.`
-            : s.nextChargeAt
-              ? `Próxima cobrança: ${shortDate(s.nextChargeAt)}`
-              : 'O cliente paga você direto. O Lebre cobra só a assinatura.'}
+            : paidUntil
+              ? `Cancelada. Você recebe pedidos até ${shortDate(paidUntil)} e nada mais será cobrado.`
+              : s.nextChargeAt
+                ? `Próxima cobrança: ${shortDate(s.nextChargeAt)}`
+                : 'O cliente paga você direto. O Lebre cobra só a assinatura.'}
         </AppText>
       </Sticker>
 
@@ -94,9 +114,18 @@ export function SubscriptionScreen() {
           <AppText color={colors.muted}>
             {free
               ? 'Cadastre o cartão agora e não se preocupe quando o período grátis acabar. Nada é cobrado antes.'
-              : 'Cadastre um cartão para voltar a receber pedidos.'}
+              : paidUntil
+                ? `Cadastre um cartão para continuar depois de ${shortDate(paidUntil)}. A primeira cobrança só vem nessa data.`
+                : 'Cadastre um cartão para voltar a receber pedidos.'}
           </AppText>
           <Button label="Cadastrar cartão" icon={CreditCard} onPress={() => router.push('/pro/payment')} />
+        </View>
+      )}
+
+      {s.card && (
+        <View style={{ gap: spacing.sm }}>
+          <Button label="Cancelar assinatura" variant="danger" loading={cancel.isPending} onPress={confirmCancel} />
+          {cancel.error && <AppText color={colors.danger}>Não foi possível cancelar agora. Tente de novo em instantes.</AppText>}
         </View>
       )}
 

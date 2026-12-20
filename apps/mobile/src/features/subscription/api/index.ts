@@ -55,3 +55,15 @@ export function useActivateSubscription() {
     },
   });
 }
+
+/** Cancels the card subscription. The API keeps the free period or the month already paid (see `cancelSummary`). */
+export function useCancelSubscription() {
+  return useMutation({
+    mutationFn: () => api<Subscription>('/subscriptions/me/cancel', { method: 'POST' }),
+    retry: false,
+    onSuccess: (subscription) => {
+      queryClient.setQueryData(keys.subscription, subscription);
+      void queryClient.invalidateQueries({ queryKey: keys.me });
+    },
+  });
+}

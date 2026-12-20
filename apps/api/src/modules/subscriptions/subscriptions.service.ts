@@ -63,6 +63,7 @@ export class SubscriptionsService {
       trialEndsAt: subscription.trialEndsAt,
       nextChargeAt: subscription.nextChargeAt,
       overdueSince: subscription.overdueSince,
+      accessUntil: subscription.accessUntil,
       price: this.priceOf(subscription.plan),
       card: subscription.asaasSubscriptionId ? { brand: subscription.cardBrand, last4: subscription.cardLast4 } : null,
       cpfOnFile,
@@ -97,7 +98,10 @@ export class SubscriptionsService {
 
     const now = new Date();
     const inTrial = subscription.trialEndsAt > now;
-    const firstCharge = inTrial ? subscription.trialEndsAt : now;
+    // Cancelled before with time left (a month already paid): the new card is first charged when it runs out.
+    const paidUntil =
+      subscription.status === 'CANCELLED' && subscription.accessUntil && subscription.accessUntil > now ? subscription.accessUntil : null;
+    const firstCharge = inTrial ? subscription.trialEndsAt : (paidUntil ?? now);
     if (expiresBefore(dto.expiryMonth, dto.expiryYear, now)) {
       throw new UnprocessableEntityException({ message: 'The card has expired', code: 'card_expired' });
     }
@@ -203,6 +207,7 @@ export class SubscriptionsService {
           cardBrand: created.creditCard?.creditCardBrand ?? null,
           cardLast4: (created.creditCard?.creditCardNumber ?? (earlier ? null : dto.number))?.slice(-4) ?? null,
           activationStartedAt: null,
+          accessUntil: null,
         },
       });
       releaseClaim = false;
@@ -256,13 +261,31 @@ export class SubscriptionsService {
     return this.getMine(pro);
   }
 
+  /**
+   * Cancels the card subscription (Perfil > Assinatura). Nothing is charged after this, and the professional
+   * keeps what is already theirs: during the free period it stays free until its last day (then, as anyone
+   * without a card, they are warned and paused); with a month already paid, they work until it ends.
+   * A payment that is late is not owed time: they are paused at once.
+   */
   async cancel(pro: AuthUser) {
     const subscription = await this.find(pro.id);
     if (subscription.asaasSubscriptionId) await this.asaas.cancelSubscription(subscription.asaasSubscriptionId);
-    await this.prisma.subscription.update({
-      where: { id: subscription.id },
-      data: { status: 'CANCELLED', asaasSubscriptionId: null, nextChargeAt: null, cardBrand: null, cardLast4: null },
-    });
+    const now = new Date();
+    const noCard = { asaasSubscriptionId: null, nextChargeAt: null, cardBrand: null, cardLast4: null };
+    if (subscription.status === 'TRIAL' && subscription.trialEndsAt > now) {
+      await this.prisma.subscription.update({ where: { id: subscription.id }, data: { ...noCard, accessUntil: null } });
+    } else {
+      const paidUntil =
+        subscription.status === 'ACTIVE' && subscription.nextChargeAt && subscription.nextChargeAt > now ? subscription.nextChargeAt : null;
+      await this.prisma.subscription.update({
+        where: { id: subscription.id },
+        data: {
+          ...noCard,
+          status: 'CANCELLED',
+          accessUntil: paidUntil ?? (subscription.status === 'CANCELLED' ? subscription.accessUntil : null),
+        },
+      });
+    }
     return this.getMine(pro);
   }
 
