@@ -643,8 +643,44 @@ button.chip {
   background: var(--purple-soft);
   white-space: nowrap;
 }
-.users td.break {
-  word-break: break-all;
+.users-table {
+  table-layout: fixed;
+  min-width: 940px;
+}
+.users-table .w-email {
+  width: 220px;
+}
+.users-table .w-phone {
+  width: 165px;
+}
+.users-table .w-city {
+  width: 110px;
+}
+.users-table .w-kind {
+  width: 135px;
+}
+.users-table .w-date {
+  width: 140px;
+}
+.users-table th,
+.users-table td {
+  padding: 12px 14px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.users-table th + th,
+.users-table td + td {
+  border-left: 1.5px solid var(--line);
+}
+.users-table th + th {
+  border-left-color: rgb(17 17 20 / 0.15);
+}
+.users-table td.cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.users-table .badge {
+  margin-left: 0;
 }
 .pager {
   display: flex;

@@ -90,7 +90,15 @@ export function UsersTable({ day, onClearDay }: { day: string | null; onClearDay
       {data && data.total > 0 && (
         <>
           <div className={`table-scroll ${loading ? 'is-loading' : ''}`}>
-            <table>
+            <table className="users-table">
+              <colgroup>
+                <col />
+                <col className="w-email" />
+                <col className="w-phone" />
+                <col className="w-city" />
+                <col className="w-kind" />
+                <col className="w-date" />
+              </colgroup>
               <thead>
                 <tr>
                   <th>Nome</th>
@@ -104,16 +112,20 @@ export function UsersTable({ day, onClearDay }: { day: string | null; onClearDay
               <tbody>
                 {data.items.map((u) => (
                   <tr key={u.id}>
-                    <td>
+                    <td className="cut" title={u.name ?? undefined}>
                       <strong>{u.name ?? 'Sem nome'}</strong>
                     </td>
-                    <td className="break">{u.email ?? '—'}</td>
-                    <td className="nowrap">{fmtPhone(u.phone)}</td>
-                    <td>{u.city ?? '—'}</td>
-                    <td className="nowrap">
+                    <td className="cut" title={u.email ?? undefined}>
+                      {u.email ?? '—'}
+                    </td>
+                    <td>{fmtPhone(u.phone)}</td>
+                    <td className="cut" title={u.city ?? undefined}>
+                      {u.city ?? '—'}
+                    </td>
+                    <td>
                       <KindBadge user={u} />
                     </td>
-                    <td className="nowrap">{fmtDateTime(u.createdAt)}</td>
+                    <td>{fmtDateTime(u.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -144,10 +156,19 @@ export function UsersTable({ day, onClearDay }: { day: string | null; onClearDay
 function KindBadge({ user }: { user: AdminUser }) {
   const pro = user.professional;
   if (!pro) return <span className="badge gray">Cliente</span>;
-  if (pro.suspended) return <span className="badge red">Profissional suspenso</span>;
+  if (pro.suspended)
+    return (
+      <span className="badge red" title="Profissional suspenso">
+        Suspenso
+      </span>
+    );
   return pro.verified ? (
-    <span className="badge green">Profissional</span>
+    <span className="badge green" title="Profissional verificado">
+      Profissional
+    </span>
   ) : (
-    <span className="badge yellow">Profissional sem verificação</span>
+    <span className="badge yellow" title="Profissional que ainda não foi verificado">
+      Não verificado
+    </span>
   );
 }
