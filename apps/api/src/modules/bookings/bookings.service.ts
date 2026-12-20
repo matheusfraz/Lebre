@@ -255,6 +255,11 @@ export class BookingsService {
     return updated;
   }
 
+  /**
+   * The professional cancelled or did not show up: the order is open again, with a new first wave (the 2 h before
+   * the second wave count again). Professionals who had quoted it before can send a new quote, except the one
+   * who had this service.
+   */
   private async reopenOrder(orderId: string, tx: Tx): Promise<void> {
     await tx.order.update({
       where: { id: orderId },
@@ -262,6 +267,8 @@ export class BookingsService {
         status: 'OPEN',
         type: 'OPEN',
         noQuoteStage: 0,
+        currentWave: 1,
+        waveStartedAt: new Date(),
         nextStageAt: new Date(Date.now() + BusinessRules.NO_QUOTE_STAGE_DELAYS_MS[0]),
       },
     });

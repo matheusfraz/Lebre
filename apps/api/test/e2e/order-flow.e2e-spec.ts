@@ -1,3 +1,4 @@
+import { OrdersService } from '../../src/modules/orders/orders.service';
 import { createTestApp, type TestApp } from '../support/app';
 import { Fixtures, Flow, inDays } from '../support/fixtures';
 
@@ -216,6 +217,79 @@ describe('Order flow', () => {
       const { booking } = await flow.booking(client, pro, category, await fx.address(client));
       expect((await (await t.as(client)).post(`/bookings/${booking.id}/cancel`).send({})).status).toBe(400);
       expect((await db().booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe('SCHEDULED');
+    });
+  });
+
+  describe('reopened orders', () => {
+    const HOUR = 3_600_000;
+    const ago = (hours: number) => new Date(Date.now() - hours * HOUR);
+    const availableTo = async (pro: string) =>
+      ((await (await t.as(pro)).get('/orders/available')).body as { id: string }[]).map((o) => o.id);
+    const sendQuote = async (pro: string, orderId: string) =>
+      (await t.as(pro))
+        .post(`/orders/${orderId}/quotes`)
+        .send({ amountCents: 30_000, message: 'Posso ir amanhã.', proposedStartDate: inDays(3).toISOString() });
+
+    it('a renewed order gets its first wave again: the second wave waits 2 h from the renewal', async () => {
+      const category = await fx.category();
+      const client = await fx.user();
+      await fx.professional(category);
+      const order = await flow.openOrder(client, category, await fx.address(client));
+      // Expired days ago without quotes.
+      await db().order.update({
+        where: { id: order.id },
+        data: { status: 'EXPIRED', noQuoteStage: 3, nextStageAt: null, createdAt: ago(80), waveStartedAt: ago(80) },
+      });
+
+      expect((await (await t.as(client)).post(`/orders/${order.id}/renew`)).status).toBe(201);
+      await t.app.get(OrdersService).processSecondWave();
+      expect((await db().order.findUniqueOrThrow({ where: { id: order.id } })).currentWave).toBe(1);
+
+      await db().order.update({ where: { id: order.id }, data: { waveStartedAt: ago(2.1) } });
+      await t.app.get(OrdersService).processSecondWave();
+      expect((await db().order.findUniqueOrThrow({ where: { id: order.id } })).currentWave).toBe(2);
+    });
+
+    it('after the professional cancels, the order starts over: the others can quote again, the one who cancelled cannot', async () => {
+      const category = await fx.category();
+      const client = await fx.user();
+      const pro = await fx.professional(category, 'Escolhido');
+      const rival = await fx.professional(category, 'Rival');
+      const order = await flow.openOrder(client, category, await fx.address(client));
+      const quote = await flow.quote(pro, order.id);
+      await flow.quote(rival, order.id, 40_000);
+      const booking = await flow.accept(client, quote.id);
+      await db().order.update({ where: { id: order.id }, data: { createdAt: ago(5), waveStartedAt: ago(5), currentWave: 2 } });
+
+      expect((await (await t.as(pro)).post(`/bookings/${booking.id}/cancel`).send({ reason: 'Fiquei doente' })).status).toBe(201);
+      const reopened = await db().order.findUniqueOrThrow({ where: { id: order.id } });
+      expect(reopened).toMatchObject({ status: 'OPEN', currentWave: 1 });
+      expect(reopened.waveStartedAt.getTime()).toBeGreaterThan(Date.now() - 60_000);
+
+      // The rival, whose quote was rejected when the other one was accepted, sees the order again and quotes anew.
+      expect(await availableTo(rival)).toContain(order.id);
+      expect((await (await t.as(rival)).get(`/orders/${order.id}`)).body.myQuote).toBeNull();
+      const again = await sendQuote(rival, order.id);
+      expect(again.status).toBe(201);
+      expect(again.body).toMatchObject({ status: 'SENT', amountCents: 30_000 });
+      expect(await db().quote.count({ where: { orderId: order.id, professionalId: rival } })).toBe(1);
+      expect(await availableTo(rival)).not.toContain(order.id);
+      expect((await (await t.as(rival)).get(`/orders/${order.id}`)).body.myQuote).toMatchObject({ status: 'SENT' });
+
+      // Whoever had the service and cancelled it does not get it back.
+      expect(await availableTo(pro)).not.toContain(order.id);
+      expect((await sendQuote(pro, order.id)).status).toBe(409);
+    });
+
+    it('in the same round, a quote the client rejected still cannot be sent again', async () => {
+      const category = await fx.category();
+      const client = await fx.user();
+      const pro = await fx.professional(category);
+      const order = await flow.openOrder(client, category, await fx.address(client));
+      const quote = await flow.quote(pro, order.id);
+      expect((await (await t.as(client)).post(`/quotes/${quote.id}/reject`)).status).toBe(201);
+      expect(await availableTo(pro)).not.toContain(order.id);
+      expect((await sendQuote(pro, order.id)).status).toBe(409);
     });
   });
 });

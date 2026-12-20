@@ -10,6 +10,8 @@ import { CapacityService } from '../professionals/capacity.service';
 import { assertTakesNewWork } from '../professionals/takes-work';
 import { isBlockedBetween, notBlockedBy } from '../safety/blocks';
 import { CreateQuoteDto } from './dto/create-quote.dto';
+import { isStaleQuote } from './stale-quote';
+import { isUniqueViolation } from '../../database/prisma-errors';
 
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
 
@@ -46,16 +48,23 @@ export class QuotesService {
       const profile = await tx.professionalProfile.findUniqueOrThrow({ where: { userId: pro.id } });
       if (profile.status !== 'AVAILABLE') throw new BadRequestException('You are busy and cannot send new quotes');
 
-      // One quote per professional per order, whatever its status (also enforced by a unique index).
+      // One quote per professional per order (also a unique index), whatever its status. Only a quote from
+      // before the order was reopened gives way: the new quote takes its place.
       const mine = await tx.quote.findUnique({ where: { orderId_professionalId: { orderId, professionalId: pro.id } } });
-      if (mine) throw new ConflictException('You already sent a quote for this order');
+      if (mine && !isStaleQuote(mine, order)) throw new ConflictException('You already sent a quote for this order');
 
       const active = await tx.quote.count({ where: { orderId, status: { in: [...ACTIVE_QUOTE] } } });
       if (active >= BusinessRules.MAX_QUOTES_PER_ORDER) throw new ConflictException('This order already has 5 quotes');
 
-      const created = await tx.quote.create({ data: { ...dto, orderId, professionalId: pro.id } }).catch(() => {
-        throw new ConflictException('You already sent a quote for this order');
-      });
+      const created = mine
+        ? await tx.quote.update({
+            where: { id: mine.id },
+            data: { ...dto, message: dto.message ?? null, status: 'SENT', createdAt: new Date() },
+          })
+        : await tx.quote.create({ data: { ...dto, orderId, professionalId: pro.id } }).catch((error: unknown) => {
+            if (isUniqueViolation(error)) throw new ConflictException('You already sent a quote for this order');
+            throw error;
+          });
       await tx.order.update({
         where: { id: orderId },
         data: { status: 'NEGOTIATING', nextStageAt: null, expiresAt: order.type === 'DIRECT' ? null : undefined },

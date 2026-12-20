@@ -17,6 +17,7 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
 import { clientRating, visibleReview } from '../reviews/reviews.service';
 import { isBlockedBetween, notBlockedSql } from '../safety/blocks';
+import { isStaleQuote } from '../quotes/stale-quote';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
@@ -158,7 +159,10 @@ export class OrdersService {
       WHERE v.professional_id = ${pro.id}::uuid
         AND o.status IN ('OPEN', 'NEGOTIATING')
         AND (o.type = 'DIRECT' OR ${pro.suspended} = false)
-        AND NOT EXISTS (SELECT 1 FROM quotes q WHERE q.order_id = o.id AND q.professional_id = ${pro.id}::uuid)
+        AND NOT EXISTS (
+          SELECT 1 FROM quotes q WHERE q.order_id = o.id AND q.professional_id = ${pro.id}::uuid
+            AND (q.status IN ('SENT', 'PAUSED', 'ACCEPTED') OR q.created_at >= o.wave_started_at)
+        )
         AND NOT (o.declined_at IS NOT NULL AND o.target_professional_id = ${pro.id}::uuid)
         AND ${notBlockedSql(Prisma.sql`${pro.id}::uuid`, Prisma.sql`o.client_id`)}
       ORDER BY v.released_at DESC
@@ -187,7 +191,7 @@ export class OrdersService {
         targetProfessional: { select: { userId: true, user: { select: { name: true, deletedAt: true } } } },
         address: { select: { text: true, complement: true, neighborhood: true, city: true, latitude: true, longitude: true } },
         photos: { orderBy: { position: 'asc' } },
-        quotes: { where: { professionalId: user.id }, select: { id: true, status: true } },
+        quotes: { where: { professionalId: user.id }, select: { id: true, status: true, createdAt: true } },
         visibility: { where: { professionalId: user.id }, select: { wave: true } },
         // A cancelled or no-show booking no longer gives the professional the full address.
         bookings: { where: { professionalId: user.id, status: { in: ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED'] } }, select: { id: true } },
@@ -220,7 +224,8 @@ export class OrdersService {
       client: isClient ? null : this.clientCard(client.name, client.photoPath, client.deletedAt),
       clientRating: ratingTotals ? clientRating({ avg: ratingTotals._avg.stars, count: ratingTotals._count }) : null,
       photoUrls: photos,
-      myQuote: quotes[0] ?? null,
+      // A quote from before the order was reopened no longer counts: the professional can quote again.
+      myQuote: quotes[0] && !isStaleQuote(quotes[0], order) ? { id: quotes[0].id, status: quotes[0].status } : null,
       address: fullAddress ? address : { neighborhood: address.neighborhood, city: address.city },
     };
   }
@@ -331,6 +336,7 @@ export class OrdersService {
           expiresAt: null,
           noQuoteStage: 0,
           currentWave: 1,
+          waveStartedAt: new Date(),
           nextStageAt: this.firstStageAt(order.urgency),
         },
       });
@@ -353,6 +359,7 @@ export class OrdersService {
           renewed: true,
           noQuoteStage: 0,
           currentWave: 1,
+          waveStartedAt: new Date(),
           expiresAt: null,
           nextStageAt: this.firstStageAt(order.urgency),
         },
@@ -381,14 +388,17 @@ export class OrdersService {
   // Scheduled steps (called by the jobs module, every minute)
   // ---------------------------------------------------------------------------
 
-  /** Open orders 2 h old with fewer than 5 quotes become visible to every eligible professional. */
+  /**
+   * Open orders whose first wave went out 2 h ago with fewer than 5 quotes become visible to every eligible
+   * professional. Counted from the current first wave (`waveStartedAt`), so a renewed or reopened order gets its 2 h again.
+   */
   async processSecondWave(): Promise<number> {
     const due = await this.prisma.order.findMany({
       where: {
         type: 'OPEN',
         status: { in: [...ACTIVE_ORDER] },
         currentWave: 1,
-        createdAt: { lte: new Date(Date.now() - BusinessRules.SECOND_WAVE_AFTER_MS) },
+        waveStartedAt: { lte: new Date(Date.now() - BusinessRules.SECOND_WAVE_AFTER_MS) },
       },
       select: { id: true, _count: { select: { quotes: { where: { status: { in: [...ACTIVE_QUOTE] } } } } } },
       take: 200,

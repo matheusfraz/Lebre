@@ -383,6 +383,9 @@ model Order {
   urgency              Urgency
   status               OrderStatus @default(OPEN)
   currentWave          Int         @default(1) @map("current_wave")
+  /// When the current first wave was released: at creation, and again when the order is renewed, opened to
+  /// everyone or reopened after a cancelled or missed service. The second wave counts from here.
+  waveStartedAt        DateTime    @default(now()) @map("wave_started_at")
   /// Direct order: deadline for the professional to answer (4 h).
   expiresAt            DateTime?   @map("expires_at")
   /// No-quote escalation: stage 0 to 3 and when the next stage runs.
