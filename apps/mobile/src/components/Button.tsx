@@ -59,7 +59,14 @@ export function Button({ label, onPress, variant = 'primary', icon: Icon, loadin
               <ActivityIndicator color={p.fg} />
             ) : (
               <>
-                <AppText variant={compact ? 'small' : 'h3'} color={p.fg} style={{ fontWeight: '900' }}>
+                {/* Android with bold text and the default break strategy sometimes drops the last word ("Aceitar e"); simple measures it right. */}
+                <AppText
+                  variant={compact ? 'small' : 'h3'}
+                  color={p.fg}
+                  textBreakStrategy="simple"
+                  numberOfLines={2}
+                  style={{ fontWeight: '900', flexShrink: 1, textAlign: 'center' }}
+                >
                   {label}
                 </AppText>
                 {Icon && <Icon size={compact ? 16 : 22} color={p.fg} strokeWidth={2.75} />}

@@ -82,7 +82,8 @@ function ProviderButton({
             ) : (
               <>
                 <Logo />
-                <AppText variant="h3" color={fg} style={{ fontWeight: '900' }}>
+                {/* "simple" for the same reason as in `Button`: Android could drop the last word. */}
+                <AppText variant="h3" color={fg} textBreakStrategy="simple" style={{ fontWeight: '900', flexShrink: 1 }}>
                   {label}
                 </AppText>
               </>
