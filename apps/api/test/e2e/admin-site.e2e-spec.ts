@@ -117,7 +117,7 @@ describe('Admin site', () => {
       expect(session.status).toBe(200);
       expect(session.body).toMatchObject({ id: admin, mfa: false });
 
-      for (const path of ['/admin/dashboard', '/admin/verifications', '/admin/reports', '/admin/actions', '/admin/queue']) {
+      for (const path of ['/admin/dashboard', '/admin/users', '/admin/verifications', '/admin/reports', '/admin/actions', '/admin/queue']) {
         const res = await agent.get(path);
         expect(res.status).toBe(403);
         expect(res.body.code).toBe('mfa_required');
@@ -161,6 +161,50 @@ describe('Admin site', () => {
       expect(after.professionals.notVerified - before.professionals.notVerified).toBe(1);
       expect(after.signupsLast30Days).toHaveLength(30);
       expect(after.byCity.find((c: { city: string }) => c.city === 'Leopoldina').professionals).toBeGreaterThanOrEqual(4);
+    });
+  });
+
+  describe('accounts table', () => {
+    type Row = { id: string; name: string; professional: { verified: boolean } | null };
+    const ids = (body: { items: Row[] }) => body.items.map((u) => u.id);
+
+    it('searches by name or e-mail (accents and case aside), filters professional / client and pages, without deleted accounts', async () => {
+      const admin = await t.as(await fx.admin(), ADMIN_CLAIMS);
+      const tag = randomUUID().slice(0, 6);
+      const client = await fx.user(`Joao Tabela${tag}`);
+      await t.prisma.user.update({ where: { id: client }, data: { name: `João Tabela${tag}`, email: `joao-${tag}@teste.lebre.invalid` } });
+      const pro = await fx.professional(await fx.category(), `Tabela${tag} Profissional`);
+      const deleted = await fx.user(`Tabela${tag} Apagado`);
+      await t.prisma.user.update({ where: { id: deleted }, data: { deletedAt: new Date() } });
+
+      const all = (await admin.get(`/admin/users?q=TABELA${tag}`)).body;
+      expect(all.total).toBe(2);
+      expect(ids(all)).toEqual([pro, client]); // newest first
+      expect(all.items[0]).toMatchObject({ city: 'Leopoldina', professional: { verified: true, suspended: false } });
+      expect(all.items[1].professional).toBeNull();
+
+      expect(ids((await admin.get(`/admin/users?q=joao tabela${tag}`)).body)).toEqual([client]);
+      expect(ids((await admin.get(`/admin/users?q=joao-${tag}@`)).body)).toEqual([client]);
+      expect(ids((await admin.get(`/admin/users?q=tabela${tag}&type=professional`)).body)).toEqual([pro]);
+      expect(ids((await admin.get(`/admin/users?q=tabela${tag}&type=client`)).body)).toEqual([client]);
+      expect((await admin.get('/admin/users?q=%25')).status).toBe(200); // "%" is a plain character, not "anything"
+
+      const page2 = (await admin.get(`/admin/users?q=tabela${tag}&page=2&pageSize=1`)).body;
+      expect(page2).toMatchObject({ total: 2, page: 2, pageSize: 1 });
+      expect(ids(page2)).toEqual([client]);
+    });
+
+    it('shows the accounts of one day of the chart (Brasília time) and refuses a day that is not a date', async () => {
+      const admin = await t.as(await fx.admin(), ADMIN_CLAIMS);
+      const tag = randomUUID().slice(0, 6);
+      const late = await fx.user(`Dia${tag}`);
+      // 01:30 UTC on Dec 2 is still Dec 1 in Brasília.
+      await t.prisma.user.update({ where: { id: late }, data: { createdAt: new Date('2026-12-02T01:30:00Z') } });
+
+      expect(ids((await admin.get(`/admin/users?day=2026-12-01&q=dia${tag}`)).body)).toEqual([late]);
+      expect((await admin.get(`/admin/users?day=2026-12-02&q=dia${tag}`)).body.total).toBe(0);
+      expect((await admin.get('/admin/users?day=2026-13-01')).status).toBe(400);
+      expect((await admin.get('/admin/users?type=admin')).status).toBe(400);
     });
   });
 

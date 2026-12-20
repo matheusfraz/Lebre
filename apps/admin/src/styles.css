@@ -577,7 +577,81 @@ details summary {
   stroke-width: 2;
 }
 .chart .bar.on {
+  fill: var(--lilac);
+}
+.chart .bar.picked {
   fill: var(--yellow);
+}
+.chart .day {
+  cursor: pointer;
+  outline: none;
+}
+.chart .hit {
+  fill: transparent;
+}
+.chart .day[aria-pressed='true'] .hit {
+  fill: var(--yellow-soft);
+}
+.chart .day:focus-visible .hit {
+  stroke: var(--purple);
+  stroke-width: 2;
+}
+
+/* Accounts table under the chart */
+.users {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 2.5px dashed var(--ink);
+}
+.users-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.users-head h2 {
+  margin: 0;
+}
+button.chip {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--yellow);
+  font-size: 0.85rem;
+}
+.users-filters {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.users-filters input {
+  flex: 1 1 260px;
+  width: auto;
+}
+.users .table-scroll {
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  overflow-x: auto;
+}
+.users .table-scroll.is-loading {
+  opacity: 0.55;
+}
+.users th {
+  background: var(--purple-soft);
+  white-space: nowrap;
+}
+.users td.break {
+  word-break: break-all;
+}
+.pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 .chart .axis {
   stroke: var(--ink);

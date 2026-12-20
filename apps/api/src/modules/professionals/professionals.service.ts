@@ -19,6 +19,7 @@ import { SearchByNameDto } from './dto/search-by-name.dto';
 import { SearchProfessionalsDto } from './dto/search-professionals.dto';
 import { SubmitVerificationDto } from './dto/submit-verification.dto';
 import { UpdateProfessionalDto } from './dto/update-professional.dto';
+import { fold, foldSql, likeLiteral } from '../../common/text/search';
 
 interface SearchRow {
   professional_id: string;
@@ -40,21 +41,6 @@ interface NameSearchRow {
   rating_count: number | null;
   categories: { id: string; name: string; slug: string }[] | null;
 }
-
-/** Lowercase without accents, so "Joao" finds "João". Keep in step with `foldSql`. */
-const fold = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-
-/** The same folding in SQL, without the unaccent extension: the accented letters of Portuguese (upper case too, whatever the collation). */
-const foldSql = (column: Prisma.Sql) =>
-  Prisma.sql`translate(lower(${column}), 'áàâãäéèêëíìîïóòôõöúùûüçñÁÀÂÃÄÉÈÊËÍÌÎÏÓÒÔÕÖÚÙÛÜÇÑ',
-    'aaaaaeeeeiiiiooooouuuucnaaaaaeeeeiiiiooooouuuucn')`;
-
-/** Escapes LIKE wildcards typed by the user, so "%" and "_" are plain characters. */
-const likeLiteral = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 @Injectable()
 export class ProfessionalsService {

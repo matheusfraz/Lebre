@@ -86,3 +86,21 @@ export interface AdminAction {
   admin: { id: string; name: string | null; email: string | null } | null;
   subject: { id: string; name: string | null; email: string | null } | null;
 }
+
+export interface AdminUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  createdAt: string;
+  /** The professional's city, or the city of the default address. */
+  city: string | null;
+  professional: { verified: boolean; suspended: boolean } | null;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}

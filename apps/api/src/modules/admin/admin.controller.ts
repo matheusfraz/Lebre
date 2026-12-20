@@ -8,6 +8,7 @@ import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
 import { AdminService } from './admin.service';
 import { SignInCodeDto } from './dto/sign-in-code.dto';
+import { ListUsersDto } from './dto/list-users.dto';
 import { ListVerificationsDto } from './dto/list-verifications.dto';
 import { CloseReportDto, ListReportsDto } from './dto/report.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
@@ -44,6 +45,11 @@ export class AdminController {
   @Get('dashboard')
   dashboard() {
     return this.admin.dashboard();
+  }
+
+  @Get('users')
+  users(@Query() query: ListUsersDto) {
+    return this.admin.listUsers(query);
   }
 
   @Get('actions')

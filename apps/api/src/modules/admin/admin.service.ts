@@ -5,6 +5,7 @@ import { BusinessRules } from '../../config/business-rules';
 import { parseAdminEmails } from '../../config/env.validation';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service';
+import { fold, foldSql, likeLiteral } from '../../common/text/search';
 import { EncryptionService } from '../../integrations/crypto/encryption.service';
 import { cpfContext } from '../professionals/cpf';
 import { standingSelect, subscriptionInGoodStanding } from '../subscriptions/standing';
@@ -13,6 +14,7 @@ import { SupabaseStorageService } from '../../integrations/supabase/supabase-sto
 import { NotificationsService } from '../notifications/notifications.service';
 import { listedProfessional } from '../ranking/ranking.sql';
 import { AdminActionsService } from './admin-actions.service';
+import { type ListUsersDto } from './dto/list-users.dto';
 import { type ListVerificationsDto } from './dto/list-verifications.dto';
 import { type CloseReportDto, type ListReportsDto } from './dto/report.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
@@ -25,6 +27,12 @@ const VERIFICATION_FILES_RETENTION_DAYS = 30;
  * within the grace days) and not suspended in any way. Expects professional_profiles as `p`, subscriptions as `s`.
  */
 const activeProfessional = Prisma.sql`(${listedProfessional} AND p.status <> 'SUSPENDED')`;
+
+/**
+ * The Brasília calendar day of a timestamp column. The columns hold UTC without a time zone (Prisma's TIMESTAMP(3)),
+ * so they are read as UTC first; otherwise a sign-up at 22:30 in Brasília would count on the next day.
+ */
+const brasiliaDay = (column: Prisma.Sql) => Prisma.sql`((${column} AT TIME ZONE 'UTC') AT TIME ZONE 'America/Sao_Paulo')::date`;
 
 const whatsappLink = (phone: string | null, text: string) =>
   phone ? `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}` : null;
@@ -124,9 +132,9 @@ export class AdminService {
     const signups = await this.prisma.$queryRaw<{ day: string; accounts: number; professionals: number }[]>`
       SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
              (SELECT COUNT(*)::int FROM users u
-               WHERE u.deleted_at IS NULL AND (u.created_at AT TIME ZONE 'America/Sao_Paulo')::date = d.day) AS accounts,
+               WHERE u.deleted_at IS NULL AND ${brasiliaDay(Prisma.sql`u.created_at`)} = d.day) AS accounts,
              (SELECT COUNT(*)::int FROM professional_profiles p JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
-               WHERE (p.created_at AT TIME ZONE 'America/Sao_Paulo')::date = d.day) AS professionals
+               WHERE ${brasiliaDay(Prisma.sql`p.created_at`)} = d.day) AS professionals
       FROM generate_series((now() AT TIME ZONE 'America/Sao_Paulo')::date - 29, (now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 day') AS d(day)
       ORDER BY d.day
     `;
@@ -167,6 +175,67 @@ export class AdminService {
       signupsLast30Days: signups,
       pending: { verifications: pendingVerifications, reports: openReports },
       generatedAt: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * Accounts of the dashboard table, newest first: all of them, or those created on one day (Brasília time, as
+   * the sign-up chart counts them), with a name or e-mail search and professional / client-only filter.
+   * Deleted accounts never show, as in every dashboard number.
+   */
+  async listUsers({ day, q, type = 'all', page, pageSize, skip }: ListUsersDto) {
+    const filters: Prisma.Sql[] = [Prisma.sql`u.deleted_at IS NULL`];
+    if (day) filters.push(Prisma.sql`${brasiliaDay(Prisma.sql`u.created_at`)} = ${day}::date`);
+    const term = q?.trim();
+    if (term) {
+      const like = `%${likeLiteral(fold(term))}%`;
+      filters.push(Prisma.sql`(${foldSql(Prisma.sql`u.name`)} LIKE ${like} OR lower(u.email) LIKE ${like})`);
+    }
+    if (type === 'professional') filters.push(Prisma.sql`p.user_id IS NOT NULL`);
+    if (type === 'client') filters.push(Prisma.sql`p.user_id IS NULL`);
+    const where = Prisma.join(filters, ' AND ');
+
+    const [{ total }] = await this.prisma.$queryRaw<{ total: number }[]>`
+      SELECT COUNT(*)::int AS total
+      FROM users u
+      LEFT JOIN professional_profiles p ON p.user_id = u.id
+      WHERE ${where}
+    `;
+    const rows = await this.prisma.$queryRaw<
+      {
+        id: string;
+        name: string | null;
+        email: string | null;
+        phone: string | null;
+        created_at: Date;
+        address_city: string | null;
+        pro_city: string | null;
+        verified_at: Date | null;
+        pro_status: string | null;
+      }[]
+    >`
+      SELECT u.id, u.name, u.email, u.phone, u.created_at,
+             a.city AS address_city, p.city AS pro_city, p.verified_at, p.status::text AS pro_status
+      FROM users u
+      LEFT JOIN professional_profiles p ON p.user_id = u.id
+      LEFT JOIN LATERAL (SELECT city FROM addresses WHERE user_id = u.id AND is_default LIMIT 1) a ON true
+      WHERE ${where}
+      ORDER BY u.created_at DESC, u.id
+      LIMIT ${pageSize} OFFSET ${skip}
+    `;
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        email: r.email,
+        phone: r.phone,
+        createdAt: r.created_at,
+        city: r.pro_city ?? r.address_city,
+        professional: r.pro_status ? { verified: r.verified_at !== null, suspended: r.pro_status === 'SUSPENDED' } : null,
+      })),
+      total,
+      page,
+      pageSize,
     };
   }
 
