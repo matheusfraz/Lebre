@@ -1031,29 +1031,223 @@ h3 .badge:first-child {
   margin: 0;
   font-size: 1.4rem;
 }
-.docs {
+.modal-title {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
-  margin: 8px 0;
+  gap: 4px;
+  min-width: 0;
 }
-.docs figure {
-  margin: 0;
+.modal-subtitle {
+  color: var(--muted);
+  font-size: 0.85rem;
 }
-.docs img {
+.modal-subtitle .badge {
+  margin: 0 4px 0 0;
+}
+.modal.has-footer {
+  padding-bottom: 0;
+}
+.modal-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 22px -26px 0;
+  padding: 14px 26px;
+  background: var(--white);
+  border-top: var(--border);
+  border-radius: 0 0 22px 22px;
+}
+.footer-actions {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+.refuse {
+  display: grid;
+  gap: 10px;
   width: 100%;
-  height: 220px;
-  object-fit: contain;
-  background: #f2f1f6;
-  border: var(--border);
-  border-radius: var(--radius-sm);
-  display: block;
 }
-.docs figcaption {
+.refuse label .muted {
+  font-weight: 400;
+}
+
+/* Review of a request to become a professional */
+.review {
+  display: grid;
+  gap: 22px;
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+.fact {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.fact-label {
+  color: var(--muted);
   font-size: 0.8rem;
   font-weight: 600;
+}
+.fact-value {
+  font-weight: 700;
+  min-width: 0;
+}
+.fact-note {
   color: var(--muted);
-  margin-top: 6px;
+  font-weight: 500;
+  font-size: 0.8rem;
+  margin-left: 4px;
+}
+.with-copy {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.with-copy .cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.with-copy .fact-note {
+  margin: 0 2px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip-tag {
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--purple-soft);
+  color: var(--purple-dark);
+}
+.bio {
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--lavender);
+  border-radius: var(--radius-sm);
+}
+.bio figcaption {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.bio blockquote {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.review-section {
+  display: grid;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 2px solid var(--line);
+}
+.review-section h3 {
+  margin: 0;
+}
+.docs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+a.doc {
+  position: relative;
+  display: block;
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: #f2f1f6;
+}
+a.doc img {
+  display: block;
+  width: 100%;
+  height: 230px;
+  object-fit: contain;
+}
+a.doc:hover img {
+  opacity: 0.92;
+}
+.doc-label {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  background: var(--ink);
+  color: var(--white);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+.docs-locked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 18px;
+  border: 2px dashed var(--subtle);
+  border-radius: var(--radius-sm);
+}
+.cpf-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 20px;
+  align-items: start;
+}
+.cpf-data {
+  display: grid;
+  gap: 12px;
+}
+.mono-num {
+  font-variant-numeric: tabular-nums;
+}
+.receita-link {
+  justify-self: start;
+  margin-top: 4px;
+}
+.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  background: var(--lavender);
+  border-radius: var(--radius-sm);
+  display: grid;
+}
+.checklist label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-weight: 500;
+  font-size: 0.9rem;
+  padding: 9px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.checklist label:hover {
+  background: rgb(255 255 255 / 0.7);
+}
+.checklist input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  flex: none;
+  box-shadow: none;
+  accent-color: var(--purple);
+}
+.checklist input:checked + span {
+  color: var(--muted);
+  text-decoration: line-through;
 }
 .decision {
   border-top: 2.5px dashed var(--ink);
@@ -1098,6 +1292,11 @@ h3 .badge:first-child {
   }
   .hero-art {
     display: none;
+  }
+  .facts,
+  .docs,
+  .cpf-grid {
+    grid-template-columns: 1fr;
   }
   .table-scroll {
     overflow-x: auto;

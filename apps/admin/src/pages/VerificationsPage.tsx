@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
+import { CopyButton } from '../components/CopyButton';
 import { Modal } from '../components/Modal';
 import { Segmented } from '../components/Segmented';
 import { api, errorText } from '../lib/api';
@@ -115,6 +116,7 @@ function ReviewModal({ verification: v, onClose, onDone }: { verification: Verif
   const [error, setError] = useState('');
   const u = v.professional.user;
   const pending = v.status === 'PENDING';
+  const mustSeeFiles = !files && !v.filesDeletedAt;
 
   async function showFiles() {
     setLoadingFiles(true);
@@ -143,29 +145,103 @@ function ReviewModal({ verification: v, onClose, onDone }: { verification: Verif
     }
   }
 
-  return (
-    <Modal title={u.name ?? 'Pedido de profissional'} onClose={onClose} wide>
-      <div className="stack">
-        <dl className="kv">
-          <dt>E-mail</dt>
-          <dd>{u.email ?? '—'}</dd>
-          <dt>Telefone</dt>
-          <dd>
-            {fmtPhone(u.phone)}{' '}
-            {u.phoneVerifiedAt ? <span className="badge green">confirmado</span> : <span className="badge gray">não confirmado</span>}
-          </dd>
-          <dt>Cidade</dt>
-          <dd>{v.professional.city}</dd>
-          <dt>Categorias</dt>
-          <dd>{v.professional.categories.join(', ') || '—'}</dd>
-          <dt>Conta criada</dt>
-          <dd>{fmtDate(u.createdAt)}</dd>
-          <dt>Pedido enviado</dt>
-          <dd>{fmtDateTime(v.createdAt)}</dd>
-        </dl>
-        {v.professional.description && <p className="quote">{v.professional.description}</p>}
+  const footer = pending ? (
+    refusing ? (
+      <div className="refuse">
+        <label>
+          Motivo da recusa <span className="muted">(o profissional vê esse texto)</span>
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={2}
+            maxLength={500}
+            autoFocus
+            placeholder="Ex.: a selfie está borrada, envie outra."
+          />
+        </label>
+        {error && <p className="error">{error}</p>}
+        <div className="footer-actions">
+          <button className="ghost" onClick={() => setRefusing(false)} disabled={busy}>
+            Voltar
+          </button>
+          <button className="danger" onClick={() => void decide('REJECTED')} disabled={busy || reason.trim().length < 3}>
+            {busy ? 'Salvando…' : 'Confirmar recusa'}
+          </button>
+        </div>
+      </div>
+    ) : (
+      <>
+        <span className="muted small">{mustSeeFiles ? 'Veja os documentos antes de aprovar.' : 'Conferiu tudo? Decida o pedido.'}</span>
+        {error && <p className="error">{error}</p>}
+        <div className="footer-actions">
+          <button className="danger-ghost" onClick={() => setRefusing(true)} disabled={busy}>
+            Recusar
+          </button>
+          <button className="primary" onClick={() => void decide('APPROVED')} disabled={busy || mustSeeFiles}>
+            {busy ? 'Salvando…' : 'Aprovar profissional'}
+          </button>
+        </div>
+      </>
+    )
+  ) : undefined;
 
-        <section>
+  return (
+    <Modal
+      title={u.name ?? 'Pedido de profissional'}
+      subtitle={
+        <>
+          <StatusBadge status={v.status} /> <span title={fmtDateTime(v.createdAt)}>Pedido enviado {since(v.createdAt)}</span>
+          {v.status !== 'PENDING' && v.reviewedAt && <> · analisado em {fmtDateTime(v.reviewedAt)}</>}
+        </>
+      }
+      footer={footer}
+      onClose={onClose}
+      wide
+    >
+      <div className="review">
+        {v.reason && v.status === 'REJECTED' && <p className="notice">Motivo da recusa: “{v.reason}”</p>}
+
+        <section className="facts">
+          <Fact label="E-mail">
+            {u.email ? (
+              <span className="with-copy">
+                <span className="cut" title={u.email}>
+                  {u.email}
+                </span>
+                <CopyButton text={u.email} />
+              </span>
+            ) : (
+              '—'
+            )}
+          </Fact>
+          <Fact label="Telefone">
+            {fmtPhone(u.phone)} <span className="fact-note">{u.phoneVerifiedAt ? 'confirmado' : 'não confirmado'}</span>
+          </Fact>
+          <Fact label="Cidade">{v.professional.city}</Fact>
+          <Fact label="Categorias">
+            {v.professional.categories.length ? (
+              <span className="chips">
+                {v.professional.categories.map((c) => (
+                  <span key={c} className="chip-tag">
+                    {c}
+                  </span>
+                ))}
+              </span>
+            ) : (
+              '—'
+            )}
+          </Fact>
+          <Fact label="Conta criada">{fmtDate(u.createdAt)}</Fact>
+          <Fact label="Pedido enviado">{fmtDateTime(v.createdAt)}</Fact>
+        </section>
+        {v.professional.description && (
+          <figure className="bio">
+            <figcaption>Como se apresenta</figcaption>
+            <blockquote>{v.professional.description}</blockquote>
+          </figure>
+        )}
+
+        <section className="review-section">
           <h3>Documento e selfie</h3>
           {v.filesDeletedAt ? (
             <p className="muted">
@@ -174,129 +250,99 @@ function ReviewModal({ verification: v, onClose, onDone }: { verification: Verif
           ) : files ? (
             <>
               <div className="docs">
-                <DocImage src={files.documentFront} label="Frente do documento" />
-                <DocImage src={files.documentBack} label="Verso do documento" />
+                <DocImage src={files.documentFront} label="Frente" />
+                <DocImage src={files.documentBack} label="Verso" />
                 <DocImage src={files.selfie} label="Selfie" />
               </div>
-              <p className="muted small">Os links valem por poucos minutos. Clique numa imagem para ver em tamanho real.</p>
-              <CpfCheck files={files} name={u.name} />
+              <p className="muted small">Clique numa imagem para ver em tamanho real. Os links valem por poucos minutos.</p>
             </>
           ) : (
-            <>
+            <div className="docs-locked">
               <p className="muted small">Abrir os documentos fica registrado no histórico (LGPD).</p>
               <button className="ghost" onClick={() => void showFiles()} disabled={loadingFiles}>
                 {loadingFiles ? 'Abrindo…' : 'Ver documentos'}
               </button>
-            </>
+            </div>
           )}
           {filesError && <p className="error">{filesError}</p>}
         </section>
 
-        {pending && (
-          <section className="decision">
-            {refusing ? (
-              <div className="stack">
-                <label>
-                  Motivo da recusa (o profissional vê esse texto)
-                  <textarea
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    rows={3}
-                    maxLength={500}
-                    autoFocus
-                    placeholder="Ex.: a selfie está borrada, envie outra."
-                  />
-                </label>
-                <div className="row">
-                  <button className="danger" onClick={() => void decide('REJECTED')} disabled={busy || reason.trim().length < 3}>
-                    {busy ? 'Salvando…' : 'Confirmar recusa'}
-                  </button>
-                  <button className="ghost" onClick={() => setRefusing(false)} disabled={busy}>
-                    Voltar
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="row">
-                <button className="primary" onClick={() => void decide('APPROVED')} disabled={busy || (!files && !v.filesDeletedAt)}>
-                  {busy ? 'Salvando…' : 'Aprovar'}
-                </button>
-                <button className="danger-ghost" onClick={() => setRefusing(true)} disabled={busy}>
-                  Recusar
-                </button>
-                {!files && !v.filesDeletedAt && <span className="muted small">Veja os documentos antes de aprovar.</span>}
-              </div>
-            )}
-            {error && <p className="error">{error}</p>}
-          </section>
-        )}
+        {files && <CpfCheck files={files} name={u.name} />}
       </div>
     </Modal>
   );
 }
 
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="fact">
+      <span className="fact-label">{label}</span>
+      <span className="fact-value">{children}</span>
+    </div>
+  );
+}
+
 /** What to compare before approving, with the CPF and birth date ready to paste on the Receita site. */
 function CpfCheck({ files, name }: { files: VerificationFiles; name: string | null }) {
-  const [copied, setCopied] = useState('');
-  async function copy(label: string, text: string) {
-    await navigator.clipboard.writeText(text).catch(() => undefined);
-    setCopied(label);
-  }
+  const checks = [
+    'O nome da Receita é o mesmo do documento e do cadastro',
+    'O CPF do documento é o digitado e está “Regular” na Receita',
+    'O rosto da selfie é o do documento, e a pessoa segura esse documento',
+  ];
+  const [done, setDone] = useState<boolean[]>(checks.map(() => false));
+
   return (
-    <div className="stack">
-      <h3>Conferir o CPF</h3>
-      <dl className="kv">
-        <dt>CPF digitado</dt>
-        <dd>
-          {files.cpf ? (
-            <>
-              {fmtCpf(files.cpf)}{' '}
-              <button className="ghost" onClick={() => void copy('cpf', files.cpf!)}>
-                {copied === 'cpf' ? 'Copiado' : 'Copiar'}
-              </button>
-            </>
-          ) : (
-            '—'
-          )}
-        </dd>
-        <dt>Nascimento</dt>
-        <dd>
-          {files.birthDate ? (
-            <>
-              {fmtBirth(files.birthDate)} ({ageOf(files.birthDate)} anos){' '}
-              <button className="ghost" onClick={() => void copy('birth', fmtBirth(files.birthDate!))}>
-                {copied === 'birth' ? 'Copiado' : 'Copiar'}
-              </button>
-            </>
-          ) : (
-            'não informado (pedido antigo)'
-          )}
-        </dd>
-        <dt>Nome no cadastro</dt>
-        <dd>{name ?? '—'}</dd>
-      </dl>
-      <p className="small">
-        <a href={RECEITA_CPF_URL} target="_blank" rel="noopener noreferrer">
-          Abrir a consulta de CPF da Receita Federal
-        </a>{' '}
-        (cole o CPF e a data, resolva o captcha e veja o nome).
-      </p>
-      <ul className="small">
-        <li>O nome da Receita é o mesmo do documento e do cadastro?</li>
-        <li>O CPF do documento é o mesmo digitado? A situação na Receita está “Regular”?</li>
-        <li>O rosto da selfie é o da foto do documento, e a pessoa está segurando esse documento?</li>
-      </ul>
-    </div>
+    <section className="review-section">
+      <h3>Conferir na Receita</h3>
+      <div className="cpf-grid">
+        <div className="cpf-data">
+          <Fact label="CPF digitado">
+            {files.cpf ? (
+              <span className="with-copy">
+                <span className="mono-num">{fmtCpf(files.cpf)}</span>
+                <CopyButton text={files.cpf} label="CPF" />
+              </span>
+            ) : (
+              '—'
+            )}
+          </Fact>
+          <Fact label="Nascimento">
+            {files.birthDate ? (
+              <span className="with-copy">
+                <span className="mono-num">{fmtBirth(files.birthDate)}</span>
+                <span className="fact-note">{ageOf(files.birthDate)} anos</span>
+                <CopyButton text={fmtBirth(files.birthDate)} label="data de nascimento" />
+              </span>
+            ) : (
+              'não informado (pedido antigo)'
+            )}
+          </Fact>
+          <Fact label="Nome no cadastro">{name ?? '—'}</Fact>
+          <a className="receita-link" href={RECEITA_CPF_URL} target="_blank" rel="noopener noreferrer">
+            Abrir a consulta de CPF da Receita
+          </a>
+          <p className="muted small">Cole o CPF e a data, resolva o captcha e veja o nome.</p>
+        </div>
+        <ul className="checklist">
+          {checks.map((text, i) => (
+            <li key={text}>
+              <label>
+                <input type="checkbox" checked={done[i]} onChange={() => setDone((d) => d.map((x, j) => (j === i ? !x : x)))} />
+                <span>{text}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }
 
 function DocImage({ src, label }: { src: string; label: string }) {
   return (
-    <figure>
-      <a href={src} target="_blank" rel="noopener noreferrer">
-        <img src={src} alt={label} />
-      </a>
-      <figcaption>{label}</figcaption>
-    </figure>
+    <a className="doc" href={src} target="_blank" rel="noopener noreferrer">
+      <img src={src} alt={label} />
+      <span className="doc-label">{label}</span>
+    </a>
   );
 }
