@@ -9,7 +9,7 @@ import { AppText, Button, Header, Screen, SectionHeader, Sticker, TextField } fr
 import { useSession } from '@/features/auth/session';
 import { formatCpf, isValidCpf } from '@/features/subscription/card';
 import { colors, radius, spacing } from '@/theme';
-import { useCheckCpf, useSubmitVerification, verificationErrorMessage } from '../api';
+import { type PickedPhoto, useCheckCpf, useSubmitVerification, verificationErrorMessage } from '../api';
 
 type PhotoSlot = 'documentFront' | 'documentBack' | 'selfie';
 
@@ -82,7 +82,7 @@ function Form({ afterSignup, rejectedReason }: { afterSignup: boolean; rejectedR
   const [cpf, setCpf] = useState('');
   const [cpfError, setCpfError] = useState<string>();
   const [birth, setBirth] = useState('');
-  const [photos, setPhotos] = useState<Partial<Record<PhotoSlot, string>>>({});
+  const [photos, setPhotos] = useState<Partial<Record<PhotoSlot, PickedPhoto>>>({});
   const [error, setError] = useState<string>();
   const sending = useRef(false);
 
@@ -112,7 +112,7 @@ function Form({ afterSignup, rejectedReason }: { afterSignup: boolean; rejectedR
   async function pick(slot: PhotoSlot, source: 'camera' | 'library') {
     const options: ImagePicker.ImagePickerOptions = {
       mediaTypes: ['images'],
-      quality: 0.8,
+      quality: 0.7,
       preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
       cameraType: slot === 'selfie' ? ImagePicker.CameraType.front : ImagePicker.CameraType.back,
     };
@@ -124,7 +124,10 @@ function Form({ afterSignup, rejectedReason }: { afterSignup: boolean; rejectedR
       }
     }
     const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-    if (!result.canceled) setPhotos((p) => ({ ...p, [slot]: result.assets[0].uri }));
+    if (!result.canceled) {
+      const { uri, width, height } = result.assets[0];
+      setPhotos((p) => ({ ...p, [slot]: { uri, width, height } }));
+    }
   }
 
   function choose(slot: PhotoSlot) {
@@ -143,9 +146,9 @@ function Form({ afterSignup, rejectedReason }: { afterSignup: boolean; rejectedR
       await submit.mutateAsync({
         cpf: cpf.replace(/\D/g, ''),
         birthDate,
-        documentFrontUri: photos.documentFront!,
-        documentBackUri: photos.documentBack!,
-        selfieUri: photos.selfie!,
+        documentFront: photos.documentFront!,
+        documentBack: photos.documentBack!,
+        selfie: photos.selfie!,
       });
       // `me` now says PENDING, so this screen shows "Em análise".
     } catch (e) {
@@ -215,7 +218,7 @@ function Form({ afterSignup, rejectedReason }: { afterSignup: boolean; rejectedR
         inteiro aparecendo.
       </AppText>
       {SLOTS.map((slot) => (
-        <PhotoTile key={slot.key} slot={slot} uri={photos[slot.key]} onPress={() => choose(slot.key)} />
+        <PhotoTile key={slot.key} slot={slot} uri={photos[slot.key]?.uri} onPress={() => choose(slot.key)} />
       ))}
 
       <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>

@@ -151,13 +151,20 @@ export function useCheckCpf() {
   });
 }
 
+/** A picked photo: its file and size (the size lets it be shrunk in one pass). */
+export interface PickedPhoto {
+  uri: string;
+  width: number;
+  height: number;
+}
+
 export interface VerificationInput {
   cpf: string;
   /** YYYY-MM-DD. */
   birthDate: string;
-  documentFrontUri: string;
-  documentBackUri: string;
-  selfieUri: string;
+  documentFront: PickedPhoto;
+  documentBack: PickedPhoto;
+  selfie: PickedPhoto;
 }
 
 /**
@@ -166,17 +173,21 @@ export interface VerificationInput {
  */
 export function useSubmitVerification() {
   return useMutation({
-    mutationFn: async ({ cpf, birthDate, documentFrontUri, documentBackUri, selfieUri }: VerificationInput) => {
+    mutationFn: async ({ cpf, birthDate, documentFront, documentBack, selfie }: VerificationInput) => {
       const urls = await api<Record<'documentFront' | 'documentBack' | 'selfie', { path: string; uploadUrl: string }>>(
         '/professionals/me/verification/upload-urls',
         { method: 'POST' },
       );
       try {
-        await Promise.all([
-          uploadToSignedUrl(urls.documentFront.uploadUrl, env.demo ? documentFrontUri : await shrinkPhoto(documentFrontUri)),
-          uploadToSignedUrl(urls.documentBack.uploadUrl, env.demo ? documentBackUri : await shrinkPhoto(documentBackUri)),
-          uploadToSignedUrl(urls.selfie.uploadUrl, env.demo ? selfieUri : await shrinkPhoto(selfieUri)),
-        ]);
+        // One photo at a time (shrink, then send): three camera photos handled at once can use enough memory
+        // for Android to close the app.
+        for (const [photo, url] of [
+          [documentFront, urls.documentFront],
+          [documentBack, urls.documentBack],
+          [selfie, urls.selfie],
+        ] as const) {
+          await uploadToSignedUrl(url.uploadUrl, env.demo ? photo.uri : await shrinkPhoto(photo.uri, photo));
+        }
       } catch (e) {
         throw new Error('Não conseguimos enviar as fotos. Confira a internet e tente de novo.', { cause: e });
       }
