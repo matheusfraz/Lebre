@@ -1,7 +1,7 @@
 import { BOOKING_CAP, formatBRL, type MyQuote } from '@lebre/shared';
-import { type Href, router } from 'expo-router';
-import { CreditCard } from 'lucide-react-native';
-import { useState } from 'react';
+import { type Href, router, useFocusEffect } from 'expo-router';
+import { Clock, CreditCard, IdCard, XCircle } from 'lucide-react-native';
+import { useCallback, useState } from 'react';
 import { View } from 'react-native';
 import {
   AppText,
@@ -39,11 +39,72 @@ export function WorkScreen() {
   const { me } = useSession();
   const pro = me?.professional;
   if (pro?.working) return <Work />;
-  if (pro && pro.verifiedAt && pro.activeJobs > 0) return <Work paused />;
+  if (pro && !pro.verifiedAt) return <VerificationNeeded />;
+  if (pro && pro.activeJobs > 0) return <Work paused />;
   return <Locked />;
 }
 
-/** Reached by a link while the professional does not take work: the tab itself is hidden then. */
+/**
+ * A professional not approved yet: the tab says the documents come first, by where they stand. The button opens
+ * the same verification screen as Perfil > Conta > Verificar identidade.
+ */
+function VerificationNeeded() {
+  const { me, reloadMe } = useSession();
+  const verification = me?.professional?.verification;
+  // Under review: look again each time the tab opens, so the approval shows without pulling to refresh.
+  useFocusEffect(
+    useCallback(() => {
+      if (verification?.status === 'PENDING') reloadMe();
+    }, [verification?.status, reloadMe]),
+  );
+
+  const state =
+    verification?.status === 'PENDING'
+      ? {
+          icon: Clock,
+          color: colors.purpleSoft,
+          title: 'Documentos em análise',
+          message: 'Recebemos seus documentos. Você recebe um aviso assim que a análise terminar, e então os pedidos aparecem aqui.',
+        }
+      : verification?.status === 'REJECTED'
+        ? {
+            icon: XCircle,
+            color: colors.category.coral,
+            title: 'Não conseguimos aprovar seus documentos',
+            message: 'Veja o motivo abaixo, corrija e envie de novo.',
+            button: 'Enviar de novo',
+          }
+        : {
+            icon: IdCard,
+            color: colors.yellow,
+            title: 'Verifique seus documentos',
+            message:
+              'Para usar a aba Trabalho e receber pedidos, envie seu CPF, uma foto do documento e uma selfie. Seu perfil aparece para os clientes depois da aprovação.',
+            button: 'Verificar documentos',
+          };
+  const Icon = state.icon;
+
+  return (
+    <Screen onRefresh={reloadMe} refreshing={false}>
+      <AppText variant="h1">Trabalho</AppText>
+      <Sticker color={state.color} contentStyle={{ padding: spacing.xl, gap: spacing.sm, alignItems: 'center' }}>
+        <Icon size={40} color={colors.ink} strokeWidth={2.25} />
+        <AppText variant="h2" center>
+          {state.title}
+        </AppText>
+        <AppText center>{state.message}</AppText>
+        {verification?.status === 'REJECTED' && verification.reason && (
+          <AppText center style={{ fontWeight: '700' }}>
+            “{verification.reason}”
+          </AppText>
+        )}
+      </Sticker>
+      {state.button && <Button label={state.button} icon={IdCard} onPress={() => router.push('/pro/verification')} />}
+    </Screen>
+  );
+}
+
+/** Reached by a link by a client, or by a paused professional with nothing booked: the tab itself is hidden then. */
 function Locked() {
   const { me } = useSession();
   const pro = me?.professional;
@@ -54,27 +115,13 @@ function Locked() {
         label: 'Quero trabalhar no Lebre',
         path: '/pro/become',
       }
-    : !pro.verifiedAt
-      ? pro.verification?.status === 'PENDING'
-        ? {
-            title: 'Documentos em análise',
-            message: 'Você recebe um aviso assim que a análise terminar. Depois disso, os pedidos aparecem aqui.',
-            label: 'Ver verificação',
-            path: '/pro/verification',
-          }
-        : {
-            title: 'Falta verificar sua identidade',
-            message: 'Envie seu CPF, o documento e uma selfie. Seu perfil aparece para os clientes depois da aprovação.',
-            label: 'Verificar identidade',
-            path: '/pro/verification',
-          }
-      : {
-          title: 'Sua assinatura não está ativa',
-          message:
-            'Cadastre o cartão para voltar a aparecer para os clientes e receber pedidos. Seu perfil e suas avaliações continuam guardados.',
-          label: 'Ver assinatura',
-          path: '/pro/subscription',
-        };
+    : {
+        title: 'Sua assinatura não está ativa',
+        message:
+          'Cadastre o cartão para voltar a aparecer para os clientes e receber pedidos. Seu perfil e suas avaliações continuam guardados.',
+        label: 'Ver assinatura',
+        path: '/pro/subscription',
+      };
   return (
     <Screen>
       <AppText variant="h1">Trabalho</AppText>
