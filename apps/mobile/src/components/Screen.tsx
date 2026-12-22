@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useRef, type ReactNode, type RefObject } from 'react';
-import { KeyboardAvoidingView, RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { colors, spacing } from '@/theme';
 import { GridBackground } from './GridBackground';
@@ -48,8 +48,8 @@ export function Screen({
       <View style={{ flex: 1, backgroundColor: background }}>
         {grid && <GridBackground />}
         <SafeAreaView edges={edges} style={{ flex: 1 }}>
-          {/* Padding on Android too: with edge-to-edge (Expo's default) the window no longer shrinks for the keyboard. */}
-          <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+          {/* iPhone only: Android already shrinks the window for the keyboard (adjustResize), and padding there would count it twice. */}
+          <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
             {scroll ? (
               <ScrollView
                 ref={scrollRef}
