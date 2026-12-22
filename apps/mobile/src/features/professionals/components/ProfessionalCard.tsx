@@ -1,7 +1,6 @@
 import type { FavoriteProfessional } from '@lebre/shared';
 import { router } from 'expo-router';
 import { MapPin, Star } from 'lucide-react-native';
-import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Avatar, Badge, Sticker } from '@/components';
 import { formatRating } from '@/lib/format';
@@ -12,11 +11,9 @@ interface ProfessionalCardProps {
   category?: string;
   /** City served, under the name: the search by name shows professionals from every city. */
   city?: string;
-  /** Line under the rating, such as the category icons of the search by name. */
-  footer?: ReactNode;
 }
 
-export function ProfessionalCard({ pro, category, city, footer }: ProfessionalCardProps) {
+export function ProfessionalCard({ pro, category, city }: ProfessionalCardProps) {
   return (
     <Pressable
       onPress={() => router.push(`/professionals/${pro.id}`)}
@@ -57,7 +54,6 @@ export function ProfessionalCard({ pro, category, city, footer }: ProfessionalCa
               <Badge label="Novo no Lebre" color={colors.category.mint} />
             )}
           </View>
-          {footer && <View style={{ marginTop: 4 }}>{footer}</View>}
         </View>
       </Sticker>
     </Pressable>
