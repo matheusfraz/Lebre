@@ -330,11 +330,11 @@ export function ProfileScreen() {
           />
         )}
         {/* People blocked from the "⋯" menu of their profile, each with "Desbloquear". */}
-        <AccountRow icon={Ban} label="Usuários bloqueados" tint={colors.white} onPress={() => router.push('/profile/blocked')} />
+        <AccountRow icon={Ban} label="Usuários bloqueados" onPress={() => router.push('/profile/blocked')} />
         <AccountRow
           icon={LogOut}
           label="Sair"
-          tint={colors.white}
+          tint={colors.category.coral}
           onPress={async () => {
             await signOut();
             router.replace('/welcome');
