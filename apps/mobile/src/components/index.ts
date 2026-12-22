@@ -6,7 +6,7 @@ export { Chip } from './Chip';
 export { GridBackground } from './GridBackground';
 export { Header } from './Header';
 export { IconButton } from './IconButton';
-export { Screen } from './Screen';
+export { Screen, useRevealInScreen, type ViewHandle } from './Screen';
 export { SectionHeader } from './SectionHeader';
 export { EmptyState, ErrorState, Loading } from './States';
 export { StatusSteps } from './StatusSteps';
