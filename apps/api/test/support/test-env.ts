@@ -14,6 +14,10 @@ export function testDatabaseUrl(): string {
   const explicit = process.env.TEST_DATABASE_URL ?? config({ path: resolve(API_ROOT, '.env'), quiet: true }).parsed?.TEST_DATABASE_URL;
   const url = explicit ? new URL(explicit) : withTestSuffix(baseDatabaseUrl());
   assertTestDatabase(url);
+  // Sessions in UTC, as on Supabase and in CI. Dates are stored without a time zone (UTC, written by Prisma), and the
+  // raw SQL compares them with now(): the local Docker Postgres runs in America/Sao_Paulo (infra/docker), where now()
+  // reads 3 hours behind, so a free period that ended 2 hours ago still counted as running.
+  if (!url.searchParams.has('options')) url.searchParams.set('options', '-c TimeZone=UTC');
   return url.toString();
 }
 
