@@ -139,7 +139,7 @@ export function ProfileScreen() {
     // The avatar is drawn with "cover", so any photo fits.
     const result = await ImagePicker.launchImageLibraryAsync(PHOTO_PICKER_OPTIONS).finally(() => setOpening(false));
     if (result.canceled) return;
-    updatePhoto.mutate(result.assets[0].uri, {
+    updatePhoto.mutate(result.assets[0], {
       onError: () => Alert.alert('Não foi possível trocar a foto', 'Tente de novo em instantes.'),
     });
   }

@@ -1,6 +1,7 @@
 import { initials } from '@lebre/shared';
 import { Image } from 'expo-image';
 import { UserX } from 'lucide-react-native';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { colors, radius } from '@/theme';
 import { AppText } from './AppText';
@@ -31,6 +32,7 @@ interface AvatarProps {
 
 /** Photo, or initials on a soft color square (as in the concept cards). */
 export function Avatar({ name, photoUrl, size = 64, round, deleted }: AvatarProps) {
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const shape = {
     width: size,
     height: size,
@@ -45,7 +47,10 @@ export function Avatar({ name, photoUrl, size = 64, round, deleted }: AvatarProp
       </View>
     );
   }
-  if (photoUrl) return <Image source={{ uri: photoUrl }} style={shape} contentFit="cover" />;
+  // A photo that does not load (broken file, no internet) falls back to the initials: the square is never empty.
+  if (photoUrl && failedUrl !== photoUrl) {
+    return <Image source={{ uri: photoUrl }} style={shape} contentFit="cover" onError={() => setFailedUrl(photoUrl)} />;
+  }
   return (
     <View style={[shape, { backgroundColor: tintFor(name ?? '?'), alignItems: 'center', justifyContent: 'center' }]}>
       {/* The line height follows the font size: the body line height would cut the letters in half on iOS. */}

@@ -119,8 +119,9 @@ export function useConfirmPhone() {
 /** Uploads a picked photo and makes it the profile photo. The API removes the previous one. */
 export function useUpdatePhoto() {
   return useMutation({
-    mutationFn: async (uri: string) => {
-      const path = await uploadPhoto('/users/me/photo/upload-url', uri);
+    mutationFn: async ({ uri, width, height }: { uri: string; width: number; height: number }) => {
+      // The picker gives the size, so the photo is shrunk in one pass (less memory).
+      const path = await uploadPhoto('/users/me/photo/upload-url', uri, { width, height });
       // Demo mode has no storage, so it keeps the local pick to show it back.
       return api('/users/me', { method: 'PATCH', body: { photoPath: path, demoPhotoUri: env.demo ? uri : undefined } });
     },

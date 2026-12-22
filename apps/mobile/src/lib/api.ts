@@ -1,7 +1,7 @@
 import { ApiError } from './api-error';
 import { demoRequest } from './demo';
 import { env } from './env';
-import { shrinkPhoto } from './shrink-photo';
+import { type PhotoFile, shrinkPhoto } from './shrink-photo';
 import { getAccessToken } from './supabase';
 
 export { ApiError };
@@ -47,11 +47,19 @@ export async function api<T>(path: string, { method = 'GET', body, query }: Requ
   return data as T;
 }
 
-/** Uploads a local file (photo) to a signed Supabase Storage URL returned by the API. */
-export async function uploadToSignedUrl(uploadUrl: string, fileUri: string, contentType = 'image/jpeg'): Promise<void> {
+/** The bytes of a local photo file. A failed read throws: its error text must never be uploaded as the photo. */
+async function readLocalFile(fileUri: string): Promise<Blob> {
+  const local = await fetch(fileUri);
+  const blob = local.ok ? await local.blob() : null;
+  if (!blob?.size) throw new Error(`Could not read the photo (${local.status}): ${fileUri}`);
+  return blob;
+}
+
+/** Uploads a photo (its bytes, or a local file URI) to a signed Supabase Storage URL returned by the API. */
+export async function uploadToSignedUrl(uploadUrl: string, file: PhotoFile, contentType = 'image/jpeg'): Promise<void> {
   if (env.demo) return;
-  const blob = await (await fetch(fileUri)).blob();
-  const res = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body: blob });
+  const body = typeof file === 'string' ? await readLocalFile(file) : file;
+  const res = await fetch(uploadUrl, { method: 'PUT', headers: { 'Content-Type': contentType }, body });
   if (!res.ok) {
     if (__DEV__) console.warn(`Photo upload failed: ${res.status} ${await res.text().catch(() => '')}`);
     throw new ApiError(res.status, 'Falha ao enviar a foto.');
@@ -64,10 +72,10 @@ const PHOTO_UPLOAD_ERROR = 'Não conseguimos enviar a foto. Tente de novo.';
  * Asks the API for a one-time upload link (`uploadUrlPath`, e.g. `/orders/photos/upload-url`), sends a
  * smaller copy of the photo there and returns its storage path. Any failure on the way reads the same to the person.
  */
-export async function uploadPhoto(uploadUrlPath: string, fileUri: string): Promise<string> {
+export async function uploadPhoto(uploadUrlPath: string, fileUri: string, size?: { width: number; height: number }): Promise<string> {
   try {
     const { path, uploadUrl } = await api<{ path: string; uploadUrl: string }>(uploadUrlPath, { method: 'POST' });
-    await uploadToSignedUrl(uploadUrl, env.demo ? fileUri : await shrinkPhoto(fileUri));
+    await uploadToSignedUrl(uploadUrl, env.demo ? fileUri : await shrinkPhoto(fileUri, size));
     return path;
   } catch (e) {
     if (__DEV__) console.warn(`Photo upload failed (${uploadUrlPath}):`, e);
