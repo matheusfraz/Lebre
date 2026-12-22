@@ -5,7 +5,7 @@ App clients and integrations:
 - API HTTP client (sends the Supabase token on every call)
 - Supabase SDK, used only for sign-in and signed photo uploads
 - Socket.IO connection
-- push token registration (Expo Push)
+- push notifications (Expo Push): registers this phone, removes it on sign-out, keeps quiet for the chat on screen and opens the right screen on a tap
 
 `photo-picker.ts` has the gallery options for every uploaded photo: on iOS they ask for a JPEG (`Compatible`), since the picker otherwise returns an iPhone photo as HEIC, which Android cannot show.
 

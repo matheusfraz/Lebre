@@ -34,6 +34,10 @@ expo-env.d.ts
 apps/mobile/ios/
 apps/mobile/android/
 
+# Firebase service account key (secret; google-services.json is not)
+*firebase-adminsdk*.json
+*service-account*.json
+
 # Logs
 logs/
 *.log

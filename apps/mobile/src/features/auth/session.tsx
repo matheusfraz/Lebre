@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api } from '@/lib/api';
 import { DEMO_CODE, startDemoAccount } from '@/lib/demo';
 import { env } from '@/lib/env';
-import { registerForPush } from '@/lib/push';
+import { registerForPush, unregisterFromPush } from '@/lib/push';
 import { keys, queryClient } from '@/lib/query';
 import { useRealtime } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
@@ -97,6 +97,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     proIntent.clear();
+    // Needs the session, so it comes before closing it.
+    await unregisterFromPush();
     await signOutGoogle();
     await supabase?.auth.signOut();
     await AsyncStorage.removeItem(DEMO_KEY);

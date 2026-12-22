@@ -31,6 +31,8 @@ pnpm --filter @lebre/mobile dev       # Expo dev server (press w for web, a for 
 pnpm --filter @lebre/mobile typecheck
 ```
 
+**Push notifications.** They need a real phone. Android needs a development build made with Firebase's `google-services.json` (put the file in this folder and add `"googleServicesFile": "./google-services.json"` to `expo.android` in `app.json`) and the Firebase service account key uploaded with `eas credentials`; Expo Go on Android has no push. iPhone builds need the paid Apple Developer account. The service account key is a secret and never goes to GitHub. When a phone cannot register, the Expo terminal shows "Push notifications are off on this phone" with the reason.
+
 **Demo mode.** With `EXPO_PUBLIC_DEMO_MODE=true` (or while the Supabase URL is empty) the app runs on local sample data from `src/lib/demo.ts`, with no API or Supabase. Any e-mail works and the code is `123456` (also for the professional's phone confirmation). Nothing is saved.
 
 ## Screens

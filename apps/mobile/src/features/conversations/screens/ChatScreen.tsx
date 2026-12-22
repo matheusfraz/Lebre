@@ -27,6 +27,7 @@ import { useSession } from '@/features/auth/session';
 import { useBooking } from '@/features/bookings/api';
 import { OrderModal } from '@/features/orders/components/OrderModal';
 import { ApiError } from '@/lib/api';
+import { useQuietConversation } from '@/lib/push';
 import { bookingStatusFor, firstName, isDeleted, personName } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
 import { useBlockActions } from '@/features/safety/hooks/useBlockActions';
@@ -40,6 +41,7 @@ export function ChatScreen() {
   const conversations = useConversations();
   const messages = useMessages(id);
   const send = useSendMessage(id);
+  useQuietConversation(id);
   const [text, setText] = useState('');
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   const list = useRef<FlatList<Message>>(null);
