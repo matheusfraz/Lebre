@@ -11,7 +11,7 @@ export function Modal({
   title: string;
   /** Small line under the title (status, dates). */
   subtitle?: ReactNode;
-  /** Bar stuck to the bottom of the window, for the actions. */
+  /** Actions at the end of the window, under the content. */
   footer?: ReactNode;
   onClose: () => void;
   children: ReactNode;
