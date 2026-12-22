@@ -4,3 +4,5 @@ Reusable UI components shared by features (button, card, input, avatar, category
 
 `Avatar` takes `deleted` for a person who deleted the account: a gray square with a crossed-out person instead of initials.
 
+`ConfirmModal` asks before an action the user may have tapped by mistake, such as signing out.
+

@@ -26,7 +26,7 @@ import {
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Platform, Pressable, View } from 'react-native';
-import { AppText, Badge, IconButton, Screen, SectionHeader, Sticker } from '@/components';
+import { AppText, Badge, ConfirmModal, IconButton, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useMyProfessional } from '@/features/professionals/api';
 import { ProfileHero } from '@/features/professionals/components/ProfileHero';
@@ -130,6 +130,7 @@ export function ProfileScreen() {
   const busy = myPro.data?.status === 'BUSY';
   // The gallery can take a moment to open: the spinner shows the tap was received.
   const [opening, setOpening] = useState(false);
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
 
   async function pickPhoto() {
     if (opening || updatePhoto.isPending) return;
@@ -141,6 +142,12 @@ export function ProfileScreen() {
     updatePhoto.mutate(result.assets[0].uri, {
       onError: () => Alert.alert('Não foi possível trocar a foto', 'Tente de novo em instantes.'),
     });
+  }
+
+  async function leave() {
+    setConfirmingSignOut(false);
+    await signOut();
+    router.replace('/welcome');
   }
 
   // Professionals show the ranking rating of their work; clients their rating as a client (stars only, shown from 3 ratings).
@@ -331,15 +338,7 @@ export function ProfileScreen() {
         )}
         {/* People blocked from the "⋯" menu of their profile, each with "Desbloquear". */}
         <AccountRow icon={Ban} label="Usuários bloqueados" onPress={() => router.push('/profile/blocked')} />
-        <AccountRow
-          icon={LogOut}
-          label="Sair"
-          tint={colors.category.coral}
-          onPress={async () => {
-            await signOut();
-            router.replace('/welcome');
-          }}
-        />
+        <AccountRow icon={LogOut} label="Sair" tint={colors.category.coral} onPress={() => setConfirmingSignOut(true)} />
         {/* Required by the app stores: the screen says what is erased and asks for a typed confirmation. */}
         <AccountRow
           icon={Trash2}
@@ -349,6 +348,14 @@ export function ProfileScreen() {
           onPress={() => router.push('/profile/delete')}
         />
       </Sticker>
+      <ConfirmModal
+        visible={confirmingSignOut}
+        title="Sair da conta?"
+        message="Para ver seus pedidos e conversas de novo, você vai precisar entrar outra vez."
+        confirmLabel="Sair"
+        onConfirm={leave}
+        onCancel={() => setConfirmingSignOut(false)}
+      />
       {env.demo && (
         <AppText variant="small" color={colors.muted} center>
           Modo demonstração: dados de exemplo, nada é salvo.

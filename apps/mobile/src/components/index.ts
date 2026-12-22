@@ -3,6 +3,7 @@ export { Avatar } from './Avatar';
 export { Badge } from './Badge';
 export { Button } from './Button';
 export { Chip } from './Chip';
+export { ConfirmModal } from './ConfirmModal';
 export { GridBackground } from './GridBackground';
 export { Header } from './Header';
 export { IconButton } from './IconButton';
