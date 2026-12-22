@@ -12,11 +12,11 @@ interface ProfessionalCardProps {
   category?: string;
   /** City served, under the name: the search by name shows professionals from every city. */
   city?: string;
-  /** End of the card, such as the category icons of the search by name. */
-  right?: ReactNode;
+  /** Line under the rating, such as the category icons of the search by name. */
+  footer?: ReactNode;
 }
 
-export function ProfessionalCard({ pro, category, city, right }: ProfessionalCardProps) {
+export function ProfessionalCard({ pro, category, city, footer }: ProfessionalCardProps) {
   return (
     <Pressable
       onPress={() => router.push(`/professionals/${pro.id}`)}
@@ -57,8 +57,8 @@ export function ProfessionalCard({ pro, category, city, right }: ProfessionalCar
               <Badge label="Novo no Lebre" color={colors.category.mint} />
             )}
           </View>
+          {footer && <View style={{ marginTop: 4 }}>{footer}</View>}
         </View>
-        {right}
       </Sticker>
     </Pressable>
   );
