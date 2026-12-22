@@ -8,6 +8,7 @@ import { SupabaseAuthAdminService } from '../../src/integrations/supabase/supaba
 import { SupabaseStorageService } from '../../src/integrations/supabase/supabase-storage.service';
 import { AppleAuthService } from '../../src/integrations/apple/apple-auth.service';
 import { AsaasService } from '../../src/integrations/asaas/asaas.service';
+import { ExpoPushService } from '../../src/integrations/expo-push/expo-push.service';
 import { CepService } from '../../src/integrations/cep/cep.service';
 import { AuthService } from '../../src/modules/auth/auth.service';
 import { SchedulerService } from '../../src/modules/jobs/scheduler.service';
@@ -15,6 +16,7 @@ import { FakeAppleAuthService } from './fake-apple';
 import { FakeAsaasService } from './fake-asaas';
 import { FakeAuthAdminService } from './fake-auth-admin';
 import { FakeCepService } from './fake-cep';
+import { FakeExpoPushService } from './fake-expo-push';
 import { FakeStorageService } from './fake-storage';
 import { TEST_SUPABASE_URL } from './test-env';
 
@@ -54,7 +56,7 @@ type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 export type AuthedAgent = Record<Method, (path: string) => request.Test>;
 
 /**
- * Boots the real AppModule with these test-only changes: Supabase Storage, the Supabase Auth admin API, Apple's sign-in endpoints, the CEP lookup and Asaas are faked, scheduled jobs are off
+ * Boots the real AppModule with these test-only changes: Supabase Storage, the Supabase Auth admin API, Apple's sign-in endpoints, the CEP lookup, Expo Push and Asaas are faked, scheduled jobs are off
  * (they would change orders and bookings under the tests) and the auth service trusts a local test key
  * instead of fetching Supabase's public keys. Everything else (guards, validation, services, Postgres) is real.
  */
@@ -68,6 +70,8 @@ export async function createTestApp(): Promise<TestApp> {
     .useClass(FakeCepService)
     .overrideProvider(AsaasService)
     .useClass(FakeAsaasService)
+    .overrideProvider(ExpoPushService)
+    .useClass(FakeExpoPushService)
     .overrideProvider(AppleAuthService)
     .useClass(FakeAppleAuthService)
     .overrideProvider(SchedulerService)

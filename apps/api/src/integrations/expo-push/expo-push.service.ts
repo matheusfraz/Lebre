@@ -6,6 +6,12 @@ export interface PushMessage {
   title: string;
   body: string;
   data?: Record<string, unknown>;
+  /** iPhone: without it the notification arrives silent. On Android the sound belongs to the channel. */
+  sound?: 'default';
+  /** Android: `high` wakes a sleeping phone instead of waiting for its next window. */
+  priority?: 'default' | 'normal' | 'high';
+  /** Android: must be a channel the app created (apps/mobile/src/lib/push.ts), or nothing is shown. */
+  channelId?: string;
 }
 
 export interface PushTicket {
@@ -19,6 +25,7 @@ export interface PushTicket {
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 const MAX_BATCH = 100;
+const TIMEOUT_MS = 10_000;
 
 /** Sends push notifications through Expo Push (FCM and APNs). */
 @Injectable()
@@ -44,6 +51,7 @@ export class ExpoPushService {
             ...(this.accessToken ? { Authorization: `Bearer ${this.accessToken}` } : {}),
           },
           body: JSON.stringify(batch),
+          signal: AbortSignal.timeout(TIMEOUT_MS),
         });
         const json = (await response.json()) as { data?: PushTicket[] };
         tickets.push(...(json.data ?? batch.map(() => ({ status: 'error' as const, message: `HTTP ${response.status}` }))));

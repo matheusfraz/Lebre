@@ -289,6 +289,7 @@ export class BookingsService {
       await this.capacity.recompute(booking.professionalId, tx);
       return r;
     });
+    this.notifications.sendSoon();
     this.realtime.emitToUsers([booking.clientId, booking.professionalId], 'booking.updated', { bookingId: booking.id });
     return result;
   }

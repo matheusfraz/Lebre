@@ -100,6 +100,7 @@ export class OrdersService {
       return created;
     });
 
+    this.notifications.sendSoon();
     if (dto.type === 'DIRECT') this.realtime.emitToUsers([dto.targetProfessionalId!], 'order.available', { orderId: order.id });
     if (chat) this.conversations.emitMessage(chat.users, chat.message);
     return order;
@@ -314,6 +315,7 @@ export class OrdersService {
       });
       return { declined, note };
     });
+    this.notifications.sendSoon();
     this.conversations.emitMessage(result.note.users, result.note.message);
     return result.declined;
   }
@@ -323,7 +325,7 @@ export class OrdersService {
    * send it to every professional (it becomes an open order) or cancel it.
    */
   async openToAll(client: AuthUser, id: string) {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const order = await this.lockOwn(client.id, id, tx);
       if (order.type !== 'DIRECT' || order.status !== 'EXPIRED') {
         throw new BadRequestException('Only a direct order that was not answered in time can be opened to everyone');
@@ -343,11 +345,13 @@ export class OrdersService {
       await this.ranking.releaseFirstWave(id, tx);
       return opened;
     });
+    this.notifications.sendSoon();
+    return result;
   }
 
   /** An expired open order can be renewed once: it goes back to stage 0. */
   async renew(client: AuthUser, id: string) {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const order = await this.lockOwn(client.id, id, tx);
       if (order.type !== 'OPEN' || order.status !== 'EXPIRED' || order.renewed)
         throw new BadRequestException('This order cannot be renewed');
@@ -367,6 +371,8 @@ export class OrdersService {
       await this.ranking.releaseFirstWave(id, tx);
       return renewed;
     });
+    this.notifications.sendSoon();
+    return result;
   }
 
   /** "Tell me when a professional is available nearby", stored as a demand alert. */

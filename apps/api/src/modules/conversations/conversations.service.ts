@@ -143,12 +143,15 @@ export class ConversationsService {
       this.prisma.message.create({ data: { conversationId: id, authorId: user.id, text: dto.text, photoPath: dto.photoPath } }),
       this.prisma.conversation.update({ where: { id }, data: { lastMessageAt: new Date() } }),
     ]);
+    // Like any messenger: the title is who wrote, by the same name the chat shows.
+    const author = await this.prisma.user.findUnique({ where: { id: user.id }, select: { name: true } });
     await this.notifications.enqueue([other], {
       type: 'message.created',
-      title: 'Nova mensagem',
+      title: author?.name || 'Nova mensagem',
       body: dto.text ? dto.text.slice(0, 120) : 'Foto',
       data: { conversationId: id },
     });
+    this.notifications.sendSoon();
     this.realtime.emitToUsers([other, user.id], 'message.created', message);
     return message;
   }

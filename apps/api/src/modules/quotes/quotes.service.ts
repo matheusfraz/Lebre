@@ -96,6 +96,7 @@ export class QuotesService {
       return { ...created, clientId: order.clientId, note };
     });
 
+    this.notifications.sendSoon();
     const { clientId, note, ...result } = quote;
     this.conversations.emitMessage(note.users, note.message);
     this.realtime.emitToUsers([clientId], 'quote.created', { orderId, quoteId: result.id });
@@ -215,6 +216,7 @@ export class QuotesService {
       return { booking, chat, notify: [quote.professionalId, ...others.map((o) => o.professionalId)] };
     });
 
+    this.notifications.sendSoon();
     this.realtime.emitToUsers(result.notify, 'quote.updated', { bookingId: result.booking.id });
     this.conversations.emitMessage(result.chat.users, result.chat.message);
     return result.booking;
