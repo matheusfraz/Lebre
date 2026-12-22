@@ -44,8 +44,8 @@ export const eligibleProfessional = Prisma.sql`
   AND p.on_leave = false
 `;
 
-/** Serves the city of the given SQL text (an address's city, a city parameter): same name, case aside. */
-export const inCity = (city: Prisma.Sql) => Prisma.sql`lower(p.city) = lower(${city})`;
+/** Serves this city: compared by id (IBGE code), so cities with the same name in other states never match. */
+export const inCity = (cityId: Prisma.Sql) => Prisma.sql`p.city_id = ${cityId}`;
 
 /**
  * Ranking score from 0 to 100: adjusted rating, response speed (up to 4 h) and opportunity share

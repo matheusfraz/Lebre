@@ -160,7 +160,7 @@ describe('Admin site', () => {
       expect(after.professionals.suspended - before.professionals.suspended).toBe(1);
       expect(after.professionals.notVerified - before.professionals.notVerified).toBe(1);
       expect(after.signupsLast30Days).toHaveLength(30);
-      expect(after.byCity.find((c: { city: string }) => c.city === 'Leopoldina').professionals).toBeGreaterThanOrEqual(4);
+      expect(after.byCity.find((c: { city: string }) => c.city === 'Leopoldina, MG').professionals).toBeGreaterThanOrEqual(4);
     });
   });
 
@@ -180,7 +180,7 @@ describe('Admin site', () => {
       const all = (await admin.get(`/admin/users?q=TABELA${tag}`)).body;
       expect(all.total).toBe(2);
       expect(ids(all)).toEqual([pro, client]); // newest first
-      expect(all.items[0]).toMatchObject({ city: 'Leopoldina', professional: { verified: true, suspended: false } });
+      expect(all.items[0]).toMatchObject({ city: 'Leopoldina, MG', professional: { verified: true, suspended: false } });
       expect(all.items[1].professional).toBeNull();
 
       expect(ids((await admin.get(`/admin/users?q=joao tabela${tag}`)).body)).toEqual([client]);
@@ -216,7 +216,7 @@ describe('Admin site', () => {
 
       const list = (await admin.get('/admin/verifications')).body as Record<string, unknown>[];
       const item = list.find((v) => v.id === verificationId);
-      expect(item).toMatchObject({ status: 'PENDING', professional: { city: 'Leopoldina', user: { id: pro } } });
+      expect(item).toMatchObject({ status: 'PENDING', professional: { city: 'Leopoldina, MG', user: { id: pro } } });
       expect((item!.professional as { categories: string[] }).categories).toHaveLength(1);
       expect(JSON.stringify(item)).not.toContain('front.jpg');
 

@@ -1,8 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { addressPoint } from '../../common/geo/service-area';
 import type { AuthUser } from '../../common/types/auth-user';
 import { PrismaService } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
+import { CitiesService } from '../cities/cities.service';
 import { clientRating, clientRatingOf, isActiveProfessional, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
 import { CepService } from '../../integrations/cep/cep.service';
 import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/storage-paths';
@@ -26,6 +26,7 @@ export class UsersService {
     private readonly storage: SupabaseStorageService,
     private readonly cep: CepService,
     private readonly accountDeletion: AccountDeletionService,
+    private readonly cities: CitiesService,
   ) {}
 
   async getMe(userId: string) {
@@ -238,7 +239,9 @@ export class UsersService {
     const street = found.street ?? dto.street?.trim();
     const neighborhood = found.neighborhood ?? dto.neighborhood?.trim();
     if (!street || !neighborhood) throw new BadRequestException('This CEP covers the whole city: send the street and the neighborhood');
-    const point = addressPoint(found.city, dto);
+    const city = await this.cities.resolve(found);
+    if (!city) throw new BadRequestException('Unknown city for this CEP');
+    const point = this.cities.addressPoint(city, dto);
     return this.prisma.$transaction(async (tx) => {
       await RowLocks.userAddresses(tx, userId);
       // The first address is the default one (the city on the profile) until the user picks another.
@@ -251,8 +254,10 @@ export class UsersService {
           text: `${street}, ${dto.number.trim()}`,
           complement: dto.complement?.trim() || null,
           neighborhood,
-          city: found.city,
-          state: found.state,
+          // Spelled as in the list of cities, which the professionals pick from.
+          city: city.name,
+          state: city.state,
+          cityId: city.id,
           zipCode: found.zipCode,
           latitude: point.latitude,
           longitude: point.longitude,

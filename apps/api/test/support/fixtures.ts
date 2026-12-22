@@ -1,9 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import type { TestApp } from './app';
 
-/** Leopoldina and Juiz de Fora, the cities Lebre serves. */
-export const LEOPOLDINA = { latitude: -21.5297, longitude: -42.6432 };
-export const JUIZ_DE_FORA = { latitude: -21.7642, longitude: -43.3496 };
+/**
+ * Cities of the `cities` table the tests use (id = IBGE code, center as in the table). Two of them share a
+ * name in different states, to check that only the id matches.
+ */
+export const CITIES = {
+  Leopoldina: { id: 3138401, name: 'Leopoldina', state: 'MG', latitude: -21.5296, longitude: -42.6421 },
+  'Juiz de Fora': { id: 3136702, name: 'Juiz de Fora', state: 'MG', latitude: -21.7595, longitude: -43.3398 },
+  Cataguases: { id: 3115300, name: 'Cataguases', state: 'MG', latitude: -21.3924, longitude: -42.6896 },
+  'Bom Jesus RS': { id: 4302303, name: 'Bom Jesus', state: 'RS', latitude: -28.6697, longitude: -50.4295 },
+  'Bom Jesus SC': { id: 4202537, name: 'Bom Jesus', state: 'SC', latitude: -26.7326, longitude: -52.3919 },
+} as const;
+export type TestCity = keyof typeof CITIES;
+
+const pointOf = (city: TestCity) => ({ latitude: CITIES[city].latitude, longitude: CITIES[city].longitude });
+export const LEOPOLDINA = pointOf('Leopoldina');
+export const JUIZ_DE_FORA = pointOf('Juiz de Fora');
 
 /** Data set up straight in the database, so each test only goes through the API for what it checks. */
 export class Fixtures {
@@ -27,14 +40,16 @@ export class Fixtures {
   }
 
   /** Verified professional (phone confirmed by SMS) on a free trial, available, serving the category in a city (Leopoldina by default). */
-  async professional(categoryId: string, name = 'Profissional', city: 'Leopoldina' | 'Juiz de Fora' = 'Leopoldina'): Promise<string> {
+  async professional(categoryId: string, name = 'Profissional', city: TestCity = 'Leopoldina'): Promise<string> {
     const id = await this.user(name);
     await this.t.prisma.user.update({ where: { id }, data: { phone: '+5532999990000', phoneVerifiedAt: new Date() } });
     const trialEndsAt = new Date(Date.now() + 90 * 86_400_000);
     await this.t.prisma.professionalProfile.create({
       data: {
         userId: id,
-        city,
+        cityId: CITIES[city].id,
+        city: CITIES[city].name,
+        state: CITIES[city].state,
         verifiedAt: new Date(),
         categories: { create: [{ categoryId }] },
         metrics: { create: {} },
@@ -44,10 +59,20 @@ export class Fixtures {
     return id;
   }
 
-  async address(userId: string, text = 'Rua das Flores, 120', city: 'Leopoldina' | 'Juiz de Fora' = 'Leopoldina'): Promise<string> {
-    const point = city === 'Leopoldina' ? LEOPOLDINA : JUIZ_DE_FORA;
+  async address(userId: string, text = 'Rua das Flores, 120', city: TestCity = 'Leopoldina'): Promise<string> {
+    const c = CITIES[city];
     const address = await this.t.prisma.address.create({
-      data: { userId, label: 'Casa', text, neighborhood: 'Centro', city, ...point },
+      data: {
+        userId,
+        label: 'Casa',
+        text,
+        neighborhood: 'Centro',
+        city: c.name,
+        state: c.state,
+        cityId: c.id,
+        latitude: c.latitude,
+        longitude: c.longitude,
+      },
     });
     return address.id;
   }

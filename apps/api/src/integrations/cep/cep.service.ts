@@ -7,6 +7,8 @@ export interface CepAddress {
   neighborhood: string | null;
   city: string;
   state: string;
+  /** IBGE code of the city (the id in `cities`), when the CEP service gives it (ViaCEP does, BrasilAPI does not). */
+  cityId?: number | null;
 }
 
 const TIMEOUT_MS = 5_000;
@@ -20,6 +22,8 @@ interface ViaCepResponse {
   bairro: string;
   localidade: string;
   uf: string;
+  /** IBGE code of the city. */
+  ibge?: string;
 }
 
 interface BrasilApiCepResponse {
@@ -33,6 +37,7 @@ interface BrasilApiCepResponse {
 /** "36700000" → "36700-000". */
 export const formatCep = (digits: string) => `${digits.slice(0, 5)}-${digits.slice(5)}`;
 const orNull = (value?: string | null) => value?.trim() || null;
+const ibgeCode = (value?: string) => (value && /^\d{7}$/.test(value) ? Number(value) : null);
 
 /** Lowercase, no accents, no street type: "Rua Barão de Cotegipe" → "barao de cotegipe". */
 export const normalizeStreet = (street: string) =>
@@ -133,6 +138,7 @@ export class CepService {
       neighborhood: orNull(best.bairro),
       city: best.localidade,
       state: best.uf,
+      cityId: ibgeCode(best.ibge),
     };
   }
 
@@ -147,6 +153,7 @@ export class CepService {
       neighborhood: orNull(json.bairro),
       city: json.localidade,
       state: json.uf,
+      cityId: ibgeCode(json.ibge),
     };
   }
 

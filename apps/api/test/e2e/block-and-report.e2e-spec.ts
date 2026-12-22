@@ -1,5 +1,5 @@
 import { ADMIN_CLAIMS, createTestApp, type TestApp } from '../support/app';
-import { Fixtures, Flow } from '../support/fixtures';
+import { CITIES, Fixtures, Flow } from '../support/fixtures';
 
 /**
  * The "⋯" menu of a profile: a block works both ways (no messages, orders or quotes between the two, each
@@ -20,7 +20,7 @@ describe('Block and report', () => {
   afterAll(() => t.close());
 
   const search = async (viewer: string, categoryId: string) =>
-    ((await (await t.as(viewer)).get('/professionals').query({ categoryId, city: 'Leopoldina' })).body as { id: string }[]).map(
+    ((await (await t.as(viewer)).get('/professionals').query({ categoryId, cityId: CITIES.Leopoldina.id })).body as { id: string }[]).map(
       (p) => p.id,
     );
 

@@ -1,7 +1,7 @@
 import { FREE_PERIOD_END } from '../../src/modules/subscriptions/free-trial';
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
 import { ADMIN_CLAIMS, createTestApp, type TestApp } from '../support/app';
-import { Fixtures, Flow } from '../support/fixtures';
+import { CITIES, Fixtures, Flow } from '../support/fixtures';
 
 /**
  * Becoming a professional: profile first, then CPF, birth date, document and selfie (under review, not shown
@@ -140,7 +140,7 @@ describe('Professional verification', () => {
       // Not shown to clients and no direct orders.
       const client = await fx.user();
       const addressId = await fx.address(client);
-      const showcase = await (await t.as(client)).get('/professionals').query({ categoryId: category, city: 'Leopoldina' });
+      const showcase = await (await t.as(client)).get('/professionals').query({ categoryId: category, cityId: CITIES.Leopoldina.id });
       expect(showcase.body.map((p: { id: string }) => p.id)).not.toContain(pro);
       const direct = await (await t.as(client)).post('/orders').send({
         type: 'DIRECT',

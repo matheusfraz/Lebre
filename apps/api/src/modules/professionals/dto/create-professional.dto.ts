@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { BusinessRules } from '../../../config/business-rules';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsOptional, IsString, IsUUID, Length } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsOptional, IsPositive, IsString, IsUUID, Length } from 'class-validator';
 
 export class CreateProfessionalDto {
   @ApiPropertyOptional({ example: 'Eletricista residencial há 12 anos.' })
@@ -9,10 +9,10 @@ export class CreateProfessionalDto {
   @Length(0, 1000)
   description?: string;
 
-  @ApiProperty({ example: 'Leopoldina', description: 'One of the cities Lebre serves (BusinessRules.SERVICE_AREAS)' })
-  @IsString()
-  @Length(2, 80)
-  city: string;
+  @ApiProperty({ example: 3138401, description: 'The city served, any city in Brazil: its id (IBGE code) from GET /cities' })
+  @IsInt()
+  @IsPositive()
+  cityId: number;
 
   @ApiProperty({
     type: [String],

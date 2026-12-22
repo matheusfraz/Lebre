@@ -69,15 +69,13 @@ export const BusinessRules = {
    * its former 30 points were shared among the other three.
    */
   RANKING_WEIGHTS: { rating: 40, responseSpeed: 30, opportunity: 30 } as const,
+  /** Cities returned by one search for the city a professional serves (`GET /cities`). */
+  CITY_SEARCH_LIMIT: 20,
   /**
-   * Cities Lebre serves. A professional serves exactly one of them and clients see the professionals
-   * of the city of the address they picked. Center and radius only bound where addresses can be saved.
-   * Keep in step with SERVICE_CITIES in packages/shared. Add a city here to open it.
+   * An address keeps the point the phone found only within this distance of its city's center; farther,
+   * the phone's geocoder picked another town, and the center is saved instead.
    */
-  SERVICE_AREAS: [
-    { city: 'Leopoldina', state: 'MG', latitude: -21.5297, longitude: -42.6432, radiusKm: 30 },
-    { city: 'Juiz de Fora', state: 'MG', latitude: -21.7642, longitude: -43.3496, radiusKm: 30 },
-  ] as const,
+  ADDRESS_POINT_MAX_KM: 30,
   /**
    * Request limits per user (or per IP when signed out), per API instance.
    * DEFAULT applies to every route; the others are added on top for specific routes.

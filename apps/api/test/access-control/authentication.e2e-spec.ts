@@ -9,6 +9,7 @@ const PROTECTED: [method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: str
   ['get', '/auth/session'],
   ['get', '/users/me'],
   ['patch', '/users/me'],
+  ['get', '/cities?q=leo'],
   ['post', '/users/me/phone/confirm'],
   ['delete', '/users/me'],
   ['get', '/users/me/export'],

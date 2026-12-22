@@ -1,6 +1,6 @@
 import { BusinessRules } from '../../src/config/business-rules';
 import { ADMIN_CLAIMS, createTestApp, type TestApp } from '../support/app';
-import { LEOPOLDINA } from '../support/fixtures';
+import { CITIES, LEOPOLDINA } from '../support/fixtures';
 import { buildCast, expectDenied } from '../support/scenario';
 
 /** A valid CPF (check digits) used only in tests. */
@@ -110,12 +110,29 @@ describe('Access control: addresses, profile photo and verification documents', 
       expect(res.body).toMatchObject({ text: 'Rua das Palmeiras, 10', neighborhood: 'Bela Vista', city: 'Leopoldina' });
     });
 
-    it('an unknown CEP or the CEP of a city Lebre does not serve is refused', async () => {
+    it('an unknown CEP, or a CEP whose city is not in the list of cities, is refused', async () => {
       expect((await post({ zipCode: '99999999', number: '1' })).status).toBe(400);
-      // Without a point: one inside a served area would still be accepted for a CEP of another city.
-      const other = await (await t.as(c.stranger)).post('/users/me/addresses').send({ zipCode: '36770000', number: '1' });
-      expect(other.status).toBe(400);
-      expect(other.body.message).toMatch(/area/i);
+      const unknown = await (await t.as(c.stranger)).post('/users/me/addresses').send({ zipCode: '11111000', number: '1' });
+      expect(unknown.status).toBe(400);
+      expect(unknown.body.message).toMatch(/city/i);
+    });
+
+    it('a CEP from any city of Brazil is accepted and linked to its city', async () => {
+      const res = await (await t.as(c.stranger)).post('/users/me/addresses').send({ zipCode: '36770000', number: '1' });
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ city: 'Cataguases', state: 'MG', cityId: CITIES.Cataguases.id });
+      const saved = await t.prisma.address.findUniqueOrThrow({ where: { id: res.body.id } });
+      expect({ latitude: saved.latitude, longitude: saved.longitude }).toEqual({
+        latitude: CITIES.Cataguases.latitude,
+        longitude: CITIES.Cataguases.longitude,
+      });
+    });
+
+    it('cities with the same name are told apart by the state', async () => {
+      const rs = await (await t.as(c.stranger)).post('/users/me/addresses').send({ zipCode: '95290000', number: '1' });
+      const sc = await (await t.as(c.stranger)).post('/users/me/addresses').send({ zipCode: '89824000', number: '1' });
+      expect(rs.body).toMatchObject({ city: 'Bom Jesus', state: 'RS', cityId: CITIES['Bom Jesus RS'].id });
+      expect(sc.body).toMatchObject({ city: 'Bom Jesus', state: 'SC', cityId: CITIES['Bom Jesus SC'].id });
     });
 
     it("a point outside the CEP's city gives way to the city center", async () => {
@@ -142,6 +159,7 @@ describe('Access control: addresses, profile photo and verification documents', 
           text: 'Rua Extra, 3',
           neighborhood: 'Centro',
           city: 'Leopoldina',
+          cityId: CITIES.Leopoldina.id,
           latitude: -21.53,
           longitude: -42.64,
         },
@@ -159,6 +177,7 @@ describe('Access control: addresses, profile photo and verification documents', 
           text: 'Rua do Pedido, 7',
           neighborhood: 'Centro',
           city: 'Leopoldina',
+          cityId: CITIES.Leopoldina.id,
           latitude: -21.53,
           longitude: -42.64,
         },

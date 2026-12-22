@@ -46,15 +46,17 @@ const now = Date.now();
 const at = (ms: number) => new Date(ms).toISOString();
 
 // ---------------------------------------------------------------------------------------------
-// Cities and neighborhoods. Points are around each city's center, inside the service area.
+// Cities (id = IBGE code, as in the cities table) and neighborhoods. Points are around each city's center.
 const CITIES = {
   Leopoldina: {
+    id: 3138401,
     zip: '36700-000',
     lat: -21.5297,
     lng: -42.6432,
     neighborhoods: ['Centro', 'Bela Vista', 'Rosário', 'São Cristóvão', 'Fábrica', 'Pirineus', 'Meia Laranja', 'Vila Lourdes'],
   },
   'Juiz de Fora': {
+    id: 3136702,
     zip: '36010-010',
     lat: -21.7642,
     lng: -43.3496,
@@ -457,8 +459,8 @@ async function create() {
     const c = CITIES[city];
     const id = randomUUID();
     await q(
-      `INSERT INTO addresses (id, user_id, label, text, neighborhood, city, state, zip_code, latitude, longitude, is_default)
-       VALUES ($1, $2, 'Casa', $3, $4, $5, 'MG', $6, $7, $8, true)`,
+      `INSERT INTO addresses (id, user_id, label, text, neighborhood, city, state, city_id, zip_code, latitude, longitude, is_default)
+       VALUES ($1, $2, 'Casa', $3, $4, $5, 'MG', $9, $6, $7, $8, true)`,
       [
         id,
         userId,
@@ -468,6 +470,7 @@ async function create() {
         c.zip,
         c.lat + (rand() - 0.5) * 0.02,
         c.lng + (rand() - 0.5) * 0.02,
+        c.id,
       ],
     );
     return id;
@@ -500,9 +503,9 @@ async function create() {
         const id = await insertUser(newName(), 'profissional', createdAt);
         const homeId = await insertAddress(id, city);
         await q(
-          `INSERT INTO professional_profiles (user_id, description, city, verified_at, created_at, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $5)`,
-          [id, DESCRIPTIONS[slug][n % DESCRIPTIONS[slug].length], city, at(createdAt + 2 * DAY), at(createdAt)],
+          `INSERT INTO professional_profiles (user_id, description, city_id, city, state, verified_at, created_at, updated_at)
+           VALUES ($1, $2, $3, $4, 'MG', $5, $6, $6)`,
+          [id, DESCRIPTIONS[slug][n % DESCRIPTIONS[slug].length], CITIES[city].id, city, at(createdAt + 2 * DAY), at(createdAt)],
         );
         // Free trial still running, like every professional today.
         await q(`INSERT INTO subscriptions (id, professional_id, trial_ends_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $4)`, [

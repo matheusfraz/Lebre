@@ -5,7 +5,7 @@ import { FREE_PERIOD_END, trialEndFor } from '../../src/modules/subscriptions/fr
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
 import { createTestApp, type TestApp } from '../support/app';
 import { DECLINED_CARDS, type FakeAsaasService } from '../support/fake-asaas';
-import { Fixtures } from '../support/fixtures';
+import { CITIES, Fixtures } from '../support/fixtures';
 
 /** Sandbox card Asaas approves (Mastercard). */
 const GOOD_CARD = '5263837253278275';
@@ -85,7 +85,7 @@ describe('Subscription payment', () => {
     it('a new professional profile is free until the end of the free period', async () => {
       const category = await fx.category();
       const client = await fx.user('Futuro profissional');
-      const res = await (await t.as(client)).post('/professionals').send({ city: 'Leopoldina', categoryIds: [category] });
+      const res = await (await t.as(client)).post('/professionals').send({ cityId: CITIES.Leopoldina.id, categoryIds: [category] });
       expect(res.status).toBe(201);
       const subscription = await t.prisma.subscription.findUniqueOrThrow({ where: { professionalId: client } });
       expect(subscription.trialEndsAt.toISOString()).toBe('2027-04-01T03:00:00.000Z');
@@ -380,7 +380,7 @@ describe('Subscription payment', () => {
     async function listed(pro: string): Promise<boolean> {
       const { categoryId } = await t.prisma.professionalCategory.findFirstOrThrow({ where: { professionalId: pro } });
       const client = await fx.user('Cliente');
-      const res = await (await t.as(client)).get('/professionals').query({ categoryId, city: 'Leopoldina' });
+      const res = await (await t.as(client)).get('/professionals').query({ categoryId, cityId: CITIES.Leopoldina.id });
       expect(res.status).toBe(200);
       return (res.body as { id: string }[]).some((p) => p.id === pro);
     }

@@ -377,7 +377,7 @@ export class OrdersService {
       data: {
         clientId: client.id,
         categoryId: order.categoryId,
-        city: address.city,
+        cityId: address.cityId,
         latitude: address.latitude,
         longitude: address.longitude,
       },
@@ -523,7 +523,7 @@ export class OrdersService {
       JOIN professional_profiles p ON p.user_id = pc.professional_id
       JOIN subscriptions s ON s.professional_id = p.user_id
       LEFT JOIN professional_metrics m ON m.professional_id = p.user_id
-      WHERE o.id = ${orderId}::uuid AND p.user_id <> o.client_id AND ${eligibleProfessional} AND ${inCity(Prisma.sql`a.city`)}
+      WHERE o.id = ${orderId}::uuid AND p.user_id <> o.client_id AND ${eligibleProfessional} AND ${inCity(Prisma.sql`a.city_id`)}
         AND ${notBlockedSql(Prisma.sql`p.user_id`, Prisma.sql`o.client_id`)}
       ORDER BY p.user_id
       ) ranked

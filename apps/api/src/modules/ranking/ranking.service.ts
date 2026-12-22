@@ -41,7 +41,7 @@ export class RankingService {
         AND p.user_id <> o.client_id
         AND ${notBlockedSql(Prisma.sql`p.user_id`, Prisma.sql`o.client_id`)}
         AND ${eligibleProfessional}
-        AND ${inCity(Prisma.sql`a.city`)}
+        AND ${inCity(Prisma.sql`a.city_id`)}
         AND NOT EXISTS (
           SELECT 1 FROM order_visibility v WHERE v.order_id = o.id AND v.professional_id = p.user_id
         )

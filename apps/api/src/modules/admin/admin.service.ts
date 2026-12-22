@@ -109,24 +109,25 @@ export class AdminService {
     `;
     const byCity = await this.prisma.$queryRaw<{ city: string; accounts: number; professionals: number; active_professionals: number }[]>`
       WITH account_city AS (
-        SELECT u.id, a.city
+        SELECT u.id, a.city_id
         FROM users u
         JOIN addresses a ON a.user_id = u.id AND a.is_default
         WHERE u.deleted_at IS NULL
       ),
       pro_city AS (
-        SELECT p.city, (${activeProfessional}) AS active
+        SELECT p.city_id, (${activeProfessional}) AS active
         FROM professional_profiles p
         JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
         LEFT JOIN subscriptions s ON s.professional_id = p.user_id
       ),
-      cities AS (SELECT city FROM account_city UNION SELECT city FROM pro_city)
-      SELECT c.city,
-             (SELECT COUNT(*)::int FROM account_city ac WHERE ac.city = c.city) AS accounts,
-             (SELECT COUNT(*)::int FROM pro_city pc WHERE pc.city = c.city) AS professionals,
-             (SELECT COUNT(*)::int FROM pro_city pc WHERE pc.city = c.city AND pc.active) AS active_professionals
-      FROM cities c
-      ORDER BY accounts DESC, c.city
+      city_ids AS (SELECT city_id FROM account_city UNION SELECT city_id FROM pro_city)
+      SELECT ci.name || ', ' || ci.state AS city,
+             (SELECT COUNT(*)::int FROM account_city ac WHERE ac.city_id = c.city_id) AS accounts,
+             (SELECT COUNT(*)::int FROM pro_city pc WHERE pc.city_id = c.city_id) AS professionals,
+             (SELECT COUNT(*)::int FROM pro_city pc WHERE pc.city_id = c.city_id AND pc.active) AS active_professionals
+      FROM city_ids c
+      JOIN cities ci ON ci.id = c.city_id
+      ORDER BY accounts DESC, ci.name
       LIMIT 20
     `;
     const signups = await this.prisma.$queryRaw<{ day: string; accounts: number; professionals: number }[]>`
@@ -215,10 +216,11 @@ export class AdminService {
       }[]
     >`
       SELECT u.id, u.name, u.email, u.phone, u.created_at,
-             a.city AS address_city, p.city AS pro_city, p.verified_at, p.status::text AS pro_status
+             a.city || COALESCE(', ' || a.state, '') AS address_city, p.city || ', ' || p.state AS pro_city,
+             p.verified_at, p.status::text AS pro_status
       FROM users u
       LEFT JOIN professional_profiles p ON p.user_id = u.id
-      LEFT JOIN LATERAL (SELECT city FROM addresses WHERE user_id = u.id AND is_default LIMIT 1) a ON true
+      LEFT JOIN LATERAL (SELECT city, state FROM addresses WHERE user_id = u.id AND is_default LIMIT 1) a ON true
       WHERE ${where}
       ORDER BY u.created_at DESC, u.id
       LIMIT ${pageSize} OFFSET ${skip}
@@ -297,6 +299,7 @@ export class AdminService {
         professional: {
           select: {
             city: true,
+            state: true,
             description: true,
             createdAt: true,
             categories: { select: { category: { select: { name: true } } } },
@@ -305,9 +308,9 @@ export class AdminService {
         },
       },
     });
-    return rows.map(({ professional: { categories, ...professional }, ...v }) => ({
+    return rows.map(({ professional: { categories, city, state, ...professional }, ...v }) => ({
       ...v,
-      professional: { ...professional, categories: categories.map((c) => c.category.name) },
+      professional: { ...professional, city: cityLabel(city, state), categories: categories.map((c) => c.category.name) },
     }));
   }
 
@@ -396,7 +399,7 @@ export class AdminService {
           FROM demand_alerts da
           JOIN professional_categories pc ON pc.category_id = da.category_id AND pc.professional_id = ${v.professionalId}::uuid
           JOIN professional_profiles p ON p.user_id = pc.professional_id
-          WHERE da.notified_at IS NULL AND lower(p.city) = lower(da.city)
+          WHERE da.notified_at IS NULL AND p.city_id = da.city_id
         `;
         if (alerts.length > 0) {
           await this.notifications.enqueue(
@@ -440,7 +443,7 @@ export class AdminService {
         phone: true,
         createdAt: true,
         deletedAt: true,
-        professional: { select: { city: true } },
+        professional: { select: { city: true, state: true } },
       },
     };
     const rows = await this.prisma.report.findMany({
@@ -453,7 +456,16 @@ export class AdminService {
     const targetIds = [...new Set(rows.map((r) => r.targetId))];
     const totals = await this.prisma.report.groupBy({ by: ['targetId'], where: { targetId: { in: targetIds } }, _count: { _all: true } });
     const totalBy = new Map(totals.map((t) => [t.targetId, t._count._all]));
-    return rows.map((r) => ({ ...r, reportsAgainstTarget: totalBy.get(r.targetId) ?? 1 }));
+    const withCityLabel = <T extends { professional: { city: string; state: string } | null }>({ professional, ...p }: T) => ({
+      ...p,
+      professional: professional && { city: cityLabel(professional.city, professional.state) },
+    });
+    return rows.map((r) => ({
+      ...r,
+      author: withCityLabel(r.author),
+      target: withCityLabel(r.target),
+      reportsAgainstTarget: totalBy.get(r.targetId) ?? 1,
+    }));
   }
 
   /** Closes an open report: REVIEWED (something was done or it was checked) or DISMISSED (nothing wrong). */
@@ -503,3 +515,6 @@ export class AdminService {
     return due.length;
   }
 }
+
+/** "Leopoldina, MG": the admin site shows the state, since many cities share a name. */
+const cityLabel = (city: string, state: string) => `${city}, ${state}`;

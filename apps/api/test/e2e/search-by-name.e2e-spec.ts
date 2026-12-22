@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createTestApp, type TestApp } from '../support/app';
-import { Fixtures } from '../support/fixtures';
+import { Fixtures, type TestCity } from '../support/fixtures';
 
 /**
  * Search bar of the home screen: professionals by name, accents and case aside, from any city. Only verified
@@ -20,7 +20,7 @@ describe('Search professionals by name', () => {
   /** A surname no other test uses, so each test sees only its own professionals. */
   const surname = () => `Zq${randomUUID().slice(0, 6)}`;
 
-  const named = async (category: string, name: string, city: 'Leopoldina' | 'Juiz de Fora' = 'Leopoldina') => {
+  const named = async (category: string, name: string, city: TestCity = 'Leopoldina') => {
     const id = await fx.professional(category, 'Profissional', city);
     await t.prisma.user.update({ where: { id }, data: { name } });
     return id;
@@ -42,7 +42,7 @@ describe('Search professionals by name', () => {
 
     const found = await search(client, `JOAO ${s}`.toLowerCase());
     expect(found.map((p) => p.id)).toEqual([joao]);
-    expect(found[0]).toMatchObject({ city: 'Juiz de Fora', categories: [{ id: category }] });
+    expect(found[0]).toMatchObject({ city: 'Juiz de Fora', state: 'MG', categories: [{ id: category }] });
     expect(found[0]).not.toHaveProperty('address');
 
     // "joao" is in both names: the one that starts with it comes first.

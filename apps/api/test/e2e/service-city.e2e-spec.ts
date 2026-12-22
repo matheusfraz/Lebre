@@ -1,10 +1,11 @@
 import { createTestApp, type TestApp } from '../support/app';
-import { Fixtures, Flow, JUIZ_DE_FORA, LEOPOLDINA } from '../support/fixtures';
+import { CITIES, Fixtures, Flow, JUIZ_DE_FORA, LEOPOLDINA } from '../support/fixtures';
 import { expectDenied } from '../support/scenario';
 
 /**
- * A professional serves one city (Leopoldina or Juiz de Fora): clients see the professionals of the city
- * of the address they are looking at, and open orders reach the professionals of the order's city.
+ * A professional serves one city, any city of Brazil: clients see the professionals of the city of the
+ * address they are looking at, and open orders reach the professionals of the order's city. Cities are
+ * matched by id, so two cities with the same name in different states never mix.
  * The default address (its city is the one on the profile) changes only on purpose.
  */
 describe('Service city and default address', () => {
@@ -20,43 +21,70 @@ describe('Service city and default address', () => {
 
   afterAll(() => t.close());
 
-  describe('becoming a professional', () => {
-    const become = async (userId: string, city: string) =>
-      (await t.as(userId)).post('/professionals').send({ city, categoryIds: [await fx.category()] });
+  describe('searching for a city', () => {
+    const find = async (q: string) => {
+      const res = await (await t.as(await fx.user())).get('/cities').query({ q });
+      expect(res.status).toBe(200);
+      return res.body as { id: number; name: string; state: string }[];
+    };
 
-    it('picks one of the cities Lebre serves, saved with its own spelling', async () => {
-      const user = await fx.user();
-      const res = await become(user, '  juiz de  fora ');
-      expect(res.status).toBe(201);
-      expect(res.body.city).toBe('Juiz de Fora');
-      expect(res.body).not.toHaveProperty('radiusKm');
-      expect(res.body).not.toHaveProperty('baseLatitude');
+    it('finds any city of Brazil by the start of its name, accents and case aside', async () => {
+      expect((await find('leopol'))[0]).toEqual({ id: CITIES.Leopoldina.id, name: 'Leopoldina', state: 'MG' });
+      expect((await find('SAO JOAO DEL'))[0]).toMatchObject({ name: 'São João del Rei', state: 'MG' });
     });
 
-    it('a city Lebre does not serve is refused', async () => {
+    it('names that start with the text come before those that only contain it', async () => {
+      const names = (await find('leopoldina')).map((c) => c.name);
+      expect(names[0]).toBe('Leopoldina');
+      expect(names).toEqual(expect.arrayContaining(['Colônia Leopoldina', 'Santa Leopoldina']));
+    });
+
+    it('a trailing state narrows the cities with the same name', async () => {
+      expect((await find('bom jesus')).filter((c) => c.name === 'Bom Jesus').length).toBeGreaterThan(1);
+      expect(await find('Bom Jesus, RS')).toEqual([{ id: CITIES['Bom Jesus RS'].id, name: 'Bom Jesus', state: 'RS' }]);
+    });
+  });
+
+  describe('becoming a professional', () => {
+    const become = async (userId: string, body: Record<string, unknown>) =>
+      (await t.as(userId)).post('/professionals').send({ categoryIds: [await fx.category()], ...body });
+
+    it('picks any city of Brazil by its id, saved with its name and state', async () => {
       const user = await fx.user();
-      expect((await become(user, 'Cataguases')).status).toBe(400);
+      const res = await become(user, { cityId: CITIES.Cataguases.id });
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ cityId: CITIES.Cataguases.id, city: 'Cataguases', state: 'MG' });
+    });
+
+    it('an id that is not a city is refused, and so is a city typed as text', async () => {
+      const user = await fx.user();
+      expect((await become(user, { cityId: 9999999 })).status).toBe(400);
+      expect((await become(user, { city: 'Leopoldina' })).status).toBe(400);
       expect(await t.prisma.professionalProfile.count({ where: { userId: user } })).toBe(0);
     });
 
-    it('a base point or a radius is no longer accepted', async () => {
+    it('a base point or a radius is not accepted', async () => {
       const user = await fx.user();
-      const res = await (await t.as(user)).post('/professionals').send({
-        city: 'Leopoldina',
-        categoryIds: [await fx.category()],
-        baseLatitude: LEOPOLDINA.latitude,
-        baseLongitude: LEOPOLDINA.longitude,
-        radiusKm: 15,
-      });
+      const res = await become(user, { cityId: CITIES.Leopoldina.id, baseLatitude: LEOPOLDINA.latitude, radiusKm: 15 });
       expect(res.status).toBe(400);
     });
 
-    it('the professional can move to the other served city, never to one outside', async () => {
+    it('the professional can move to another city, and the profile shows the new one', async () => {
       const pro = await fx.professional(await fx.category());
-      expect((await (await t.as(pro)).patch('/professionals/me').send({ city: 'São Paulo' })).status).toBe(400);
-      const res = await (await t.as(pro)).patch('/professionals/me').send({ city: 'JUIZ DE FORA' });
+      expect((await (await t.as(pro)).patch('/professionals/me').send({ cityId: 123 })).status).toBe(400);
+      const res = await (await t.as(pro)).patch('/professionals/me').send({ cityId: CITIES['Bom Jesus SC'].id });
       expect(res.status).toBe(200);
-      expect(res.body.city).toBe('Juiz de Fora');
+      expect(res.body).toMatchObject({ city: 'Bom Jesus', state: 'SC' });
+      const pub = await (await t.as(await fx.user())).get(`/professionals/${pro}`);
+      expect(pub.body).toMatchObject({ city: 'Bom Jesus', state: 'SC' });
+    });
+
+    it('the city served does not change the default address, nor the other way round', async () => {
+      const pro = await fx.professional(await fx.category());
+      const home = await fx.address(pro, 'Rua de Casa, 1', 'Cataguases');
+      await (await t.as(pro)).patch('/professionals/me').send({ cityId: CITIES['Juiz de Fora'].id });
+      expect((await t.prisma.address.findUniqueOrThrow({ where: { id: home } })).city).toBe('Cataguases');
+      expect((await t.prisma.professionalProfile.findUniqueOrThrow({ where: { userId: pro } })).city).toBe('Juiz de Fora');
     });
   });
 
@@ -64,30 +92,33 @@ describe('Service city and default address', () => {
     let category: string;
     let leopoldinaPro: string;
     let juizDeForaPro: string;
+    let rsPro: string;
 
     beforeAll(async () => {
       category = await fx.category();
       leopoldinaPro = await fx.professional(category, 'Leo');
       juizDeForaPro = await fx.professional(category, 'JF', 'Juiz de Fora');
+      rsPro = await fx.professional(category, 'RS', 'Bom Jesus RS');
     });
 
-    const search = async (city: string) => {
-      const res = await (await t.as(await fx.user())).get('/professionals').query({ categoryId: category, city });
+    const search = async (cityId: number) => {
+      const res = await (await t.as(await fx.user())).get('/professionals').query({ categoryId: category, cityId });
       expect(res.status).toBe(200);
-      return res.body as { id: string; distanceKm?: number }[];
+      return (res.body as { id: string }[]).map((p) => p.id);
     };
 
     it('shows only the professionals of the city the client is looking at', async () => {
-      expect((await search('Leopoldina')).map((p) => p.id)).toEqual([leopoldinaPro]);
-      expect((await search('juiz de fora')).map((p) => p.id)).toEqual([juizDeForaPro]);
+      expect(await search(CITIES.Leopoldina.id)).toEqual([leopoldinaPro]);
+      expect(await search(CITIES['Juiz de Fora'].id)).toEqual([juizDeForaPro]);
     });
 
-    it('a city Lebre does not serve shows nobody', async () => {
-      expect(await search('Cataguases')).toEqual([]);
+    it('a city with the same name in another state shows nobody from the first', async () => {
+      expect(await search(CITIES['Bom Jesus RS'].id)).toEqual([rsPro]);
+      expect(await search(CITIES['Bom Jesus SC'].id)).toEqual([]);
     });
 
-    it('no distance is shown: everyone serves the whole city', async () => {
-      expect((await search('Leopoldina'))[0]).not.toHaveProperty('distanceKm');
+    it('a city without professionals shows nobody', async () => {
+      expect(await search(CITIES.Cataguases.id)).toEqual([]);
     });
   });
 
@@ -109,8 +140,17 @@ describe('Service city and default address', () => {
         ((await (await t.as(pro)).get('/orders/available')).body as { id: string }[]).map((o) => o.id);
       expect(await available(juizDeForaPro)).toContain(order.id);
       expect(await available(leopoldinaPro)).not.toContain(order.id);
-      const card = ((await (await t.as(juizDeForaPro)).get('/orders/available')).body as { id: string }[]).find((o) => o.id === order.id);
-      expect(card).not.toHaveProperty('distanceKm');
+    });
+
+    it('never reach a professional of a city with the same name in another state', async () => {
+      const category = await fx.category();
+      const rsPro = await fx.professional(category, 'RS', 'Bom Jesus RS');
+      const scPro = await fx.professional(category, 'SC', 'Bom Jesus SC');
+      const client = await fx.user();
+      const order = await flow.openOrder(client, category, await fx.address(client, 'Rua Central, 5', 'Bom Jesus SC'));
+      const seen = await t.prisma.orderVisibility.findMany({ where: { orderId: order.id } });
+      expect(seen.map((v) => v.professionalId)).toEqual([scPro]);
+      expect(seen.map((v) => v.professionalId)).not.toContain(rsPro);
     });
   });
 
@@ -189,7 +229,7 @@ describe('Service city and default address', () => {
       return { latitude: a.latitude, longitude: a.longitude };
     };
 
-    it('without a point, a CEP of a served city is saved at the city center', async () => {
+    it("without a point, the address is saved at its city's center", async () => {
       const res = await save(await fx.user(), { zipCode: '36700100', number: '196' });
       expect(res.status).toBe(201);
       expect(res.body.city).toBe('Leopoldina');
@@ -210,12 +250,10 @@ describe('Service city and default address', () => {
       expect(await pointOf(res.body.id)).toEqual(LEOPOLDINA);
     });
 
-    it('a CEP of a city Lebre does not serve is still refused', async () => {
-      const user = await fx.user();
-      const res = await save(user, { zipCode: '36770000', number: '10' });
-      expect(res.status).toBe(400);
-      expect(res.body.message).toMatch(/area/i);
-      expect(await t.prisma.address.count({ where: { userId: user } })).toBe(0);
+    it('works the same for any city of Brazil', async () => {
+      const res = await save(await fx.user(), { zipCode: '36770000', number: '10' });
+      expect(res.status).toBe(201);
+      expect(await pointOf(res.body.id)).toEqual({ latitude: CITIES.Cataguases.latitude, longitude: CITIES.Cataguases.longitude });
     });
   });
 });

@@ -1,5 +1,4 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { assertServedCity, servedCity } from '../../common/geo/service-area';
 import { BusinessRules } from '../../config/business-rules';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../database/prisma.service';
@@ -8,6 +7,7 @@ import { StoragePaths, VERIFICATION_FILES, isVerificationSet } from '../../integ
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { RowLocks } from '../../database/row-locks';
+import { CitiesService } from '../cities/cities.service';
 import { clientRatingOf, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
 import { ageOn, parseBirthDate } from './birth-date';
 import { CPF_HASH_PURPOSE, cpfContext, isValidCpf } from './cpf';
@@ -37,6 +37,7 @@ interface NameSearchRow {
   photo_path: string | null;
   description: string | null;
   city: string;
+  state: string;
   adjusted_rating: number | null;
   rating_count: number | null;
   categories: { id: string; name: string; slug: string }[] | null;
@@ -48,11 +49,12 @@ export class ProfessionalsService {
     private readonly prisma: PrismaService,
     private readonly storage: SupabaseStorageService,
     private readonly encryption: EncryptionService,
+    private readonly cities: CitiesService,
   ) {}
 
   /** Same account becomes a professional: profile, metrics and a free-trial subscription. */
-  async create(userId: string, { categoryIds: picked, ...data }: CreateProfessionalDto) {
-    data.city = assertServedCity(data.city);
+  async create(userId: string, { categoryIds: picked, cityId, ...data }: CreateProfessionalDto) {
+    const city = await this.servedCity(cityId);
     const categoryIds = await this.activeCategoryIds(picked);
     const existing = await this.prisma.professionalProfile.findUnique({ where: { userId } });
     if (existing) throw new ConflictException('You already have a professional profile');
@@ -60,6 +62,7 @@ export class ProfessionalsService {
     return this.prisma.professionalProfile.create({
       data: {
         ...data,
+        ...city,
         userId,
         categories: { create: categoryIds.map((categoryId) => ({ categoryId })) },
         metrics: { create: {} },
@@ -86,9 +89,15 @@ export class ProfessionalsService {
     return { ...profile, completedBookings };
   }
 
-  async updateMine(userId: string, dto: UpdateProfessionalDto) {
-    if (dto.city !== undefined) dto.city = assertServedCity(dto.city);
-    return this.prisma.professionalProfile.update({ where: { userId }, data: dto });
+  async updateMine(userId: string, { cityId, ...dto }: UpdateProfessionalDto) {
+    const city = cityId !== undefined ? await this.servedCity(cityId) : {};
+    return this.prisma.professionalProfile.update({ where: { userId }, data: { ...dto, ...city } });
+  }
+
+  /** The city a professional serves, any city in Brazil, with its name and state kept for display. */
+  private async servedCity(cityId: number) {
+    const city = await this.cities.get(cityId);
+    return { cityId: city.id, city: city.name, state: city.state };
   }
 
   /** Replaces the categories the professional serves: the orders they see and the icons on their profile follow them. */
@@ -116,9 +125,6 @@ export class ProfessionalsService {
    * first. Nobody the client blocked, or who blocked them, shows up.
    */
   async search(viewerId: string, query: SearchProfessionalsDto) {
-    // Outside the cities Lebre serves there is nobody to show (the app shows "em breve").
-    const city = servedCity(query.city);
-    if (!city) return [];
     const rows = await this.prisma.$queryRaw<SearchRow[]>`
       SELECT p.user_id AS professional_id, u.name, u.photo_path, p.description,
              m.adjusted_rating, m.rating_count,
@@ -128,7 +134,7 @@ export class ProfessionalsService {
       JOIN professional_categories pc ON pc.professional_id = p.user_id AND pc.category_id = ${query.categoryId}::uuid
       JOIN subscriptions s ON s.professional_id = p.user_id
       LEFT JOIN professional_metrics m ON m.professional_id = p.user_id
-      WHERE ${eligibleProfessional} AND ${inCity(Prisma.sql`${city}`)}
+      WHERE ${eligibleProfessional} AND ${inCity(Prisma.sql`${query.cityId}::int`)}
         AND ${notBlockedSql(Prisma.sql`p.user_id`, Prisma.sql`${viewerId}::uuid`)}
       ORDER BY score DESC
       LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}
@@ -154,7 +160,7 @@ export class ProfessionalsService {
     const term = likeLiteral(fold(q));
     const name = foldSql(Prisma.sql`u.name`);
     const rows = await this.prisma.$queryRaw<NameSearchRow[]>`
-      SELECT p.user_id AS professional_id, u.name, u.photo_path, p.description, p.city,
+      SELECT p.user_id AS professional_id, u.name, u.photo_path, p.description, p.city, p.state,
              m.adjusted_rating, m.rating_count,
              (SELECT json_agg(json_build_object('id', c.id, 'name', c.name, 'slug', c.slug) ORDER BY c.name)
                 FROM professional_categories pc JOIN categories c ON c.id = pc.category_id
@@ -178,6 +184,7 @@ export class ProfessionalsService {
       rating: r.adjusted_rating,
       ratingCount: r.rating_count ?? 0,
       city: r.city,
+      state: r.state,
       categories: r.categories ?? [],
     }));
   }
@@ -239,6 +246,7 @@ export class ProfessionalsService {
         userId: true,
         description: true,
         city: true,
+        state: true,
         status: true,
         verifiedAt: true,
         createdAt: true,

@@ -8,6 +8,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { CategoriesModule } from './modules/categories/categories.module';
+import { CitiesModule } from './modules/cities/cities.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
 import { LegalModule } from './modules/legal/legal.module';
 import { JobsModule } from './modules/jobs/jobs.module';
@@ -33,6 +34,7 @@ import { RealtimeModule } from './realtime/realtime.module';
     UsersModule,
     LegalModule,
     CategoriesModule,
+    CitiesModule,
     ProfessionalsModule,
     RankingModule,
     OrdersModule,
