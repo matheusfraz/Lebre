@@ -12,6 +12,7 @@ import { queryClient } from '@/lib/query';
 import { meQueryOptions } from '@/features/auth/session';
 import { SignUpSteps } from '@/features/auth/components/SignUpSteps';
 import { colors, spacing } from '@/theme';
+import { proIntent } from '@/lib/pro-intent';
 import { findCepByStreet, lookupCep, useCreateAddress } from '../api';
 import { geocodeAddress } from '../geocode';
 import { useSelectedAddress } from '../hooks/useSelectedAddress';
@@ -198,7 +199,7 @@ export function NewAddressScreen() {
         const fresh = await queryClient.fetchQuery({ ...meQueryOptions, staleTime: 0 });
         // Everyone is a client; the sign-up ends asking (optionally) whether they also offer services.
         // Who came from "Quero trabalhar no Lebre" goes straight to the professional profile.
-        if (pro) router.replace('/pro/become');
+        if (pro || proIntent.has()) router.replace('/pro/become');
         else if (!fresh?.professional) router.replace('/offer-services');
         else router.replace('/');
       } else if (fromPicker) router.dismissTo('/home');

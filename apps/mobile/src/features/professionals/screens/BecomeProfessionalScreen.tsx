@@ -1,13 +1,14 @@
 import { FREE_UNTIL_LABEL, MAX_CATEGORIES_PER_PROFESSIONAL, SUBSCRIPTION_PRICE_STANDARD } from '@lebre/shared';
 import { router } from 'expo-router';
 import { Check } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AppText, Button, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
 import { CategoryTile } from '@/features/orders/components/CategoryTile';
 import { useCategories } from '@/features/orders/api';
 import { useAddresses } from '@/features/profile/api';
 import { colors, spacing } from '@/theme';
+import { proIntent } from '@/lib/pro-intent';
 import { useBecomeProfessional } from '../api';
 import { CityChips } from '../components/CityChips';
 import { servedCityOf } from '../serviceCity';
@@ -20,6 +21,8 @@ export function BecomeProfessionalScreen() {
   const [description, setDescription] = useState('');
   const [city, setCity] = useState<string>();
   const [error, setError] = useState<string>();
+  // Reached the professional profile: "Quero trabalhar no Lebre" from the welcome screen is done.
+  useEffect(() => proIntent.clear(), []);
 
   // Starts on the city of the default address, when Lebre serves it; one tap picks the other.
   const home = addresses.data?.find((a) => a.isDefault) ?? addresses.data?.[0];

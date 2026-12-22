@@ -9,6 +9,7 @@ import { ApiError } from '@/lib/api';
 import { isMobilePhoneBR, maskPhoneBR } from '@/lib/format';
 import { queryClient } from '@/lib/query';
 import { colors, spacing } from '@/theme';
+import { proIntent } from '@/lib/pro-intent';
 import { SignUpSteps } from '../components/SignUpSteps';
 import { meQueryOptions, useSession } from '../session';
 
@@ -19,7 +20,8 @@ import { meQueryOptions, useSession } from '../session';
  * The terms and the privacy policy were accepted on the step before (`legal/UpdatedTermsScreen`).
  */
 export function OnboardingScreen() {
-  const { pro } = useLocalSearchParams<{ pro?: string }>();
+  const search = useLocalSearchParams<{ pro?: string }>();
+  const pro = search.pro ?? (proIntent.has() ? '1' : undefined);
   const { me, signOut } = useSession();
   const update = useUpdateMe();
   const phoneRef = useRef<React.ComponentRef<typeof TextInput>>(null);

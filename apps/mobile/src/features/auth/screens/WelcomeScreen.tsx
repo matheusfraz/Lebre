@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { ArrowRight, BadgeCheck, MapPin, Zap } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Badge, Button, Screen, Sticker } from '@/components';
+import { proIntent } from '@/lib/pro-intent';
 import { colors, radius, spacing } from '@/theme';
 
 const highlights = [
@@ -17,11 +18,21 @@ export function WelcomeScreen() {
       edges={['top']}
       footer={
         <View style={{ gap: spacing.md }}>
-          <Button label="Começar" icon={ArrowRight} onPress={() => router.push('/sign-in')} />
+          <Button
+            label="Começar"
+            icon={ArrowRight}
+            onPress={() => {
+              proIntent.clear();
+              router.push('/sign-in');
+            }}
+          />
           <Button
             label="Quero trabalhar no Lebre"
             variant="ghost"
-            onPress={() => router.push({ pathname: '/sign-in', params: { pro: '1' } })}
+            onPress={() => {
+              proIntent.set();
+              router.push({ pathname: '/sign-in', params: { pro: '1' } });
+            }}
           />
         </View>
       }

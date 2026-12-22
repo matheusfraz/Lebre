@@ -9,6 +9,7 @@ import { AppText, Button, Header, Screen, SectionHeader, Sticker, TextField } fr
 import { useSession } from '@/features/auth/session';
 import { formatCpf, isValidCpf } from '@/features/subscription/card';
 import { colors, radius, spacing } from '@/theme';
+import { proIntent } from '@/lib/pro-intent';
 import { type PickedPhoto, useCheckCpf, useSubmitVerification, verificationErrorMessage } from '../api';
 
 type PhotoSlot = 'documentFront' | 'documentBack' | 'selfie';
@@ -30,6 +31,8 @@ export function VerificationScreen() {
   const afterSignup = from === 'signup';
   const { me, reloadMe } = useSession();
   const pro = me?.professional;
+  // Already a professional who came back through "Quero trabalhar no Lebre": that intent is done here.
+  useEffect(() => proIntent.clear(), []);
 
   // Under review: look again now and then, so the approval shows without leaving the screen.
   const pending = pro?.verification?.status === 'PENDING' && !pro.verifiedAt;

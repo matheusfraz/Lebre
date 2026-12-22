@@ -9,6 +9,7 @@ import { registerForPush } from '@/lib/push';
 import { keys, queryClient } from '@/lib/query';
 import { useRealtime } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
+import { proIntent } from '@/lib/pro-intent';
 import { signInWithApple as appleSignIn, signInWithGoogle as googleSignIn, signOutGoogle } from './social';
 
 /**
@@ -95,6 +96,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    proIntent.clear();
     await signOutGoogle();
     await supabase?.auth.signOut();
     await AsyncStorage.removeItem(DEMO_KEY);
