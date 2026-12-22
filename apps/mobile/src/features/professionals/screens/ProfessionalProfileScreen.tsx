@@ -1,3 +1,4 @@
+import { cityLabel } from '@lebre/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Briefcase, ClipboardPlus, Heart, MessageCircle } from 'lucide-react-native';
 import { View } from 'react-native';
@@ -132,7 +133,7 @@ export function ProfessionalProfileScreen() {
       <ProfileHero
         name={pro.name}
         photoUrl={pro.photoUrl}
-        city={pro.city}
+        city={`Atende em ${cityLabel(pro.city, pro.state)}`}
         verified={!!pro.verifiedAt}
         categories={pro.categories.map((c) => c.category)}
         badges={

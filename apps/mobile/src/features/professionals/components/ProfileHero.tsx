@@ -8,7 +8,7 @@ import { categoryStyle, colors, radius, spacing } from '@/theme';
 interface ProfileHeroProps {
   name: string | null;
   photoUrl: string | null;
-  /** City of the main address (or the one a professional serves). Never the street. */
+  /** City of the main address, or "Atende em …" with the one a professional serves. Never the street. */
   city: string | null;
   verified?: boolean;
   /** Small badges under the city ("Profissional", "Disponível", "Cliente"). */

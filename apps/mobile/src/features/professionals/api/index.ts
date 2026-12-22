@@ -1,5 +1,6 @@
 import type {
   Category,
+  City,
   FavoriteProfessional,
   ProfessionalNameResult,
   ProfessionalStatus,
@@ -12,18 +13,33 @@ import { env } from '@/lib/env';
 import { shrinkPhoto } from '@/lib/shrink-photo';
 import { keys, queryClient } from '@/lib/query';
 
-/** Professionals of a category in the city of the address picked on the home screen. */
+/** Professionals of a category in the city of the address picked on the home screen (its `cityId`). */
 export interface SearchParams {
   categoryId?: string;
-  city?: string;
+  cityId?: number;
 }
 
 export const useProfessionals = (params: SearchParams) =>
   useQuery({
     queryKey: keys.professionals(params),
     queryFn: () => api<ProfessionalSearchResult[]>('/professionals', { query: { ...params } }),
-    enabled: !!params.categoryId && !!params.city,
+    enabled: !!params.categoryId && !!params.cityId,
   });
+
+/** Letters typed before the city search runs. */
+export const CITY_SEARCH_MIN_CHARS = 2;
+
+/** Search bar of "Em qual cidade você atende?": any city of Brazil, by the start of its name ("Bom Jesus, RS" narrows the state). */
+export const useCitySearch = (text: string) => {
+  const q = text.trim().replace(/\s+/g, ' ');
+  return useQuery({
+    queryKey: keys.cities(q.toLowerCase()),
+    queryFn: () => api<City[]>('/cities', { query: { q } }),
+    enabled: q.length >= CITY_SEARCH_MIN_CHARS,
+    placeholderData: (previous) => previous,
+    staleTime: Infinity,
+  });
+};
 
 /** Letters typed before the name search runs (BusinessRules.NAME_SEARCH.MIN_CHARS in the API). */
 export const NAME_SEARCH_MIN_CHARS = 2;
@@ -46,8 +62,10 @@ export const useProfessional = (id: string | undefined) =>
 /** My own professional profile, shown in the Perfil tab and changed in its edit screen. */
 export interface MyProfessional {
   description: string | null;
-  /** The one city served (SERVICE_CITIES). */
+  /** The one city served, any city of Brazil (City.id), with its name and state. Not the city of the address. */
+  cityId: number;
   city: string;
+  state: string;
   status: ProfessionalStatus;
   verifiedAt: string | null;
   createdAt: string;
@@ -56,7 +74,7 @@ export interface MyProfessional {
   completedBookings: number;
 }
 
-export type ProfessionalChanges = Partial<Pick<MyProfessional, 'description' | 'city'>>;
+export type ProfessionalChanges = Partial<Pick<MyProfessional, 'description' | 'cityId'>>;
 
 export function useUpdateProfessional() {
   return useMutation({
@@ -107,8 +125,8 @@ export function useToggleFavorite() {
 
 export interface BecomeProfessional {
   description?: string;
-  /** One of SERVICE_CITIES. */
-  city: string;
+  /** The city served (City.id). */
+  cityId: number;
   categoryIds: string[];
 }
 

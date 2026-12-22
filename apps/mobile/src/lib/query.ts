@@ -20,6 +20,7 @@ export const keys = {
   publicProfile: (id: string) => ['users', id, 'profile'] as const,
   professionals: (params: object) => ['professionals', params] as const,
   professionalsByName: (q: string) => ['professionals', 'by-name', q] as const,
+  cities: (q: string) => ['cities', q] as const,
   professional: (id: string) => ['professional', id] as const,
   myProfessional: ['professional', 'me'] as const,
   favorites: ['favorites'] as const,

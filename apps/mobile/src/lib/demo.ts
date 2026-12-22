@@ -1,4 +1,5 @@
 import type {
+  City,
   Address,
   AvailableOrder,
   BookingDetail,
@@ -82,6 +83,41 @@ const SAMPLE_ADDRESS: Address = {
   latitude: -23.5689,
   longitude: -46.6559,
   isDefault: true,
+  cityId: 3550308,
+};
+
+/**
+ * A few cities for the city search (the API has all 5,571 of Brazil, GET /cities). Two named Bom Jesus,
+ * as in the real list, to see the state telling them apart.
+ */
+const DEMO_CITIES: City[] = [
+  { id: 3138401, name: 'Leopoldina', state: 'MG' },
+  { id: 3136702, name: 'Juiz de Fora', state: 'MG' },
+  { id: 3115300, name: 'Cataguases', state: 'MG' },
+  { id: 3143906, name: 'Muriaé', state: 'MG' },
+  { id: 3106200, name: 'Belo Horizonte', state: 'MG' },
+  { id: 3304557, name: 'Rio de Janeiro', state: 'RJ' },
+  { id: 3550308, name: 'São Paulo', state: 'SP' },
+  { id: 4302303, name: 'Bom Jesus', state: 'RS' },
+  { id: 4202537, name: 'Bom Jesus', state: 'SC' },
+  { id: 2201903, name: 'Bom Jesus', state: 'PI' },
+];
+const foldName = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+/** The demo city of a CEP: by its IBGE code when ViaCEP gave one, else by name and state. */
+const demoCityId = (cep: { city: string; state: string; ibge?: string }) =>
+  (cep.ibge ? Number(cep.ibge) : undefined) ??
+  DEMO_CITIES.find((c) => c.state === cep.state && foldName(c.name) === foldName(cep.city))?.id ??
+  0;
+/** A city by id: one of the list, or the city of one of the user's addresses (any city ViaCEP knows). */
+const demoCity = (cityId: unknown): City | undefined => {
+  const a = addresses.find((x) => x.cityId === cityId);
+  return DEMO_CITIES.find((c) => c.id === cityId) ?? (a && a.state ? { id: a.cityId, name: a.city, state: a.state } : undefined);
 };
 
 /** The demo user's own addresses: empty until the sign-up asks for the first one. */
@@ -883,7 +919,12 @@ const bookingSummary = (b: BookingDetail): BookingSummary => ({
 
 /** The demo user as a professional: what they serve, their "Sobre" and where they work. */
 let myCategories = ['eletrica', 'reformas'];
-const myPro = { description: 'Eletricista há 8 anos. Instalações, troca de quadro e pequenos reparos.', city: 'Leopoldina' };
+const myPro = {
+  description: 'Eletricista há 8 anos. Instalações, troca de quadro e pequenos reparos.',
+  cityId: 3138401,
+  city: 'Leopoldina',
+  state: 'MG',
+};
 const myProfessional = () => ({
   ...myPro,
   status: me.professional?.status ?? 'AVAILABLE',
@@ -980,6 +1021,7 @@ function profile(id: string): ProfessionalProfile {
     photoUrl: null,
     description: p.description,
     city: p.city,
+    state: 'MG',
     status: p.busy ? 'BUSY' : 'AVAILABLE',
     verifiedAt: p.verified ? hours(-500) : null,
     createdAt: hours(p.count ? -24 * 400 : -24 * 10),
@@ -1049,12 +1091,19 @@ const demoCeps: Record<string, CepAddress> = {
   '36700000': { zipCode: '36700-000', street: null, neighborhood: null, city: 'Leopoldina', state: 'MG' },
 };
 
-async function viaCep(digits: string): Promise<CepAddress | null> {
+async function viaCep(digits: string): Promise<(CepAddress & { ibge?: string }) | null> {
   const json = await fetch(`https://viacep.com.br/ws/${digits}/json/`)
     .then((r) => r.json())
     .catch(() => ({ erro: true }));
   if (json.erro) return null;
-  return { zipCode: json.cep, street: json.logradouro || null, neighborhood: json.bairro || null, city: json.localidade, state: json.uf };
+  return {
+    zipCode: json.cep,
+    street: json.logradouro || null,
+    neighborhood: json.bairro || null,
+    city: json.localidade,
+    state: json.uf,
+    ibge: json.ibge,
+  };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each route types its own body
@@ -1245,6 +1294,7 @@ const routes: [string, RegExp, Handler][] = [
         zipCode: cep.zipCode,
         city: cep.city,
         state: cep.state,
+        cityId: demoCityId(cep),
         text: `${cep.street ?? b.street}, ${b.number}`,
         neighborhood: cep.neighborhood ?? (b.neighborhood as string),
         complement: (b.complement as string | undefined) ?? null,
@@ -1259,6 +1309,19 @@ const routes: [string, RegExp, Handler][] = [
   ],
   ['POST', /^\/users\/me\/devices$/, () => ({})],
   ['GET', /^\/categories$/, () => categories],
+  [
+    'GET',
+    /^\/cities$/,
+    (_m, _b, q) => {
+      // As in the API: the start of the name first, then names that contain it; "Bom Jesus, RS" narrows the state.
+      const words = foldName(String(q.q ?? '')).split(' ');
+      const uf = words.length > 1 && words[words.length - 1].length === 2 ? words.pop()!.toUpperCase() : undefined;
+      const term = words.join(' ');
+      return DEMO_CITIES.filter((c) => (!uf || c.state === uf) && foldName(c.name).includes(term)).sort(
+        (a, b) => Number(foldName(b.name).startsWith(term)) - Number(foldName(a.name).startsWith(term)) || a.name.localeCompare(b.name),
+      );
+    },
+  ],
   [
     'GET',
     /^\/professionals$/,
@@ -1301,6 +1364,7 @@ const routes: [string, RegExp, Handler][] = [
           rating: p.rating,
           ratingCount: p.count,
           city: p.city,
+          state: 'MG',
           categories: categories.filter((c) => p.slugs.includes(c.slug)).map(({ id, name, slug }) => ({ id, name, slug })),
         }));
     },
@@ -1308,7 +1372,11 @@ const routes: [string, RegExp, Handler][] = [
   [
     'POST',
     /^\/professionals$/,
-    async () => {
+    async (_m, b) => {
+      // The city served, picked on "Trabalhar no Lebre" (the API refuses an unknown one).
+      const city = demoCity(b.cityId);
+      if (!city) throw new ApiError(400, 'Cidade desconhecida.');
+      Object.assign(myPro, { cityId: city.id, city: city.name, state: city.state });
       me.professional = newDemoProfessional();
       await saveAccount();
       return me.professional;
@@ -1346,7 +1414,10 @@ const routes: [string, RegExp, Handler][] = [
     'PATCH',
     /^\/professionals\/me$/,
     (_m, b) => {
-      Object.assign(myPro, b);
+      const { cityId, ...rest } = b as { cityId?: number; description?: string };
+      const city = demoCity(cityId);
+      if (cityId !== undefined && !city) throw new ApiError(400, 'Cidade desconhecida.');
+      Object.assign(myPro, rest, city && { cityId: city.id, city: city.name, state: city.state });
       return myProfessional();
     },
   ],

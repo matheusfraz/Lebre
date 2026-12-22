@@ -20,7 +20,7 @@ export function ClientHomeScreen() {
   const { address } = useSelectedAddress();
   const featured = categories.data?.[0];
   const favorites = useFavorites();
-  const nearby = useProfessionals({ categoryId: featured?.id, city: address?.city });
+  const nearby = useProfessionals({ categoryId: featured?.id, cityId: address?.cityId });
   // Typing in the search bar swaps the home content for professionals found by name.
   const [search, setSearch] = useState('');
   const searching = search.trim().length >= NAME_SEARCH_MIN_CHARS;

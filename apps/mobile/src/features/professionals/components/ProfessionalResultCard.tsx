@@ -1,4 +1,4 @@
-import type { ProfessionalNameResult } from '@lebre/shared';
+import { cityLabel, type ProfessionalNameResult } from '@lebre/shared';
 import { router } from 'expo-router';
 import { MapPin, Star } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
@@ -26,7 +26,7 @@ export function ProfessionalResultCard({ pro }: { pro: ProfessionalNameResult })
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <MapPin size={13} color={colors.muted} strokeWidth={2.5} />
               <AppText variant="small" color={colors.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
-                {pro.city}
+                {cityLabel(pro.city, pro.state)}
               </AppText>
             </View>
             {isNew ? (

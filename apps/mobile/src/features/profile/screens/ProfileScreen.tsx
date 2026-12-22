@@ -1,4 +1,5 @@
 import {
+  cityLabel,
   CLIENT_RATING_MIN_REVIEWS,
   FREE_UNTIL_LABEL,
   PHONE_SMS_VERIFICATION,
@@ -120,10 +121,11 @@ export function ProfileScreen() {
   const updatePhoto = useUpdatePhoto();
   const myPro = useMyProfessional(!!pro);
   const reviews = useMyReviews();
-  // Only the city and state of the default address, never the street: others see this profile.
-  // The address picked on the home screen is only where the person is looking now, so it does not change this.
+  // A professional shows the city they serve ("Atende em Leopoldina, MG"), picked on the professional profile.
+  // Otherwise only the city and state of the default address, never the street: others see this profile.
+  // The address picked on the home screen is only where the person is looking now, so it changes neither.
   const home = defaultAddressOf(useAddresses().data);
-  const city = home ? [home.city, home.state].filter(Boolean).join(', ') : myPro.data?.city;
+  const city = pro ? myPro.data && `Atende em ${cityLabel(myPro.data.city, myPro.data.state)}` : home && cityLabel(home.city, home.state);
   const categories = myPro.data?.categories.map((c) => c.category) ?? [];
   const busy = myPro.data?.status === 'BUSY';
   // The gallery can take a moment to open: the spinner shows the tap was received.

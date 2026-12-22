@@ -21,12 +21,6 @@ export const CLIENT_RATING_MIN_REVIEWS = 3;
  * Off for now (SMS cost). Same switch as PHONE_SMS_VERIFICATION in apps/api/src/config/business-rules.ts.
  */
 export const PHONE_SMS_VERIFICATION: boolean = false;
-/**
- * Cities Lebre serves. A professional serves exactly one; clients see the professionals of the city of
- * the address they picked. Same list as SERVICE_AREAS in apps/api/src/config/business-rules.ts.
- */
-export const SERVICE_CITIES = ['Leopoldina', 'Juiz de Fora'] as const;
-export type ServiceCity = (typeof SERVICE_CITIES)[number];
 
 /** A professional must be this old (birth date typed on the verification). Same as BusinessRules.MIN_PROFESSIONAL_AGE in the API. */
 export const MIN_PROFESSIONAL_AGE = 18;

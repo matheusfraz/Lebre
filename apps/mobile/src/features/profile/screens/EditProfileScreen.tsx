@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { normalizePhoneBR, PHONE_SMS_VERIFICATION } from '@lebre/shared';
+import { normalizePhoneBR, PHONE_SMS_VERIFICATION, type City } from '@lebre/shared';
 import { Check, ChevronRight, Phone, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
@@ -7,8 +7,7 @@ import { AppText, Badge, Button, Header, IconButton, Loading, Screen, SectionHea
 import { useSession } from '@/features/auth/session';
 import { useMyProfessional, useUpdateProfessional, type MyProfessional, type ProfessionalChanges } from '@/features/professionals/api';
 import { CategoryIcons } from '@/features/professionals/components/CategoryIcons';
-import { CityChips } from '@/features/professionals/components/CityChips';
-import { servedCityOf } from '@/features/professionals/serviceCity';
+import { CityPicker } from '@/features/professionals/components/CityPicker';
 import { ApiError } from '@/lib/api';
 import { isMobilePhoneBR, maskPhoneBR } from '@/lib/format';
 import { colors, spacing } from '@/theme';
@@ -42,8 +41,8 @@ function Form({ pro }: { pro: MyProfessional | null }) {
   const [phone, setPhone] = useState(maskPhoneBR(me?.phone ?? ''));
   const phoneChanged = normalizePhoneBR(phone) !== me?.phone;
   const [description, setDescription] = useState(pro?.description ?? '');
-  // The one city the professional serves.
-  const [city, setCity] = useState<string | undefined>(servedCityOf(pro?.city) ?? pro?.city);
+  // The one city the professional serves. Not tied to the addresses below: changing one never changes the other.
+  const [city, setCity] = useState<City | undefined>(pro ? { id: pro.cityId, name: pro.city, state: pro.state } : undefined);
   const [error, setError] = useState<string>();
   const saving = updateMe.isPending || updatePro.isPending;
 
@@ -52,7 +51,7 @@ function Form({ pro }: { pro: MyProfessional | null }) {
     const trimmedName = name.trim();
     if (trimmedName.length < 2) return setError('Informe o seu nome.');
     if (!isMobilePhoneBR(phone)) return setError('Informe um celular com DDD.');
-    if (pro && !servedCityOf(city)) return setError('Escolha a cidade onde você atende.');
+    if (pro && !city) return setError('Escolha a cidade onde você atende.');
     try {
       const changes = {
         ...(trimmedName !== (me?.name ?? '') ? { name: trimmedName } : {}),
@@ -62,7 +61,7 @@ function Form({ pro }: { pro: MyProfessional | null }) {
       if (pro) {
         const changes: ProfessionalChanges = {};
         if (description.trim() !== (pro.description ?? '')) changes.description = description.trim();
-        if (city && city !== pro.city) changes.city = city;
+        if (city && city.id !== pro.cityId) changes.cityId = city.id;
         if (Object.keys(changes).length) await updatePro.mutateAsync(changes);
       }
       router.back();
@@ -168,7 +167,7 @@ function Form({ pro }: { pro: MyProfessional | null }) {
           <AppText variant="small" color={colors.muted}>
             Você aparece para os clientes dessa cidade e recebe os pedidos feitos nela.
           </AppText>
-          <CityChips value={city} onChange={setCity} />
+          <CityPicker value={city} onChange={setCity} />
         </>
       )}
 

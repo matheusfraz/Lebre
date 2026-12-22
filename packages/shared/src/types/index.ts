@@ -28,6 +28,17 @@ export interface Category {
   icon: string | null;
 }
 
+/**
+ * A city of Brazil, from the list of all of them (GET /cities). `id` is its IBGE code: professionals and
+ * addresses are matched by it, so two cities with the same name in different states never mix.
+ */
+export interface City {
+  id: number;
+  name: string;
+  /** State abbreviation ("MG"). */
+  state: string;
+}
+
 export interface Address {
   id: string;
   /** Optional classification ("Casa", "Trabalho"). The address itself is named by `text` (street and number). */
@@ -37,6 +48,8 @@ export interface Address {
   city: string;
   /** State abbreviation ("MG"), from the CEP. */
   state: string | null;
+  /** The city in the list of cities (City.id): the home screen searches professionals by it. */
+  cityId: number;
   zipCode: string | null;
   /** Apartment, block, reference point. */
   complement: string | null;
@@ -123,6 +136,7 @@ export interface ProfessionalSearchResult {
 /** Search bar of the home screen: a professional found by name, from any city, so the card shows city and categories. */
 export interface ProfessionalNameResult extends ProfessionalSearchResult {
   city: string;
+  state: string;
   categories: Pick<Category, 'id' | 'name' | 'slug'>[];
 }
 
@@ -190,7 +204,9 @@ export interface ProfessionalProfile {
   name: string | null;
   photoUrl: string | null;
   description: string | null;
+  /** The city they serve ("Atende em Leopoldina, MG"), not the one of their address. */
   city: string;
+  state: string;
   status: ProfessionalStatus;
   verifiedAt: string | null;
   createdAt: string;

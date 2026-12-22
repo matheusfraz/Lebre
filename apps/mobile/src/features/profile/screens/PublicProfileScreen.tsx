@@ -1,3 +1,4 @@
+import { cityLabel } from '@lebre/shared';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { MessageCircle } from 'lucide-react-native';
 import { View } from 'react-native';
@@ -50,7 +51,7 @@ export function PublicProfileScreen() {
 
   if (user.blockedByMe) return <BlockedProfile />;
 
-  const city = [user.city, user.state].filter(Boolean).join(', ');
+  const city = user.city && cityLabel(user.city, user.state);
   const since = new Date(user.createdAt).getFullYear();
   // Chats are always client + professional and only clients start them, so someone who is only a client
   // can be messaged where a chat already exists: they asked, ordered or got a quote from me.
