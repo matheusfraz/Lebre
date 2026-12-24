@@ -33,7 +33,7 @@ import { ProfileHero } from '@/features/professionals/components/ProfileHero';
 import { ProfileStats, clientNewHint, type ProfileRating } from '@/features/professionals/components/ProfileStats';
 import { ReviewCard } from '@/features/professionals/components/ReviewCard';
 import { paymentsOffered } from '@/features/subscription/availability';
-import { shortDate } from '@/features/subscription/dates';
+import { dayMonth, shortDate } from '@/features/subscription/dates';
 import { env } from '@/lib/env';
 import { maskPhoneBR } from '@/lib/format';
 import { PHOTO_PICKER_OPTIONS } from '@/lib/photo-picker';
@@ -325,7 +325,9 @@ export function ProfileScreen() {
             first
             icon={CreditCard}
             label="Assinatura"
-            detail={`Plano ${pro.plan === 'PLUS' ? 'Plus' : 'Padrão'}`}
+            detail={
+              pro.accessUntil ? `Cancelada, ativo até ${dayMonth(pro.accessUntil, -1)}` : `Plano ${pro.plan === 'PLUS' ? 'Plus' : 'Padrão'}`
+            }
             onPress={() => router.push('/pro/subscription')}
           />
         ) : pro ? (

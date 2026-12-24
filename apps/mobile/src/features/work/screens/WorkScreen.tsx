@@ -1,5 +1,5 @@
-import { BOOKING_CAP, formatBRL, type MyQuote } from '@lebre/shared';
-import { type Href, router, useFocusEffect } from 'expo-router';
+import { BOOKING_CAP, formatBRL, type MeProfessional, type MyQuote } from '@lebre/shared';
+import { router, useFocusEffect } from 'expo-router';
 import { Clock, CreditCard, IdCard, XCircle } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
@@ -21,8 +21,9 @@ import {
 import { useSession } from '@/features/auth/session';
 import { useBookings } from '@/features/bookings/api';
 import { BookingRow } from '@/features/bookings/components/BookingRow';
-import { useAvailableOrders, useMyQuotes } from '@/features/quotes/api';
+import { useAvailableOrders, useMyQuotes, useNearbyOrdersCount } from '@/features/quotes/api';
 import { AvailableOrderCard } from '@/features/quotes/components/AvailableOrderCard';
+import { RenewSubscriptionCard } from '@/features/subscription/components/RenewSubscriptionCard';
 import { formatWhen, isDeleted, personFirstName, quoteStatusFor, timeAgo } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
 
@@ -31,17 +32,18 @@ type Section = 'received' | 'quotes' | 'schedule';
 const ACTIVE = ['SCHEDULED', 'IN_PROGRESS'];
 
 /**
- * The "Trabalho" tab, for professionals who take work (verified, subscription in good standing or free period):
- * new orders from the region, quotes sent and the schedule. A paused professional (no subscription) keeps it,
- * with only the schedule, until the services booked before are done.
+ * The "Trabalho" tab of every professional: new orders from the region, quotes sent and the schedule. One without a
+ * subscription (cancelled and over, not paid, free period over) keeps it with what they already had: "Novos" invites
+ * them back and holds only the direct orders that came before.
  */
 export function WorkScreen() {
-  const { me } = useSession();
+  const { me, reloadMe } = useSession();
+  // Look again each time the tab opens: the approval of the documents, or the last day of the subscription.
+  useFocusEffect(useCallback(() => reloadMe(), [reloadMe]));
   const pro = me?.professional;
-  if (pro?.working) return <Work />;
-  if (pro && !pro.verifiedAt) return <VerificationNeeded />;
-  if (pro && pro.activeJobs > 0) return <Work paused />;
-  return <Locked />;
+  if (!pro) return <ProfessionalsOnly />;
+  if (!pro.verifiedAt) return <VerificationNeeded />;
+  return <Work pro={pro} />;
 }
 
 /**
@@ -51,12 +53,6 @@ export function WorkScreen() {
 function VerificationNeeded() {
   const { me, reloadMe } = useSession();
   const verification = me?.professional?.verification;
-  // Under review: look again each time the tab opens, so the approval shows without pulling to refresh.
-  useFocusEffect(
-    useCallback(() => {
-      if (verification?.status === 'PENDING') reloadMe();
-    }, [verification?.status, reloadMe]),
-  );
 
   const state =
     verification?.status === 'PENDING'
@@ -104,66 +100,50 @@ function VerificationNeeded() {
   );
 }
 
-/** Reached by a link by a client, or by a paused professional with nothing booked: the tab itself is hidden then. */
-function Locked() {
-  const { me } = useSession();
-  const pro = me?.professional;
-  const content: { title: string; message: string; label: string; path: Href } = !pro
-    ? {
-        title: 'Só para profissionais',
-        message: 'Cadastre-se como profissional para receber pedidos de clientes da sua região.',
-        label: 'Quero trabalhar no Lebre',
-        path: '/pro/become',
-      }
-    : {
-        title: 'Sua assinatura não está ativa',
-        message:
-          'Pague a assinatura para voltar a aparecer para os clientes e receber pedidos. Seu perfil e suas avaliações continuam guardados.',
-        label: 'Ver assinatura',
-        path: '/pro/subscription',
-      };
+/** Reached by a link by a client: the tab itself is hidden for them. */
+function ProfessionalsOnly() {
   return (
     <Screen>
       <AppText variant="h1">Trabalho</AppText>
-      <EmptyState title={content.title} message={content.message} />
-      <Button label={content.label} variant="secondary" onPress={() => router.push(content.path)} />
+      <EmptyState title="Só para profissionais" message="Cadastre-se como profissional para receber pedidos de clientes da sua região." />
+      <Button label="Quero trabalhar no Lebre" variant="secondary" onPress={() => router.push('/pro/become')} />
     </Screen>
   );
 }
 
-function Work({ paused = false }: { paused?: boolean }) {
-  const { me } = useSession();
-  const pro = me?.professional;
-  const [section, setSection] = useState<Section>(paused ? 'schedule' : 'received');
+function Work({ pro }: { pro: MeProfessional }) {
+  const paused = !pro.working;
+  const { reloadMe } = useSession();
+  const [section, setSection] = useState<Section>('received');
   const orders = useAvailableOrders();
   const quotes = useMyQuotes();
   const bookings = useBookings('professional');
+  const nearby = useNearbyOrdersCount(paused);
+  // The list read while the subscription was active may still have open orders: they no longer count.
+  const received = orders.data?.filter((o) => !paused || o.type === 'DIRECT') ?? [];
 
-  const busy = pro?.status === 'BUSY';
+  const busy = pro.status === 'BUSY';
   const active = bookings.data?.filter((b) => ACTIVE.includes(b.status)).length ?? 0;
-  const cap = BOOKING_CAP[pro?.plan ?? 'STANDARD'];
+  const cap = BOOKING_CAP[pro.plan];
   // Every service a client confirmed: the next ones first (soonest on top), then the past ones (latest on top).
   const all = bookings.data ?? [];
   const upcoming = all.filter((b) => ACTIVE.includes(b.status)).sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart));
   const past = all.filter((b) => !ACTIVE.includes(b.status)).sort((a, b) => b.scheduledStart.localeCompare(a.scheduledStart));
   const current = section === 'received' ? orders : section === 'quotes' ? quotes : bookings;
 
+  const refresh = () => {
+    reloadMe();
+    return Promise.all([orders.refetch(), quotes.refetch(), bookings.refetch()]);
+  };
+
   return (
-    <Screen onRefresh={() => Promise.all([orders.refetch(), quotes.refetch(), bookings.refetch()])} refreshing={current.isRefetching}>
+    <Screen onRefresh={refresh} refreshing={current.isRefetching}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <AppText variant="h1">Trabalho</AppText>
         <IconButton icon={CreditCard} label="Assinatura" size={48} onPress={() => router.push('/pro/subscription')} />
       </View>
 
-      {paused ? (
-        <Sticker color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
-          <AppText variant="h3">Assinatura inativa</AppText>
-          <AppText variant="small">
-            Você termina os serviços que já estavam marcados, mas não recebe pedidos novos. Pague a assinatura para voltar na hora.
-          </AppText>
-          <Button label="Ver assinatura" icon={CreditCard} compact onPress={() => router.push('/pro/subscription')} />
-        </Sticker>
-      ) : (
+      {!paused && (
         <Sticker color={busy ? colors.category.coral : colors.purple} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
           <Badge
             label={busy ? 'Ocupado' : 'Disponível'}
@@ -181,26 +161,31 @@ function Work({ paused = false }: { paused?: boolean }) {
         </Sticker>
       )}
 
-      {!paused && (
-        <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
-          <Chip
-            label={orders.data?.length ? `Novos (${orders.data.length})` : 'Novos'}
-            selected={section === 'received'}
-            onPress={() => setSection('received')}
-          />
-          <Chip label="Orçamentos" selected={section === 'quotes'} onPress={() => setSection('quotes')} />
-          <Chip label="Agenda" selected={section === 'schedule'} onPress={() => setSection('schedule')} />
-        </View>
-      )}
+      <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
+        <Chip
+          label={received.length ? `Novos (${received.length})` : 'Novos'}
+          selected={section === 'received'}
+          onPress={() => setSection('received')}
+        />
+        <Chip label="Orçamentos" selected={section === 'quotes'} onPress={() => setSection('quotes')} />
+        <Chip label="Agenda" selected={section === 'schedule'} onPress={() => setSection('schedule')} />
+      </View>
+
+      {paused && section === 'received' && <RenewSubscriptionCard professional={pro} nearby={nearby.data} />}
 
       {current.isLoading ? (
         <Loading />
       ) : current.error ? (
         <ErrorState error={current.error} onRetry={() => current.refetch()} />
       ) : section === 'received' ? (
-        orders.data?.length ? (
-          orders.data.map((o) => <AvailableOrderCard key={o.id} order={o} />)
-        ) : (
+        received.length ? (
+          <>
+            {paused && <SectionHeader title="Chegaram antes e esperam sua resposta" />}
+            {received.map((o) => (
+              <AvailableOrderCard key={o.id} order={o} />
+            ))}
+          </>
+        ) : paused ? null : (
           <EmptyState title="Nenhum pedido agora" message="Avisamos você assim que aparecer um pedido na sua região." />
         )
       ) : section === 'quotes' ? (

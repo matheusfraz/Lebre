@@ -30,10 +30,18 @@ export function shortDate(iso: string, plusDays = 0): string {
   return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
 }
 
+/** "31/01". */
+export const dayMonth = (iso: string, plusDays = 0) => shortDate(iso, plusDays).slice(0, 5);
+
 /** "31 de março de 2027". */
 export function longDate(iso: string, plusDays = 0): string {
   const d = brasilia(iso, plusDays);
   return `${d.getUTCDate()} de ${MONTHS[d.getUTCMonth()]} de ${d.getUTCFullYear()}`;
+}
+
+/** Midnight in Brasília at the start of that day: when a month already paid ends, given its next charge. */
+export function startOfDay(iso: string): number {
+  return Math.floor(brasilia(iso).getTime() / DAY_MS) * DAY_MS + BRASILIA_OFFSET_MS;
 }
 
 /** The subscription's `trialEndsAt` is midnight at the start of the first paid day: the last free day is the one before. */

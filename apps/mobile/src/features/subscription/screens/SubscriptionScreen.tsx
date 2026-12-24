@@ -6,7 +6,7 @@ import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, SectionHea
 import { colors, spacing } from '@/theme';
 import { paymentsOffered } from '../availability';
 import { useCancelSubscription, useChangePlan, useSubscription } from '../api';
-import { lastFreeDay, shortDate } from '../dates';
+import { dayMonth, lastFreeDay, shortDate, startOfDay } from '../dates';
 
 const STATUS = {
   TRIAL: { label: 'Período grátis', color: colors.category.mint },
@@ -33,8 +33,8 @@ const PLANS: { plan: Plan; title: string; perks: string[] }[] = [
 function cancelSummary(s: Subscription, free: boolean): string {
   if (free)
     return `Nada será cobrado. Você continua grátis até ${lastFreeDay(s.trialEndsAt)}; depois, para continuar recebendo pedidos, escolha de novo como pagar.`;
-  if (s.status === 'ACTIVE' && s.nextChargeAt && new Date(s.nextChargeAt).getTime() > Date.now())
-    return `A próxima cobrança não acontece. Você continua recebendo pedidos até ${shortDate(s.nextChargeAt)}, o fim do mês já pago.`;
+  if (s.status === 'ACTIVE' && s.nextChargeAt && startOfDay(s.nextChargeAt) > Date.now())
+    return `Nada mais será cobrado. Você recebe pedidos até ${shortDate(s.nextChargeAt, -1)}, o último dia já pago, e pode concluir depois os que pegar até lá.`;
   return 'Nada mais será cobrado, e você para de receber pedidos novos agora. Os serviços já agendados continuam.';
 }
 
@@ -64,8 +64,9 @@ export function SubscriptionScreen() {
   const brand = s.card?.brand ? s.card.brand.charAt(0) + s.card.brand.slice(1).toLowerCase() : 'Cartão';
   // The other way to pay, when it is offered on this phone.
   const other = paymentsOffered ? s.methods.find((method) => method !== s.billingMethod) : undefined;
-  // Cancelled with a month already paid: still working until it ends.
+  // Cancelled with a month already paid: still working until its last day, the one before `accessUntil`.
   const paidUntil = s.status === 'CANCELLED' && s.accessUntil && new Date(s.accessUntil).getTime() > Date.now() ? s.accessUntil : null;
+  const ended = s.status === 'CANCELLED' && !paidUntil;
 
   const confirmCancel = () =>
     Alert.alert('Cancelar assinatura?', cancelSummary(s, free), [
@@ -77,18 +78,26 @@ export function SubscriptionScreen() {
     <Screen>
       <Header title="Assinatura" />
       <Sticker color={colors.purple} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
-        <Badge label={status.label} color={status.color} />
+        <Badge label={ended ? 'Encerrada' : status.label} color={status.color} />
         <AppText variant="h2" color={colors.white}>
-          {free ? `Grátis até ${lastFreeDay(s.trialEndsAt)}` : `Plano ${s.plan === 'PLUS' ? 'Plus' : 'Padrão'}`}
+          {free
+            ? `Grátis até ${lastFreeDay(s.trialEndsAt)}`
+            : paidUntil
+              ? `Ativo até ${shortDate(paidUntil, -1)}`
+              : ended
+                ? 'Sua assinatura acabou'
+                : `Plano ${s.plan === 'PLUS' ? 'Plus' : 'Padrão'}`}
         </AppText>
         <AppText color={colors.purpleSoft}>
           {free
             ? `Depois, R$ ${s.price ?? '–'}/mês. Avisamos 7 dias antes da primeira cobrança.`
             : paidUntil
-              ? `Cancelada. Você recebe pedidos até ${shortDate(paidUntil)} e nada mais será cobrado.`
-              : s.nextChargeAt
-                ? `Próxima cobrança: ${shortDate(s.nextChargeAt)}`
-                : 'O cliente paga você direto. O Lebre cobra só a assinatura.'}
+              ? 'Você recebe pedidos até esse dia, e nada mais será cobrado. O que pegar até lá, pode concluir depois.'
+              : ended
+                ? 'Você não recebe pedidos novos. Seus serviços marcados, conversas e avaliações continuam.'
+                : s.nextChargeAt
+                  ? `Próxima cobrança: ${shortDate(s.nextChargeAt)}`
+                  : 'O cliente paga você direto. O Lebre cobra só a assinatura.'}
         </AppText>
       </Sticker>
 
@@ -133,10 +142,14 @@ export function SubscriptionScreen() {
             {free
               ? 'Escolha agora como pagar e não se preocupe quando o período grátis acabar. Nada é cobrado antes.'
               : paidUntil
-                ? `Escolha como pagar para continuar depois de ${shortDate(paidUntil)}. A primeira cobrança só vem nessa data.`
+                ? `Mudou de ideia? Reative sem pagar nada agora: a próxima cobrança é só em ${shortDate(paidUntil)}.`
                 : 'Escolha como pagar para voltar a receber pedidos.'}
           </AppText>
-          <Button label="Escolher como pagar" icon={CreditCard} onPress={() => router.push('/pro/payment')} />
+          <Button
+            label={paidUntil ? 'Reativar assinatura' : ended ? 'Assinar de novo' : 'Escolher como pagar'}
+            icon={CreditCard}
+            onPress={() => router.push('/pro/payment')}
+          />
         </View>
       )}
 
@@ -158,20 +171,30 @@ export function SubscriptionScreen() {
       <SectionHeader title="Planos" />
       {PLANS.map((p) => {
         const current = s.plan === p.plan;
+        // Cancelled: the plan is no longer "theirs", and changing it waits for the subscription to be back.
+        const badge =
+          !current || ended
+            ? null
+            : paidUntil
+              ? `Ativo até ${dayMonth(paidUntil, -1)}`
+              : free && !s.billingMethod
+                ? `Grátis até ${dayMonth(s.trialEndsAt, -1)}`
+                : 'Seu plano';
+        const locked = current || !!paidUntil;
         return (
           <Pressable
             key={p.plan}
-            onPress={() => !current && change.mutate(p.plan)}
-            disabled={current || change.isPending}
+            onPress={() => !locked && change.mutate(p.plan)}
+            disabled={locked || change.isPending}
             accessibilityRole="button"
             accessibilityState={{ selected: current }}
           >
-            <Sticker color={current ? colors.yellowSoft : colors.white} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
+            <Sticker color={badge ? colors.yellowSoft : colors.white} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <AppText variant="h2">{p.title}</AppText>
-                {current ? (
-                  <Badge label="Seu plano" color={colors.yellow} />
-                ) : (
+                {badge ? (
+                  <Badge label={badge} color={colors.yellow} />
+                ) : locked ? null : (
                   <AppText color={colors.purple} style={{ fontWeight: '800' }}>
                     Trocar
                   </AppText>

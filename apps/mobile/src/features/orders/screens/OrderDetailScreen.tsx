@@ -8,6 +8,7 @@ import { useAcceptQuote, useQuotes, useRejectQuote } from '@/features/quotes/api
 import { ClientCancellations, ClientHeader } from '@/features/quotes/components/AvailableOrderCard';
 import { QuoteCard } from '@/features/quotes/components/QuoteCard';
 import { firstName, formatWhen, isDeleted, orderStatusFor, orderStatusForPro, personName, timeAgo, timeLeft } from '@/lib/format';
+import { RenewSubscriptionCard } from '@/features/subscription/components/RenewSubscriptionCard';
 import { colors, spacing } from '@/theme';
 import { useDemandAlert, useOpenToAll, useOrder, useRenewOrder } from '../api';
 import { CancelOrderBox } from '../components/CancelOrderBox';
@@ -134,9 +135,14 @@ export function OrderDetailScreen() {
       {!isOwner && !!o.clientCancellations && <ClientCancellations count={o.clientCancellations} />}
       {!isOwner && (
         <>
-          {!o.myQuote && openish && (
-            <Button label="Enviar orçamento" icon={Send} variant="secondary" onPress={() => router.push(`/pro/quote/${o.id}`)} />
-          )}
+          {/* Without a subscription only a direct order that came before can still be answered. */}
+          {!o.myQuote &&
+            openish &&
+            (me?.professional?.verifiedAt && !me.professional.working && !direct ? (
+              <RenewSubscriptionCard professional={me.professional} />
+            ) : (
+              <Button label="Enviar orçamento" icon={Send} variant="secondary" onPress={() => router.push(`/pro/quote/${o.id}`)} />
+            ))}
           {/* A direct order can also be refused, with a reason, so the client does not wait for the deadline. */}
           {directWaiting && !o.myQuote && o.targetProfessional?.userId === me?.id && <DeclineOrderBox orderId={o.id} />}
         </>

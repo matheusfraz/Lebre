@@ -129,7 +129,7 @@ function PixForm({ subscription, afterSignup, picker }: FormProps) {
       }
     >
       <Header title="Sua assinatura" back={!afterSignup} />
-      <FreePeriodHero trialEndsAt={subscription.trialEndsAt} price={subscription.price} free={free} />
+      <FreePeriodHero trialEndsAt={subscription.trialEndsAt} price={subscription.price} free={free} nextCharge={firstDue} />
       {picker}
       <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
         {firstDue && <Line label="Primeiro Pix vence em" value={shortDate(firstDue)} />}
@@ -269,7 +269,7 @@ function CardForm({ subscription, afterSignup, picker }: FormProps) {
       }
     >
       <Header title="Sua assinatura" back={!afterSignup} />
-      <FreePeriodHero trialEndsAt={subscription.trialEndsAt} price={subscription.price} free={free} />
+      <FreePeriodHero trialEndsAt={subscription.trialEndsAt} price={subscription.price} free={free} nextCharge={firstDue} />
       {picker}
       {free && <ChargeTimeline trialEndsAt={subscription.trialEndsAt} price={subscription.price} />}
 

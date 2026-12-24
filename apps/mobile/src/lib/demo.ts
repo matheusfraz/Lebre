@@ -1453,6 +1453,7 @@ const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/professionals\/([^/]+)$/, (m) => profile(m[1])],
   ['GET', /^\/orders$/, () => summaries()],
   // Orders I already quoted leave the list, as in the API: one quote per professional per order.
+  ['GET', /^\/orders\/nearby-count$/, () => ({ count: 4, days: 7 })],
   ['GET', /^\/orders\/available$/, () => available.filter((a) => !quotedByMe.has(a.id) && !declinedByMe.has(a.id))],
   ['POST', /^\/orders\/photos\/upload-url$/, () => ({ path: `demo/${id('photo')}.jpg`, uploadUrl: '' })],
   [
@@ -1782,7 +1783,7 @@ const routes: [string, RegExp, Handler][] = [
     () => {
       if (subscription.status === 'TRIAL' && new Date(subscription.trialEndsAt).getTime() > Date.now())
         return Object.assign(subscription, { card: null, billingMethod: null, nextChargeAt: null });
-      if (me.professional) Object.assign(me.professional, { subscriptionActive: false, working: false });
+      if (me.professional) Object.assign(me.professional, { subscriptionActive: false, subscriptionStatus: 'CANCELLED', working: false });
       return Object.assign(subscription, { status: 'CANCELLED', card: null, billingMethod: null, nextChargeAt: null });
     },
   ],
@@ -1805,6 +1806,8 @@ function newDemoProfessional(): MeProfessional {
     verifiedAt: null,
     verification: null,
     subscriptionActive: true,
+    subscriptionStatus: 'TRIAL',
+    accessUntil: null,
     working: false,
     activeJobs: 0,
     cardRequiredBy: new Date(new Date(`${FREE_UNTIL}T00:00:00-03:00`).getTime() + 86_400_000).toISOString(),

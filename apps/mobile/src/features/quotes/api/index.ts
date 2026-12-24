@@ -1,4 +1,4 @@
-import type { AvailableOrder, BookingDetail, MyQuote, Quote } from '@lebre/shared';
+import type { AvailableOrder, BookingDetail, MyQuote, NearbyOrdersCount, Quote } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { keys, queryClient } from '@/lib/query';
@@ -9,6 +9,10 @@ export const useQuotes = (orderId: string, enabled = true) =>
 /** Professional side: orders released to me (by wave or direct). */
 export const useAvailableOrders = () =>
   useQuery({ queryKey: keys.availableOrders, queryFn: () => api<AvailableOrder[]>('/orders/available') });
+
+/** Professional side: how many orders came up in my city lately, for who has no subscription. */
+export const useNearbyOrdersCount = (enabled: boolean) =>
+  useQuery({ queryKey: keys.nearbyCount, queryFn: () => api<NearbyOrdersCount>('/orders/nearby-count'), enabled });
 
 /** Professional side: quotes I sent, with their order. */
 export const useMyQuotes = (enabled = true) =>

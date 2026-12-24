@@ -26,6 +26,7 @@ export const keys = {
   favorites: ['favorites'] as const,
   myOrders: ['orders', 'mine'] as const,
   availableOrders: ['orders', 'available'] as const,
+  nearbyCount: ['orders', 'nearby-count'] as const,
   order: (id: string) => ['order', id] as const,
   quotes: (orderId: string) => ['quotes', orderId] as const,
   myQuotes: ['quotes', 'mine'] as const,
