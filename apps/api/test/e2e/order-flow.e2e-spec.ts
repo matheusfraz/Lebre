@@ -220,6 +220,35 @@ describe('Order flow', () => {
     });
   });
 
+  it('a direct order between two professionals is in the list of the one who got it, before newer open orders', async () => {
+    const category = await fx.category();
+    const [sender, pro, client] = [
+      await fx.professional(category, 'Quem pede'),
+      await fx.professional(category, 'Quem recebe'),
+      await fx.user(),
+    ];
+    const address = await fx.address(sender);
+    const sent = await (await t.as(sender)).post('/orders').send({
+      type: 'DIRECT',
+      targetProfessionalId: pro,
+      categoryId: category,
+      addressId: address,
+      description: 'Preciso de ajuda com um serviço em casa.',
+      urgency: 'WITHIN_7D',
+    });
+    expect(sent.status).toBe(201);
+    const open = await flow.openOrder(client, category, await fx.address(client));
+
+    const { body } = await (await t.as(pro)).get('/orders/available');
+    expect(body.map((o: { id: string; type: string }) => [o.id, o.type])).toEqual([
+      [sent.body.id, 'DIRECT'],
+      [open.id, 'OPEN'],
+    ]);
+    // Only the open one reaches the sender as a professional; their own order is not work for them.
+    const own = await (await t.as(sender)).get('/orders/available');
+    expect(own.body.map((o: { id: string }) => o.id)).toEqual([open.id]);
+  });
+
   describe('reopened orders', () => {
     const HOUR = 3_600_000;
     const ago = (hours: number) => new Date(Date.now() - hours * HOUR);

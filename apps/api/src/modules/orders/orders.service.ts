@@ -127,7 +127,7 @@ export class OrdersService {
     return target && { userId: target.userId, user: withPhotoUrl(this.storage, target.user) };
   }
 
-  /** Orders a professional can see right now. Only the neighborhood, never the address. */
+  /** Orders a professional can see right now, the ones sent straight to them first. Only the neighborhood, never the address. */
   async listAvailable(pro: AuthUser, query: ListOrdersDto) {
     // A professional not verified yet or paused (no subscription) sees no open orders, even ones shown to them before:
     // only direct orders still waiting for their answer (see `isDirectTo`).
@@ -175,7 +175,7 @@ export class OrdersService {
         )
         AND NOT (o.declined_at IS NOT NULL AND o.target_professional_id = ${pro.id}::uuid)
         AND ${notBlockedSql(Prisma.sql`${pro.id}::uuid`, Prisma.sql`o.client_id`)}
-      ORDER BY v.released_at DESC
+      ORDER BY (o.type = 'DIRECT') DESC, v.released_at DESC
       LIMIT ${query.pageSize} OFFSET ${query.skip}
     `;
     return rows.map(({ category_slug, client_rating_avg, client_rating_count, client_name, client_photo_path, ...r }) => ({
