@@ -1,64 +1,91 @@
 import { MAX_QUOTES_PER_ORDER, type AvailableOrder, type ClientCard, type ClientRating as Rating } from '@lebre/shared';
 import { router } from 'expo-router';
-import { CircleX, Clock, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star, UserCheck } from 'lucide-react-native';
+import { CircleX, Clock, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star } from 'lucide-react-native';
 import { View } from 'react-native';
-import { AppText, Avatar, Badge, Button, TicketCard } from '@/components';
+import { AppText, Avatar, Badge, Button, CategoryIcon, FittedText, SlotsBar, Sticker } from '@/components';
 import { DELETED_ACCOUNT, isDeleted, timeAgo, timeLeft, urgencyLabel } from '@/lib/format';
-import { colors, spacing } from '@/theme';
+import { border, colors, spacing } from '@/theme';
 
 /**
- * An order released to the professional, with how many quote slots are taken. The header shows the
- * category with its icon; the body opens with who asked, as in ride apps: first name, photo and stars.
+ * An order released to the professional. It opens with who asked, as in ride apps (first name, photo and stars),
+ * beside the icon of the category. One sent straight to this professional has a purple line on top with the time left
+ * to answer, and the shadow that makes it stand out; an open one shows how many quote slots are taken.
  */
 export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
   const direct = order.type === 'DIRECT';
   const filled = Math.min(order.quote_count, MAX_QUOTES_PER_ORDER);
   const full = filled >= MAX_QUOTES_PER_ORDER;
   return (
-    <TicketCard
-      category={{ name: order.category, slug: order.categorySlug }}
-      subtitle={timeAgo(order.created_at)}
-      right={direct && order.expires_at ? <Badge label={timeLeft(order.expires_at)} color={colors.white} icon={Hourglass} /> : undefined}
-      bodyColor={direct ? colors.yellowSoft : colors.white}
-    >
-      {direct && <Badge label="Pedido direto para você" color={colors.yellow} icon={UserCheck} />}
-      <ClientHeader client={order.client} rating={order.clientRating} />
-      <AppText>{order.description}</AppText>
-      <View style={{ flexDirection: 'row', columnGap: spacing.lg, rowGap: 4, flexWrap: 'wrap' }}>
-        <Meta icon={MapPin} text={order.neighborhood} />
-        <Meta icon={Clock} text={urgencyLabel[order.urgency]} />
-      </View>
-      {!direct && (
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
-            {Array.from({ length: MAX_QUOTES_PER_ORDER }, (_, i) => (
-              <View
-                key={i}
-                style={{
-                  flex: 1,
-                  height: 10,
-                  borderRadius: 5,
-                  borderWidth: 2,
-                  borderColor: colors.ink,
-                  backgroundColor: i < filled ? colors.purple : colors.white,
-                }}
-              />
-            ))}
+    <Sticker shadow={direct}>
+      {direct && <DirectLine expiresAt={order.expires_at} />}
+      <View style={{ padding: spacing.lg, gap: spacing.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <View style={{ flex: 1 }}>
+            <ClientHeader client={order.client} rating={order.clientRating} />
           </View>
-          <AppText variant="small" style={{ fontWeight: '700' }}>
-            {filled} de {MAX_QUOTES_PER_ORDER} vagas preenchidas
-          </AppText>
+          <CategoryIcon slug={order.categorySlug} size={42} />
         </View>
+        <View style={{ gap: 4 }}>
+          <AppText variant="small" color={colors.muted}>
+            <AppText variant="small" style={{ fontWeight: '800' }}>
+              {order.category}
+            </AppText>{' '}
+            · {timeAgo(order.created_at)}
+          </AppText>
+          <AppText>{order.description}</AppText>
+        </View>
+        <View style={{ flexDirection: 'row', columnGap: spacing.lg, rowGap: 4, flexWrap: 'wrap' }}>
+          <Meta icon={MapPin} text={order.neighborhood} />
+          <Meta icon={Clock} text={urgencyLabel[order.urgency]} />
+        </View>
+        {!direct && (
+          <View style={{ gap: 6 }}>
+            <SlotsBar filled={filled} total={MAX_QUOTES_PER_ORDER} />
+            <AppText variant="small" style={{ fontWeight: '700' }}>
+              {filled} de {MAX_QUOTES_PER_ORDER} vagas preenchidas
+            </AppText>
+          </View>
+        )}
+        <Button
+          label={full ? 'Vagas esgotadas' : 'Enviar orçamento'}
+          icon={full ? undefined : Send}
+          compact
+          flat
+          variant="secondary"
+          disabled={full}
+          onPress={() => router.push(`/pro/quote/${order.id}`)}
+        />
+      </View>
+    </Sticker>
+  );
+}
+
+function DirectLine({ expiresAt }: { expiresAt: string | null }) {
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
+        paddingVertical: spacing.sm,
+        paddingHorizontal: spacing.lg,
+        backgroundColor: colors.purple,
+        borderBottomWidth: border.width,
+        borderColor: border.color,
+      }}
+    >
+      <AppText variant="label" color={colors.white} style={{ flex: 1 }}>
+        Direto para você
+      </AppText>
+      {expiresAt && (
+        <>
+          <Hourglass size={14} color={colors.white} strokeWidth={2.5} />
+          <FittedText variant="small" color={colors.white} style={{ fontWeight: '700' }}>
+            {timeLeft(expiresAt)}
+          </FittedText>
+        </>
       )}
-      <Button
-        label={full ? 'Vagas esgotadas' : 'Enviar orçamento'}
-        icon={full ? undefined : Send}
-        compact
-        variant="secondary"
-        disabled={full}
-        onPress={() => router.push(`/pro/quote/${order.id}`)}
-      />
-    </TicketCard>
+    </View>
   );
 }
 
@@ -88,7 +115,7 @@ export function ClientCancellations({ count }: { count: number }) {
 export function ClientHeader({ client, rating, right }: { client: ClientCard; rating: Rating | null | undefined; right?: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-      <Avatar name={client.firstName} photoUrl={client.photoUrl} size={44} deleted={isDeleted(client)} />
+      <Avatar name={client.firstName} photoUrl={client.photoUrl} size={46} round deleted={isDeleted(client)} />
       <View style={{ flex: 1, gap: 2 }}>
         <AppText variant="h3" numberOfLines={1} color={isDeleted(client) ? colors.muted : undefined}>
           {isDeleted(client) ? DELETED_ACCOUNT : (client.firstName ?? 'Cliente')}

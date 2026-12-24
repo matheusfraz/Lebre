@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import { AppText, Button, EmptyState, ErrorState, Header, Loading, Screen } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useCategories } from '@/features/orders/api';
-import { CategoryTile } from '@/features/orders/components/CategoryTile';
+import { CategoryTile, TileGrid } from '@/features/orders/components/CategoryTile';
 import { colors } from '@/theme';
 import { useMyProfessional, useSetCategories } from '../api';
 
@@ -86,11 +86,11 @@ function Picker() {
       ) : failed ? (
         <ErrorState error={failed} onRetry={() => Promise.all([categories.refetch(), mine.refetch()])} />
       ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        <TileGrid>
           {categories.data?.map((c) => (
             <CategoryTile key={c.id} category={c} selected={selected.includes(c.id)} onPress={() => toggle(c.id)} />
           ))}
-        </View>
+        </TileGrid>
       )}
     </Screen>
   );

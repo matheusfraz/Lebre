@@ -1,4 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { router, Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -6,7 +7,7 @@ import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SessionProvider, useSession } from '@/features/auth/session';
 import { queryClient } from '@/lib/query';
-import { colors } from '@/theme';
+import { colors, fontFamily } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -14,6 +15,12 @@ const PUBLIC_ROUTES = new Set<string>(['welcome', 'sign-in', 'verify', 'legal'])
 
 function RootStack() {
   const { status, me } = useSession();
+  // Without the title typeface (a file that failed to load) the app opens anyway, with the phone's font.
+  const [fontsLoaded, fontsFailed] = useFonts({
+    [fontFamily.bold]: require('../../assets/fonts/BricolageGrotesque-Bold.ttf'),
+    [fontFamily.black]: require('../../assets/fonts/BricolageGrotesque-ExtraBold.ttf'),
+  });
+  const ready = status !== 'loading' && (fontsLoaded || !!fontsFailed);
   const signedIn = status === 'signedIn';
   // Terms or privacy policy not accepted in their current version: only that screen. For a new account it is
   // the step right after the e-mail code; for an existing one it shows after a new version.
@@ -25,15 +32,15 @@ function RootStack() {
   const segments = useSegments();
 
   useEffect(() => {
-    if (status !== 'loading') SplashScreen.hideAsync().catch(() => {});
-  }, [status]);
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
 
   // Deep links into private screens while signed out go to the welcome screen.
   useEffect(() => {
     if (status === 'signedOut' && segments[0] && !PUBLIC_ROUTES.has(segments[0])) router.replace('/welcome');
   }, [status, segments]);
 
-  if (status === 'loading') return null;
+  if (!ready) return null;
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.lavender }, animation: 'slide_from_right' }}>

@@ -2,9 +2,8 @@ import { FREE_UNTIL_LABEL, MAX_CATEGORIES_PER_PROFESSIONAL, SUBSCRIPTION_PRICE_S
 import { router } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
 import { AppText, Button, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
-import { CategoryTile } from '@/features/orders/components/CategoryTile';
+import { CategoryTile, TileGrid } from '@/features/orders/components/CategoryTile';
 import { useCategories } from '@/features/orders/api';
 import { useAddresses } from '@/features/profile/api';
 import { colors, spacing } from '@/theme';
@@ -70,11 +69,11 @@ export function BecomeProfessionalScreen() {
       {categories.isLoading ? (
         <Loading />
       ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        <TileGrid>
           {categories.data?.map((c) => (
             <CategoryTile key={c.id} category={c} selected={selected.includes(c.id)} onPress={() => toggle(c.id)} />
           ))}
-        </View>
+        </TileGrid>
       )}
 
       <TextField

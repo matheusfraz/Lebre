@@ -12,7 +12,6 @@ import {
   Ban,
   BadgeCheck,
   Briefcase,
-  ChevronRight,
   Clock,
   EyeOff,
   IdCard,
@@ -26,11 +25,10 @@ import {
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
-import { AppText, Badge, ConfirmModal, IconButton, Screen, SectionHeader, Sticker } from '@/components';
+import { AppText, Badge, ConfirmModal, FittedText, ListCard, SectionHeader, Sticker, TabPage } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useMyProfessional } from '@/features/professionals/api';
-import { ProfileHero } from '@/features/professionals/components/ProfileHero';
-import { ProfileStats, clientNewHint, type ProfileRating } from '@/features/professionals/components/ProfileStats';
+import { clientNewHint, type ProfileRating } from '@/features/professionals/components/ProfileStats';
 import { ReviewCard } from '@/features/professionals/components/ReviewCard';
 import { paymentsOffered } from '@/features/subscription/availability';
 import { dayMonth, shortDate } from '@/features/subscription/dates';
@@ -39,63 +37,12 @@ import { maskPhoneBR } from '@/lib/format';
 import { PHOTO_PICKER_OPTIONS } from '@/lib/photo-picker';
 import { colors, radius, spacing } from '@/theme';
 import { defaultAddressOf, useAddresses, useMyReviews, useUpdatePhoto } from '../api';
+import { AccountRow } from '../components/AccountRow';
+import { MyProfileCard } from '../components/MyProfileCard';
+import { ProfileNumbers } from '../components/ProfileNumbers';
 
-/** A line of the account list: rows share one sticker, split by thin rules. */
-function AccountRow({
-  icon: Icon,
-  label,
-  detail,
-  onPress,
-  first,
-  tint = colors.yellow,
-}: {
-  icon: LucideIcon;
-  label: string;
-  detail?: string;
-  onPress: () => void;
-  first?: boolean;
-  tint?: string;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={({ pressed }) => ({
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.md,
-        padding: spacing.lg,
-        borderTopWidth: first ? 0 : 2,
-        borderColor: colors.gridLine,
-        backgroundColor: pressed ? colors.lavender : 'transparent',
-      })}
-    >
-      <View
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: radius.sm,
-          borderWidth: 2,
-          borderColor: colors.ink,
-          backgroundColor: tint,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Icon size={20} color={colors.ink} strokeWidth={2.5} />
-      </View>
-      <View style={{ flex: 1 }}>
-        <AppText variant="h3">{label}</AppText>
-        {detail && (
-          <AppText variant="small" color={colors.muted}>
-            {detail}
-          </AppText>
-        )}
-      </View>
-      <ChevronRight size={22} color={colors.ink} />
-    </Pressable>
-  );
-}
+/** Reviews on the page before "Ver todas". */
+const REVIEWS_SHOWN = 2;
 
 /** The verification row of a professional not approved yet, by the state of the documents sent. */
 function verificationRow(pro: MeProfessional | null | undefined): { icon: LucideIcon; label: string; detail: string; tint: string } | null {
@@ -110,7 +57,7 @@ function verificationRow(pro: MeProfessional | null | undefined): { icon: Lucide
   }
 }
 
-/** My own profile, laid out like the profile other people see, plus the account rows. */
+/** My own profile: what other people see on it, my ratings, and the account rows. */
 export function ProfileScreen() {
   const { me, signOut } = useSession();
   const pro = me?.professional;
@@ -173,22 +120,22 @@ export function ProfileScreen() {
   };
   const done = myPro.data?.completedBookings ?? 0;
   const joined = pro ? myPro.data?.createdAt : me?.createdAt;
-  const facts = [
-    ...(pro ? [`${done} ${done === 1 ? 'serviço feito' : 'serviços feitos'}`] : []),
-    ...(joined ? [`no Lebre desde ${new Date(joined).getFullYear()}`] : []),
-  ];
+  const allReviews = pro ? workReviews : clientReviews;
+  const [showAll, setShowAll] = useState(false);
+  const shownReviews = showAll ? allReviews : allReviews.slice(0, REVIEWS_SHOWN);
+  const reviewsAction = allReviews.length > REVIEWS_SHOWN ? (showAll ? 'Ver menos' : 'Ver todas') : undefined;
 
   return (
-    <Screen
+    <TabPage
+      page="profile"
+      title="Perfil"
+      hare={false}
+      overlap={98}
+      action={<EditButton />}
       onRefresh={() => Promise.all([reviews.refetch(), pro ? myPro.refetch() : null])}
       refreshing={reviews.isRefetching || myPro.isRefetching}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <AppText variant="h1">Perfil</AppText>
-        <IconButton icon={Pencil} label="Editar perfil" size={48} onPress={() => router.push('/profile/edit')} />
-      </View>
-
-      <ProfileHero
+      <MyProfileCard
         name={me?.name ?? null}
         photoUrl={me?.photoUrl ?? null}
         city={city ?? null}
@@ -215,8 +162,7 @@ export function ProfileScreen() {
         }
       />
 
-      {/* The same ratings card other people see on my profile. */}
-      <ProfileStats ratings={pro ? [workRating, clientRatingRow] : [clientRatingRow]} facts={facts} />
+      <ProfileNumbers work={pro ? workRating : null} client={clientRatingRow} done={done} since={joined ?? null} />
       <AppText variant="small" color={colors.muted}>
         {asClient?.average != null
           ? 'Os profissionais veem a sua nota como cliente antes de mandar um orçamento. Eles dão só estrelas, sem comentário.'
@@ -227,7 +173,7 @@ export function ProfileScreen() {
         <>
           <SectionHeader title="Sobre" />
           {myPro.data?.description ? (
-            <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg }}>
+            <Sticker shadow={false} color={colors.yellowSoft} contentStyle={{ padding: spacing.lg }}>
               <AppText>{myPro.data.description}</AppText>
             </Sticker>
           ) : (
@@ -252,11 +198,15 @@ export function ProfileScreen() {
         </>
       )}
 
-      {pro && (
+      {(pro || clientReviews.length > 0) && (
         <>
-          <SectionHeader title={workReviews.length ? `Avaliações (${reviews.data?.count ?? workReviews.length})` : 'Avaliações'} />
-          {workReviews.length ? (
-            workReviews.map((r, i) => <ReviewCard key={i} review={r} />)
+          <SectionHeader
+            title={pro && workReviews.length ? `Avaliações (${reviews.data?.count ?? workReviews.length})` : 'Avaliações'}
+            action={reviewsAction}
+            onAction={() => setShowAll(!showAll)}
+          />
+          {shownReviews.length ? (
+            shownReviews.map((r, i) => <ReviewCard key={i} review={r} />)
           ) : (
             <AppText color={colors.muted}>Suas avaliações aparecem aqui depois dos primeiros serviços.</AppText>
           )}
@@ -265,6 +215,7 @@ export function ProfileScreen() {
 
       {waiting > 0 && (
         <Sticker
+          shadow={false}
           color={colors.purpleSoft}
           contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}
         >
@@ -275,9 +226,6 @@ export function ProfileScreen() {
           </AppText>
         </Sticker>
       )}
-
-      {!pro && clientReviews.length > 0 && <SectionHeader title="Avaliações" />}
-      {!pro && clientReviews.map((r, i) => <ReviewCard key={i} review={r} />)}
 
       {cardNotice && (
         <Pressable onPress={() => router.push('/pro/payment')} accessibilityRole="button">
@@ -307,11 +255,10 @@ export function ProfileScreen() {
       )}
 
       <SectionHeader title="Conta" />
-      <Sticker>
+      <ListCard>
         {/* Before the approval: the verification (documents, then "em análise", or refused with "envie de novo"). */}
         {verification && (
           <AccountRow
-            first
             icon={verification.icon}
             label={verification.label}
             detail={verification.detail}
@@ -322,7 +269,6 @@ export function ProfileScreen() {
         {/* "Trabalho" has its own tab, so it is not repeated here. The card only comes after the approval. */}
         {verification ? null : working ? (
           <AccountRow
-            first
             icon={CreditCard}
             label="Assinatura"
             detail={
@@ -332,7 +278,6 @@ export function ProfileScreen() {
           />
         ) : pro ? (
           <AccountRow
-            first
             icon={Briefcase}
             label="Assinatura inativa"
             detail="Pague para voltar a receber pedidos"
@@ -340,7 +285,6 @@ export function ProfileScreen() {
           />
         ) : (
           <AccountRow
-            first
             icon={Briefcase}
             label="Quero trabalhar no Lebre"
             detail={`Grátis até ${FREE_UNTIL_LABEL} para profissionais`}
@@ -357,7 +301,7 @@ export function ProfileScreen() {
           />
         )}
         {/* People blocked from the "⋯" menu of their profile, each with "Desbloquear". */}
-        <AccountRow icon={Ban} label="Usuários bloqueados" onPress={() => router.push('/profile/blocked')} />
+        <AccountRow icon={Ban} label="Usuários bloqueados" tint={colors.category.lilac} onPress={() => router.push('/profile/blocked')} />
         <AccountRow icon={LogOut} label="Sair" tint={colors.category.coral} onPress={() => setConfirmingSignOut(true)} />
         {/* Required by the app stores: the screen says what is erased and asks for a typed confirmation. */}
         <AccountRow
@@ -367,7 +311,7 @@ export function ProfileScreen() {
           tint={colors.category.coral}
           onPress={() => router.push('/profile/delete')}
         />
-      </Sticker>
+      </ListCard>
       <ConfirmModal
         visible={confirmingSignOut}
         title="Sair da conta?"
@@ -381,6 +325,32 @@ export function ProfileScreen() {
           Modo demonstração: dados de exemplo, nada é salvo.
         </AppText>
       )}
-    </Screen>
+    </TabPage>
+  );
+}
+
+function EditButton() {
+  return (
+    <Pressable
+      onPress={() => router.push('/profile/edit')}
+      accessibilityRole="button"
+      accessibilityLabel="Editar perfil"
+      hitSlop={8}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        paddingVertical: 7,
+        paddingHorizontal: 14,
+        borderRadius: radius.pill,
+        borderWidth: 2,
+        borderColor: colors.ink,
+        backgroundColor: colors.white,
+        opacity: pressed ? 0.8 : 1,
+      })}
+    >
+      <Pencil size={15} color={colors.ink} strokeWidth={2.5} />
+      <FittedText variant="label">Editar</FittedText>
+    </Pressable>
   );
 }

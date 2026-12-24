@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router';
 import { TabBar } from '@/components/TabBar';
 import { useSession } from '@/features/auth/session';
+import { isUnread, useConversations } from '@/features/conversations/api';
 import { useAvailableOrders } from '@/features/quotes/api';
 import { useNotificationTaps } from '@/lib/push';
 
@@ -13,12 +14,14 @@ export default function TabsLayout() {
   // Direct orders waiting for an answer have 4 h: the tab says how many, wherever the person is in the app.
   const received = useAvailableOrders(!!me?.professional?.verifiedAt);
   const waiting = received.data?.filter((o) => o.type === 'DIRECT').length || undefined;
+  const chats = useConversations();
+  const unread = chats.data?.filter((c) => !c.blockedByMe && isUnread(c, me?.id)).length || undefined;
   return (
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
       <Tabs.Screen name="home" options={{ title: 'Início' }} />
       <Tabs.Screen name="orders" options={{ title: 'Pedidos' }} />
       <Tabs.Screen name="work" options={{ title: 'Trabalho', href: pro ? undefined : null, tabBarBadge: waiting }} />
-      <Tabs.Screen name="chats" options={{ title: 'Conversas' }} />
+      <Tabs.Screen name="chats" options={{ title: 'Conversas', tabBarBadge: unread }} />
       <Tabs.Screen name="profile" options={{ title: 'Perfil' }} />
     </Tabs>
   );

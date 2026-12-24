@@ -7,6 +7,8 @@ export const colors = {
   purpleDark: '#5433D6',
   purpleSoft: '#EDE8FF',
   lavender: '#F4F1FF',
+  /** Plain background of the main tabs, under their colored top. */
+  paper: '#F8F6FF',
   gridLine: '#E4DDFF',
   yellow: '#FFD23F',
   yellowSoft: '#FFF6D6',
@@ -46,11 +48,19 @@ export const font = {
   black: '900',
 } as const;
 
+/** Typeface of titles, names and buttons, bundled in assets/fonts and loaded in app/_layout.tsx. Long text keeps the phone's own font. */
+export const fontFamily = {
+  bold: 'BricolageGrotesque-Bold',
+  black: 'BricolageGrotesque-ExtraBold',
+} as const;
+
 export const text = {
-  display: { fontSize: 40, lineHeight: 44, fontWeight: font.black, letterSpacing: -1 },
-  h1: { fontSize: 30, lineHeight: 34, fontWeight: font.black, letterSpacing: -0.6 },
-  h2: { fontSize: 22, lineHeight: 27, fontWeight: font.black, letterSpacing: -0.3 },
-  h3: { fontSize: 18, lineHeight: 23, fontWeight: font.bold },
+  display: { fontSize: 40, lineHeight: 48, fontFamily: fontFamily.black, letterSpacing: -1 },
+  h1: { fontSize: 32, lineHeight: 39, fontFamily: fontFamily.black, letterSpacing: -0.7 },
+  h2: { fontSize: 22, lineHeight: 27, fontFamily: fontFamily.black, letterSpacing: -0.3 },
+  h3: { fontSize: 18, lineHeight: 23, fontFamily: fontFamily.bold, letterSpacing: -0.1 },
+  /** Buttons, tabs and pills. */
+  label: { fontSize: 16, lineHeight: 21, fontFamily: fontFamily.bold },
   body: { fontSize: 16, lineHeight: 22, fontWeight: font.regular },
   small: { fontSize: 14, lineHeight: 19, fontWeight: font.regular },
   caption: { fontSize: 12, lineHeight: 16, fontWeight: font.bold, letterSpacing: 0.6 },

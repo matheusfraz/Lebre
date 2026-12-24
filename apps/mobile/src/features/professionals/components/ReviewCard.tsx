@@ -31,7 +31,7 @@ export function ReviewCard({ review: r }: { review: ReviewItem }) {
   );
 
   return (
-    <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
+    <Sticker shadow={false} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
       {canOpen ? (
         <Pressable
           onPress={() =>

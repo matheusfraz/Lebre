@@ -1,82 +1,20 @@
-import { MAX_QUOTES_PER_ORDER, type OrderSummary } from '@lebre/shared';
+import type { OrderSummary } from '@lebre/shared';
 import { router, useFocusEffect } from 'expo-router';
-import { ChevronRight, Plus } from 'lucide-react-native';
+import { Plus } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { View } from 'react-native';
-import { AppText, Avatar, Badge, Button, Chip, EmptyState, ErrorState, Loading, Screen, SectionHeader, TicketCard } from '@/components';
+import { EmptyState, ErrorState, Loading, SectionHeader, SectionTabs, TabPage } from '@/components';
 import { useBookings } from '@/features/bookings/api';
-import { BookingRow } from '@/features/bookings/components/BookingRow';
+import { BookingList } from '@/features/bookings/components/BookingList';
 import { useSession } from '@/features/auth/session';
 import { useAvailableOrders } from '@/features/quotes/api';
 import { AvailableOrderCard } from '@/features/quotes/components/AvailableOrderCard';
-import { isDeleted, orderStatusFor, personName, timeAgo, timeLeft } from '@/lib/format';
-import { colors, spacing } from '@/theme';
 import { useMyOrders } from '../api';
+import { hasQuotesToSee, OrderList, QuotedOrderCard } from '../components/OrderCards';
 
-function OrderRow({ order }: { order: OrderSummary }) {
-  const status = orderStatusFor(order);
-  const direct = order.type === 'DIRECT';
-  const openish = order.status === 'OPEN' || order.status === 'NEGOTIATING';
-  const received = Math.min(order._count.quotes, MAX_QUOTES_PER_ORDER);
-  return (
-    <TicketCard
-      category={order.category}
-      subtitle={`${direct ? 'Pedido direto' : 'Para todos da região'} · ${timeAgo(order.createdAt)}`}
-      right={<ChevronRight size={22} color={colors.ink} strokeWidth={2.5} />}
-      onPress={() => router.push(`/orders/${order.id}`)}
-    >
-      {direct && order.targetProfessional && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <Avatar
-            name={order.targetProfessional.user.name}
-            photoUrl={order.targetProfessional.user.photoUrl}
-            size={32}
-            round
-            deleted={isDeleted(order.targetProfessional.user)}
-          />
-          <AppText variant="small" style={{ flex: 1 }}>
-            Enviado para{' '}
-            <AppText variant="small" style={{ fontWeight: '800' }}>
-              {personName(order.targetProfessional.user)}
-            </AppText>
-          </AppText>
-        </View>
-      )}
-      <AppText numberOfLines={2}>{order.description}</AppText>
-      {/* While open to everyone, the client follows the quotes coming in, as the professionals see the slots. */}
-      {!direct && openish && (
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
-            {Array.from({ length: MAX_QUOTES_PER_ORDER }, (_, i) => (
-              <View
-                key={i}
-                style={{
-                  flex: 1,
-                  height: 10,
-                  borderRadius: 5,
-                  borderWidth: 2,
-                  borderColor: colors.ink,
-                  backgroundColor: i < received ? colors.purple : colors.white,
-                }}
-              />
-            ))}
-          </View>
-          <AppText variant="small" style={{ fontWeight: '700' }}>
-            {received ? `${received} de ${MAX_QUOTES_PER_ORDER} orçamentos recebidos` : 'Aguardando os primeiros orçamentos'}
-          </AppText>
-        </View>
-      )}
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
-        <Badge label={status.label} color={status.color} icon={status.icon} />
-        {direct && order.status === 'OPEN' && order.expiresAt && (
-          <AppText variant="small" color={colors.muted}>
-            {timeLeft(order.expiresAt)}
-          </AppText>
-        )}
-      </View>
-    </TicketCard>
-  );
-}
+/** Services booked and not finished yet. */
+const ACTIVE = ['SCHEDULED', 'IN_PROGRESS'];
+
+const newOrder = () => router.push('/orders/new');
 
 /**
  * What I ordered as a client: my orders and the services booked from them. For a professional, the direct orders
@@ -99,16 +37,34 @@ export function OrdersScreen() {
     }, [isPro, refetchReceived]),
   );
 
+  const toChoose = orders.data?.filter(hasQuotesToSee).length ?? 0;
+  const booked = bookings.data?.filter((b) => ACTIVE.includes(b.status)).length;
+
   return (
-    <Screen onRefresh={() => Promise.all([active.refetch(), isPro && available.refetch()])} refreshing={active.isRefetching}>
-      <AppText variant="h1">Pedidos</AppText>
-      <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-        <Chip label="Pedidos" selected={tab === 'orders'} onPress={() => setTab('orders')} />
-        <Chip label="Serviços agendados" selected={tab === 'bookings'} onPress={() => setTab('bookings')} />
-      </View>
+    <TabPage
+      page="orders"
+      title="Pedidos"
+      subtitle={
+        toChoose === 0
+          ? 'Tudo o que você pediu fica aqui'
+          : toChoose === 1
+            ? '1 pedido com orçamento esperando sua escolha'
+            : `${toChoose} pedidos com orçamento esperando sua escolha`
+      }
+      onRefresh={() => Promise.all([active.refetch(), isPro && available.refetch()])}
+      refreshing={active.isRefetching}
+    >
+      <SectionTabs
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: 'orders', label: 'Pedidos' },
+          { value: 'bookings', label: 'Agendados', count: booked },
+        ]}
+      />
       {tab === 'orders' && received.length > 0 && (
         <>
-          <SectionHeader title={`Enviados direto para você (${received.length})`} />
+          <SectionHeader title="Enviados direto para você" />
           {received.map((o) => (
             <AvailableOrderCard key={o.id} order={o} />
           ))}
@@ -121,16 +77,35 @@ export function OrdersScreen() {
         <ErrorState error={active.error} onRetry={() => active.refetch()} />
       ) : tab === 'orders' ? (
         orders.data?.length ? (
-          orders.data.map((o) => <OrderRow key={o.id} order={o} />)
+          <MyOrders orders={orders.data} />
         ) : (
-          <EmptyState title="Nenhum pedido ainda" message="Descreva o que precisa e receba orçamentos de quem está perto." />
+          <EmptyState
+            title="Nenhum pedido ainda"
+            message="Descreva o que precisa e receba orçamentos de quem está perto."
+            action="Fazer um pedido"
+            onAction={newOrder}
+          />
         )
       ) : bookings.data?.length ? (
-        bookings.data.map((b) => <BookingRow key={b.id} booking={b} />)
+        <BookingList bookings={bookings.data} />
       ) : (
         <EmptyState title="Nada agendado" message="Quando você aceitar um orçamento, o serviço aparece aqui." />
       )}
-      {tab === 'orders' && <Button label="Novo pedido" icon={Plus} variant="secondary" onPress={() => router.push('/orders/new')} />}
-    </Screen>
+    </TabPage>
+  );
+}
+
+/** The orders with quotes to choose from first, then the others together. */
+function MyOrders({ orders }: { orders: OrderSummary[] }) {
+  const quoted = orders.filter(hasQuotesToSee);
+  const others = orders.filter((o) => !hasQuotesToSee(o));
+  return (
+    <>
+      {quoted.map((o) => (
+        <QuotedOrderCard key={o.id} order={o} />
+      ))}
+      <SectionHeader title={quoted.length ? 'Outros pedidos' : 'Seus pedidos'} action="Novo pedido" actionIcon={Plus} onAction={newOrder} />
+      {others.length > 0 && <OrderList orders={others} />}
+    </>
   );
 }

@@ -15,7 +15,9 @@ const tints = [
   colors.category.pink,
 ];
 
-function tintFor(seed: string): string {
+/** Color behind the initials of a person without a photo: always the same for a name. */
+export function avatarTint(name?: string | null): string {
+  const seed = name ?? '?';
   let hash = 0;
   for (const ch of seed) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
   return tints[Math.abs(hash) % tints.length];
@@ -52,7 +54,7 @@ export function Avatar({ name, photoUrl, size = 64, round, deleted }: AvatarProp
     return <Image source={{ uri: photoUrl }} style={shape} contentFit="cover" onError={() => setFailedUrl(photoUrl)} />;
   }
   return (
-    <View style={[shape, { backgroundColor: tintFor(name ?? '?'), alignItems: 'center', justifyContent: 'center' }]}>
+    <View style={[shape, { backgroundColor: avatarTint(name), alignItems: 'center', justifyContent: 'center' }]}>
       {/* The line height follows the font size: the body line height would cut the letters in half on iOS. */}
       <AppText
         style={{

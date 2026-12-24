@@ -13,6 +13,8 @@ interface ButtonProps {
   loading?: boolean;
   disabled?: boolean;
   compact?: boolean;
+  /** Without the shadow, for a button inside a card that already has one. */
+  flat?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -27,8 +29,8 @@ const palette: Record<Variant, { bg: string; fg: string; outlined: boolean; shad
 };
 
 /** Chunky sticker button. It sinks into its shadow when pressed. */
-export function Button({ label, onPress, variant = 'primary', icon: Icon, loading, disabled, compact, style }: ButtonProps) {
-  const p = palette[variant];
+export function Button({ label, onPress, variant = 'primary', icon: Icon, loading, disabled, compact, flat, style }: ButtonProps) {
+  const p = flat ? { ...palette[variant], shadow: false } : palette[variant];
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -52,6 +54,7 @@ export function Button({ label, onPress, variant = 'primary', icon: Icon, loadin
               {
                 backgroundColor: p.bg,
                 borderWidth: p.outlined ? 2.5 : 0,
+                opacity: pressed && !p.shadow ? 0.8 : 1,
                 transform: pressed && p.shadow ? [{ translateX: shadowOffset - 1 }, { translateY: shadowOffset - 1 }] : [],
               },
             ]}
@@ -61,7 +64,7 @@ export function Button({ label, onPress, variant = 'primary', icon: Icon, loadin
             ) : (
               <>
                 <FittedText
-                  variant={compact ? 'small' : 'h3'}
+                  variant={compact ? 'label' : 'h3'}
                   color={p.fg}
                   numberOfLines={2}
                   style={{ fontWeight: '900', textAlign: 'center' }}
@@ -90,5 +93,5 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.xl,
   },
-  compact: { minHeight: 42, paddingHorizontal: spacing.lg, borderRadius: radius.md },
+  compact: { minHeight: 46, paddingHorizontal: spacing.lg, borderRadius: radius.md },
 });

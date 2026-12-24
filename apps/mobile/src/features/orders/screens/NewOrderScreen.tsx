@@ -13,7 +13,7 @@ import { goBack } from '@/lib/navigation';
 import { PHOTO_PICKER_OPTIONS } from '@/lib/photo-picker';
 import { colors, radius, spacing } from '@/theme';
 import { useCategories, useCreateOrder } from '../api';
-import { CategoryTile } from '../components/CategoryTile';
+import { CategoryTile, TileGrid } from '../components/CategoryTile';
 
 const URGENCIES: Urgency[] = ['WITHIN_24H', 'WITHIN_7D', 'WITHIN_30D'];
 
@@ -122,11 +122,11 @@ export function NewOrderScreen() {
       {categories.isLoading || (direct && target.isLoading) ? (
         <Loading />
       ) : (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        <TileGrid>
           {options?.map((c) => (
             <CategoryTile key={c.id} category={c} selected={c.id === categoryId} onPress={() => setCategoryId(c.id)} />
           ))}
-        </View>
+        </TileGrid>
       )}
 
       <TextField

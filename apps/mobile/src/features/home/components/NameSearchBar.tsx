@@ -4,14 +4,24 @@ import { Platform, Pressable, TextInput, View } from 'react-native';
 import { Sticker, useKeepAtTop, type ViewHandle } from '@/components';
 import { colors, spacing } from '@/theme';
 
+interface NameSearchBarProps {
+  value: string;
+  onChange: (text: string) => void;
+  /** Showing results: what was above the field is gone, so it goes to the top again. */
+  searching: boolean;
+}
+
 /** Search of professionals by name. On Android it goes to the top of the screen while typing, so the results fit above the keyboard. */
-export function NameSearchBar({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+export function NameSearchBar({ value, onChange, searching }: NameSearchBarProps) {
   const box = useRef<ViewHandle>(null);
   const [focused, setFocused] = useState(false);
-  useKeepAtTop(box, focused && Platform.OS === 'android');
+  useKeepAtTop(box, focused && Platform.OS === 'android', searching);
   return (
     <View ref={box} collapsable={false}>
-      <Sticker contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, height: 58 }}>
+      <Sticker
+        shadow={searching}
+        contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, height: 58 }}
+      >
         <Search size={22} color={colors.ink} strokeWidth={2.75} style={{ flexShrink: 0 }} />
         <TextInput
           value={value}

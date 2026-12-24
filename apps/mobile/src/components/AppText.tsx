@@ -1,5 +1,5 @@
-import { Text, type TextProps } from 'react-native';
-import { colors, text } from '@/theme';
+import { StyleSheet, Text, type TextProps, type TextStyle } from 'react-native';
+import { colors, fontFamily, text } from '@/theme';
 
 type Variant = keyof typeof text;
 
@@ -10,6 +10,24 @@ interface AppTextProps extends TextProps {
   center?: boolean;
 }
 
+/** Each weight of the title typeface is its own file: a `fontWeight` over it would make the phone thicken the letters by itself. */
+function titleFont(weight: TextStyle['fontWeight']): TextStyle | undefined {
+  if (weight === undefined) return undefined;
+  return { fontFamily: Number(weight) >= 800 ? fontFamily.black : fontFamily.bold, fontWeight: 'normal' };
+}
+
 export function AppText({ variant = 'body', color = colors.text, center, style, ...rest }: AppTextProps) {
-  return <Text {...rest} style={[text[variant], { color }, center && { textAlign: 'center', alignSelf: 'stretch' }, style]} />;
+  const base: TextStyle = text[variant];
+  return (
+    <Text
+      {...rest}
+      style={[
+        base,
+        { color },
+        center && { textAlign: 'center', alignSelf: 'stretch' },
+        style,
+        base.fontFamily !== undefined && titleFont(StyleSheet.flatten(style)?.fontWeight),
+      ]}
+    />
+  );
 }

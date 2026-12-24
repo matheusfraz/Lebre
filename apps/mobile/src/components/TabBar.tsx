@@ -1,7 +1,7 @@
 import type { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Briefcase, ClipboardList, House, MessageCircle, User, type LucideIcon } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing } from '@/theme';
 import { AppText } from './AppText';
@@ -10,11 +10,16 @@ import { useAndroidKeyboardOpen } from './KeyboardFit';
 
 type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
+/** Height of the bar, for the pages to leave room under their content. */
+export const TAB_BAR_HEIGHT = 68;
+
 const icons: Record<string, LucideIcon> = { home: House, orders: ClipboardList, work: Briefcase, chats: MessageCircle, profile: User };
 
 /** Floating black pill with the main tabs ("Trabalho" only for subscribed professionals); the active one gets a yellow bubble and its label. */
 export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  // The narrowest phones (iPhone SE) need every point to fit "Conversas" and the other four.
+  const narrow = useWindowDimensions().width < 350;
   // On phones that shrink the window the bar would ride up on the keyboard, over what is being typed.
   const typing = useAndroidKeyboardOpen();
   if (typing) return null;
@@ -30,8 +35,9 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
           flexDirection: 'row',
           backgroundColor: colors.ink,
           borderRadius: 999,
+          height: TAB_BAR_HEIGHT,
           padding: 8,
-          gap: 4,
+          gap: narrow ? 0 : 4,
           shadowColor: colors.ink,
           shadowOpacity: 0.25,
           shadowRadius: 12,
@@ -51,7 +57,7 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
-              accessibilityLabel={badge ? `${label}, ${badge} esperando resposta` : label}
+              accessibilityLabel={badge ? `${label}, ${badge} esperando você` : label}
               onPress={() => {
                 if (!focused) navigateToTab(route.key);
               }}
@@ -60,8 +66,8 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
                 alignItems: 'center',
                 gap: 6,
                 height: 52,
-                minWidth: compact ? 46 : 52,
-                paddingHorizontal: focused ? (compact ? 14 : 18) : compact ? 10 : 14,
+                minWidth: narrow ? 38 : compact ? 46 : 52,
+                paddingHorizontal: narrow ? (focused ? 10 : 8) : focused ? (compact ? 14 : 18) : compact ? 10 : 14,
                 borderRadius: 999,
                 justifyContent: 'center',
                 backgroundColor: focused ? colors.yellow : 'transparent',
@@ -91,7 +97,7 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
                 )}
               </View>
               {focused && (
-                <FittedText variant="small" style={{ fontWeight: '900' }}>
+                <FittedText variant="label" style={{ fontWeight: '800', fontSize: 15 }}>
                   {label}
                 </FittedText>
               )}

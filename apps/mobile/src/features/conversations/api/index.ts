@@ -7,6 +7,12 @@ import { keys, queryClient } from '@/lib/query';
 export const useConversations = () =>
   useQuery({ queryKey: keys.conversations, queryFn: () => api<ConversationSummary[]>('/conversations') });
 
+/** The latest message is from the other person and I have not opened it. */
+export function isUnread(chat: ConversationSummary, myId?: string): boolean {
+  const last = chat.messages[0];
+  return !!last && last.authorId !== myId && !last.readAt;
+}
+
 const MESSAGES_PAGE = 50;
 
 /** Newest first, the order the chat list draws them in. A message that moved to the next page meanwhile counts once. */

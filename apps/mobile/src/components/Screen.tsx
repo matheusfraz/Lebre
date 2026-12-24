@@ -30,6 +30,12 @@ const LABEL_ROOM = 56;
 
 interface ScreenProps {
   children: ReactNode;
+  /** Full-width top of the page, above the padded content and scrolling with it (see `TabPage`). */
+  hero?: ReactNode;
+  /** Color behind the status bar. */
+  topColor?: string;
+  /** Color of the pull-to-refresh spinner. */
+  refreshColor?: string;
   /** Pinned to the bottom (main action). On Android it goes to the end of the content while typing, to leave room for the fields. */
   footer?: ReactNode;
   scroll?: boolean;
@@ -43,6 +49,9 @@ interface ScreenProps {
 
 export function Screen({
   children,
+  hero,
+  topColor,
+  refreshColor = colors.purple,
   footer,
   scroll = true,
   grid = true,
@@ -99,7 +108,9 @@ export function Screen({
     <PinContext.Provider value={pin}>
       <View style={{ flex: 1, backgroundColor: background }}>
         {grid && <GridBackground />}
-        <SafeAreaView edges={edges} style={{ flex: 1 }}>
+        {/* One point goes under the scroll view: on some screens the background showed between the two as a thin line. */}
+        {topColor && <SafeAreaView edges={['top']} style={{ backgroundColor: topColor, marginBottom: -1 }} />}
+        <SafeAreaView edges={topColor ? edges.filter((e) => e !== 'top') : edges} style={{ flex: 1 }}>
           <KeyboardFit>
             {scroll ? (
               <ScrollView
@@ -116,12 +127,15 @@ export function Screen({
                 }}
                 onContentSizeChange={followGrowth}
                 refreshControl={
-                  onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={colors.purple} /> : undefined
+                  onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={refreshColor} /> : undefined
                 }
               >
-                <View ref={contentRef} collapsable={false} style={content} onFocus={() => setTimeout(showField, 50)}>
-                  {children}
-                  {footerInContent && footer}
+                <View ref={contentRef} collapsable={false} onFocus={() => setTimeout(showField, 50)}>
+                  {hero}
+                  <View style={content}>
+                    {children}
+                    {footerInContent && footer}
+                  </View>
                 </View>
               </ScrollView>
             ) : (

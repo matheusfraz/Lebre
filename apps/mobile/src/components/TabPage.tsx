@@ -1,0 +1,112 @@
+import { useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import type { ReactNode } from 'react';
+import { useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { border, colors, pageStyles, spacing, text, type PageName } from '@/theme';
+import { AppText } from './AppText';
+import { GridBackground } from './GridBackground';
+import { PageHare, useHareHeight } from './PageHare';
+import { Screen } from './Screen';
+import { TAB_BAR_HEIGHT } from './TabBar';
+
+/** Space on the sides of the main tabs. A list that scrolls sideways takes it back with a negative margin. */
+export const PAGE_MARGIN = 20;
+
+interface TabPageProps {
+  page: PageName;
+  title?: string;
+  /** One line about what is new on the page. */
+  subtitle?: string;
+  /** At the end of the title line, on a page without a hare. */
+  action?: ReactNode;
+  /** Above the title. */
+  top?: ReactNode;
+  /** Under the title, such as the status of the professional. */
+  below?: ReactNode;
+  /** How much of the first card goes over the colored top. */
+  overlap?: number;
+  hare?: boolean;
+  /** The first child is the card that goes over the edge of the colored top. */
+  children: ReactNode;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+}
+
+/**
+ * A main tab: the top in the color of the page, with its hare peeking from behind the first card, over a plain
+ * background. Colors in `theme/pages.ts`, hares in `PageHare`.
+ */
+export function TabPage({ page, title, subtitle, action, top, below, overlap = 30, hare = true, children, ...screen }: TabPageProps) {
+  const look = pageStyles[page];
+  const focused = useIsFocused();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const hareHeight = useHareHeight(page);
+  // Small phones get smaller titles, so they stay clear of the hare.
+  const scale = Math.min(1, width / 390);
+
+  const hero = (
+    <View>
+      {/* Pulling the page down on an iPhone shows what is above it: the same color. */}
+      <View style={{ position: 'absolute', left: 0, right: 0, top: -600, height: 600, backgroundColor: look.color }} />
+      <View
+        style={{
+          overflow: 'hidden',
+          minHeight: hare ? hareHeight + overlap : undefined,
+          paddingHorizontal: PAGE_MARGIN,
+          paddingTop: spacing.md,
+          paddingBottom: overlap + spacing.lg,
+          borderBottomWidth: border.width,
+          borderColor: border.color,
+        }}
+      >
+        <GridBackground color={look.color} line={look.gridLine} />
+        {hare && <PageHare page={page} overlap={overlap} />}
+        {top}
+        {title && (
+          <View style={{ marginTop: top ? spacing.xl : spacing.xs, gap: spacing.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
+              <AppText
+                variant="h1"
+                color={look.onColor}
+                accessibilityRole="header"
+                maxFontSizeMultiplier={1.15}
+                style={{ flex: 1, fontSize: text.h1.fontSize * scale, lineHeight: text.h1.lineHeight * scale }}
+              >
+                {title}
+              </AppText>
+              {action}
+            </View>
+            {subtitle && (
+              <AppText variant="body" color={look.onColor} maxFontSizeMultiplier={1.15} style={{ width: hare ? '56%' : '100%' }}>
+                {subtitle}
+              </AppText>
+            )}
+            {below}
+          </View>
+        )}
+      </View>
+    </View>
+  );
+
+  return (
+    <Screen
+      {...screen}
+      hero={hero}
+      topColor={look.color}
+      refreshColor={look.onColor}
+      grid={false}
+      background={colors.paper}
+      contentStyle={{
+        marginTop: -overlap,
+        paddingTop: 0,
+        paddingHorizontal: PAGE_MARGIN,
+        paddingBottom: Math.max(insets.bottom, spacing.md) + TAB_BAR_HEIGHT + spacing.xl,
+      }}
+    >
+      {focused && <StatusBar style={look.statusBar} />}
+      {children}
+    </Screen>
+  );
+}
