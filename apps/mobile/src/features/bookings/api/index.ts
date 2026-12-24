@@ -10,29 +10,30 @@ export const useBooking = (id: string) => useQuery({ queryKey: keys.booking(id),
 
 type Action = 'start' | 'done' | 'confirm';
 
+/**
+ * The actions answer with the booking alone, without the people, the order or the quote the service screen shows.
+ * So the answer is never stored as the service: it is read again, and the button stays loading until it arrives.
+ */
+function refreshBooking(id: string) {
+  void queryClient.invalidateQueries({ queryKey: ['bookings'] });
+  void queryClient.invalidateQueries({ queryKey: ['orders'] });
+  // The service card in the chat and the "Fazer pedido" lock follow the booking.
+  void queryClient.invalidateQueries({ queryKey: keys.conversations });
+  return queryClient.invalidateQueries({ queryKey: keys.booking(id) });
+}
+
 export function useBookingAction(id: string) {
   return useMutation({
-    mutationFn: (action: Action) => api<BookingDetail>(`/bookings/${id}/${action}`, { method: 'POST' }),
-    onSuccess: (data) => {
-      queryClient.setQueryData(keys.booking(id), data);
-      void queryClient.invalidateQueries({ queryKey: ['bookings'] });
-      void queryClient.invalidateQueries({ queryKey: ['orders'] });
-      // The service card in the chat and the "Fazer pedido" lock follow the booking.
-      void queryClient.invalidateQueries({ queryKey: keys.conversations });
-    },
+    mutationFn: (action: Action) => api(`/bookings/${id}/${action}`, { method: 'POST' }),
+    onSuccess: () => refreshBooking(id),
   });
 }
 
 /** Cancel a booked service. The reason is required and a client cancellation stays in their history. */
 export function useCancelBooking(id: string) {
   return useMutation({
-    mutationFn: (reason: string) => api<BookingDetail>(`/bookings/${id}/cancel`, { method: 'POST', body: { reason } }),
-    onSuccess: (data) => {
-      queryClient.setQueryData(keys.booking(id), data);
-      void queryClient.invalidateQueries({ queryKey: ['bookings'] });
-      void queryClient.invalidateQueries({ queryKey: ['orders'] });
-      void queryClient.invalidateQueries({ queryKey: keys.conversations });
-    },
+    mutationFn: (reason: string) => api(`/bookings/${id}/cancel`, { method: 'POST', body: { reason } }),
+    onSuccess: () => refreshBooking(id),
   });
 }
 

@@ -1698,7 +1698,9 @@ const routes: [string, RegExp, Handler][] = [
       const order = orders.find((o) => o.id === booking.orderId);
       const orderStatus = { IN_PROGRESS: 'IN_PROGRESS', COMPLETED: 'COMPLETED', CANCELLED: 'CANCELLED' } as const;
       if (order && booking.status in orderStatus) order.status = orderStatus[booking.status as keyof typeof orderStatus];
-      return booking;
+      // Only the booking itself, like the API: the people, order and quote come from GET /bookings/:id.
+      const { client: _client, professional: _professional, order: _order, quote: _quote, reviews: _reviews, ...row } = booking;
+      return row;
     },
   ],
   [
