@@ -3,11 +3,12 @@ import { Image } from 'expo-image';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { ArrowRight, Check, CreditCard, Lock, QrCode } from 'lucide-react-native';
 import { useRef, useState, type ReactNode } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, Sticker, TextField } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { colors, radius, spacing } from '@/theme';
 import { activationErrorMessage, pixErrorMessage, useActivateSubscription, useChoosePix, useSubscription } from '../api';
+import { paymentsOffered } from '../availability';
 import {
   BRAND_LABEL,
   cardBrand,
@@ -58,11 +59,11 @@ export function SubscriptionPaymentScreen() {
   const s = sub.data;
   if (s.billingMethod && s.billingMethod !== replaced) {
     // No free or paid time left: straight to the code, since nothing works before it is paid.
-    if (s.pix?.open && Platform.OS !== 'ios') return <Redirect href="/pro/pix" />;
+    if (s.pix?.open && paymentsOffered) return <Redirect href="/pro/pix" />;
     return <Done subscription={s} afterSignup={afterSignup} />;
   }
   const methods = s.methods.filter((method) => method !== replaced);
-  if (Platform.OS === 'ios' || methods.length === 0) return <FreePeriodOnly subscription={s} afterSignup={afterSignup} />;
+  if (!paymentsOffered || methods.length === 0) return <FreePeriodOnly subscription={s} afterSignup={afterSignup} />;
   return <PaymentForm subscription={s} methods={methods} afterSignup={afterSignup} />;
 }
 

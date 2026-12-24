@@ -4,16 +4,17 @@ import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
 import { ArrowRight, Check, Copy } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, Sticker } from '@/components';
 import { colors, radius, spacing } from '@/theme';
 import { usePixCode } from '../api';
+import { paymentsOffered } from '../availability';
 import { shortDate } from '../dates';
 
 /** The month's Pix: QR code, "copia e cola" and, as soon as Asaas confirms it, "Pix recebido". */
 export function PixPaymentScreen() {
   // Not on the iPhone (App Store rules on payments outside Apple).
-  if (Platform.OS === 'ios') return <Redirect href="/pro/subscription" />;
+  if (!paymentsOffered) return <Redirect href="/pro/subscription" />;
   return <PixPayment />;
 }
 
@@ -70,6 +71,11 @@ function PixPayment() {
         )}
       </Sticker>
 
+      {__DEV__ && (
+        <AppText center color={colors.danger} style={{ fontWeight: '800' }}>
+          Versão de teste: não pague este código no aplicativo do banco.
+        </AppText>
+      )}
       <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md, alignItems: 'center' }}>
         <Image
           source={{ uri: `data:image/png;base64,${code.qrCodeBase64}` }}

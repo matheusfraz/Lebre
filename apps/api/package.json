@@ -14,6 +14,7 @@
     "db:seed": "prisma db seed",
     "db:test-data": "node prisma/test-data.mts",
     "db:test-data:remove": "node prisma/test-data.mts --remove",
+    "subscription:test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON prisma/subscription-test.mts",
     "postinstall": "prisma generate"
   },
   "dependencies": {

@@ -25,13 +25,14 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { AppText, Badge, ConfirmModal, IconButton, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useMyProfessional } from '@/features/professionals/api';
 import { ProfileHero } from '@/features/professionals/components/ProfileHero';
 import { ProfileStats, clientNewHint, type ProfileRating } from '@/features/professionals/components/ProfileStats';
 import { ReviewCard } from '@/features/professionals/components/ReviewCard';
+import { paymentsOffered } from '@/features/subscription/availability';
 import { shortDate } from '@/features/subscription/dates';
 import { env } from '@/lib/env';
 import { maskPhoneBR } from '@/lib/format';
@@ -118,7 +119,7 @@ export function ProfileScreen() {
   // Free period ending without a card: a notice from 30 days before (pushes go out 30, 7 and 1 day before too).
   const daysToCard =
     pro?.verifiedAt && pro.cardRequiredBy ? Math.ceil((new Date(pro.cardRequiredBy).getTime() - Date.now()) / 86_400_000) : null;
-  const cardNotice = daysToCard !== null && daysToCard > 0 && daysToCard <= 30 && Platform.OS !== 'ios';
+  const cardNotice = daysToCard !== null && daysToCard > 0 && daysToCard <= 30 && paymentsOffered;
   const updatePhoto = useUpdatePhoto();
   const myPro = useMyProfessional(!!pro);
   const reviews = useMyReviews();
@@ -290,7 +291,7 @@ export function ProfileScreen() {
         </Pressable>
       )}
 
-      {pro?.pixDue && Platform.OS !== 'ios' && (
+      {pro?.pixDue && paymentsOffered && (
         <Pressable onPress={() => router.push('/pro/pix')} accessibilityRole="button">
           <Sticker color={pro.pixDue.overdue ? colors.category.coral : colors.yellow} contentStyle={{ padding: spacing.lg, gap: 4 }}>
             <AppText variant="h3">{pro.pixDue.overdue ? 'Seu Pix da assinatura venceu' : 'Seu Pix da assinatura está pronto'}</AppText>

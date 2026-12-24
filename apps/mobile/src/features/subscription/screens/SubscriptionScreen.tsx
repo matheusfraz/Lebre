@@ -1,9 +1,10 @@
 import { BOOKING_CAP, type Plan, type Subscription } from '@lebre/shared';
 import { router } from 'expo-router';
 import { Check, CreditCard, QrCode } from 'lucide-react-native';
-import { Alert, Platform, Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { colors, spacing } from '@/theme';
+import { paymentsOffered } from '../availability';
 import { useCancelSubscription, useChangePlan, useSubscription } from '../api';
 import { lastFreeDay, shortDate } from '../dates';
 
@@ -62,7 +63,7 @@ export function SubscriptionScreen() {
   const free = s.status === 'TRIAL' && new Date(s.trialEndsAt).getTime() > Date.now();
   const brand = s.card?.brand ? s.card.brand.charAt(0) + s.card.brand.slice(1).toLowerCase() : 'Cartão';
   // The other way to pay, when it is offered on this phone.
-  const other = Platform.OS === 'ios' ? undefined : s.methods.find((method) => method !== s.billingMethod);
+  const other = paymentsOffered ? s.methods.find((method) => method !== s.billingMethod) : undefined;
   // Cancelled with a month already paid: still working until it ends.
   const paidUntil = s.status === 'CANCELLED' && s.accessUntil && new Date(s.accessUntil).getTime() > Date.now() ? s.accessUntil : null;
 
@@ -118,9 +119,9 @@ export function SubscriptionScreen() {
               </AppText>
             </View>
           </View>
-          {s.pix.open && Platform.OS !== 'ios' && <Button label="Pagar com Pix" icon={QrCode} onPress={() => router.push('/pro/pix')} />}
+          {s.pix.open && paymentsOffered && <Button label="Pagar com Pix" icon={QrCode} onPress={() => router.push('/pro/pix')} />}
         </Sticker>
-      ) : Platform.OS === 'ios' || s.methods.length === 0 ? (
+      ) : !paymentsOffered || s.methods.length === 0 ? (
         <AppText color={colors.muted}>
           {free
             ? `Você não precisa pagar nada agora. Antes de ${shortDate(s.trialEndsAt, -1)} avisamos você sobre como continuar.`

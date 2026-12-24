@@ -4,9 +4,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { BadgeCheck, Camera, Clock, CreditCard, IdCard, Lock, Send, UserRound, XCircle, type LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 import { AppText, Button, Header, Screen, SectionHeader, Sticker, TextField } from '@/components';
 import { useSession } from '@/features/auth/session';
+import { paymentsOffered } from '@/features/subscription/availability';
 import { formatCpf, isValidCpf } from '@/features/subscription/card';
 import { colors, radius, spacing } from '@/theme';
 import { proIntent } from '@/lib/pro-intent';
@@ -308,7 +309,6 @@ function UnderReview({ afterSignup }: { afterSignup: boolean }) {
 
 /** Approved: what comes next is the way to pay (during the free period it can wait until its last day). */
 function Approved({ pro }: { pro: MeProfessional }) {
-  const ios = Platform.OS === 'ios';
   const needsCardNow = !pro.subscriptionActive;
   const freeWithoutCard = !!pro.cardRequiredBy && pro.subscriptionActive;
   return (
@@ -330,7 +330,7 @@ function Approved({ pro }: { pro: MeProfessional }) {
           Você usa o Lebre de graça até {FREE_UNTIL_LABEL}. Para continuar depois disso, escolha como pagar até lá: nada é cobrado antes.
         </AppText>
       )}
-      {(needsCardNow || freeWithoutCard) && !ios && (
+      {(needsCardNow || freeWithoutCard) && paymentsOffered && (
         <Button
           label="Escolher como pagar"
           icon={CreditCard}
