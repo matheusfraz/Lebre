@@ -16,7 +16,7 @@ From the repository root, with [flyctl](https://fly.io/docs/flyctl/install/) ins
    - `CORS_ORIGINS`: the address of the admin site, once it is published.
 4. `node infra/fly/set-secrets.mjs --check`, then without `--check`. It never prints the values.
 5. Deploy (below).
-6. In Asaas, Integrações > Webhooks, create a webhook to `https://<app>.fly.dev/webhooks/asaas` with the same token, API version 3, sequential, and the events the API uses: `PAYMENT_CREATED`, `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_OVERDUE`, `PAYMENT_REFUNDED`, `PAYMENT_CREDIT_CARD_CAPTURE_REFUSED`, `PAYMENT_DELETED`, `PAYMENT_CHARGEBACK_REQUESTED`, `SUBSCRIPTION_DELETED`, `SUBSCRIPTION_INACTIVATED`.
+6. In Asaas, register a random Pix key (Pix > Minhas chaves): without one the Pix codes expire on the same day. Then, in Integrações > Webhooks, create a webhook to `https://<app>.fly.dev/webhooks/asaas` with the same token, API version 3, sequential, and the events the API uses: `PAYMENT_CREATED`, `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_OVERDUE`, `PAYMENT_REFUNDED`, `PAYMENT_CREDIT_CARD_CAPTURE_REFUSED`, `PAYMENT_DELETED`, `PAYMENT_CHARGEBACK_REQUESTED`, `SUBSCRIPTION_DELETED`, `SUBSCRIPTION_INACTIVATED`.
 
 ## Deploy
 

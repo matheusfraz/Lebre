@@ -11,6 +11,8 @@ export interface AsaasWebhookDto {
     id: string;
     customer?: string;
     subscription?: string;
+    /** Our subscription id, copied by Asaas from the subscription to its charges. */
+    externalReference?: string | null;
     value: number;
     status: string;
     dueDate?: string;

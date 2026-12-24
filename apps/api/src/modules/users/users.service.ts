@@ -16,6 +16,7 @@ import { CreateConsentDto } from './dto/create-consent.dto';
 import { RegisterDeviceDto } from './dto/register-device.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { pixDueOf } from '../subscriptions/pix-window';
 import { standingSelect, subscriptionInGoodStanding, type SubscriptionStanding } from '../subscriptions/standing';
 import type { Plan, ProfessionalStatus } from '../../generated/prisma/enums.js';
 
@@ -38,7 +39,7 @@ export class UsersService {
             status: true,
             plan: true,
             verifiedAt: true,
-            subscription: { select: standingSelect },
+            subscription: { select: { ...standingSelect, billingMethod: true, nextChargeAt: true } },
             verifications: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, reason: true, createdAt: true } },
             _count: { select: { bookings: { where: { status: { in: ['SCHEDULED', 'IN_PROGRESS'] } } } } },
           },
@@ -71,12 +72,13 @@ export class UsersService {
     status: ProfessionalStatus;
     plan: Plan;
     verifiedAt: Date | null;
-    subscription: SubscriptionStanding | null;
+    subscription: (SubscriptionStanding & Parameters<typeof pixDueOf>[0]) | null;
     verifications: { status: string; reason: string | null; createdAt: Date }[];
     _count: { bookings: number };
   }) {
     const { subscription: s } = professional;
     const subscriptionActive = subscriptionInGoodStanding(s);
+    const pix = pixDueOf(s);
     return {
       status: professional.status,
       plan: professional.plan,
@@ -88,8 +90,10 @@ export class UsersService {
       working: !!professional.verifiedAt && subscriptionActive,
       // Services booked and not finished yet: they go on even while the professional is paused.
       activeJobs: professional._count.bookings,
-      // Free period without a card: the day it ends, when the professional is paused unless they register one.
+      // Free period with no way to pay chosen: the day it ends, when the professional is paused unless they choose one.
       cardRequiredBy: s?.status === 'TRIAL' && !s.asaasSubscriptionId ? s.trialEndsAt : null,
+      // The month's Pix, once its code is out: what the app reminds them to pay.
+      pixDue: pix?.open ? { dueDate: pix.dueDate, overdue: pix.overdue } : null,
     };
   }
 

@@ -31,6 +31,8 @@ export const BusinessRules = {
   SUSPENSION_MS: 7 * 24 * 3600_000,
   /** Days a subscription can be overdue before the profile leaves search and open orders. */
   OVERDUE_GRACE_DAYS: 5,
+  /** Days before the due date when the month's Pix code shows up in the app, with a push. */
+  PIX_CODE_DAYS_BEFORE: 5,
   /**
    * Every professional uses Lebre for free up to this day (Brasília), as the terms of use say. The first
    * charge of the subscription is on the next day. A professional who signs up after it has no free period.
@@ -95,6 +97,8 @@ export const BusinessRules = {
     CPF_CHECK: { limit: 20, windowMs: 3_600_000 },
     REVIEW_OR_INCIDENT: { limit: 20, windowMs: 3_600_000 },
     BILLING: { limit: 10, windowMs: 3_600_000 },
+    // The screen of the month's Pix code, opened again after going to the bank app and back.
+    PIX_CODE: { limit: 30, windowMs: 600_000 },
     // Admin site: asking for the e-mail code, per IP (signed out).
     ADMIN_SIGN_IN_CODE: { limit: 5, windowMs: 900_000 },
     // Block, unblock and report from a profile menu.

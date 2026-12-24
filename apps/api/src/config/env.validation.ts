@@ -60,6 +60,14 @@ export class EnvironmentVariables {
   @Min(0)
   SUBSCRIPTION_PRICE_PLUS?: number;
 
+  /**
+   * Ways to pay the subscription offered in the Android app, comma-separated: CARD, PIX. Taking one out hides it in
+   * the app and refuses it here, with no new app version (e.g. if Google Play asks for its own billing). Who already
+   * uses it goes on.
+   */
+  @Matches(/^((CARD|PIX)(,(CARD|PIX))*)?$/)
+  SUBSCRIPTION_METHODS = 'CARD,PIX';
+
   @IsOptional()
   @IsString()
   EXPO_ACCESS_TOKEN?: string;

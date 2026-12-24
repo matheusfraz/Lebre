@@ -39,9 +39,10 @@ No início, o Lebre funciona apenas nas cidades indicadas no aplicativo, começa
 
 - Para receber pedidos e enviar orçamentos, o profissional precisa de uma assinatura ativa de R$ 25,00 por mês.
 - A assinatura é gratuita até 31 de março de 2027. Avisaremos antes da primeira cobrança.
-- A cobrança é mensal, no cartão de crédito, processada pela Asaas. O Lebre não guarda o número do seu cartão.
+- A cobrança é mensal, no cartão de crédito ou por Pix, processada pela Asaas. O Lebre não guarda o número do seu cartão.
+- No Pix, o aplicativo mostra um código novo a cada mês, 5 dias antes do vencimento, e o pagamento é feito por você no seu banco.
 - Você pode cancelar a qualquer momento pelo aplicativo, sem multa. O acesso continua até o fim do mês já pago, e não há cobrança seguinte.
-- Se a cobrança falhar, o perfil deixa de receber pedidos novos até o pagamento ser regularizado.
+- Se a cobrança falhar ou o Pix não for pago até 5 dias depois do vencimento, o perfil deixa de receber pedidos novos até um novo pagamento. O tempo parado não é cobrado.
 - Mudanças de preço serão avisadas com pelo menos 30 dias de antecedência e só valem a partir do ciclo seguinte.
 - O profissional pode escolher até 3 categorias e atende uma cidade.
 

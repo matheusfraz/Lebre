@@ -3,9 +3,8 @@ import { BusinessRules } from '../../config/business-rules';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
 import type { PaymentStatus } from '../../generated/prisma/enums.js';
-import { fromAsaasDate, toAsaasDate } from '../../integrations/asaas/asaas-dates';
 import { AsaasService } from '../../integrations/asaas/asaas.service';
-import { NotificationsService } from '../notifications/notifications.service';
+import { ChargesService, type ChargeNews } from './charges.service';
 import type { AsaasWebhookDto } from './dto/asaas-webhook.dto';
 
 const PAYMENT_STATUS: Record<string, PaymentStatus> = {
@@ -19,19 +18,7 @@ const PAYMENT_STATUS: Record<string, PaymentStatus> = {
   PAYMENT_CHARGEBACK_REQUESTED: 'CHARGEBACK',
 };
 
-/** How far along a payment is. A status only replaces one with a lower rank; rank 4 is final. */
-const PAYMENT_RANK: Record<PaymentStatus, number> = {
-  PENDING: 0,
-  OVERDUE: 1,
-  FAILED: 1,
-  CONFIRMED: 2,
-  RECEIVED: 3,
-  REFUNDED: 4,
-  DELETED: 4,
-  CHARGEBACK: 4,
-};
-
-const UNPAID = ['OVERDUE', 'FAILED', 'CHARGEBACK'] as const;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** Subscription removed or turned off in Asaas. */
 const SUBSCRIPTION_ENDED = new Set(['SUBSCRIPTION_DELETED', 'SUBSCRIPTION_INACTIVATED']);
@@ -47,7 +34,7 @@ export class AsaasWebhookService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly asaas: AsaasService,
-    private readonly notifications: NotificationsService,
+    private readonly charges: ChargesService,
   ) {}
 
   /**
@@ -87,7 +74,7 @@ export class AsaasWebhookService {
   }
 
   private async processEvent(eventId: string): Promise<void> {
-    let notifyOverdue: string | null = null;
+    let news: ChargeNews | null = null;
     try {
       await this.prisma.$transaction(async (tx) => {
         // Row lock: the request and the retry job never process the same event at the same time.
@@ -95,7 +82,7 @@ export class AsaasWebhookService {
         const event = await tx.webhookEvent.findUniqueOrThrow({ where: { id: eventId } });
         if (event.status !== 'PENDING') return;
 
-        notifyOverdue = await this.applyEvent(event.payload as unknown as AsaasWebhookDto, tx);
+        news = await this.applyEvent(event.payload as unknown as AsaasWebhookDto, tx);
         await tx.webhookEvent.update({ where: { id: eventId }, data: { status: 'DONE', processedAt: new Date(), lastError: null } });
       });
     } catch (error) {
@@ -111,24 +98,18 @@ export class AsaasWebhookService {
       return;
     }
 
-    if (notifyOverdue) {
-      await this.notifications.enqueue([notifyOverdue], {
-        type: 'subscription.payment_failed',
-        title: 'Problema na cobrança',
-        body: `Atualize seu cartão em até ${BusinessRules.OVERDUE_GRACE_DAYS} dias para continuar recebendo pedidos`,
-      });
-    }
+    await this.charges.tell([news]);
   }
 
-  /** Applies one event. Returns the professional to warn when the subscription just became overdue. */
-  private async applyEvent(body: AsaasWebhookDto, tx: Tx): Promise<string | null> {
+  /** Applies one event. Returns what the professional should hear about, if anything. */
+  private async applyEvent(body: AsaasWebhookDto, tx: Tx): Promise<ChargeNews | null> {
     if (SUBSCRIPTION_ENDED.has(body.event)) {
       const asaasId = body.subscription?.id;
       if (typeof asaasId !== 'string') throw new Error('Subscription event without subscription id');
       // Removed in the Asaas panel (our own cancel already cleared the id, so it matches nothing).
       await tx.subscription.updateMany({
         where: { asaasSubscriptionId: asaasId },
-        data: { status: 'CANCELLED', asaasSubscriptionId: null, nextChargeAt: null },
+        data: { status: 'CANCELLED', asaasSubscriptionId: null, billingMethod: null, nextChargeAt: null },
       });
       return null;
     }
@@ -140,7 +121,7 @@ export class AsaasWebhookService {
       throw new Error('Malformed payment in webhook');
     }
 
-    const subscription = await tx.subscription.findUnique({ where: { asaasSubscriptionId: payment.subscription } });
+    const subscription = await this.subscriptionOf(tx, payment);
     if (!subscription) {
       this.logger.warn(`Webhook for unknown subscription ${payment.subscription}`);
       return null;
@@ -149,76 +130,19 @@ export class AsaasWebhookService {
       this.logger.warn(`Webhook payment ${payment.id} belongs to another customer, ignored`);
       return null;
     }
-
-    // A payment status only moves forward: a late PAYMENT_CREATED or OVERDUE never undoes a confirmation.
-    const existing = await tx.payment.findUnique({ where: { asaasPaymentId: payment.id } });
-    const paidAt = fromAsaasDate(payment.confirmedDate ?? payment.paymentDate);
-    if (!existing) {
-      await tx.payment.create({
-        data: {
-          subscriptionId: subscription.id,
-          asaasPaymentId: payment.id,
-          amountCents: Math.round(payment.value * 100),
-          status,
-          dueDate: fromAsaasDate(payment.dueDate),
-          paidAt,
-        },
-      });
-    } else if (existing.subscriptionId !== subscription.id) {
-      throw new Error(`Payment ${payment.id} already belongs to another subscription`);
-    } else if (PAYMENT_RANK[status] > PAYMENT_RANK[existing.status]) {
-      await tx.payment.update({ where: { id: existing.id }, data: { status, paidAt: paidAt ?? existing.paidAt } });
-    }
-
-    return this.syncSubscriptionStatus(subscription.id, tx);
+    return this.charges.apply(tx, subscription.id, { ...payment, subscription: payment.subscription, status });
   }
 
   /**
-   * Subscription status from all its payments, so the result is the same whatever order the events came in:
-   * any unpaid charge (overdue, refused card, chargeback) makes it OVERDUE; otherwise a paid one makes it ACTIVE.
+   * The professional's subscription a payment belongs to: by its Asaas subscription, or, when that one has just
+   * been ended here, by a charge of it already seen or by our id, which Asaas copies to every charge.
    */
-  private async syncSubscriptionStatus(subscriptionId: string, tx: Tx): Promise<string | null> {
-    const subscription = await tx.subscription.findUniqueOrThrow({ where: { id: subscriptionId } });
-    if (subscription.status === 'CANCELLED') return null;
-
-    // Next charge shown in the app: the earliest pending charge; with none yet, a month after the last paid one.
-    const pending = await tx.payment.findFirst({ where: { subscriptionId, status: 'PENDING' }, orderBy: { dueDate: 'asc' } });
-    const lastPaid = await tx.payment.findFirst({
-      where: { subscriptionId, status: { in: ['CONFIRMED', 'RECEIVED'] } },
-      orderBy: { dueDate: 'desc' },
-    });
-    let nextChargeAt = subscription.nextChargeAt;
-    if (pending?.dueDate) nextChargeAt = pending.dueDate;
-    else if (lastPaid?.dueDate && (!nextChargeAt || nextChargeAt <= lastPaid.dueDate)) nextChargeAt = monthAfter(lastPaid.dueDate);
-    if (nextChargeAt?.getTime() !== subscription.nextChargeAt?.getTime()) {
-      await tx.subscription.update({ where: { id: subscriptionId }, data: { nextChargeAt } });
-    }
-
-    const unpaid = await tx.payment.findFirst({
-      where: { subscriptionId, status: { in: [...UNPAID] } },
-      orderBy: { dueDate: 'asc' },
-    });
-    if (unpaid) {
-      if (subscription.status === 'OVERDUE') return null;
-      await tx.subscription.update({
-        where: { id: subscriptionId },
-        data: { status: 'OVERDUE', overdueSince: unpaid.dueDate && unpaid.dueDate < new Date() ? unpaid.dueDate : new Date() },
-      });
-      return subscription.professionalId;
-    }
-
-    if (lastPaid && (subscription.status !== 'ACTIVE' || subscription.overdueSince)) {
-      await tx.subscription.update({ where: { id: subscriptionId }, data: { status: 'ACTIVE', overdueSince: null } });
-    }
-    return null;
+  private async subscriptionOf(tx: Tx, payment: NonNullable<AsaasWebhookDto['payment']>) {
+    const current = await tx.subscription.findUnique({ where: { asaasSubscriptionId: payment.subscription } });
+    if (current) return current;
+    const seen = await tx.payment.findFirst({ where: { asaasSubscriptionId: payment.subscription }, include: { subscription: true } });
+    if (seen) return seen.subscription;
+    if (typeof payment.externalReference !== 'string' || !UUID.test(payment.externalReference)) return null;
+    return tx.subscription.findUnique({ where: { id: payment.externalReference } });
   }
-}
-
-/** The same day of the next month (the last day when that month is shorter), as an Asaas date at noon in Brasília. */
-function monthAfter(date: Date): Date | null {
-  const [year, month, day] = toAsaasDate(date).split('-').map(Number);
-  const next = new Date(Date.UTC(year, month, 1)); // month is 1-based, so this is the 1st of the next month
-  const lastDay = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return fromAsaasDate(`${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(Math.min(day, lastDay))}`);
 }

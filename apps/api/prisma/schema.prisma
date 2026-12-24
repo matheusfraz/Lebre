@@ -96,6 +96,14 @@ enum SubscriptionStatus {
   ACTIVE
   OVERDUE
   CANCELLED
+  /// Pix chosen with no free or paid time left: paused until the first Pix is paid.
+  AWAITING_PAYMENT
+}
+
+/// How the professional pays the subscription in Asaas.
+enum BillingMethod {
+  CARD
+  PIX
 }
 
 enum PaymentStatus {
@@ -660,6 +668,8 @@ model Subscription {
   professionalId      String             @unique @map("professional_id") @db.Uuid
   asaasCustomerId     String?            @map("asaas_customer_id")
   asaasSubscriptionId String?            @unique @map("asaas_subscription_id")
+  /// Set together with asaasSubscriptionId, null without one.
+  billingMethod       BillingMethod?     @map("billing_method")
   plan                Plan               @default(STANDARD)
   status              SubscriptionStatus @default(TRIAL)
   trialEndsAt         DateTime           @map("trial_ends_at")
@@ -687,6 +697,9 @@ model Payment {
   id             String        @id @default(uuid()) @db.Uuid
   subscriptionId String        @map("subscription_id") @db.Uuid
   asaasPaymentId String        @unique @map("asaas_payment_id")
+  /// Asaas subscription the charge belongs to. Changing between card and Pix starts another one, whose status
+  /// must not come from the charges of the one before.
+  asaasSubscriptionId String?  @map("asaas_subscription_id")
   amountCents    Int           @map("amount_cents")
   status         PaymentStatus
   dueDate        DateTime?     @map("due_date")
@@ -696,6 +709,7 @@ model Payment {
 
   subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
 
+  @@index([subscriptionId, asaasSubscriptionId])
   @@map("payments")
 }
 

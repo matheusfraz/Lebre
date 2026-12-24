@@ -8,6 +8,8 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import type { AuthUser } from '../../common/types/auth-user';
 import { ActivateSubscriptionDto } from './dto/activate-subscription.dto';
 import { ChangePlanDto } from './dto/change-plan.dto';
+import { ChoosePixDto } from './dto/choose-pix.dto';
+import { PixService } from './pix.service';
 import { AsaasWebhookService } from './asaas-webhook.service';
 import { SubscriptionsService } from './subscriptions.service';
 
@@ -16,6 +18,7 @@ import { SubscriptionsService } from './subscriptions.service';
 export class SubscriptionsController {
   constructor(
     private readonly subscriptions: SubscriptionsService,
+    private readonly pix: PixService,
     private readonly asaasWebhook: AsaasWebhookService,
   ) {}
 
@@ -33,6 +36,22 @@ export class SubscriptionsController {
   activate(@CurrentUser() user: AuthUser, @Body() dto: ActivateSubscriptionDto, @Ip() ip: string) {
     // Asaas wants the phone's IPv4 as is, not in its IPv6-mapped form ("::ffff:1.2.3.4").
     return this.subscriptions.activate(user, dto, ip.replace(/^::ffff:/, ''));
+  }
+
+  @ApiBearerAuth()
+  @Roles('professional')
+  @RateLimit(BusinessRules.RATE_LIMITS.BILLING)
+  @Post('subscriptions/me/pix')
+  choosePix(@CurrentUser() user: AuthUser, @Body() dto: ChoosePixDto) {
+    return this.subscriptions.choosePix(user, dto);
+  }
+
+  @ApiBearerAuth()
+  @Roles('professional')
+  @RateLimit(BusinessRules.RATE_LIMITS.PIX_CODE)
+  @Get('subscriptions/me/pix')
+  pixCode(@CurrentUser() user: AuthUser) {
+    return this.pix.code(user);
   }
 
   @ApiBearerAuth()

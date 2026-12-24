@@ -11,6 +11,8 @@ primary_region = 'gru'
   PORT = '3000'
   ASAAS_API_URL = 'https://api.asaas.com/v3'
   SUBSCRIPTION_PRICE_STANDARD = '25'
+  # Ways to pay offered in the Android app. Take one out to hide it without a new app version.
+  SUBSCRIPTION_METHODS = 'CARD,PIX'
 
 [http_service]
   internal_port = 3000

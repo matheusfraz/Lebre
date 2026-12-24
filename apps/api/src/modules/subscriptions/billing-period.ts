@@ -1,0 +1,78 @@
+import { BusinessRules } from '../../config/business-rules';
+import type { SubscriptionStatus } from '../../generated/prisma/enums.js';
+import { daysUntil } from './pix-window';
+
+export interface BillingState {
+  status: SubscriptionStatus;
+  trialEndsAt: Date;
+  nextChargeAt: Date | null;
+  overdueSince: Date | null;
+  accessUntil: Date | null;
+  asaasSubscriptionId: string | null;
+}
+
+/**
+ * Where a professional stands when they choose how to pay (first time, changing between card and Pix, or back
+ * after a pause):
+ * - `free`: free period running until `until`;
+ * - `paid`: a month already paid until `until`;
+ * - `late`: nothing paid, but within the grace days counted from `since`. They go on counting from there, so
+ *   changing the way to pay never gives new ones;
+ * - `none`: no time left.
+ * The first charge of the new choice is on `until`, or today for the last two.
+ */
+export type BillingPeriod = { kind: 'free' | 'paid'; until: Date } | { kind: 'late'; since: Date } | { kind: 'none' };
+
+export function billingPeriodOf(s: BillingState, now = new Date()): BillingPeriod {
+  if (s.status === 'TRIAL' && s.trialEndsAt > now) return { kind: 'free', until: s.trialEndsAt };
+  if (s.status === 'CANCELLED' && s.accessUntil && s.accessUntil > now) return { kind: 'paid', until: s.accessUntil };
+  if (s.status === 'ACTIVE' && s.nextChargeAt && daysUntil(s.nextChargeAt, now) > 0) return { kind: 'paid', until: s.nextChargeAt };
+
+  const since =
+    s.status === 'OVERDUE'
+      ? s.overdueSince
+      : s.status === 'ACTIVE'
+        ? s.nextChargeAt
+        : s.status === 'TRIAL' && s.asaasSubscriptionId
+          ? s.trialEndsAt
+          : null;
+  const graceMs = BusinessRules.OVERDUE_GRACE_DAYS * 86_400_000;
+  return since && since.getTime() > now.getTime() - graceMs ? { kind: 'late', since } : { kind: 'none' };
+}
+
+export const firstChargeOf = (period: BillingPeriod, now = new Date()): Date => ('until' in period ? period.until : now);
+
+/** The row without its Asaas subscription, keeping the time that is already theirs. */
+export function endedState(period: BillingPeriod) {
+  const cleared = {
+    asaasSubscriptionId: null,
+    billingMethod: null,
+    nextChargeAt: null,
+    cardBrand: null,
+    cardLast4: null,
+    overdueSince: null,
+    accessUntil: null,
+  };
+  switch (period.kind) {
+    case 'free':
+      return { ...cleared, status: 'TRIAL' as const };
+    case 'paid':
+      return { ...cleared, status: 'CANCELLED' as const, accessUntil: period.until };
+    case 'late':
+      return { ...cleared, status: 'OVERDUE' as const, overdueSince: period.since };
+    case 'none':
+      return { ...cleared, status: 'CANCELLED' as const };
+  }
+}
+
+/**
+ * The status right after choosing how to pay. A card is checked and charged by Asaas on the spot; a Pix gives
+ * nothing until the money arrives.
+ */
+export function startedState(method: 'CARD' | 'PIX', period: BillingPeriod) {
+  const base = { overdueSince: null, accessUntil: null };
+  if (period.kind === 'free') return { ...base, status: 'TRIAL' as const };
+  if (method === 'CARD' || period.kind === 'paid') return { ...base, status: 'ACTIVE' as const };
+  if (period.kind === 'late') return { ...base, status: 'OVERDUE' as const, overdueSince: period.since };
+  return { ...base, status: 'AWAITING_PAYMENT' as const };
+}

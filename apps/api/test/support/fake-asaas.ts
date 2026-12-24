@@ -1,8 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   AsaasRejectedError,
   AsaasUnavailableError,
+  type AsaasCardInput,
+  type AsaasCharge,
   type AsaasCustomerInput,
+  type AsaasPixCode,
   type AsaasSubscription,
   type AsaasSubscriptionInput,
 } from '../../src/integrations/asaas/asaas.service';
@@ -25,9 +29,11 @@ export class FakeAsaasService {
   readonly customers: (AsaasCustomerInput & { id: string })[] = [];
   readonly subscriptions: StoredSubscription[] = [];
   /** Charges, as Asaas creates them: the first one together with the subscription. */
-  readonly payments: { subscription: string; dueDate: string; status: 'PENDING' }[] = [];
+  readonly payments: (AsaasCharge & { subscription: string })[] = [];
   /** Every createSubscription call, card included, to check what reached Asaas. */
-  readonly subscriptionRequests: AsaasSubscriptionInput[] = [];
+  readonly subscriptionRequests: (AsaasSubscriptionInput & AsaasCardInput)[] = [];
+  /** Every Pix subscription asked for. */
+  readonly pixRequests: AsaasSubscriptionInput[] = [];
   /**
    * The next createSubscription fails with no clear answer: 'before' fails before reaching Asaas,
    * 'after' creates the subscription and then loses the answer (a timeout).
@@ -38,9 +44,12 @@ export class FakeAsaasService {
   /** Delay of createSubscription, to have two requests at once. */
   delayMs = 0;
   private seq = 0;
+  /** The test files share one database, where these ids are unique. */
+  private readonly run = randomUUID().slice(0, 8);
+  private readonly nextId = (kind: string) => `${kind}_${this.run}${++this.seq}`;
 
   async createCustomer(input: AsaasCustomerInput): Promise<{ id: string }> {
-    const customer = { ...input, id: `cus_${++this.seq}` };
+    const customer = { ...input, id: this.nextId('cus') };
     this.customers.push(customer);
     return { id: customer.id };
   }
@@ -49,8 +58,17 @@ export class FakeAsaasService {
     return this.customers.find((c) => c.externalReference === externalReference) ?? null;
   }
 
-  async createSubscription(input: AsaasSubscriptionInput): Promise<AsaasSubscription> {
+  async createSubscription(input: AsaasSubscriptionInput & AsaasCardInput): Promise<AsaasSubscription> {
     this.subscriptionRequests.push(input);
+    return this.create(input, input.creditCard.number);
+  }
+
+  async createPixSubscription(input: AsaasSubscriptionInput): Promise<AsaasSubscription> {
+    this.pixRequests.push(input);
+    return this.create(input);
+  }
+
+  private async create(input: AsaasSubscriptionInput, card?: string): Promise<AsaasSubscription> {
     if (this.delayMs) await new Promise((resolve) => setTimeout(resolve, this.delayMs));
     const lose = this.loseNext;
     this.loseNext = null;
@@ -58,7 +76,7 @@ export class FakeAsaasService {
     const reject = this.rejectNext;
     this.rejectNext = null;
     if (reject) throw new AsaasRejectedError(reject.codes, reject.descriptions);
-    if (DECLINED_CARDS.includes(input.creditCard.number)) {
+    if (card && DECLINED_CARDS.includes(card)) {
       // What the Asaas sandbox answers for these cards (checked on 12/12/2026).
       throw new AsaasRejectedError(
         ['invalid_action'],
@@ -67,19 +85,35 @@ export class FakeAsaasService {
     }
 
     const subscription: StoredSubscription = {
-      id: `sub_${++this.seq}`,
+      id: this.nextId('sub'),
       status: 'ACTIVE',
+      billingType: card ? 'CREDIT_CARD' : 'PIX',
       // Like Asaas: the first charge is created now, and the subscription already points to the one after it.
       nextDueDate: monthAfter(input.nextDueDate),
       externalReference: input.externalReference,
       value: input.value,
       customer: input.customer,
-      creditCard: { creditCardNumber: input.creditCard.number.slice(-4), creditCardBrand: 'MASTERCARD' },
+      creditCard: card ? { creditCardNumber: card.slice(-4), creditCardBrand: 'MASTERCARD' } : null,
     };
     this.subscriptions.push(subscription);
-    this.payments.push({ subscription: subscription.id, dueDate: input.nextDueDate, status: 'PENDING' });
+    this.charge(subscription.id, input.nextDueDate, input.value);
     if (lose === 'after') throw new AsaasUnavailableError();
     return subscription;
+  }
+
+  /** Asaas makes a charge of a subscription. Change its `status` to pay it or let it go overdue. */
+  charge(subscription: string, dueDate: string, value = 25) {
+    const payment = { id: this.nextId('pay'), subscription, dueDate, value, status: 'PENDING' };
+    this.payments.push(payment);
+    return payment;
+  }
+
+  async listCharges(subscriptionId: string): Promise<AsaasCharge[]> {
+    return this.payments.filter((p) => p.subscription === subscriptionId);
+  }
+
+  async getPixCode(chargeId: string): Promise<AsaasPixCode> {
+    return { encodedImage: 'aW1hZ2U=', payload: `00020101-${chargeId}` };
   }
 
   async findActiveSubscription(externalReference: string): Promise<AsaasSubscription | null> {
@@ -89,7 +123,7 @@ export class FakeAsaasService {
   async nextPendingDueDate(subscriptionId: string): Promise<string | null> {
     return (
       this.payments
-        .filter((p) => p.subscription === subscriptionId && p.status === 'PENDING')
+        .filter((p) => p.subscription === subscriptionId && p.status === 'PENDING' && !p.deleted)
         .map((p) => p.dueDate)
         .sort()[0] ?? null
     );
@@ -104,6 +138,10 @@ export class FakeAsaasService {
   async cancelSubscription(subscriptionId: string): Promise<{ deleted: boolean }> {
     const subscription = this.subscriptions.find((s) => s.id === subscriptionId);
     if (subscription) subscription.deleted = true;
+    // As Asaas: the charges not paid go with it.
+    for (const p of this.payments) {
+      if (p.subscription === subscriptionId && ['PENDING', 'OVERDUE'].includes(p.status)) p.deleted = true;
+    }
     return { deleted: true };
   }
 

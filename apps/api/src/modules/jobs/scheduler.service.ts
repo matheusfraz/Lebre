@@ -7,6 +7,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { OrdersService } from '../orders/orders.service';
 import { RankingService } from '../ranking/ranking.service';
 import { AsaasWebhookService } from '../subscriptions/asaas-webhook.service';
+import { PixService } from '../subscriptions/pix.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 
 /** Advisory lock keys: one per cycle, so a second API instance skips a cycle already running. */
@@ -27,6 +28,7 @@ export class SchedulerService {
     private readonly bookings: BookingsService,
     private readonly ranking: RankingService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly pix: PixService,
     private readonly asaasWebhook: AsaasWebhookService,
     private readonly notifications: NotificationsService,
     private readonly admin: AdminService,
@@ -57,6 +59,8 @@ export class SchedulerService {
   daily() {
     return this.run('daily', async () => {
       await this.bookings.processAutoConfirm();
+      await this.pix.processLate();
+      await this.pix.processReminders();
       await this.subscriptions.processTrialWarnings();
       await this.admin.purgeReviewedVerificationFiles();
     });

@@ -36,17 +36,42 @@ export interface AsaasSubscriptionInput {
   value: number;
   nextDueDate: string; // YYYY-MM-DD
   description: string;
+  externalReference: string;
+}
+
+/** What the card subscription needs besides the common fields. */
+export interface AsaasCardInput {
   creditCard: AsaasCreditCard;
   creditCardHolderInfo: AsaasCardHolder;
   /** IP of the person's phone, not of the API server. */
   remoteIp: string;
-  externalReference: string;
+}
+
+export type AsaasBillingType = 'CREDIT_CARD' | 'PIX';
+
+/** A charge of a subscription, as Asaas lists it. Dates are YYYY-MM-DD. */
+export interface AsaasCharge {
+  id: string;
+  status: string;
+  value: number;
+  dueDate: string;
+  paymentDate?: string | null;
+  confirmedDate?: string | null;
+  deleted?: boolean;
+}
+
+/** The Pix of a charge: the QR code as a base64 PNG and the "copia e cola" text. */
+export interface AsaasPixCode {
+  encodedImage: string;
+  payload: string;
+  expirationDate?: string;
 }
 
 export interface AsaasSubscription {
   id: string;
   status: string;
   nextDueDate: string;
+  billingType?: string;
   deleted?: boolean;
   /** Last digits and brand only; Asaas never returns the card number. */
   creditCard?: { creditCardNumber?: string; creditCardBrand?: string } | null;
@@ -114,8 +139,23 @@ export class AsaasService {
    * Creates the monthly card subscription. Asaas validates the card right away and refuses the request
    * (AsaasRejectedError) if the card is declined; the first charge happens on `nextDueDate`.
    */
-  createSubscription(input: AsaasSubscriptionInput): Promise<AsaasSubscription> {
+  createSubscription(input: AsaasSubscriptionInput & AsaasCardInput): Promise<AsaasSubscription> {
     return this.request('POST', '/subscriptions', { ...input, billingType: 'CREDIT_CARD', cycle: 'MONTHLY' });
+  }
+
+  /** Creates the monthly Pix subscription: Asaas makes one charge a month and the person pays each one. */
+  createPixSubscription(input: AsaasSubscriptionInput): Promise<AsaasSubscription> {
+    return this.request('POST', '/subscriptions', { ...input, billingType: 'PIX', cycle: 'MONTHLY' });
+  }
+
+  /** The charges of a subscription, paid or not (one a month: a page holds over 8 years). */
+  async listCharges(subscriptionId: string): Promise<AsaasCharge[]> {
+    return (await this.request<{ data: AsaasCharge[] }>('GET', `/subscriptions/${subscriptionId}/payments?limit=100`)).data;
+  }
+
+  /** The Pix code of a charge. */
+  getPixCode(chargeId: string): Promise<AsaasPixCode> {
+    return this.request('GET', `/payments/${chargeId}/pixQrCode`);
   }
 
   /**
