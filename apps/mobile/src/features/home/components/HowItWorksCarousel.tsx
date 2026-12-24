@@ -6,33 +6,11 @@ import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollVie
 import { AppText, FittedText, GridBackground, PAGE_MARGIN, Sticker } from '@/components';
 import { colors, pageStyles, radius, spacing } from '@/theme';
 
-interface SlideLook {
-  color: string;
-  /** Graph paper of the slide, lighter than its color. */
-  gridLine: string;
-  /** White, except over the yellow, where it cannot be read. */
-  textColor: string;
-}
-
-/**
- * Colors as strong as each other, worked out in OKLCH from the purple of the brand. Green, blue and red have its
- * saturation (93% of the most their hue can have) and one lightness, 0.66, between the purple and the yellow. Every
- * line is as much lighter than its color as the purple one is (0.05).
- */
-const LOOKS = {
-  purple: { color: colors.purple, gridLine: pageStyles.home.gridLine, textColor: colors.white },
-  yellow: { color: colors.yellow, gridLine: '#FDE7A6', textColor: colors.ink },
-  green: { color: '#26AC68', gridLine: '#2BBE74', textColor: colors.white },
-  blue: { color: '#2499E9', gridLine: '#3FA9F8', textColor: colors.white },
-  red: { color: '#F84D3E', gridLine: '#F97262', textColor: colors.white },
-} satisfies Record<string, SlideLook>;
-
 interface Slide {
   /** Steps of how it works get "Passo N de 3"; the categories and urgent-order slides have none. */
   step?: number;
   title: string;
   text: string;
-  look: SlideLook;
   image: number;
   /** The urgent order is a slide too, and opens the order form already marked as urgent. */
   onPress?: () => void;
@@ -44,33 +22,28 @@ const SLIDES: Slide[] = [
     step: 1,
     title: 'Conte o que precisa',
     text: 'Mande para os profissionais da região ou direto para quem você já conhece.',
-    look: LOOKS.purple,
     image: require('../../../../assets/images/hare-hello.png'),
   },
   {
     step: 2,
     title: 'Receba até 5 orçamentos',
     text: 'Quem está perto responde rápido. Compare preço, nota e prazo.',
-    look: LOOKS.yellow,
     image: require('../../../../assets/images/hare-electrician-yellow.png'),
   },
   {
     step: 3,
     title: 'Combine direto, sem taxa',
     text: 'Você paga o profissional e o Lebre não cobra nada. No fim, um avalia o outro.',
-    look: LOOKS.green,
     image: require('../../../../assets/images/hare-gardener-green.png'),
   },
   {
     title: 'Do cano ao jardim',
     text: 'Encanador, eletricista, pintor, diarista e muito mais, perto de você.',
-    look: LOOKS.blue,
     image: require('../../../../assets/images/hare-plumber.png'),
   },
   {
     title: 'Precisa pra já?',
     text: 'No pedido urgente, quem está perto é avisado primeiro.',
-    look: LOOKS.red,
     image: require('../../../../assets/images/hare-urgent-red.png'),
     onPress: () => router.push({ pathname: '/orders/new', params: { urgent: '1' } }),
     cta: 'Pedido urgente',
@@ -87,7 +60,7 @@ const DISC = 112;
 const AUTOPLAY_MS = 5000;
 
 /**
- * How Lebre works, told by the hares, one step per slide, and the way to an urgent order.
+ * How Lebre works, told by the hares, one step per slide, and the way to an urgent order. Every slide is purple: the color comes from the hares.
  * It moves on by itself every 5 seconds (back to the first after the last). Once the person drags it, it stays put
  * until they leave the home screen and come back.
  */
@@ -176,21 +149,21 @@ function SlideCard({ slide: s, width }: { slide: Slide; width: number }) {
   const body = (
     <Sticker
       shadow={false}
-      color={s.look.color}
+      color={colors.purple}
       style={{ flex: 1 }}
       contentStyle={{ flex: 1, minHeight: HEIGHT, flexDirection: 'row', alignItems: 'stretch' }}
     >
-      <GridBackground cell={32} color={s.look.color} line={s.look.gridLine} />
+      <GridBackground cell={32} color={colors.purple} line={pageStyles.home.gridLine} />
       <View style={{ flex: 1, paddingVertical: spacing.lg, paddingLeft: spacing.lg, gap: 6, justifyContent: 'center' }}>
         {s.step && (
-          <AppText variant="small" color={s.look.textColor} style={{ fontWeight: '800', opacity: 0.9 }}>
+          <AppText variant="small" color={colors.white} style={{ fontWeight: '800', opacity: 0.9 }}>
             Passo {s.step} de {steps}
           </AppText>
         )}
-        <AppText variant="h2" color={s.look.textColor}>
+        <AppText variant="h2" color={colors.white}>
           {s.title}
         </AppText>
-        <AppText variant="small" color={s.look.textColor} style={{ fontWeight: '600' }}>
+        <AppText variant="small" color={colors.white} style={{ fontWeight: '600' }}>
           {s.text}
         </AppText>
         {s.cta && (
