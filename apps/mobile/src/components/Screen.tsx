@@ -34,8 +34,6 @@ interface ScreenProps {
   hero?: ReactNode;
   /** Color behind the status bar. */
   topColor?: string;
-  /** Graph paper lines over `topColor`, in line with the ones of the `hero`. */
-  topLine?: string;
   /** Color of the pull-to-refresh spinner. */
   refreshColor?: string;
   /** Pinned to the bottom (main action). On Android it goes to the end of the content while typing, to leave room for the fields. */
@@ -53,7 +51,6 @@ export function Screen({
   children,
   hero,
   topColor,
-  topLine,
   refreshColor = colors.purple,
   footer,
   scroll = true,
@@ -112,11 +109,7 @@ export function Screen({
       <View style={{ flex: 1, backgroundColor: background }}>
         {grid && <GridBackground />}
         {/* One point goes under the scroll view: on some screens the background showed between the two as a thin line. */}
-        {topColor && (
-          <SafeAreaView edges={['top']} style={{ backgroundColor: topColor, marginBottom: -1 }}>
-            {topLine && <GridBackground color={topColor} line={topLine} columnsOnly />}
-          </SafeAreaView>
-        )}
+        {topColor && <SafeAreaView edges={['top']} style={{ backgroundColor: topColor, marginBottom: -1 }} />}
         <SafeAreaView edges={topColor ? edges.filter((e) => e !== 'top') : edges} style={{ flex: 1 }}>
           <KeyboardFit>
             {scroll ? (
