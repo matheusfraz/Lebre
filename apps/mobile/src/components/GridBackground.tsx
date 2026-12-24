@@ -10,8 +10,8 @@ interface GridBackgroundProps {
 
 /** Graph-paper background: lavender behind the inner screens, in the color of the page at the top of the main tabs. */
 export function GridBackground({ cell = 44, color = colors.lavender, line = colors.gridLine }: GridBackgroundProps) {
-  // One pattern per color: on the web, equal ids would all draw the first one.
-  const id = `grid-${line.replace('#', '')}`;
+  // One pattern per color and size: on the web, equal ids would all draw the first one.
+  const id = `grid-${line.replace('#', '')}-${cell}`;
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color }]}>
       <Svg width="100%" height="100%">

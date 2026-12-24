@@ -3,8 +3,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { Zap } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, View } from 'react-native';
-import { AppText, FittedText, PAGE_MARGIN, Sticker } from '@/components';
-import { colors, radius, spacing } from '@/theme';
+import { AppText, FittedText, GridBackground, PAGE_MARGIN, Sticker } from '@/components';
+import { colors, pageStyles, radius, spacing } from '@/theme';
 
 interface Slide {
   /** Steps of how it works get "Passo N de 3"; the categories and urgent-order slides have none. */
@@ -12,6 +12,8 @@ interface Slide {
   title: string;
   text: string;
   color: string;
+  /** Graph paper of the slide, a tone away from its color. */
+  gridLine: string;
   textColor: string;
   image: number;
   /** The urgent order is a slide too, and opens the order form already marked as urgent. */
@@ -25,6 +27,7 @@ const SLIDES: Slide[] = [
     title: 'Conte o que precisa',
     text: 'Mande para os profissionais da região ou direto para quem você já conhece.',
     color: colors.purple,
+    gridLine: pageStyles.home.gridLine,
     textColor: colors.white,
     image: require('../../../../assets/images/hare-hello.png'),
   },
@@ -33,6 +36,7 @@ const SLIDES: Slide[] = [
     title: 'Receba até 5 orçamentos',
     text: 'Quem está perto responde rápido. Compare preço, nota e prazo.',
     color: colors.yellow,
+    gridLine: pageStyles.work.gridLine,
     textColor: colors.ink,
     image: require('../../../../assets/images/hare-electrician.png'),
   },
@@ -41,6 +45,7 @@ const SLIDES: Slide[] = [
     title: 'Combine direto, sem taxa',
     text: 'Você paga o profissional e o Lebre não cobra nada. No fim, um avalia o outro.',
     color: colors.category.mint,
+    gridLine: pageStyles.chats.gridLine,
     textColor: colors.ink,
     image: require('../../../../assets/images/hare-gardener.png'),
   },
@@ -48,6 +53,7 @@ const SLIDES: Slide[] = [
     title: 'Do cano ao jardim',
     text: 'Encanador, eletricista, pintor, diarista e muito mais, perto de você.',
     color: colors.category.sky,
+    gridLine: '#92D3F2',
     textColor: colors.ink,
     image: require('../../../../assets/images/hare-plumber.png'),
   },
@@ -55,6 +61,7 @@ const SLIDES: Slide[] = [
     title: 'Precisa pra já?',
     text: 'No pedido urgente, quem está perto é avisado primeiro.',
     color: colors.category.coral,
+    gridLine: pageStyles.orders.gridLine,
     textColor: colors.ink,
     image: require('../../../../assets/images/hare-urgent.png'),
     onPress: () => router.push({ pathname: '/orders/new', params: { urgent: '1' } }),
@@ -165,6 +172,7 @@ function SlideCard({ slide: s, width }: { slide: Slide; width: number }) {
       style={{ flex: 1 }}
       contentStyle={{ flex: 1, minHeight: HEIGHT, flexDirection: 'row', alignItems: 'stretch' }}
     >
+      <GridBackground cell={32} color={s.color} line={s.gridLine} />
       <View style={{ flex: 1, paddingVertical: spacing.lg, paddingLeft: spacing.lg, gap: 6, justifyContent: 'center' }}>
         {s.step && (
           <AppText variant="small" color={s.textColor} style={{ fontWeight: '800', opacity: 0.8 }}>
