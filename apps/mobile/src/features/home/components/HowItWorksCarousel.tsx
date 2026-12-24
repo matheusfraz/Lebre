@@ -10,6 +10,7 @@ interface SlideLook {
   color: string;
   /** Graph paper of the slide, lighter than its color. */
   gridLine: string;
+  /** White, except over the yellow, where it cannot be read. */
   textColor: string;
 }
 
@@ -21,9 +22,9 @@ interface SlideLook {
 const LOOKS = {
   purple: { color: colors.purple, gridLine: pageStyles.home.gridLine, textColor: colors.white },
   yellow: { color: colors.yellow, gridLine: '#FDE7A6', textColor: colors.ink },
-  green: { color: '#26AC68', gridLine: '#2BBE74', textColor: colors.ink },
-  blue: { color: '#2499E9', gridLine: '#3FA9F8', textColor: colors.ink },
-  red: { color: '#F84D3E', gridLine: '#F97262', textColor: colors.ink },
+  green: { color: '#26AC68', gridLine: '#2BBE74', textColor: colors.white },
+  blue: { color: '#2499E9', gridLine: '#3FA9F8', textColor: colors.white },
+  red: { color: '#F84D3E', gridLine: '#F97262', textColor: colors.white },
 } satisfies Record<string, SlideLook>;
 
 interface Slide {
@@ -182,14 +183,14 @@ function SlideCard({ slide: s, width }: { slide: Slide; width: number }) {
       <GridBackground cell={32} color={s.look.color} line={s.look.gridLine} />
       <View style={{ flex: 1, paddingVertical: spacing.lg, paddingLeft: spacing.lg, gap: 6, justifyContent: 'center' }}>
         {s.step && (
-          <AppText variant="small" color={s.look.textColor} style={{ fontWeight: '800', opacity: 0.8 }}>
+          <AppText variant="small" color={s.look.textColor} style={{ fontWeight: '800', opacity: 0.9 }}>
             Passo {s.step} de {steps}
           </AppText>
         )}
         <AppText variant="h2" color={s.look.textColor}>
           {s.title}
         </AppText>
-        <AppText variant="small" color={s.look.textColor}>
+        <AppText variant="small" color={s.look.textColor} style={{ fontWeight: '600' }}>
           {s.text}
         </AppText>
         {s.cta && (
