@@ -22,7 +22,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText, Badge, Button, GridBackground, Header, IconButton, Loading } from '@/components';
+import { AppText, Avatar, Badge, Button, GridBackground, Header, IconButton, Loading } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useBooking } from '@/features/bookings/api';
 import { OrderModal } from '@/features/orders/components/OrderModal';
@@ -87,6 +87,16 @@ export function ChatScreen() {
     router.push({ pathname: '/orders/new', params: { professionalId: conversation.professionalId, name: otherName ?? '', from: 'chat' } });
   }
 
+  const profileLabel = isClient ? 'Ver perfil do profissional' : 'Ver perfil do cliente';
+  function openProfile() {
+    if (!conversation) return;
+    router.push(
+      isClient
+        ? { pathname: '/professionals/[id]', params: { id: conversation.professionalId } }
+        : { pathname: '/users/[id]', params: { id: conversation.clientId } },
+    );
+  }
+
   return (
     <View style={{ flex: 1 }}>
       <GridBackground />
@@ -95,21 +105,11 @@ export function ChatScreen() {
           <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.sm }}>
             <Header
               title={otherName || 'Conversa'}
+              avatar={other && <Avatar name={otherName} photoUrl={other.photoUrl} size={44} round deleted={gone} />}
+              onTitlePress={conversation && !gone ? openProfile : undefined}
+              titlePressLabel={`${otherName}. ${profileLabel}`}
               right={
-                conversation && !gone ? (
-                  <IconButton
-                    icon={UserRound}
-                    label={isClient ? 'Ver perfil do profissional' : 'Ver perfil do cliente'}
-                    size={48}
-                    onPress={() =>
-                      router.push(
-                        isClient
-                          ? { pathname: '/professionals/[id]', params: { id: conversation.professionalId } }
-                          : { pathname: '/users/[id]', params: { id: conversation.clientId } },
-                      )
-                    }
-                  />
-                ) : undefined
+                conversation && !gone ? <IconButton icon={UserRound} label={profileLabel} size={48} onPress={openProfile} /> : undefined
               }
             />
           </View>
@@ -457,9 +457,10 @@ function BookingBubble({ message: m, bookingId }: { message: Message; bookingId:
             <AppText variant="h3">{m.text ?? 'Orçamento aceito'}</AppText>
           </View>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
-          {status ? <Badge label={status.label} color={colors.white} icon={status.icon} /> : <View />}
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+        {/* A long status leaves no room beside it: the time and the arrow go to the next line, never over the border. */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
+          {status && <Badge label={status.label} color={colors.white} icon={status.icon} />}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2, marginLeft: 'auto' }}>
             <AppText variant="caption" style={{ fontWeight: '500' }}>
               {time(m.createdAt)}
             </AppText>
