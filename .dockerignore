@@ -1,0 +1,16 @@
+# Only what the API image needs reaches the Docker build. Secrets never do.
+**/node_modules
+**/dist
+**/.turbo
+**/.expo
+**/.env
+**/.env.*
+**/*.tsbuildinfo
+.git
+.github
+apps/admin
+apps/api/src/generated
+apps/api/test
+apps/mobile
+assets
+docs

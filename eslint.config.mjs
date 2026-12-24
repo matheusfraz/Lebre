@@ -25,7 +25,13 @@ export default defineConfig(
       parserOptions: {
         projectService: {
           // Config files and database scripts belong to no tsconfig.
-          allowDefaultProject: ['eslint.config.mjs', 'apps/api/jest.config.js', 'apps/api/prisma.config.ts', 'apps/api/prisma/*.mts'],
+          allowDefaultProject: [
+            'eslint.config.mjs',
+            'apps/api/jest.config.js',
+            'apps/api/prisma.config.ts',
+            'infra/fly/*.mjs',
+            'apps/api/prisma/*.mts',
+          ],
         },
         tsconfigRootDir: import.meta.dirname,
       },
@@ -52,7 +58,7 @@ export default defineConfig(
   },
 
   {
-    files: ['apps/api/**/*.{ts,mts,js}'],
+    files: ['apps/api/**/*.{ts,mts,js}', 'infra/fly/*.mjs'],
     languageOptions: { globals: globals.node },
   },
   {

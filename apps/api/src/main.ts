@@ -8,8 +8,9 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  // Behind one proxy (Fly.io): request.ip is the client IP, used by the rate limit for signed-out requests.
-  app.set('trust proxy', 1);
+  // On Fly.io X-Forwarded-For ends with "client IP, the app's own Fly IP", so two hops are trusted: request.ip
+  // is the client's, used by the rate limit for signed-out requests and sent to Asaas with the card.
+  app.set('trust proxy', 2);
   const config = app.get(ConfigService);
 
   app.enableShutdownHooks();

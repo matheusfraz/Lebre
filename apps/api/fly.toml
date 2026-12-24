@@ -1,0 +1,32 @@
+# API on Fly.io. Deploy from the repository root (see infra/fly/README.md).
+# Secrets (keys, database address) are set with `fly secrets`, never here.
+app = 'lebre-api'
+primary_region = 'gru'
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[env]
+  NODE_ENV = 'production'
+  PORT = '3000'
+  ASAAS_API_URL = 'https://api.asaas.com/v3'
+  SUBSCRIPTION_PRICE_STANDARD = '25'
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  # Always one machine on: the scheduled jobs, the chat and the Asaas webhook need the API awake.
+  auto_stop_machines = 'off'
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = 'GET'
+    path = '/health'
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '30s'
+
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '512mb'
