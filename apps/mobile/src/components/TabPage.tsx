@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { border, colors, pageStyles, spacing, text, type PageName } from '@/theme';
+import { border, pageStyles, spacing, text, type PageName } from '@/theme';
 import { AppText } from './AppText';
 import { GridBackground } from './GridBackground';
 import { PageHare, useHareHeight } from './PageHare';
@@ -34,8 +34,8 @@ interface TabPageProps {
 }
 
 /**
- * A main tab: the top in the color of the page, with its hare peeking from behind the first card, over a plain
- * background. Colors in `theme/pages.ts`, hares in `PageHare`.
+ * A main tab: the top in the color of the page, with its hare peeking from behind the first card, over the
+ * same graph paper as the other screens. Colors in `theme/pages.ts`, hares in `PageHare`.
  */
 export function TabPage({ page, title, subtitle, action, top, below, overlap = 30, hare = true, children, ...screen }: TabPageProps) {
   const look = pageStyles[page];
@@ -96,8 +96,6 @@ export function TabPage({ page, title, subtitle, action, top, below, overlap = 3
       hero={hero}
       topColor={look.color}
       refreshColor={look.onColor}
-      grid={false}
-      background={colors.paper}
       contentStyle={{
         marginTop: -overlap,
         paddingTop: 0,

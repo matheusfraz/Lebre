@@ -4,7 +4,7 @@ Reusable UI components shared by features (button, card, input, avatar, category
 
 `Avatar` takes `deleted` for a person who deleted the account: a gray square with a crossed-out person instead of initials. A photo that fails to load shows the initials instead, so the square is never empty.
 
-**Main tabs.** `TabPage` is the frame of the five tabs: the top in the color of the page (`theme/pages.ts`), the hare of that color peeking from behind the first card (`PageHare`), and a plain background. The first child is the card that goes over the edge of the top. Inner screens use `Screen` with `Header`, over the graph paper.
+**Main tabs.** `TabPage` is the frame of the five tabs: the top in the color of the page (`theme/pages.ts`), the hare of that color peeking from behind the first card (`PageHare`), over the same graph paper as every screen. The first child is the card that goes over the edge of the top. Inner screens use `Screen` with `Header`.
 
 **One strong thing per page.** The solid shadow says "this is what matters here": give it to the first card and to what waits for an answer. Everything else is a `Sticker` with `shadow={false}`, and things of the same kind go together in a `ListCard`, one `ListRow` each, not in a card each.
 

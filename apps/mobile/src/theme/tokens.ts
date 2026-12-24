@@ -7,8 +7,6 @@ export const colors = {
   purpleDark: '#5433D6',
   purpleSoft: '#EDE8FF',
   lavender: '#F4F1FF',
-  /** Plain background of the main tabs, under their colored top. */
-  paper: '#F8F6FF',
   gridLine: '#E4DDFF',
   yellow: '#FFD23F',
   yellowSoft: '#FFF6D6',
