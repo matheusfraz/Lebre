@@ -1,6 +1,8 @@
 import { Image } from 'expo-image';
 import { useWindowDimensions, View } from 'react-native';
 import type { PageName } from '@/theme';
+import { PageEmblem } from './PageEmblem';
+import { isLettered } from './pageLetteringPaths';
 
 interface Hare {
   source: number;
@@ -24,6 +26,11 @@ const HARES: Partial<Record<PageName, Hare>> = {
 /** Pushes the cut edge of the hare a little under the card, where the round corners cannot show it. */
 const TUCK = 10;
 
+/** Middle of the head in every picture, from its left and top. */
+const HEAD = { x: 0.47, y: 0.42 };
+/** Side of the shape behind the hare, by the size of its picture. */
+const EMBLEM = 1.12;
+
 /** Height a page's top needs above its first card for the hare to fit. */
 export function useHareHeight(page: PageName): number {
   const { width } = useWindowDimensions();
@@ -37,21 +44,36 @@ export function PageHare({ page, overlap }: { page: PageName; overlap: number })
   const hare = HARES[page];
   if (!hare) return null;
   const size = Math.round(hare.size * Math.min(1, width / 390));
+  const emblem = Math.round(size * EMBLEM);
   return (
-    <View
-      pointerEvents="none"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      style={{
-        position: 'absolute',
-        right: hare.right,
-        bottom: overlap - TUCK,
-        width: size * hare.crop,
-        height: size * hare.show + TUCK,
-        overflow: 'hidden',
-      }}
-    >
-      <Image source={hare.source} style={{ width: size, height: size }} contentFit="contain" />
-    </View>
+    <>
+      {isLettered(page) && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            right: hare.right + size * (hare.crop - HEAD.x) - emblem / 2,
+            bottom: overlap + size * (hare.show - HEAD.y) - emblem / 2,
+          }}
+        >
+          <PageEmblem page={page} size={emblem} />
+        </View>
+      )}
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{
+          position: 'absolute',
+          right: hare.right,
+          bottom: overlap - TUCK,
+          width: size * hare.crop,
+          height: size * hare.show + TUCK,
+          overflow: 'hidden',
+        }}
+      >
+        <Image source={hare.source} style={{ width: size, height: size }} contentFit="contain" />
+      </View>
+    </>
   );
 }

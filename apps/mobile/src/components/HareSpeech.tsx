@@ -4,17 +4,20 @@ import { AppText } from './AppText';
 
 const TAIL = 11;
 
-/** What the hare of a page says about it, in a speech balloon pointing at the hare. Short: two lines at most. */
-export function HareSpeech({ children }: { children: string }) {
+/** What the hare of a page says about it, in a speech balloon pointing at the hare. Short: two lines at most. `dotColor`: the status it tells. */
+export function HareSpeech({ children, dotColor }: { children: string; dotColor?: string }) {
   const { width } = useWindowDimensions();
+  const small = width < 360;
   return (
     <View
       style={{
         alignSelf: 'flex-start',
-        // Up to where the hare begins.
-        maxWidth: Math.min(200, width * 0.5),
+        flexDirection: 'row',
+        gap: 8,
+        // Up to where the hare begins. Always this wide: a box as wide as its text can lose the last word on Android (`FittedText`).
+        width: Math.min(200, width * 0.5),
         paddingVertical: 10,
-        paddingHorizontal: 14,
+        paddingHorizontal: small ? 11 : 14,
         borderRadius: radius.md - 2,
         borderWidth: 2,
         borderColor: colors.ink,
@@ -37,7 +40,8 @@ export function HareSpeech({ children }: { children: string }) {
           transform: [{ rotate: '45deg' }],
         }}
       />
-      <AppText variant="label" maxFontSizeMultiplier={1.15} style={{ fontSize: 15, lineHeight: 20 }}>
+      {dotColor && <View style={{ width: 10, height: 10, marginTop: 5, borderRadius: 5, backgroundColor: dotColor }} />}
+      <AppText variant="label" maxFontSizeMultiplier={1.15} style={{ flex: 1, fontSize: small ? 13.5 : 15, lineHeight: small ? 18 : 20 }}>
         {children}
       </AppText>
     </View>

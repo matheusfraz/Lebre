@@ -32,6 +32,14 @@ type Section = 'received' | 'quotes' | 'schedule';
 
 const ACTIVE = ['SCHEDULED', 'IN_PROGRESS'];
 
+/** What the hare says: whether orders can come in, and how many wait for an answer. */
+function speechFor(received: number, busy: boolean, paused: boolean): string {
+  if (paused) return received ? `Pausado\n${received} para responder` : 'Pausado por enquanto';
+  if (busy) return 'Ocupado!\nSua agenda encheu';
+  if (received) return received === 1 ? 'Disponível!\n1 pedido novo' : `Disponível!\n${received} pedidos novos`;
+  return 'Disponível!\nNenhum pedido agora';
+}
+
 /**
  * The "Trabalho" tab of every professional: new orders from the region, quotes sent and the schedule. One without a
  * subscription (cancelled and over, not paid, free period over) keeps it with what they already had: "Novos" invites
@@ -60,6 +68,7 @@ function VerificationNeeded() {
       ? {
           icon: Clock,
           color: colors.purpleSoft,
+          speech: 'Agora é só esperar!',
           title: 'Documentos em análise',
           message: 'Recebemos seus documentos. Você recebe um aviso assim que a análise terminar, e então os pedidos aparecem aqui.',
         }
@@ -67,6 +76,7 @@ function VerificationNeeded() {
         ? {
             icon: XCircle,
             color: colors.category.coral,
+            speech: 'Vamos tentar de novo?',
             title: 'Não conseguimos aprovar seus documentos',
             message: 'Veja o motivo abaixo, corrija e envie de novo.',
             button: 'Enviar de novo',
@@ -74,6 +84,7 @@ function VerificationNeeded() {
         : {
             icon: IdCard,
             color: colors.white,
+            speech: 'Falta pouco para começar!',
             title: 'Verifique seus documentos',
             message:
               'Para usar a aba Trabalho e receber pedidos, envie seu CPF, uma foto do documento e uma selfie. Seu perfil aparece para os clientes depois da aprovação.',
@@ -82,7 +93,7 @@ function VerificationNeeded() {
   const Icon = state.icon;
 
   return (
-    <TabPage page="work" title="Trabalho" overlap={44} onRefresh={reloadMe} refreshing={false}>
+    <TabPage page="work" title="Trabalho" speech={state.speech} overlap={44} onRefresh={reloadMe} refreshing={false}>
       <Sticker color={state.color} contentStyle={{ padding: spacing.xl, gap: spacing.sm, alignItems: 'center' }}>
         <Icon size={40} color={colors.ink} strokeWidth={2.25} />
         <AppText variant="h2" center>
@@ -103,7 +114,7 @@ function VerificationNeeded() {
 /** Reached by a link by a client: the tab itself is hidden for them. */
 function ProfessionalsOnly() {
   return (
-    <TabPage page="work" title="Trabalho" overlap={44}>
+    <TabPage page="work" title="Trabalho" speech="Bora trabalhar no Lebre?" overlap={44}>
       <Sticker contentStyle={{ paddingHorizontal: spacing.lg }}>
         <EmptyState title="Só para profissionais" message="Cadastre-se como profissional para receber pedidos de clientes da sua região." />
       </Sticker>
@@ -147,13 +158,8 @@ function Work({ pro }: { pro: MeProfessional }) {
       page="work"
       title="Trabalho"
       overlap={44}
-      below={
-        <Badge
-          label={paused ? 'Pausado' : busy ? 'Ocupado' : 'Disponível'}
-          color={colors.white}
-          dotColor={paused ? colors.subtle : busy ? colors.danger : colors.success}
-        />
-      }
+      speech={orders.data && speechFor(received.length, busy, paused)}
+      speechDot={paused ? colors.subtle : busy ? colors.danger : colors.success}
       onRefresh={refresh}
       refreshing={current.isRefetching}
     >

@@ -7,6 +7,8 @@ import { border, pageStyles, spacing, text, type PageName } from '@/theme';
 import { AppText } from './AppText';
 import { GridBackground } from './GridBackground';
 import { HareSpeech } from './HareSpeech';
+import { PageLettering } from './PageLettering';
+import { isLettered } from './pageLetteringPaths';
 import { PageHare, useHareHeight } from './PageHare';
 import { Screen } from './Screen';
 import { TAB_BAR_HEIGHT } from './TabBar';
@@ -19,12 +21,12 @@ interface TabPageProps {
   title?: string;
   /** What the hare says about the page: what is new on it, or that all is well. */
   speech?: string;
+  /** Dot in the balloon, in the color of the status it tells. */
+  speechDot?: string;
   /** At the end of the title line, on a page without a hare. */
   action?: ReactNode;
   /** Above the title. */
   top?: ReactNode;
-  /** Under the title, such as the status of the professional. */
-  below?: ReactNode;
   /** How much of the first card goes over the colored top. */
   overlap?: number;
   hare?: boolean;
@@ -38,7 +40,7 @@ interface TabPageProps {
  * A main tab: the top in the color of the page, with its hare peeking from behind the first card, over the
  * same graph paper as the other screens. Colors in `theme/pages.ts`, hares in `PageHare`.
  */
-export function TabPage({ page, title, speech, action, top, below, overlap = 30, hare = true, children, ...screen }: TabPageProps) {
+export function TabPage({ page, title, speech, speechDot, action, top, overlap = 30, hare = true, children, ...screen }: TabPageProps) {
   const look = pageStyles[page];
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
@@ -68,19 +70,22 @@ export function TabPage({ page, title, speech, action, top, below, overlap = 30,
         {title && (
           <View style={{ marginTop: top ? spacing.xl : spacing.xs, gap: spacing.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
-              <AppText
-                variant="h1"
-                color={look.onColor}
-                accessibilityRole="header"
-                maxFontSizeMultiplier={1.15}
-                style={{ flex: 1, fontSize: text.h1.fontSize * scale, lineHeight: text.h1.lineHeight * scale }}
-              >
-                {title}
-              </AppText>
+              {isLettered(page) ? (
+                <PageLettering page={page} label={title} />
+              ) : (
+                <AppText
+                  variant="h1"
+                  color={look.onColor}
+                  accessibilityRole="header"
+                  maxFontSizeMultiplier={1.15}
+                  style={{ flex: 1, fontSize: text.h1.fontSize * scale, lineHeight: text.h1.lineHeight * scale }}
+                >
+                  {title}
+                </AppText>
+              )}
               {action}
             </View>
-            {speech && <HareSpeech>{speech}</HareSpeech>}
-            {below}
+            {speech && <HareSpeech dotColor={speechDot}>{speech}</HareSpeech>}
           </View>
         )}
       </View>
@@ -92,6 +97,7 @@ export function TabPage({ page, title, speech, action, top, below, overlap = 30,
       {...screen}
       hero={hero}
       topColor={look.color}
+      topLine={look.gridLine}
       refreshColor={look.onColor}
       contentStyle={{
         marginTop: -overlap,
