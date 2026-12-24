@@ -394,7 +394,7 @@ function Done({ subscription, afterSignup }: { subscription: Subscription; after
         <AppText variant="h1" center>
           {name ? `Pronto, ${name}!` : 'Pronto!'}
         </AppText>
-        <AppText color={colors.muted} center style={{ maxWidth: 320 }}>
+        <AppText color={colors.muted} center style={{ alignSelf: 'center', maxWidth: 320 }}>
           {afterSignup
             ? 'Seu perfil de profissional está no ar. Agora é só esperar os pedidos da sua cidade.'
             : pix

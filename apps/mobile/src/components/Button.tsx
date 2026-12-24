@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, radius, shadowOffset, spacing } from '@/theme';
-import { AppText } from './AppText';
+import { FittedText } from './FittedText';
 
 type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'destructive';
 
@@ -33,6 +33,7 @@ export function Button({ label, onPress, variant = 'primary', icon: Icon, loadin
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       onPress={onPress}
       disabled={inactive}
@@ -59,16 +60,14 @@ export function Button({ label, onPress, variant = 'primary', icon: Icon, loadin
               <ActivityIndicator color={p.fg} />
             ) : (
               <>
-                {/* Android with bold text and the default break strategy sometimes drops the last word ("Aceitar e"); simple measures it right. */}
-                <AppText
+                <FittedText
                   variant={compact ? 'small' : 'h3'}
                   color={p.fg}
-                  textBreakStrategy="simple"
                   numberOfLines={2}
-                  style={{ fontWeight: '900', flexShrink: 1, textAlign: 'center' }}
+                  style={{ fontWeight: '900', textAlign: 'center' }}
                 >
                   {label}
-                </AppText>
+                </FittedText>
                 {Icon && <Icon size={compact ? 16 : 22} color={p.fg} strokeWidth={2.75} />}
               </>
             )}

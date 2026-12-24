@@ -1,7 +1,7 @@
 import { CLIENT_RATING_MIN_REVIEWS } from '@lebre/shared';
 import { Briefcase, User, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
-import { AppText, Badge, Sticker } from '@/components';
+import { AppText, Badge, FittedText, Sticker } from '@/components';
 import { formatRating } from '@/lib/format';
 import { border, colors, radius, spacing } from '@/theme';
 
@@ -107,9 +107,9 @@ export function ProfileStats({ ratings, facts }: { ratings: ProfileRating[]; fac
         {facts.map((f, i) => (
           <View key={f} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             {i > 0 && <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: colors.ink }} />}
-            <AppText variant="small" style={{ fontWeight: '700' }}>
+            <FittedText variant="small" style={{ fontWeight: '700' }}>
               {f}
-            </AppText>
+            </FittedText>
           </View>
         ))}
       </View>

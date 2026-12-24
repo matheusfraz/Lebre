@@ -191,7 +191,9 @@ export function SubscriptionScreen() {
           >
             <Sticker color={badge ? colors.yellowSoft : colors.white} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <AppText variant="h2">{p.title}</AppText>
+                <AppText variant="h2" style={{ flex: 1 }}>
+                  {p.title}
+                </AppText>
                 {badge ? (
                   <Badge label={badge} color={colors.yellow} />
                 ) : locked ? null : (

@@ -113,7 +113,7 @@ function NothingToPay({ received, nextDue }: { received: boolean; nextDue: { due
           {received ? 'Pix recebido!' : 'Nada para pagar agora'}
         </AppText>
         {nextDue && (
-          <AppText color={colors.muted} center style={{ maxWidth: 320 }}>
+          <AppText color={colors.muted} center style={{ alignSelf: 'center', maxWidth: 320 }}>
             {received ? 'Sua assinatura está em dia. ' : ''}O próximo Pix vence em {shortDate(nextDue.dueDate)}, e o código aparece aqui em{' '}
             {shortDate(nextDue.opensAt)}.
           </AppText>

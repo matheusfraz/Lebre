@@ -401,7 +401,7 @@ function OrderBubble({ message: m, mine, onPress }: { message: Message; mine: bo
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
-          <AppText variant="small" style={{ fontWeight: '800' }}>
+          <AppText variant="small" style={{ flex: 1, fontWeight: '800' }}>
             Toque para ver os detalhes
           </AppText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>

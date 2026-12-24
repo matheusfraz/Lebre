@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Check, LocateFixed, MapPin, Pencil, Search } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, type TextInput, View } from 'react-native';
-import { AppText, Button, Chip, Header, IconButton, Screen, Sticker, TextField } from '@/components';
+import { AppText, Button, Chip, FittedText, Header, IconButton, Screen, Sticker, TextField } from '@/components';
 import { ApiError } from '@/lib/api';
 import { env } from '@/lib/env';
 import { goBack } from '@/lib/navigation';
@@ -253,9 +253,9 @@ export function NewAddressScreen() {
             hitSlop={8}
             style={{ alignSelf: 'flex-start' }}
           >
-            <AppText variant="small" color={colors.purple} style={{ fontWeight: '700', textDecorationLine: 'underline' }}>
+            <FittedText variant="small" color={colors.purple} style={{ fontWeight: '700', textDecorationLine: 'underline' }}>
               Não sei meu CEP
-            </AppText>
+            </FittedText>
           </Pressable>
           <Button
             label="Usar minha localização"

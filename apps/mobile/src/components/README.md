@@ -6,3 +6,4 @@ Reusable UI components shared by features (button, card, input, avatar, category
 
 `ConfirmModal` asks before an action the user may have tapped by mistake, such as signing out.
 
+A text in a box as wide as itself (a label in a button, a pill, a link in a row) uses `FittedText`, not `AppText`: some Android phones draw bold text wider than it was measured, and the last word would disappear.

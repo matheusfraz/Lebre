@@ -1,6 +1,6 @@
 import { Pressable } from 'react-native';
 import { colors, radius } from '@/theme';
-import { AppText } from './AppText';
+import { FittedText } from './FittedText';
 
 interface ChipProps {
   label: string;
@@ -14,6 +14,7 @@ export function Chip({ label, selected, onPress }: ChipProps) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ selected: !!selected }}
       style={{
         borderWidth: 2.5,
@@ -24,9 +25,9 @@ export function Chip({ label, selected, onPress }: ChipProps) {
         backgroundColor: selected ? colors.purple : colors.white,
       }}
     >
-      <AppText variant="small" color={selected ? colors.white : colors.ink} style={{ fontWeight: '800' }}>
+      <FittedText variant="small" color={selected ? colors.white : colors.ink} style={{ fontWeight: '800', textAlign: 'center' }}>
         {label}
-      </AppText>
+      </FittedText>
     </Pressable>
   );
 }

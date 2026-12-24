@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing } from '@/theme';
 import { AppText } from './AppText';
+import { FittedText } from './FittedText';
 
 type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -86,9 +87,9 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
                 )}
               </View>
               {focused && (
-                <AppText variant="small" style={{ fontWeight: '900' }}>
+                <FittedText variant="small" style={{ fontWeight: '900' }}>
                   {label}
-                </AppText>
+                </FittedText>
               )}
             </Pressable>
           );

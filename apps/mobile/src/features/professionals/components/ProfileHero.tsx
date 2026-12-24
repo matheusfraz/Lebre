@@ -2,7 +2,7 @@ import type { Category } from '@lebre/shared';
 import { BadgeCheck, Camera, MapPin, Phone } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
-import { AppText, Avatar, Sticker } from '@/components';
+import { AppText, Avatar, FittedText, Sticker } from '@/components';
 import { categoryStyle, colors, radius, spacing } from '@/theme';
 
 interface ProfileHeroProps {
@@ -25,9 +25,9 @@ function InfoLine({ icon: Icon, text }: { icon: typeof MapPin; text: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <Icon size={15} color={colors.purpleSoft} strokeWidth={2.5} />
-      <AppText variant="small" color={colors.purpleSoft} style={{ fontWeight: '700' }}>
+      <FittedText variant="small" color={colors.purpleSoft} style={{ fontWeight: '700' }}>
         {text}
-      </AppText>
+      </FittedText>
     </View>
   );
 }

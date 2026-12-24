@@ -126,7 +126,7 @@ export function UpdatedTermsScreen() {
         <AppText variant="h1" center>
           {signingUp ? 'Antes de começar' : name ? `${name}, atualizamos nossas regras` : 'Atualizamos nossas regras'}
         </AppText>
-        <AppText color={colors.muted} center style={{ maxWidth: 330 }}>
+        <AppText color={colors.muted} center style={{ alignSelf: 'center', maxWidth: 330 }}>
           {signingUp
             ? 'Veja como o Lebre funciona e como cuidamos dos seus dados. Depois é só aceitar para criar sua conta.'
             : 'Para seguir usando o Lebre, dê uma olhada no que mudou e aceite a versão nova.'}

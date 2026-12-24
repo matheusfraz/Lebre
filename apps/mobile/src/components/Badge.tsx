@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 import { colors, radius } from '@/theme';
-import { AppText } from './AppText';
+import { FittedText } from './FittedText';
 
 interface BadgeProps {
   label: string;
@@ -31,9 +31,9 @@ export function Badge({ label, color = colors.yellow, textColor = colors.ink, do
     >
       {Icon && <Icon size={14} color={textColor} strokeWidth={3} />}
       {dotColor && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: dotColor }} />}
-      <AppText variant={uppercase ? 'caption' : 'small'} color={textColor} style={{ fontWeight: '800' }}>
+      <FittedText variant={uppercase ? 'caption' : 'small'} color={textColor} style={{ fontWeight: '800', textAlign: 'center' }}>
         {uppercase ? label.toUpperCase() : label}
-      </AppText>
+      </FittedText>
     </View>
   );
 }

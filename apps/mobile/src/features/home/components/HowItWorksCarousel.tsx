@@ -3,7 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Zap } from 'lucide-react-native';
 import { useCallback, useRef, useState } from 'react';
 import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, View } from 'react-native';
-import { AppText, Sticker } from '@/components';
+import { AppText, FittedText, Sticker } from '@/components';
 import { colors, radius, spacing } from '@/theme';
 
 interface Slide {
@@ -184,9 +184,9 @@ function SlideCard({ slide: s, width }: { slide: Slide; width: number }) {
             }}
           >
             <Zap size={14} color={colors.yellow} fill={colors.yellow} />
-            <AppText variant="small" color={colors.white} style={{ fontWeight: '800' }}>
+            <FittedText variant="small" color={colors.white} style={{ fontWeight: '800' }}>
               {s.cta}
-            </AppText>
+            </FittedText>
           </View>
         )}
       </View>

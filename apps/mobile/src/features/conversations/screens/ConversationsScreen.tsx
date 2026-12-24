@@ -39,8 +39,8 @@ export function ConversationsScreen() {
               <Sticker contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
                 <Avatar name={otherName} photoUrl={other.photoUrl} size={52} round deleted={isDeleted(other)} />
                 <View style={{ flex: 1, gap: 2 }}>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                    <AppText variant="h3" color={isDeleted(other) ? colors.muted : undefined}>
+                  <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+                    <AppText variant="h3" numberOfLines={1} style={{ flex: 1 }} color={isDeleted(other) ? colors.muted : undefined}>
                       {otherName}
                     </AppText>
                     {last && (

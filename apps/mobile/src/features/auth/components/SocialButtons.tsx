@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { AppText } from '@/components';
+import { AppText, FittedText } from '@/components';
 import { colors, radius, shadowOffset, spacing } from '@/theme';
 import { appleAvailable, googleAvailable } from '../social';
 
@@ -82,10 +82,9 @@ function ProviderButton({
             ) : (
               <>
                 <Logo />
-                {/* "simple" for the same reason as in `Button`: Android could drop the last word. */}
-                <AppText variant="h3" color={fg} textBreakStrategy="simple" style={{ fontWeight: '900', flexShrink: 1 }}>
+                <FittedText variant="h3" color={fg} style={{ fontWeight: '900' }}>
                   {label}
-                </AppText>
+                </FittedText>
               </>
             )}
           </View>

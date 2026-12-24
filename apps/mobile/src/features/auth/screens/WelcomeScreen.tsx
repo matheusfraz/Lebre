@@ -48,7 +48,7 @@ export function WelcomeScreen() {
             Rapidinho.
           </AppText>
         </AppText>
-        <AppText color={colors.muted} center style={{ maxWidth: 320 }}>
+        <AppText color={colors.muted} center style={{ alignSelf: 'center', maxWidth: 320 }}>
           Eletricista, encanador, pintor e muito mais. Descreva o serviço e receba orçamentos de quem está por perto.
         </AppText>
       </View>
@@ -69,7 +69,7 @@ export function WelcomeScreen() {
             >
               <Icon size={18} color={colors.ink} strokeWidth={2.5} />
             </View>
-            <AppText style={{ fontWeight: '700' }}>{text}</AppText>
+            <AppText style={{ fontWeight: '700', flex: 1 }}>{text}</AppText>
           </View>
         ))}
       </View>

@@ -41,7 +41,7 @@ export function OfferServicesScreen() {
         <AppText variant="h1" center>
           Você também oferece serviços?
         </AppText>
-        <AppText color={colors.muted} center style={{ maxWidth: 320 }}>
+        <AppText color={colors.muted} center style={{ alignSelf: 'center', maxWidth: 320 }}>
           Eletricista, diarista, professor, esteticista... Crie seu perfil de profissional e receba pedidos pelo Lebre.
         </AppText>
       </View>
