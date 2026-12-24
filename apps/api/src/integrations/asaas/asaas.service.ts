@@ -96,8 +96,9 @@ export class AsaasService {
     this.webhookToken = config.get<string>('ASAAS_WEBHOOK_TOKEN')?.trim() || undefined;
   }
 
+  /** Asaas's own SMS, e-mail and WhatsApp notices are paid and off: the app already warns about each charge. */
   createCustomer(input: AsaasCustomerInput): Promise<{ id: string }> {
-    return this.request('POST', '/customers', input);
+    return this.request('POST', '/customers', { ...input, notificationDisabled: true });
   }
 
   /** A customer created before for this reference (e.g. by a request whose answer was lost), if any. */
