@@ -118,7 +118,7 @@ function Locked() {
     : {
         title: 'Sua assinatura não está ativa',
         message:
-          'Cadastre o cartão para voltar a aparecer para os clientes e receber pedidos. Seu perfil e suas avaliações continuam guardados.',
+          'Pague a assinatura para voltar a aparecer para os clientes e receber pedidos. Seu perfil e suas avaliações continuam guardados.',
         label: 'Ver assinatura',
         path: '/pro/subscription',
       };
@@ -159,9 +159,9 @@ function Work({ paused = false }: { paused?: boolean }) {
         <Sticker color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
           <AppText variant="h3">Assinatura inativa</AppText>
           <AppText variant="small">
-            Você termina os serviços que já estavam marcados, mas não recebe pedidos novos. Cadastre o cartão para voltar na hora.
+            Você termina os serviços que já estavam marcados, mas não recebe pedidos novos. Pague a assinatura para voltar na hora.
           </AppText>
-          <Button label="Cadastrar cartão" icon={CreditCard} compact onPress={() => router.push('/pro/subscription')} />
+          <Button label="Ver assinatura" icon={CreditCard} compact onPress={() => router.push('/pro/subscription')} />
         </Sticker>
       ) : (
         <Sticker color={busy ? colors.category.coral : colors.purple} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>

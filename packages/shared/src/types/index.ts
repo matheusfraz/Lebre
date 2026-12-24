@@ -7,6 +7,7 @@ import type {
   QuoteStatus,
   Role,
   SubscriptionStatus,
+  BillingMethod,
   Urgency,
 } from '../enums';
 
@@ -109,8 +110,10 @@ export interface MeProfessional {
   working: boolean;
   /** Services booked and not finished: they go on while the professional is paused, in the "Trabalho" tab. */
   activeJobs: number;
-  /** Free period without a card: the day it ends. After it the professional is paused until a card is registered. */
+  /** Free period with no way to pay chosen: the day it ends. After it the professional is paused until they choose one. */
   cardRequiredBy: string | null;
+  /** The month's Pix while its code is out and not paid. */
+  pixDue: { dueDate: string; overdue: boolean } | null;
 }
 
 /** Termos de Uso and Política de Privacidade, accepted at sign-up and again after each new version. */
@@ -435,11 +438,32 @@ export interface Subscription {
   accessUntil: string | null;
   /** Monthly price in reais, or null while the plan has no price. */
   price: number | null;
-  /** The card registered with Asaas (brand and last digits only), or null while there is none. */
+  /** Ways to pay offered now. Neither: the app asks for nothing. */
+  methods: BillingMethod[];
+  /** The one chosen, or null. */
+  billingMethod: BillingMethod | null;
+  /** The next Pix to pay, or null when not paying by Pix. */
+  pix: PixDue | null;
+  /** The card registered with Asaas (brand and last digits only), or null when not paying by card. */
   card: { brand: string | null; last4: string | null } | null;
   /** Whether the professional's CPF is already saved; if not, the card form asks for it. */
   cpfOnFile: boolean;
   payments: { id: string; amountCents: number; status: string; paidAt: string | null; dueDate: string | null }[];
+}
+
+export interface PixDue {
+  dueDate: string;
+  /** Day the code of this charge comes out. */
+  opensAt: string;
+  /** The code is out: it can be seen and paid. */
+  open: boolean;
+  overdue: boolean;
+}
+
+/** `GET /subscriptions/me/pix`: the month's Pix. `code` is null until it comes out, and once it is paid. */
+export interface PixCode {
+  due: PixDue | null;
+  code: { amountCents: number; payload: string; qrCodeBase64: string } | null;
 }
 
 /**

@@ -306,7 +306,7 @@ function UnderReview({ afterSignup }: { afterSignup: boolean }) {
   );
 }
 
-/** Approved: what comes next is the card (during the free period it can wait until its last day). */
+/** Approved: what comes next is the way to pay (during the free period it can wait until its last day). */
 function Approved({ pro }: { pro: MeProfessional }) {
   const ios = Platform.OS === 'ios';
   const needsCardNow = !pro.subscriptionActive;
@@ -322,17 +322,17 @@ function Approved({ pro }: { pro: MeProfessional }) {
         <AppText center>
           {pro.working
             ? 'Seu perfil já aparece para os clientes da sua cidade e você já pode receber pedidos.'
-            : 'Cadastre o cartão da assinatura para aparecer para os clientes e receber pedidos.'}
+            : 'Escolha como pagar a assinatura para aparecer para os clientes e receber pedidos.'}
         </AppText>
       </Sticker>
       {freeWithoutCard && (
         <AppText variant="small" color={colors.muted} center>
-          Você usa o Lebre de graça até {FREE_UNTIL_LABEL}. Para continuar depois disso, cadastre o cartão até lá: nada é cobrado antes.
+          Você usa o Lebre de graça até {FREE_UNTIL_LABEL}. Para continuar depois disso, escolha como pagar até lá: nada é cobrado antes.
         </AppText>
       )}
       {(needsCardNow || freeWithoutCard) && !ios && (
         <Button
-          label="Cadastrar cartão"
+          label="Escolher como pagar"
           icon={CreditCard}
           variant={needsCardNow ? 'primary' : 'secondary'}
           onPress={() => router.push('/pro/payment')}

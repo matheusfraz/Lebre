@@ -110,6 +110,8 @@ export function DashboardPage({ go }: { go: (page: 'verifications' | 'reports') 
             <dd>{fmtNumber(subscriptions.ACTIVE)}</dd>
             <dt>Atrasadas</dt>
             <dd>{fmtNumber(subscriptions.OVERDUE)}</dd>
+            <dt>Esperando o Pix</dt>
+            <dd>{fmtNumber(subscriptions.AWAITING_PAYMENT)}</dd>
             <dt>Canceladas</dt>
             <dd>{fmtNumber(subscriptions.CANCELLED)}</dd>
             <dt>Profissionais suspensos</dt>

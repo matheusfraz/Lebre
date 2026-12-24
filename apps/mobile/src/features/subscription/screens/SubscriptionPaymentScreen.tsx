@@ -1,13 +1,13 @@
-import type { Subscription } from '@lebre/shared';
+import type { BillingMethod, Subscription } from '@lebre/shared';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
-import { ArrowRight, Check, CreditCard, Lock } from 'lucide-react-native';
-import { useRef, useState } from 'react';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { ArrowRight, Check, CreditCard, Lock, QrCode } from 'lucide-react-native';
+import { useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, Sticker, TextField } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { colors, radius, spacing } from '@/theme';
-import { activationErrorMessage, useActivateSubscription, useSubscription } from '../api';
+import { activationErrorMessage, pixErrorMessage, useActivateSubscription, useChoosePix, useSubscription } from '../api';
 import {
   BRAND_LABEL,
   cardBrand,
@@ -21,20 +21,24 @@ import {
 } from '../card';
 import { ChargeTimeline } from '../components/ChargeTimeline';
 import { FreePeriodHero } from '../components/FreePeriodHero';
+import { MethodPicker } from '../components/MethodPicker';
 import { lastFreeDay, shortDate } from '../dates';
 
 /**
- * Card registration of the professional's subscription. Comes after the identity verification is approved
+ * How the professional pays the subscription: the card form, or Pix. Comes after the identity verification is approved
  * (from the verification screen and the profile notice near the end of the free period) and from Perfil >
- * Assinatura. `?from=signup` sends to the Trabalho tab when done.
+ * Assinatura. `?from=signup` sends to the Trabalho tab when done; `?change=1` changes between card and Pix.
  *
- * iPhone: no card is asked for now (App Store rules on payments outside Apple), only the free period.
+ * iPhone: neither is asked for now (App Store rules on payments outside Apple), only the free period.
  * The card is never saved on the phone: it lives in this screen's state and goes once to the API.
  */
 export function SubscriptionPaymentScreen() {
-  const { from } = useLocalSearchParams<{ from?: string }>();
+  const { from, change } = useLocalSearchParams<{ from?: string; change?: string }>();
   const afterSignup = from === 'signup';
   const sub = useSubscription(true);
+  // The way to pay being replaced: the form stays until another one is in its place.
+  const [replaced, setReplaced] = useState<BillingMethod | null>();
+  if (sub.data && replaced === undefined) setReplaced(change ? sub.data.billingMethod : null);
 
   if (sub.isLoading)
     return (
@@ -51,9 +55,111 @@ export function SubscriptionPaymentScreen() {
       </Screen>
     );
 
-  if (sub.data.card) return <Done subscription={sub.data} afterSignup={afterSignup} />;
-  if (Platform.OS === 'ios') return <FreePeriodOnly subscription={sub.data} afterSignup={afterSignup} />;
-  return <CardForm subscription={sub.data} afterSignup={afterSignup} />;
+  const s = sub.data;
+  if (s.billingMethod && s.billingMethod !== replaced) {
+    // No free or paid time left: straight to the code, since nothing works before it is paid.
+    if (s.pix?.open && Platform.OS !== 'ios') return <Redirect href="/pro/pix" />;
+    return <Done subscription={s} afterSignup={afterSignup} />;
+  }
+  const methods = s.methods.filter((method) => method !== replaced);
+  if (Platform.OS === 'ios' || methods.length === 0) return <FreePeriodOnly subscription={s} afterSignup={afterSignup} />;
+  return <PaymentForm subscription={s} methods={methods} afterSignup={afterSignup} />;
+}
+
+function PaymentForm({ methods, ...props }: { subscription: Subscription; methods: BillingMethod[]; afterSignup: boolean }) {
+  const [method, setMethod] = useState(methods[0]);
+  const picker = methods.length > 1 ? <MethodPicker value={method} onChange={setMethod} /> : null;
+  return method === 'PIX' ? <PixForm {...props} picker={picker} /> : <CardForm {...props} picker={picker} />;
+}
+
+interface FormProps {
+  subscription: Subscription;
+  afterSignup: boolean;
+  /** Card or Pix, on top of either form. */
+  picker: ReactNode;
+}
+
+/** Choosing Pix: only the CPF, when the profile has none, and how it works. */
+function PixForm({ subscription, afterSignup, picker }: FormProps) {
+  const choose = useChoosePix();
+  const [cpf, setCpf] = useState('');
+  const sending = useRef(false);
+  // When the first Pix is due: the end of the free period, or of the month already paid. Neither: now.
+  const firstDue = firstDueOf(subscription);
+  const free = subscription.status === 'TRIAL' && !!firstDue;
+  const complete = subscription.cpfOnFile || isValidCpf(cpf);
+
+  async function submit() {
+    if (!complete || sending.current) return;
+    sending.current = true;
+    try {
+      await choose.mutateAsync({ cpf: subscription.cpfOnFile ? undefined : cpf.replace(/\D/g, '') });
+    } catch {
+      // Shown below, from the mutation.
+    } finally {
+      sending.current = false;
+    }
+  }
+
+  return (
+    <Screen
+      footer={
+        <View style={{ gap: spacing.md }}>
+          {choose.error && (
+            <AppText color={colors.danger} accessibilityLiveRegion="polite">
+              {pixErrorMessage(choose.error)}
+            </AppText>
+          )}
+          <Button
+            label={firstDue ? 'Escolher Pix' : 'Gerar meu Pix'}
+            icon={QrCode}
+            onPress={submit}
+            loading={choose.isPending}
+            disabled={!complete}
+          />
+          {afterSignup ? (
+            <Button label="Escolher depois" variant="ghost" compact onPress={() => leave(true)} disabled={choose.isPending} />
+          ) : (
+            <AppText variant="small" color={colors.muted} center>
+              Cancele quando quiser, sem multa.
+            </AppText>
+          )}
+        </View>
+      }
+    >
+      <Header title="Sua assinatura" back={!afterSignup} />
+      <FreePeriodHero trialEndsAt={subscription.trialEndsAt} price={subscription.price} free={free} />
+      {picker}
+      <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+        {firstDue && <Line label="Primeiro Pix vence em" value={shortDate(firstDue)} />}
+        <Line label="Valor" value={`R$ ${subscription.price ?? '–'},00/mês`} />
+        <AppText color={colors.muted}>
+          {firstDue
+            ? 'Nada é cobrado agora. O código aparece no app 5 dias antes de cada vencimento, e avisamos você.'
+            : 'Você recebe pedidos assim que o Pix for confirmado. Nos próximos meses, o código aparece 5 dias antes do vencimento.'}
+        </AppText>
+      </Sticker>
+      {!subscription.cpfOnFile && (
+        <TextField
+          label="Seu CPF"
+          value={cpf}
+          onChangeText={(t) => setCpf(formatCpf(t))}
+          placeholder="000.000.000-00"
+          keyboardType="number-pad"
+          maxLength={14}
+          hint="É o mesmo da verificação do seu perfil."
+          error={cpf.length === 14 && !isValidCpf(cpf) ? 'Confira o CPF.' : undefined}
+        />
+      )}
+    </Screen>
+  );
+}
+
+/** When a way to pay chosen now is first charged: the end of the free or paid time, or null for right away. */
+function firstDueOf(s: Subscription): string | null {
+  const end =
+    s.status === 'TRIAL' ? s.trialEndsAt : s.status === 'CANCELLED' ? s.accessUntil : s.status === 'ACTIVE' ? s.nextChargeAt : null;
+  return end && new Date(end).getTime() > Date.now() ? end : null;
 }
 
 /** Where to go once this screen is done: the new Trabalho tab after the sign-up, back to the subscription otherwise. */
@@ -62,7 +168,7 @@ function leave(afterSignup: boolean) {
   else router.back();
 }
 
-function CardForm({ subscription, afterSignup }: { subscription: Subscription; afterSignup: boolean }) {
+function CardForm({ subscription, afterSignup, picker }: FormProps) {
   const activate = useActivateSubscription();
   const [number, setNumber] = useState('');
   const [expiry, setExpiry] = useState('');
@@ -76,8 +182,9 @@ function CardForm({ subscription, afterSignup }: { subscription: Subscription; a
   // A second tap while the first request is on its way is ignored here too (the API refuses it as well).
   const sending = useRef(false);
 
-  const free = new Date(subscription.trialEndsAt).getTime() > Date.now();
-  const firstCharge = free ? new Date(subscription.trialEndsAt) : new Date();
+  const firstDue = firstDueOf(subscription);
+  const free = subscription.status === 'TRIAL' && !!firstDue;
+  const firstCharge = firstDue ? new Date(firstDue) : new Date();
   const digits = number.replace(/\D/g, '');
   const brand = cardBrand(digits);
   const parsedExpiry = parseExpiry(expiry);
@@ -144,7 +251,7 @@ function CardForm({ subscription, afterSignup }: { subscription: Subscription; a
             </AppText>
           </View>
           <Button
-            label={free ? 'Ativar meu período grátis' : `Assinar por R$ ${subscription.price ?? '–'}/mês`}
+            label={firstDue ? 'Cadastrar cartão' : `Assinar por R$ ${subscription.price ?? '–'}/mês`}
             icon={Check}
             onPress={submit}
             loading={activate.isPending}
@@ -162,6 +269,7 @@ function CardForm({ subscription, afterSignup }: { subscription: Subscription; a
     >
       <Header title="Sua assinatura" back={!afterSignup} />
       <FreePeriodHero trialEndsAt={subscription.trialEndsAt} price={subscription.price} free={free} />
+      {picker}
       {free && <ChargeTimeline trialEndsAt={subscription.trialEndsAt} price={subscription.price} />}
 
       <TextField
@@ -250,7 +358,7 @@ function FreePeriodOnly({ subscription, afterSignup }: { subscription: Subscript
       <Header title="Sua assinatura" back={!afterSignup} />
       <FreePeriodHero trialEndsAt={subscription.trialEndsAt} price={subscription.price} free />
       <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
-        <AppText variant="h3">Você não precisa cadastrar cartão agora</AppText>
+        <AppText variant="h3">Você não precisa pagar nada agora</AppText>
         <AppText color={colors.muted}>
           Use o Lebre de graça até {lastFreeDay(subscription.trialEndsAt)}. Antes disso avisamos você sobre como continuar.
         </AppText>
@@ -264,7 +372,7 @@ function Done({ subscription, afterSignup }: { subscription: Subscription; after
   const { me } = useSession();
   const name = me?.name?.split(' ')[0];
   const free = new Date(subscription.trialEndsAt).getTime() > Date.now();
-  const card = subscription.card;
+  const { card, pix } = subscription;
   const brand = card?.brand ? card.brand.charAt(0) + card.brand.slice(1).toLowerCase() : 'Cartão';
 
   return (
@@ -288,7 +396,9 @@ function Done({ subscription, afterSignup }: { subscription: Subscription; after
         <AppText color={colors.muted} center style={{ maxWidth: 320 }}>
           {afterSignup
             ? 'Seu perfil de profissional está no ar. Agora é só esperar os pedidos da sua cidade.'
-            : 'Seu cartão está cadastrado.'}
+            : pix
+              ? 'Sua assinatura será paga por Pix.'
+              : 'Seu cartão está cadastrado.'}
         </AppText>
       </View>
       <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
@@ -300,9 +410,13 @@ function Done({ subscription, afterSignup }: { subscription: Subscription; after
         </View>
         {free && <Line label="Grátis até" value={shortDate(subscription.trialEndsAt, -1)} />}
         {subscription.nextChargeAt && (
-          <Line label={free ? 'Primeira cobrança' : 'Próxima cobrança'} value={shortDate(subscription.nextChargeAt)} />
+          <Line
+            label={pix ? 'Próximo Pix' : free ? 'Primeira cobrança' : 'Próxima cobrança'}
+            value={shortDate(subscription.nextChargeAt)}
+          />
         )}
         {subscription.price && <Line label="Valor" value={`R$ ${subscription.price},00/mês`} />}
+        {pix && <Line label="Código aparece em" value={shortDate(pix.opensAt)} />}
         {card?.last4 && <Line label="Cartão" value={`${brand} •••• ${card.last4}`} />}
       </Sticker>
       <AppText variant="small" color={colors.muted} center>

@@ -3,7 +3,7 @@
 export interface Dashboard {
   accounts: { total: number; last7Days: number; last30Days: number; clientsOnly: number; professionals: number };
   professionals: { active: number; availableNow: number; verified: number; notVerified: number; suspended: number };
-  subscriptions: Partial<Record<'TRIAL' | 'ACTIVE' | 'OVERDUE' | 'CANCELLED', number>>;
+  subscriptions: Partial<Record<'TRIAL' | 'ACTIVE' | 'OVERDUE' | 'CANCELLED' | 'AWAITING_PAYMENT', number>>;
   ordersLast30Days: Partial<Record<string, number>>;
   byCity: { city: string; accounts: number; professionals: number; activeProfessionals: number }[];
   signupsLast30Days: { day: string; accounts: number; professionals: number }[];

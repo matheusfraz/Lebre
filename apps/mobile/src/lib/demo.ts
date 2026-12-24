@@ -20,6 +20,7 @@ import type {
   ProfessionalSearchResult,
   PublicUserProfile,
   Quote,
+  PixDue,
   Subscription,
 } from '@lebre/shared';
 import { CLIENT_RATING_MIN_REVIEWS, FREE_UNTIL, REVIEW_WINDOW_DAYS } from '@lebre/shared';
@@ -888,10 +889,30 @@ const subscription: Subscription = {
   overdueSince: null,
   accessUntil: null,
   price: 25,
+  methods: ['CARD', 'PIX'],
+  billingMethod: null,
+  pix: null,
   card: null,
   cpfOnFile: false,
   payments: [],
 };
+
+/** A QR code that says it is a demo: no bank can pay it. */
+const DEMO_QR =
+  'iVBORw0KGgoAAAANSUhEUgAAAJYAAACWAQAAAAAUekxPAAAA50lEQVR4nOWWMU5EMQxEX3CkLYPEATiKc/T8GznlSl4NxYddBKLEBbhy3EzsPHnSxNe4PX0rwV+poQCwABwAz6K7uCSGciyTFHUzaG3CcQnYrf+Sxo81Z8/f1vgU/Z7dXqPX6go65AsMsYt5dotKntEZgb1nKtINEjctCzdJUdNvB+8c57ZMjjmiZE8iySSGTMsCRtWctRjrXFamVcdVAG5SgoUX9vvgGbBCnoE7z3X9hp9oJTCURboffrTnRcrdLIr96GDPPlTtg2Ndn0m4tlnlCy7JwnMsBVXv+/CjPM9Fuu2f/WPfAJgSpfK5IZ3iAAAAAElFTkSuQmCC';
+
+/** As the API: the code comes out 5 days before the due date. */
+function demoPix(): PixDue | null {
+  if (subscription.billingMethod !== 'PIX' || !subscription.nextChargeAt) return null;
+  const due = new Date(subscription.nextChargeAt).getTime();
+  const opensAt = due - 5 * 86_400_000;
+  return {
+    dueDate: subscription.nextChargeAt,
+    opensAt: new Date(opensAt).toISOString(),
+    open: Date.now() >= opensAt - 12 * 3_600_000,
+    overdue: Date.now() > due + 12 * 3_600_000,
+  };
+}
 
 const summaries = (): OrderSummary[] =>
   orders.map((o) => ({
@@ -1714,7 +1735,25 @@ const routes: [string, RegExp, Handler][] = [
         ? Promise.reject(new ApiError(403, 'Bloqueado.'))
         : pushMessage(m[1], { authorId: ME_ID, text: b.text ?? null, photoPath: b.photoPath ?? null, orderId: null }),
   ],
-  ['GET', /^\/subscriptions\/me$/, () => subscription],
+  ['GET', /^\/subscriptions\/me$/, () => ({ ...subscription, pix: demoPix() })],
+  [
+    'POST',
+    /^\/subscriptions\/me\/pix$/,
+    () => {
+      Object.assign(subscription, { nextChargeAt: '2027-04-01T15:00:00.000Z', cpfOnFile: true, billingMethod: 'PIX', card: null });
+      if (me.professional) Object.assign(me.professional, { cardRequiredBy: null });
+      return { ...subscription, pix: demoPix() };
+    },
+  ],
+  [
+    'GET',
+    /^\/subscriptions\/me\/pix$/,
+    () => {
+      const due = demoPix();
+      const code = { amountCents: 2500, payload: 'CODIGO-DE-DEMONSTRACAO-QUE-NAO-PODE-SER-PAGO', qrCodeBase64: DEMO_QR };
+      return { due, code: due?.open ? code : null };
+    },
+  ],
   // Demo: any valid card is "registered"; only the last digits are kept, as the API does.
   [
     'POST',
@@ -1723,6 +1762,7 @@ const routes: [string, RegExp, Handler][] = [
       Object.assign(subscription, {
         nextChargeAt: '2027-04-01T15:00:00.000Z',
         cpfOnFile: true,
+        billingMethod: 'CARD',
         card: { brand: 'MASTERCARD', last4: String(b.number).slice(-4) },
       }),
   ],
@@ -1741,9 +1781,9 @@ const routes: [string, RegExp, Handler][] = [
     // As the API: during the free period it stays free until its last day; otherwise new work stops.
     () => {
       if (subscription.status === 'TRIAL' && new Date(subscription.trialEndsAt).getTime() > Date.now())
-        return Object.assign(subscription, { card: null, nextChargeAt: null });
+        return Object.assign(subscription, { card: null, billingMethod: null, nextChargeAt: null });
       if (me.professional) Object.assign(me.professional, { subscriptionActive: false, working: false });
-      return Object.assign(subscription, { status: 'CANCELLED', card: null, nextChargeAt: null });
+      return Object.assign(subscription, { status: 'CANCELLED', card: null, billingMethod: null, nextChargeAt: null });
     },
   ],
 ];
@@ -1768,6 +1808,7 @@ function newDemoProfessional(): MeProfessional {
     working: false,
     activeJobs: 0,
     cardRequiredBy: new Date(new Date(`${FREE_UNTIL}T00:00:00-03:00`).getTime() + 86_400_000).toISOString(),
+    pixDue: null,
   };
 }
 

@@ -41,7 +41,18 @@ export type ProfessionalStatus = (typeof ProfessionalStatus)[keyof typeof Profes
 export const Plan = { STANDARD: 'STANDARD', PLUS: 'PLUS' } as const;
 export type Plan = (typeof Plan)[keyof typeof Plan];
 
-export const SubscriptionStatus = { TRIAL: 'TRIAL', ACTIVE: 'ACTIVE', OVERDUE: 'OVERDUE', CANCELLED: 'CANCELLED' } as const;
+export const SubscriptionStatus = {
+  TRIAL: 'TRIAL',
+  ACTIVE: 'ACTIVE',
+  OVERDUE: 'OVERDUE',
+  CANCELLED: 'CANCELLED',
+  /** Pix chosen with no free or paid time left: paused until the first Pix is paid. */
+  AWAITING_PAYMENT: 'AWAITING_PAYMENT',
+} as const;
 export type SubscriptionStatus = (typeof SubscriptionStatus)[keyof typeof SubscriptionStatus];
+
+/** How the professional pays the subscription. */
+export const BillingMethod = { CARD: 'CARD', PIX: 'PIX' } as const;
+export type BillingMethod = (typeof BillingMethod)[keyof typeof BillingMethod];
 
 export type Role = 'client' | 'professional' | 'admin';

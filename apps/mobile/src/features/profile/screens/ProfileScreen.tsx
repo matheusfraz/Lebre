@@ -32,6 +32,7 @@ import { useMyProfessional } from '@/features/professionals/api';
 import { ProfileHero } from '@/features/professionals/components/ProfileHero';
 import { ProfileStats, clientNewHint, type ProfileRating } from '@/features/professionals/components/ProfileStats';
 import { ReviewCard } from '@/features/professionals/components/ReviewCard';
+import { shortDate } from '@/features/subscription/dates';
 import { env } from '@/lib/env';
 import { maskPhoneBR } from '@/lib/format';
 import { PHOTO_PICKER_OPTIONS } from '@/lib/photo-picker';
@@ -282,7 +283,23 @@ export function ProfileScreen() {
           <Sticker color={colors.yellow} contentStyle={{ padding: spacing.lg, gap: 4 }}>
             <AppText variant="h3">Seu período grátis acaba {daysToCard === 1 ? 'amanhã' : `em ${daysToCard} dias`}</AppText>
             <AppText variant="small">
-              Cadastre o cartão para continuar aparecendo para os clientes e recebendo pedidos depois de {FREE_UNTIL_LABEL}. Toque aqui.
+              Escolha como pagar a assinatura para continuar aparecendo para os clientes e recebendo pedidos depois de {FREE_UNTIL_LABEL}.
+              Toque aqui.
+            </AppText>
+          </Sticker>
+        </Pressable>
+      )}
+
+      {pro?.pixDue && Platform.OS !== 'ios' && (
+        <Pressable onPress={() => router.push('/pro/pix')} accessibilityRole="button">
+          <Sticker color={pro.pixDue.overdue ? colors.category.coral : colors.yellow} contentStyle={{ padding: spacing.lg, gap: 4 }}>
+            <AppText variant="h3">{pro.pixDue.overdue ? 'Seu Pix da assinatura venceu' : 'Seu Pix da assinatura está pronto'}</AppText>
+            <AppText variant="small">
+              {pro.pixDue.overdue
+                ? working
+                  ? 'Pague logo para não parar de receber pedidos. Toque aqui.'
+                  : 'Pague para voltar a receber pedidos. Toque aqui.'
+                : `Vence em ${shortDate(pro.pixDue.dueDate)}. Toque aqui para pagar.`}
             </AppText>
           </Sticker>
         </Pressable>
@@ -315,7 +332,7 @@ export function ProfileScreen() {
             first
             icon={Briefcase}
             label="Assinatura inativa"
-            detail="Cadastre o cartão para voltar a receber pedidos"
+            detail="Pague para voltar a receber pedidos"
             onPress={() => router.push('/pro/subscription')}
           />
         ) : (

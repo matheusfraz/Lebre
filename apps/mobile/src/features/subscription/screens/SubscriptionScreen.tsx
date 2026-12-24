@@ -1,6 +1,6 @@
 import { BOOKING_CAP, type Plan, type Subscription } from '@lebre/shared';
 import { router } from 'expo-router';
-import { Check, CreditCard } from 'lucide-react-native';
+import { Check, CreditCard, QrCode } from 'lucide-react-native';
 import { Alert, Platform, Pressable, View } from 'react-native';
 import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { colors, spacing } from '@/theme';
@@ -12,6 +12,7 @@ const STATUS = {
   ACTIVE: { label: 'Ativa', color: colors.category.mint },
   OVERDUE: { label: 'Pagamento atrasado', color: colors.category.coral },
   CANCELLED: { label: 'Cancelada', color: colors.category.white },
+  AWAITING_PAYMENT: { label: 'Esperando o Pix', color: colors.category.coral },
 } as const;
 
 const PLANS: { plan: Plan; title: string; perks: string[] }[] = [
@@ -27,10 +28,10 @@ const PLANS: { plan: Plan; title: string; perks: string[] }[] = [
   },
 ];
 
-/** What happens when the card subscription is cancelled now, as the API does it (subscriptions.service `cancel`). */
+/** What happens when the subscription is cancelled now, as the API does it (subscriptions.service `cancel`). */
 function cancelSummary(s: Subscription, free: boolean): string {
   if (free)
-    return `Nada será cobrado. Você continua grátis até ${lastFreeDay(s.trialEndsAt)}; depois, para continuar recebendo pedidos, cadastre um cartão de novo.`;
+    return `Nada será cobrado. Você continua grátis até ${lastFreeDay(s.trialEndsAt)}; depois, para continuar recebendo pedidos, escolha de novo como pagar.`;
   if (s.status === 'ACTIVE' && s.nextChargeAt && new Date(s.nextChargeAt).getTime() > Date.now())
     return `A próxima cobrança não acontece. Você continua recebendo pedidos até ${shortDate(s.nextChargeAt)}, o fim do mês já pago.`;
   return 'Nada mais será cobrado, e você para de receber pedidos novos agora. Os serviços já agendados continuam.';
@@ -60,6 +61,8 @@ export function SubscriptionScreen() {
   const status = STATUS[s.status];
   const free = s.status === 'TRIAL' && new Date(s.trialEndsAt).getTime() > Date.now();
   const brand = s.card?.brand ? s.card.brand.charAt(0) + s.card.brand.slice(1).toLowerCase() : 'Cartão';
+  // The other way to pay, when it is offered on this phone.
+  const other = Platform.OS === 'ios' ? undefined : s.methods.find((method) => method !== s.billingMethod);
   // Cancelled with a month already paid: still working until it ends.
   const paidUntil = s.status === 'CANCELLED' && s.accessUntil && new Date(s.accessUntil).getTime() > Date.now() ? s.accessUntil : null;
 
@@ -103,27 +106,49 @@ export function SubscriptionScreen() {
             )}
           </View>
         </Sticker>
-      ) : Platform.OS === 'ios' ? (
+      ) : s.pix ? (
+        <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <QrCode size={24} color={colors.ink} strokeWidth={2.5} />
+            <View style={{ flex: 1 }}>
+              <AppText style={{ fontWeight: '800' }}>Pix</AppText>
+              <AppText variant="small" color={s.pix.overdue ? colors.danger : colors.muted}>
+                {s.pix.overdue ? 'Venceu' : 'Vence'} em {shortDate(s.pix.dueDate)}
+                {s.pix.open ? '' : `. O código aparece em ${shortDate(s.pix.opensAt)}`}
+              </AppText>
+            </View>
+          </View>
+          {s.pix.open && Platform.OS !== 'ios' && <Button label="Pagar com Pix" icon={QrCode} onPress={() => router.push('/pro/pix')} />}
+        </Sticker>
+      ) : Platform.OS === 'ios' || s.methods.length === 0 ? (
         <AppText color={colors.muted}>
           {free
-            ? `Você não precisa cadastrar cartão agora. Antes de ${shortDate(s.trialEndsAt, -1)} avisamos você sobre como continuar.`
+            ? `Você não precisa pagar nada agora. Antes de ${shortDate(s.trialEndsAt, -1)} avisamos você sobre como continuar.`
             : 'Fale com o suporte do Lebre para reativar sua assinatura.'}
         </AppText>
       ) : (
         <View style={{ gap: spacing.sm }}>
           <AppText color={colors.muted}>
             {free
-              ? 'Cadastre o cartão agora e não se preocupe quando o período grátis acabar. Nada é cobrado antes.'
+              ? 'Escolha agora como pagar e não se preocupe quando o período grátis acabar. Nada é cobrado antes.'
               : paidUntil
-                ? `Cadastre um cartão para continuar depois de ${shortDate(paidUntil)}. A primeira cobrança só vem nessa data.`
-                : 'Cadastre um cartão para voltar a receber pedidos.'}
+                ? `Escolha como pagar para continuar depois de ${shortDate(paidUntil)}. A primeira cobrança só vem nessa data.`
+                : 'Escolha como pagar para voltar a receber pedidos.'}
           </AppText>
-          <Button label="Cadastrar cartão" icon={CreditCard} onPress={() => router.push('/pro/payment')} />
+          <Button label="Escolher como pagar" icon={CreditCard} onPress={() => router.push('/pro/payment')} />
         </View>
       )}
 
-      {s.card && (
+      {s.billingMethod && (
         <View style={{ gap: spacing.sm }}>
+          {other && (
+            <Button
+              label={other === 'PIX' ? 'Trocar para Pix' : 'Trocar para cartão'}
+              icon={other === 'PIX' ? QrCode : CreditCard}
+              variant="outline"
+              onPress={() => router.push('/pro/payment?change=1')}
+            />
+          )}
           <Button label="Cancelar assinatura" variant="danger" loading={cancel.isPending} onPress={confirmCancel} />
           {cancel.error && <AppText color={colors.danger}>Não foi possível cancelar agora. Tente de novo em instantes.</AppText>}
         </View>
