@@ -86,6 +86,9 @@ export class UsersService {
       // The latest documents sent: PENDING (em análise), APPROVED, or REJECTED with the reason (send again).
       verification: professional.verifications[0] ?? null,
       subscriptionActive,
+      subscriptionStatus: s?.status ?? null,
+      // Cancelled with paid days left: working until then, unless they reactivate.
+      accessUntil: s?.status === 'CANCELLED' && subscriptionActive ? s.accessUntil : null,
       // Verified and subscription in good standing: shows to clients, gets orders, sends quotes.
       working: !!professional.verifiedAt && subscriptionActive,
       // Services booked and not finished yet: they go on even while the professional is paused.

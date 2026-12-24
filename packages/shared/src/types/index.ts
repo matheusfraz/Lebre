@@ -106,9 +106,12 @@ export interface MeProfessional {
   verification: VerificationState | null;
   /** Free period running, paid, or within the grace days of a late payment. */
   subscriptionActive: boolean;
+  subscriptionStatus: SubscriptionStatus | null;
+  /** Cancelled with paid days left: midnight after the last one, when new orders stop. */
+  accessUntil: string | null;
   /** Verified and subscription active: shows to clients, gets orders, sends quotes. */
   working: boolean;
-  /** Services booked and not finished: they go on while the professional is paused, in the "Trabalho" tab. */
+  /** Services booked and not finished: they go on while the professional is paused. */
   activeJobs: number;
   /** Free period with no way to pay chosen: the day it ends. After it the professional is paused until they choose one. */
   cardRequiredBy: string | null;
@@ -437,7 +440,7 @@ export interface Subscription {
   trialEndsAt: string;
   nextChargeAt: string | null;
   overdueSince: string | null;
-  /** Cancelled with a month already paid: the professional keeps working until this moment. */
+  /** Cancelled with a month already paid: the professional keeps working until this moment, midnight after the last day. */
   accessUntil: string | null;
   /** Monthly price in reais, or null while the plan has no price. */
   price: number | null;
@@ -452,6 +455,12 @@ export interface Subscription {
   /** Whether the professional's CPF is already saved; if not, the card form asks for it. */
   cpfOnFile: boolean;
   payments: { id: string; amountCents: number; status: string; paidAt: string | null; dueDate: string | null }[];
+}
+
+/** `GET /orders/nearby-count`: open orders of the professional's city and categories in the last `days`. */
+export interface NearbyOrdersCount {
+  count: number;
+  days: number;
 }
 
 export interface PixDue {

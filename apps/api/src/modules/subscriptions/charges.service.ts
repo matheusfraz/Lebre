@@ -3,7 +3,7 @@ import { BusinessRules } from '../../config/business-rules';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
 import type { BillingMethod, PaymentStatus } from '../../generated/prisma/enums.js';
-import { fromAsaasDate, toAsaasDate } from '../../integrations/asaas/asaas-dates';
+import { fromAsaasDate, startOfBrasiliaDay, toAsaasDate } from '../../integrations/asaas/asaas-dates';
 import { AsaasService, type AsaasCharge } from '../../integrations/asaas/asaas.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
@@ -204,16 +204,16 @@ export class ChargesService {
     const from = Math.max((paidAt ?? new Date()).getTime(), s.accessUntil?.getTime() ?? 0, s.trialEndsAt.getTime());
     await tx.subscription.update({
       where: { id: subscriptionId },
-      data: { status: 'CANCELLED', accessUntil: monthAfter(new Date(from)), overdueSince: null },
+      data: { status: 'CANCELLED', accessUntil: startOfBrasiliaDay(monthAfter(new Date(from))), overdueSince: null },
     });
   }
 }
 
 /** The same day of the next month (the last day when that month is shorter), as an Asaas date at noon in Brasília. */
-export function monthAfter(date: Date): Date | null {
+export function monthAfter(date: Date): Date {
   const [year, month, day] = toAsaasDate(date).split('-').map(Number);
   const next = new Date(Date.UTC(year, month, 1)); // month is 1-based, so this is the 1st of the next month
   const lastDay = new Date(Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0)).getUTCDate();
   const pad = (n: number) => String(n).padStart(2, '0');
-  return fromAsaasDate(`${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(Math.min(day, lastDay))}`);
+  return fromAsaasDate(`${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(Math.min(day, lastDay))}`)!;
 }

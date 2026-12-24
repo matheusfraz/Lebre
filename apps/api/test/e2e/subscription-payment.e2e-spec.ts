@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { AsaasService } from '../../src/integrations/asaas/asaas.service';
-import { toAsaasDate } from '../../src/integrations/asaas/asaas-dates';
+import { startOfBrasiliaDay, toAsaasDate } from '../../src/integrations/asaas/asaas-dates';
 import { FREE_PERIOD_END, trialEndFor } from '../../src/modules/subscriptions/free-trial';
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
 import { createTestApp, type TestApp } from '../support/app';
@@ -454,6 +454,8 @@ describe('Subscription payment', () => {
       const pro = await professional();
       await register(pro);
       const paidUntil = new Date(Date.now() + 10 * DAY);
+      const { asaasSubscriptionId } = await subscriptionOf(pro);
+      asaas.payments.find((p) => p.subscription === asaasSubscriptionId)!.dueDate = toAsaasDate(paidUntil);
       await t.prisma.subscription.update({
         where: { professionalId: pro },
         data: { status: 'ACTIVE', trialEndsAt: new Date(Date.now() - 20 * DAY), nextChargeAt: paidUntil },
@@ -461,7 +463,12 @@ describe('Subscription payment', () => {
 
       const res = await (await t.as(pro)).post('/subscriptions/me/cancel');
       expect(res.status).toBe(201);
-      expect(res.body).toMatchObject({ status: 'CANCELLED', card: null, nextChargeAt: null, accessUntil: paidUntil.toISOString() });
+      expect(res.body).toMatchObject({
+        status: 'CANCELLED',
+        card: null,
+        nextChargeAt: null,
+        accessUntil: startOfBrasiliaDay(paidUntil).toISOString(),
+      });
       expect(await liveAsaasSubscriptions(pro)).toHaveLength(0);
       expect(await working(pro)).toBe(true);
       expect(await listed(pro)).toBe(true);

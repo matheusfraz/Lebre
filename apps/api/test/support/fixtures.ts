@@ -132,4 +132,14 @@ export class Flow {
 
 export const inDays = (days: number) => new Date(Date.now() + days * 86_400_000);
 
+/** A valid CPF from its first 9 digits. */
+export function cpfFrom(base: number): string {
+  const digits = String(base).padStart(9, '0').split('').map(Number);
+  for (const length of [9, 10]) {
+    const rest = (digits.slice(0, length).reduce((acc, d, i) => acc + d * (length + 1 - i), 0) * 10) % 11;
+    digits.push(rest === 10 ? 0 : rest);
+  }
+  return digits.join('');
+}
+
 const short = () => randomUUID().slice(0, 8);

@@ -680,7 +680,7 @@ model Subscription {
   /// Brand ("MASTERCARD") and last 4 digits of the card registered with Asaas, shown in the app. The card itself stays with Asaas.
   cardBrand           String?            @map("card_brand")
   cardLast4           String?            @map("card_last4") @db.Char(4)
-  /// Cancelled with time left (the free period, or the month already paid): the professional keeps working until then.
+  /// Cancelled with a month already paid: the professional keeps working until then, midnight in Brasília after the last day.
   accessUntil         DateTime?          @map("access_until")
   createdAt           DateTime           @default(now()) @map("created_at")
   updatedAt           DateTime           @updatedAt @map("updated_at")

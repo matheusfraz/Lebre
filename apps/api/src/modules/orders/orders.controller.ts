@@ -42,6 +42,13 @@ export class OrdersController {
     return this.orders.listAvailable(user, query);
   }
 
+  /** How many orders came up lately in my city and categories: only the number, for who has no subscription. */
+  @Get('nearby-count')
+  @Roles('professional')
+  countNearby(@CurrentUser() user: AuthUser) {
+    return this.orders.countNearby(user);
+  }
+
   @Get(':id')
   getById(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.orders.getById(user, id);

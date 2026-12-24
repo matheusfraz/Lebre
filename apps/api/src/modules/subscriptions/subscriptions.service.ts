@@ -26,7 +26,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CapacityService } from '../professionals/capacity.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
 import { isValidCpf } from '../professionals/cpf';
-import { billingPeriodOf, endedState, firstChargeOf, startedState } from './billing-period';
+import { accessEndOf, billingPeriodOf, endedState, firstChargeOf, startedState } from './billing-period';
 import { addressNumberOf, expiresBefore } from './card';
 import { ChargesService } from './charges.service';
 import { ActivateSubscriptionDto } from './dto/activate-subscription.dto';
@@ -357,6 +357,10 @@ export class SubscriptionsService {
   async changePlan(pro: AuthUser, plan: Plan) {
     const subscription = await this.find(pro.id);
     if (subscription.plan === plan) return this.getMine(pro);
+    // Cancelled with paid days left: another plan would come with nothing paying for it.
+    if (subscription.status === 'CANCELLED' && subscription.accessUntil && subscription.accessUntil > new Date()) {
+      throw new ConflictException({ message: 'Reative a assinatura antes de trocar de plano.', code: 'subscription_cancelled' });
+    }
     if (subscription.asaasSubscriptionId) {
       await this.asaas.updateSubscriptionValue(subscription.asaasSubscriptionId, this.price(plan));
     }
@@ -371,13 +375,13 @@ export class SubscriptionsService {
   /**
    * Cancels the subscription, card or Pix (Perfil > Assinatura). Nothing is charged after this, and the professional
    * keeps what is already theirs: during the free period it stays free until its last day (then, as anyone
-   * without a card, they are warned and paused); with a month already paid, they work until it ends.
+   * without a card, they are warned and paused); with a month already paid, they work until the end of its last day (`accessEndOf`).
    * A payment that is late is not owed time: they are paused at once.
    */
   async cancel(pro: AuthUser) {
     let subscription = await this.find(pro.id);
-    if (subscription.billingMethod === 'PIX') {
-      // A Pix paid a moment ago counts before anything is taken away.
+    if (subscription.asaasSubscriptionId) {
+      // A payment made a moment ago counts before anything is taken away.
       await this.charges.refresh(subscription);
       subscription = await this.find(pro.id);
     }
@@ -387,8 +391,8 @@ export class SubscriptionsService {
     if (subscription.status === 'TRIAL' && subscription.trialEndsAt > now) {
       await this.prisma.subscription.update({ where: { id: subscription.id }, data: { ...noCard, status: 'TRIAL', accessUntil: null } });
     } else {
-      const paidUntil =
-        subscription.status === 'ACTIVE' && subscription.nextChargeAt && subscription.nextChargeAt > now ? subscription.nextChargeAt : null;
+      const monthEnd = subscription.status === 'ACTIVE' && subscription.nextChargeAt ? accessEndOf(subscription.nextChargeAt) : null;
+      const paidUntil = monthEnd && monthEnd > now ? monthEnd : null;
       await this.prisma.subscription.update({
         where: { id: subscription.id },
         data: {
@@ -451,6 +455,31 @@ export class SubscriptionsService {
       }
     }
     return warned + decided.length;
+  }
+
+  /**
+   * Daily: who cancelled hears it `ACCESS_END_WARNING_DAYS` before the last day of the month already paid. Only
+   * those verified, since the others do not get orders anyway.
+   */
+  async processAccessEndWarnings(): Promise<number> {
+    const cancelled = await this.prisma.subscription.findMany({
+      where: { status: 'CANCELLED', accessUntil: { gt: new Date() }, professional: { verifiedAt: { not: null } } },
+      select: { professionalId: true, accessUntil: true },
+    });
+    const days = BusinessRules.ACCESS_END_WARNING_DAYS;
+    let warned = 0;
+    for (const { professionalId, accessUntil } of cancelled) {
+      const lastDay = new Date(accessUntil!.getTime() - 1);
+      if (daysUntil(lastDay) !== days) continue;
+      const [, month, day] = toAsaasDate(lastDay).split('-');
+      await this.notifications.enqueue([professionalId], {
+        type: 'subscription.access_ending',
+        title: `Sua assinatura acaba em ${days} dias`,
+        body: `Você recebe pedidos novos até ${day}/${month}. Para continuar depois, reative em Perfil > Assinatura.`,
+      });
+      warned += 1;
+    }
+    return warned;
   }
 
   /** Monthly price of a plan, or null while the plan has no price set. */

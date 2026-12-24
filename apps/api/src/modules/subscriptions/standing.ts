@@ -8,7 +8,7 @@ export interface SubscriptionStanding {
   overdueSince: Date | null;
   /** Card or Pix set up in Asaas: at the end of the free period the first charge is on its way. */
   asaasSubscriptionId: string | null;
-  /** Cancelled with time already paid (or still free): works until this moment. */
+  /** Cancelled with a month already paid: works until this moment, midnight after the last day. */
   accessUntil: Date | null;
 }
 
@@ -18,10 +18,10 @@ export interface SubscriptionStanding {
  * - free period over with a card or Pix set up, for up to the grace days, while the first charge is paid and
  *   confirmed (the webhook then makes it ACTIVE, or OVERDUE with the grace counted from the due date);
  * - paid, or payment late for less than the grace days;
- * - cancelled, until the end of the month already paid.
+ * - cancelled, until the end of the last day of the month already paid.
  * Not while awaiting the first Pix with no free or paid time left (AWAITING_PAYMENT).
- * Outside it the professional is paused: no new orders or quotes, the "Trabalho" tab keeps only the services
- * booked before, and the app works as for a client. Profile, ratings and verification stay, so paying
+ * Outside it the professional is paused: no new orders. What they already had goes on to the end: services booked,
+ * quotes sent (the client can still accept), and direct orders waiting for an answer. Profile, ratings and verification stay, so paying
  * again brings everything back at once.
  */
 export function subscriptionInGoodStanding(s: SubscriptionStanding | null | undefined, now = Date.now()): boolean {

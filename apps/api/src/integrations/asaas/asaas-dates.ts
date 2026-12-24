@@ -10,3 +10,6 @@ const brasiliaDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_P
  * after 21:00 in Brasília, and a charge meant for today would move to tomorrow.
  */
 export const toAsaasDate = (date: Date) => brasiliaDate.format(date);
+
+/** Midnight in Brasília at the start of a date's day. */
+export const startOfBrasiliaDay = (date: Date) => new Date(`${toAsaasDate(date)}T00:00:00-03:00`);

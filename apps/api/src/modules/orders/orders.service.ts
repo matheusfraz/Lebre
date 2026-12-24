@@ -129,8 +129,9 @@ export class OrdersService {
 
   /** Orders a professional can see right now. Only the neighborhood, never the address. */
   async listAvailable(pro: AuthUser, query: ListOrdersDto) {
-    // A professional not verified yet or paused (no subscription) sees no new orders, even ones shown to them before.
-    if (!(await takesNewWork(this.prisma, pro.id))) return [];
+    // A professional not verified yet or paused (no subscription) sees no open orders, even ones shown to them before:
+    // only direct orders still waiting for their answer (see `isDirectTo`).
+    const directOnly = !(await takesNewWork(this.prisma, pro.id));
     const rows = await this.prisma.$queryRaw<
       {
         id: string;
@@ -167,6 +168,7 @@ export class OrdersService {
       WHERE v.professional_id = ${pro.id}::uuid
         AND o.status IN ('OPEN', 'NEGOTIATING')
         AND (o.type = 'DIRECT' OR ${pro.suspended} = false)
+        AND (${directOnly} = false OR (o.type = 'DIRECT' AND o.target_professional_id = ${pro.id}::uuid))
         AND NOT EXISTS (
           SELECT 1 FROM quotes q WHERE q.order_id = o.id AND q.professional_id = ${pro.id}::uuid
             AND (q.status IN ('SENT', 'PAUSED', 'ACCEPTED') OR q.created_at >= o.wave_started_at)
@@ -183,6 +185,28 @@ export class OrdersService {
       client: this.clientCard(client_name, client_photo_path, null),
       clientRating: clientRating({ avg: client_rating_avg, count: client_rating_count }),
     }));
+  }
+
+  /**
+   * How many open orders of the professional's categories were made in their city in the last days. Only the number:
+   * the app shows it to who has no subscription, as what they are missing.
+   */
+  async countNearby(pro: AuthUser): Promise<{ count: number; days: number }> {
+    const days = BusinessRules.MISSED_ORDERS_WINDOW_DAYS;
+    const [{ count }] = await this.prisma.$queryRaw<{ count: number }[]>`
+      SELECT COUNT(*)::int AS count
+      FROM orders o
+      JOIN addresses a ON a.id = o.address_id
+      JOIN professional_profiles p ON p.user_id = ${pro.id}::uuid
+      WHERE o.type = 'OPEN'
+        AND o.status <> 'CANCELLED'
+        AND o.created_at > (now() AT TIME ZONE 'UTC') - make_interval(days => ${days})
+        AND o.client_id <> p.user_id
+        AND ${inCity(Prisma.sql`a.city_id`)}
+        AND EXISTS (SELECT 1 FROM professional_categories pc WHERE pc.professional_id = p.user_id AND pc.category_id = o.category_id)
+        AND ${notBlockedSql(Prisma.sql`p.user_id`, Prisma.sql`o.client_id`)}
+    `;
+    return { count, days };
   }
 
   private clientCard(name: string | null, photoPath: string | null, deletedAt: Date | null) {

@@ -21,6 +21,7 @@ export type NotificationType =
   | 'review.available'
   | 'subscription.trial_ending'
   | 'subscription.first_charge_soon'
+  | 'subscription.access_ending'
   | 'subscription.payment_failed'
   | 'subscription.payment_received'
   | 'subscription.pix_ready'

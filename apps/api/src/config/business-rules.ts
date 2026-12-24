@@ -45,6 +45,10 @@ export const BusinessRules = {
    */
   TRIAL_WARNING_DAYS: [30, 7, 1] as readonly number[],
   FIRST_CHARGE_WARNING_DAY: 7,
+  /** Who cancelled is told this many days before the last day of the month already paid. */
+  ACCESS_END_WARNING_DAYS: 3,
+  /** Days counted in "pedidos novos na sua cidade", shown to a professional without a subscription. */
+  MISSED_ORDERS_WINDOW_DAYS: 7,
   /** A professional must be this old (birth date typed on the verification). */
   MIN_PROFESSIONAL_AGE: 18,
   /**

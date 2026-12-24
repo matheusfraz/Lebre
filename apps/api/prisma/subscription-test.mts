@@ -7,10 +7,11 @@
  *   pnpm --filter @lebre/api subscription:test start <e-mail>   ends the free period now, so card and Pix charge today
  *   pnpm --filter @lebre/api subscription:test pay <e-mail>     pays the open charge and tells the API
  *   pnpm --filter @lebre/api subscription:test late <e-mail>    makes the open charge overdue and tells the API
+ *   pnpm --filter @lebre/api subscription:test end <e-mail>     after cancelling: ends the days already paid now
  *   pnpm --filter @lebre/api subscription:test status <e-mail>  shows where the subscription is
  *   pnpm --filter @lebre/api subscription:test reset <e-mail>   back to the free period, with nothing chosen
  *
- * `start` and `reset` change that account's row in the database of apps/api/.env. Refuses to run unless Asaas is the
+ * `start`, `end` and `reset` change that account's row in the database of apps/api/.env. Refuses to run unless Asaas is the
  * sandbox and the API is on this computer.
  */
 import 'dotenv/config';
@@ -52,8 +53,11 @@ const [command, email] = process.argv.slice(2);
 try {
   assertSandbox();
   if (command === 'setup') setup();
-  else if (email && ['start', 'pay', 'late', 'status', 'reset'].includes(command)) await onAccount(email.trim().toLowerCase());
-  else throw new Error('Use: subscription:test setup | start <e-mail> | pay <e-mail> | late <e-mail> | status <e-mail> | reset <e-mail>');
+  else if (email && ['start', 'pay', 'late', 'end', 'status', 'reset'].includes(command)) await onAccount(email.trim().toLowerCase());
+  else
+    throw new Error(
+      'Use: subscription:test setup | start <e-mail> | pay <e-mail> | late <e-mail> | end <e-mail> | status <e-mail> | reset <e-mail>',
+    );
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
@@ -115,6 +119,10 @@ async function onAccount(address: string) {
         [row.id],
       );
       console.log('The free period of this account is over. In the app, choose card or Pix: the charge is for today.');
+    } else if (command === 'end') {
+      if (row.status !== 'CANCELLED') throw new Error('Cancel the subscription in the app first.');
+      await db.query(`UPDATE subscriptions SET access_until = now() AT TIME ZONE 'utc' WHERE id = $1`, [row.id]);
+      console.log('The days already paid are over. Open the Trabalho tab in the app.');
     } else if (command === 'reset') {
       await reset(db, row);
       console.log('Back to the free period, with nothing chosen.');

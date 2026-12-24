@@ -62,6 +62,7 @@ export class SchedulerService {
       await this.pix.processLate();
       await this.pix.processReminders();
       await this.subscriptions.processTrialWarnings();
+      await this.subscriptions.processAccessEndWarnings();
       await this.admin.purgeReviewedVerificationFiles();
     });
   }

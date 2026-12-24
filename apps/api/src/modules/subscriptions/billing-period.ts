@@ -1,5 +1,6 @@
 import { BusinessRules } from '../../config/business-rules';
 import type { SubscriptionStatus } from '../../generated/prisma/enums.js';
+import { startOfBrasiliaDay } from '../../integrations/asaas/asaas-dates';
 import { daysUntil } from './pix-window';
 
 export interface BillingState {
@@ -42,6 +43,12 @@ export function billingPeriodOf(s: BillingState, now = new Date()): BillingPerio
 
 export const firstChargeOf = (period: BillingPeriod, now = new Date()): Date => ('until' in period ? period.until : now);
 
+/**
+ * Until when a month already paid lasts after cancelling: the whole last day before the next charge would be made.
+ * Paid on 01/01, it works until 31/01 23:59 and stops at 00:00 of 01/02.
+ */
+export const accessEndOf = (nextCharge: Date): Date => startOfBrasiliaDay(nextCharge);
+
 /** The row without its Asaas subscription, keeping the time that is already theirs. */
 export function endedState(period: BillingPeriod) {
   const cleared = {
@@ -57,7 +64,7 @@ export function endedState(period: BillingPeriod) {
     case 'free':
       return { ...cleared, status: 'TRIAL' as const };
     case 'paid':
-      return { ...cleared, status: 'CANCELLED' as const, accessUntil: period.until };
+      return { ...cleared, status: 'CANCELLED' as const, accessUntil: accessEndOf(period.until) };
     case 'late':
       return { ...cleared, status: 'OVERDUE' as const, overdueSince: period.since };
     case 'none':

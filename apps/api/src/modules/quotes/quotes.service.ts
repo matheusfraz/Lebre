@@ -9,7 +9,7 @@ import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CapacityService } from '../professionals/capacity.service';
-import { assertTakesNewWork } from '../professionals/takes-work';
+import { assertTakesNewWork, isDirectTo } from '../professionals/takes-work';
 import { isBlockedBetween, notBlockedBy } from '../safety/blocks';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 import { isStaleQuote } from './stale-quote';
@@ -47,7 +47,7 @@ export class QuotesService {
       if (order.declinedAt && order.targetProfessionalId === pro.id) throw new ForbiddenException('You refused this order');
       if (order.type === 'OPEN' && pro.suspended) throw new ForbiddenException('You are suspended from open orders');
 
-      await assertTakesNewWork(tx, pro.id);
+      if (!isDirectTo(order, pro.id)) await assertTakesNewWork(tx, pro.id);
       const profile = await tx.professionalProfile.findUniqueOrThrow({ where: { userId: pro.id } });
       if (profile.status !== 'AVAILABLE') throw new BadRequestException('You are busy and cannot send new quotes');
 
@@ -154,7 +154,10 @@ export class QuotesService {
     return quotes.map((q) => ({ ...q, professional: { ...q.professional, user: withPhotoUrl(this.storage, q.professional.user) } }));
   }
 
-  /** Accepting closes the order, rejects the other quotes and creates the booking. */
+  /**
+   * Accepting closes the order, rejects the other quotes and creates the booking. The professional's subscription is
+   * not checked: a quote sent while it was active is worth the same after it ends.
+   */
   async accept(client: AuthUser, quoteId: string) {
     const result = await this.prisma.$transaction(async (tx) => {
       const quote = await this.findQuote(quoteId, tx);

@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { AsaasService } from '../../src/integrations/asaas/asaas.service';
-import { fromAsaasDate, toAsaasDate } from '../../src/integrations/asaas/asaas-dates';
+import { fromAsaasDate, startOfBrasiliaDay, toAsaasDate } from '../../src/integrations/asaas/asaas-dates';
 import { FREE_PERIOD_END } from '../../src/modules/subscriptions/free-trial';
 import { PixService } from '../../src/modules/subscriptions/pix.service';
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
@@ -398,7 +398,7 @@ describe('Subscription by Pix', () => {
     await pay(chargesOf((await row(paid)).asaasSubscriptionId)[0]);
     const { nextChargeAt } = await row(paid);
     const res = await (await t.as(paid)).post('/subscriptions/me/cancel');
-    expect(res.body).toMatchObject({ status: 'CANCELLED', accessUntil: nextChargeAt!.toISOString() });
+    expect(res.body).toMatchObject({ status: 'CANCELLED', accessUntil: startOfBrasiliaDay(nextChargeAt!).toISOString() });
     expect((await me(paid)).working).toBe(true);
   });
 
