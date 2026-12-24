@@ -6,7 +6,6 @@ export interface Dashboard {
   subscriptions: Partial<Record<'TRIAL' | 'ACTIVE' | 'OVERDUE' | 'CANCELLED' | 'AWAITING_PAYMENT', number>>;
   ordersLast30Days: Partial<Record<string, number>>;
   byCity: { city: string; accounts: number; professionals: number; activeProfessionals: number }[];
-  signupsLast30Days: { day: string; accounts: number; professionals: number }[];
   pending: { verifications: number; reports: number };
   generatedAt: string;
 }
@@ -103,4 +102,17 @@ export interface Page<T> {
   total: number;
   page: number;
   pageSize: number;
+}
+
+export type SignupRange = '7d' | '30d' | '12m' | 'all';
+
+/** GET /admin/signups: the sign-up chart of a period. */
+export interface Signups {
+  range: SignupRange;
+  unit: 'day' | 'month' | 'year';
+  /** First day of the period (null for everything) and today, Brasília calendar. */
+  from: string | null;
+  to: string;
+  buckets: { start: string; accounts: number; professionals: number }[];
+  total: { accounts: number; professionals: number };
 }

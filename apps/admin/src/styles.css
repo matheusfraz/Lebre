@@ -597,6 +597,24 @@ details summary {
   stroke-width: 2;
 }
 
+.signups-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.signups-head h2 {
+  margin: 0;
+}
+.chart-hint {
+  margin-top: 2px;
+}
+.is-loading {
+  opacity: 0.55;
+  transition: opacity 120ms;
+}
 /* Accounts table under the chart: a quiet list inside the chart card. */
 .users {
   display: grid;
@@ -617,8 +635,9 @@ details summary {
   align-items: baseline;
   gap: 10px;
 }
-.users-title h2 {
+.users-title h3 {
   margin: 0;
+  font-size: 1.15rem;
 }
 .users-count {
   font-weight: 800;

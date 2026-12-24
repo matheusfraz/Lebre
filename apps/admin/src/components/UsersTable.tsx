@@ -8,13 +8,22 @@ import { Segmented } from './Segmented';
 type Kind = 'all' | 'professional' | 'client';
 const PAGE_SIZE = 20;
 
-const dayLabel = (day: string) => `${day.slice(8, 10)}/${day.slice(5, 7)}`;
-
 /**
- * Accounts under the sign-up chart: all of them, newest first, or only those of the day clicked on the chart.
- * Search by name or e-mail and filter by professional / client only.
+ * Accounts under the sign-up chart: those of the period picked there (or of the bar clicked), newest first, with
+ * the same total as the chart. Search by name or e-mail and filter by professional / client only.
  */
-export function UsersTable({ day, onClearDay }: { day: string | null; onClearDay: () => void }) {
+export function UsersTable({
+  from,
+  to,
+  title,
+  onShowPeriod,
+}: {
+  from: string | null;
+  to: string | null;
+  title: string;
+  /** Shown while a bar is picked: back to the whole period. */
+  onShowPeriod?: () => void;
+}) {
   const [typed, setTyped] = useState('');
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<Kind>('all');
@@ -30,12 +39,13 @@ export function UsersTable({ day, onClearDay }: { day: string | null; onClearDay
   }, [typed]);
 
   // Another filter starts again on the first page.
-  useEffect(() => setPage(1), [day, q, kind]);
+  useEffect(() => setPage(1), [from, to, q, kind]);
 
   useEffect(() => {
     let current = true;
     const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), type: kind });
-    if (day) params.set('day', day);
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
     if (q) params.set('q', q);
     setLoading(true);
     api<Page<AdminUser>>(`/admin/users?${params}`)
@@ -45,7 +55,7 @@ export function UsersTable({ day, onClearDay }: { day: string | null; onClearDay
     return () => {
       current = false;
     };
-  }, [day, q, kind, page]);
+  }, [from, to, q, kind, page]);
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const first = data && data.total > 0 ? (data.page - 1) * data.pageSize + 1 : 0;
@@ -55,11 +65,11 @@ export function UsersTable({ day, onClearDay }: { day: string | null; onClearDay
     <section className="users">
       <div className="users-bar">
         <div className="users-title">
-          <h2>{day ? `Contas criadas em ${dayLabel(day)}` : 'Todas as contas'}</h2>
+          <h3>{title}</h3>
           {data && <span className="users-count">{fmtNumber(data.total)}</span>}
-          {day && (
-            <button className="link" onClick={onClearDay}>
-              Ver todas
+          {onShowPeriod && (
+            <button className="link" onClick={onShowPeriod}>
+              Ver o período todo
             </button>
           )}
         </div>
@@ -90,9 +100,7 @@ export function UsersTable({ day, onClearDay }: { day: string | null; onClearDay
       {error && <p className="error">{error}</p>}
       {!data && loading && <p className="muted">Carregando…</p>}
       {data && data.total === 0 && (
-        <p className="users-empty">
-          {q ? `Nenhuma conta com “${q}”${day ? ' nesse dia' : ''}.` : day ? 'Nenhuma conta criada nesse dia.' : 'Nenhuma conta ainda.'}
-        </p>
+        <p className="users-empty">{q ? `Nenhuma conta com “${q}” nesse período.` : 'Nenhuma conta criada nesse período.'}</p>
       )}
       {data && data.total > 0 && (
         <>
@@ -182,7 +190,7 @@ const initials = (name: string | null) =>
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
+    .map((w) => w.charAt(0).toUpperCase())
     .join('') || '?';
 
 const time = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short', timeZone: 'America/Sao_Paulo' });

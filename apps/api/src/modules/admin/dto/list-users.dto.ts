@@ -11,6 +11,16 @@ export class ListUsersDto extends PaginationQueryDto {
   @Matches(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
   day?: string;
 
+  @ApiPropertyOptional({ example: '2026-12-01', description: 'Only accounts created on this day or later (Brasília time)' })
+  @IsOptional()
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+  from?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-31', description: 'Only accounts created on this day or earlier (Brasília time)' })
+  @IsOptional()
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/)
+  to?: string;
+
   @ApiPropertyOptional({ example: 'joao', description: 'Part of the name or of the e-mail, accents and case aside' })
   @IsOptional()
   @IsString()

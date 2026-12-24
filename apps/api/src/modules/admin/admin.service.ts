@@ -15,6 +15,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { listedProfessional } from '../ranking/ranking.sql';
 import { AdminActionsService } from './admin-actions.service';
 import { type ListUsersDto } from './dto/list-users.dto';
+import { type SignupRange, type SignupsDto } from './dto/signups.dto';
 import { type ListVerificationsDto } from './dto/list-verifications.dto';
 import { type CloseReportDto, type ListReportsDto } from './dto/report.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
@@ -33,6 +34,23 @@ const activeProfessional = Prisma.sql`(${listedProfessional} AND p.status <> 'SU
  * so they are read as UTC first; otherwise a sign-up at 22:30 in Brasília would count on the next day.
  */
 const brasiliaDay = (column: Prisma.Sql) => Prisma.sql`((${column} AT TIME ZONE 'UTC') AT TIME ZONE 'America/Sao_Paulo')::date`;
+
+/** Shifts a YYYY-MM-DD day by days or months, on the calendar (no time zone involved). */
+const shiftDay = (day: string, { days = 0, months = 0 }: { days?: number; months?: number }) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1 + months, d + days)).toISOString().slice(0, 10);
+};
+
+/** Size of the chart's bars and the first day they cover, all aligned on the bar size. */
+function signupBuckets(range: SignupRange, today: string, first: string | null): { unit: 'day' | 'month' | 'year'; from: string } {
+  if (range === '7d') return { unit: 'day', from: shiftDay(today, { days: -6 }) };
+  if (range === '30d') return { unit: 'day', from: shiftDay(today, { days: -29 }) };
+  const thisMonth = `${today.slice(0, 7)}-01`;
+  if (range === '12m') return { unit: 'month', from: shiftDay(thisMonth, { months: -11 }) };
+  const start = first ?? today;
+  const months = (Number(today.slice(0, 4)) - Number(start.slice(0, 4))) * 12 + Number(today.slice(5, 7)) - Number(start.slice(5, 7));
+  return months > 24 ? { unit: 'year', from: `${start.slice(0, 4)}-01-01` } : { unit: 'month', from: `${start.slice(0, 7)}-01` };
+}
 
 const whatsappLink = (phone: string | null, text: string) =>
   phone ? `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}` : null;
@@ -130,15 +148,6 @@ export class AdminService {
       ORDER BY accounts DESC, ci.name
       LIMIT 20
     `;
-    const signups = await this.prisma.$queryRaw<{ day: string; accounts: number; professionals: number }[]>`
-      SELECT to_char(d.day, 'YYYY-MM-DD') AS day,
-             (SELECT COUNT(*)::int FROM users u
-               WHERE u.deleted_at IS NULL AND ${brasiliaDay(Prisma.sql`u.created_at`)} = d.day) AS accounts,
-             (SELECT COUNT(*)::int FROM professional_profiles p JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
-               WHERE ${brasiliaDay(Prisma.sql`p.created_at`)} = d.day) AS professionals
-      FROM generate_series((now() AT TIME ZONE 'America/Sao_Paulo')::date - 29, (now() AT TIME ZONE 'America/Sao_Paulo')::date, interval '1 day') AS d(day)
-      ORDER BY d.day
-    `;
     const orders = await this.prisma.$queryRaw<{ status: string; count: number }[]>`
       SELECT o.status::text AS status, COUNT(*)::int AS count
       FROM orders o
@@ -173,9 +182,57 @@ export class AdminService {
         professionals: r.professionals,
         activeProfessionals: r.active_professionals,
       })),
-      signupsLast30Days: signups,
       pending: { verifications: pendingVerifications, reports: openReports },
       generatedAt: new Date().toISOString(),
+    };
+  }
+
+  /**
+   * Sign-up chart of the dashboard: new accounts and new professional profiles per day (7 and 30 days), per month
+   * (12 months) or, for everything, per month or per year once there are more than 24 months. Counted by the
+   * database on the Brasília calendar, so only the bars travel. Deleted accounts never count. `from` and `to` are
+   * the days the account list uses for the same period, so its total matches the chart's.
+   */
+  async signups({ range = '30d' }: SignupsDto) {
+    const [{ today, first }] = await this.prisma.$queryRaw<{ today: string; first: string | null }[]>`
+      SELECT to_char((now() AT TIME ZONE 'America/Sao_Paulo')::date, 'YYYY-MM-DD') AS today,
+             to_char(MIN(${brasiliaDay(Prisma.sql`u.created_at`)}), 'YYYY-MM-DD') AS first
+      FROM users u
+      WHERE u.deleted_at IS NULL
+    `;
+    const { unit, from } = signupBuckets(range, today, first);
+    const accountDay = brasiliaDay(Prisma.sql`u.created_at`);
+    const proDay = brasiliaDay(Prisma.sql`p.created_at`);
+    const buckets = await this.prisma.$queryRaw<{ start: string; accounts: number; professionals: number }[]>`
+      WITH a AS (
+        SELECT date_trunc(${unit}, ${accountDay}) AS b, COUNT(*)::int AS n
+        FROM users u
+        WHERE u.deleted_at IS NULL AND ${accountDay} >= ${from}::date
+        GROUP BY 1
+      ),
+      p AS (
+        SELECT date_trunc(${unit}, ${proDay}) AS b, COUNT(*)::int AS n
+        FROM professional_profiles p
+        JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
+        WHERE ${proDay} >= ${from}::date
+        GROUP BY 1
+      )
+      SELECT to_char(g.b, 'YYYY-MM-DD') AS start, COALESCE(a.n, 0) AS accounts, COALESCE(p.n, 0) AS professionals
+      FROM generate_series(${from}::date, ${today}::date, ${`1 ${unit}`}::interval) AS g(b)
+      LEFT JOIN a ON a.b = g.b
+      LEFT JOIN p ON p.b = g.b
+      ORDER BY g.b
+    `;
+    return {
+      range,
+      unit,
+      from: range === 'all' ? null : from,
+      to: today,
+      buckets,
+      total: {
+        accounts: buckets.reduce((sum, b) => sum + b.accounts, 0),
+        professionals: buckets.reduce((sum, b) => sum + b.professionals, 0),
+      },
     };
   }
 
@@ -184,9 +241,12 @@ export class AdminService {
    * the sign-up chart counts them), with a name or e-mail search and professional / client-only filter.
    * Deleted accounts never show, as in every dashboard number.
    */
-  async listUsers({ day, q, type = 'all', page, pageSize, skip }: ListUsersDto) {
+  async listUsers({ day, from, to, q, type = 'all', page, pageSize, skip }: ListUsersDto) {
     const filters: Prisma.Sql[] = [Prisma.sql`u.deleted_at IS NULL`];
-    if (day) filters.push(Prisma.sql`${brasiliaDay(Prisma.sql`u.created_at`)} = ${day}::date`);
+    const createdOn = brasiliaDay(Prisma.sql`u.created_at`);
+    if (day) filters.push(Prisma.sql`${createdOn} = ${day}::date`);
+    if (from) filters.push(Prisma.sql`${createdOn} >= ${from}::date`);
+    if (to) filters.push(Prisma.sql`${createdOn} <= ${to}::date`);
     const term = q?.trim();
     if (term) {
       const like = `%${likeLiteral(fold(term))}%`;

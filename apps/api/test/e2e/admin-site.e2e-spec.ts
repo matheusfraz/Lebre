@@ -159,7 +159,6 @@ describe('Admin site', () => {
       expect(after.professionals.active - before.professionals.active).toBe(1);
       expect(after.professionals.suspended - before.professionals.suspended).toBe(1);
       expect(after.professionals.notVerified - before.professionals.notVerified).toBe(1);
-      expect(after.signupsLast30Days).toHaveLength(30);
       expect(after.byCity.find((c: { city: string }) => c.city === 'Leopoldina, MG').professionals).toBeGreaterThanOrEqual(4);
     });
   });
@@ -192,6 +191,52 @@ describe('Admin site', () => {
       const page2 = (await admin.get(`/admin/users?q=tabela${tag}&page=2&pageSize=1`)).body;
       expect(page2).toMatchObject({ total: 2, page: 2, pageSize: 1 });
       expect(ids(page2)).toEqual([client]);
+    });
+
+    it('counts sign-ups per day, month or year for the period picked, matching the account list of the same days', async () => {
+      const admin = await t.as(await fx.admin(), ADMIN_CLAIMS);
+      const chart = async (range: string) => (await admin.get(`/admin/signups?range=${range}`)).body;
+
+      const week = await chart('7d');
+      expect(week.unit).toBe('day');
+      expect(week.buckets).toHaveLength(7);
+      expect(week.buckets[6].start).toBe(week.to);
+      expect(week.buckets[0].start).toBe(week.from);
+      expect((await chart('30d')).buckets).toHaveLength(30);
+      const year = await chart('12m');
+      expect(year.unit).toBe('month');
+      expect(year.buckets).toHaveLength(12);
+      expect(year.buckets.every((b: { start: string }) => b.start.endsWith('-01'))).toBe(true);
+      const all = await chart('all');
+      expect(all.from).toBeNull();
+      expect(['month', 'year']).toContain(all.unit);
+
+      // A new client and a new professional today; a deleted account never counts.
+      const before = await chart('7d');
+      await fx.user('Novo da semana');
+      await fx.professional(await fx.category(), 'Profissional da semana');
+      const gone = await fx.user('Apagado da semana');
+      await t.prisma.user.update({ where: { id: gone }, data: { deletedAt: new Date() } });
+      const after = await chart('7d');
+      expect(after.total.accounts - before.total.accounts).toBe(2);
+      expect(after.total.professionals - before.total.professionals).toBe(1);
+      expect(after.buckets[6].accounts - before.buckets[6].accounts).toBe(2);
+
+      // The list of the same period has the same total as the chart.
+      const list = (await admin.get(`/admin/users?from=${after.from}&to=${after.to}&pageSize=1`)).body;
+      expect(list.total).toBe(after.total.accounts);
+      expect((await admin.get('/admin/users?from=2026-02-30x')).status).toBe(400);
+      expect((await admin.get('/admin/signups?range=5y')).status).toBe(400);
+    });
+
+    it('counts a sign-up late in the evening on its Brasília day and month', async () => {
+      const admin = await t.as(await fx.admin(), ADMIN_CLAIMS);
+      const tag = randomUUID().slice(0, 6);
+      const late = await fx.user(`Mes${tag}`);
+      // 01:30 UTC on Dec 1 is still Nov 30 in Brasília.
+      await t.prisma.user.update({ where: { id: late }, data: { createdAt: new Date('2026-12-01T01:30:00Z') } });
+      expect((await admin.get(`/admin/users?from=2026-11-01&to=2026-11-30&q=mes${tag}`)).body.total).toBe(1);
+      expect((await admin.get(`/admin/users?from=2026-12-01&q=mes${tag}`)).body.total).toBe(0);
     });
 
     it('shows the accounts of one day of the chart (Brasília time) and refuses a day that is not a date', async () => {

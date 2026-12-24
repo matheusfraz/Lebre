@@ -9,6 +9,7 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { AdminService } from './admin.service';
 import { SignInCodeDto } from './dto/sign-in-code.dto';
 import { ListUsersDto } from './dto/list-users.dto';
+import { SignupsDto } from './dto/signups.dto';
 import { ListVerificationsDto } from './dto/list-verifications.dto';
 import { CloseReportDto, ListReportsDto } from './dto/report.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
@@ -45,6 +46,11 @@ export class AdminController {
   @Get('dashboard')
   dashboard() {
     return this.admin.dashboard();
+  }
+
+  @Get('signups')
+  signups(@Query() query: SignupsDto) {
+    return this.admin.signups(query);
   }
 
   @Get('users')
