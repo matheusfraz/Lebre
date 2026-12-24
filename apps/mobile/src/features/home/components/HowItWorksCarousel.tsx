@@ -10,20 +10,21 @@ interface SlideLook {
   color: string;
   /** Graph paper of the slide, lighter than its color. */
   gridLine: string;
+  /** White, except over the yellow, where it cannot be read. */
+  textColor: string;
 }
 
 /**
  * Colors as strong as each other, worked out in OKLCH from the purple of the brand. Green, blue and red have its
- * saturation (93% of the most their hue can have) and one lightness, 0.66. The yellow is a golden one, 0.72:
- * the one of the brand is too light for the white text. Every line is as much lighter than its color as the purple
- * one is (0.05).
+ * saturation (93% of the most their hue can have) and one lightness, 0.66, between the purple and the yellow. Every
+ * line is as much lighter than its color as the purple one is (0.05).
  */
 const LOOKS = {
-  purple: { color: colors.purple, gridLine: pageStyles.home.gridLine },
-  yellow: { color: '#DE9216', gridLine: '#F4A019' },
-  green: { color: '#26AC68', gridLine: '#2BBE74' },
-  blue: { color: '#2499E9', gridLine: '#3FA9F8' },
-  red: { color: '#F84D3E', gridLine: '#F97262' },
+  purple: { color: colors.purple, gridLine: pageStyles.home.gridLine, textColor: colors.white },
+  yellow: { color: colors.yellow, gridLine: '#FDE7A6', textColor: colors.ink },
+  green: { color: '#26AC68', gridLine: '#2BBE74', textColor: colors.white },
+  blue: { color: '#2499E9', gridLine: '#3FA9F8', textColor: colors.white },
+  red: { color: '#F84D3E', gridLine: '#F97262', textColor: colors.white },
 } satisfies Record<string, SlideLook>;
 
 interface Slide {
@@ -182,14 +183,14 @@ function SlideCard({ slide: s, width }: { slide: Slide; width: number }) {
       <GridBackground cell={32} color={s.look.color} line={s.look.gridLine} />
       <View style={{ flex: 1, paddingVertical: spacing.lg, paddingLeft: spacing.lg, gap: 6, justifyContent: 'center' }}>
         {s.step && (
-          <AppText variant="small" color={colors.white} style={{ fontWeight: '800', opacity: 0.9 }}>
+          <AppText variant="small" color={s.look.textColor} style={{ fontWeight: '800', opacity: 0.9 }}>
             Passo {s.step} de {steps}
           </AppText>
         )}
-        <AppText variant="h2" color={colors.white}>
+        <AppText variant="h2" color={s.look.textColor}>
           {s.title}
         </AppText>
-        <AppText variant="small" color={colors.white} style={{ fontWeight: '600' }}>
+        <AppText variant="small" color={s.look.textColor} style={{ fontWeight: '600' }}>
           {s.text}
         </AppText>
         {s.cta && (
