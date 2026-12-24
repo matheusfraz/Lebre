@@ -15,7 +15,11 @@ export function ProfessionalResultCard({ pro }: { pro: ProfessionalNameResult })
   // Same rule as the profile: no review yet means "Novo" instead of a rating.
   const isNew = pro.rating === null || pro.ratingCount === 0;
   return (
-    <Pressable onPress={() => router.push(`/professionals/${pro.id}`)} accessibilityRole="button" accessibilityLabel={`Ver perfil de ${pro.name}`}>
+    <Pressable
+      onPress={() => router.push(`/professionals/${pro.id}`)}
+      accessibilityRole="button"
+      accessibilityLabel={`Ver perfil de ${pro.name}`}
+    >
       <Sticker contentStyle={{ padding: spacing.md, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
         <Avatar name={pro.name} photoUrl={pro.photoUrl} size={56} />
         <View style={{ flex: 1, gap: 6 }}>
@@ -30,13 +34,25 @@ export function ProfessionalResultCard({ pro }: { pro: ProfessionalNameResult })
               </AppText>
             </View>
             {isNew ? (
-              <View style={{ backgroundColor: colors.category.mint, borderWidth: 2, borderColor: colors.ink, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 1 }}>
+              <View
+                style={{
+                  backgroundColor: colors.category.mint,
+                  borderWidth: 2,
+                  borderColor: colors.ink,
+                  borderRadius: radius.pill,
+                  paddingHorizontal: 8,
+                  paddingVertical: 1,
+                }}
+              >
                 <AppText variant="small" style={{ fontWeight: '800', fontSize: 12 }}>
                   Novo
                 </AppText>
               </View>
             ) : (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }} accessibilityLabel={`Nota ${formatRating(pro.rating!)}, ${pro.ratingCount} avaliações`}>
+              <View
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
+                accessibilityLabel={`Nota ${formatRating(pro.rating!)}, ${pro.ratingCount} avaliações`}
+              >
                 <Star size={15} color={colors.ink} fill={colors.yellow} strokeWidth={2} />
                 <AppText variant="small" style={{ fontWeight: '800' }}>
                   {formatRating(pro.rating!)}
@@ -54,7 +70,19 @@ export function ProfessionalResultCard({ pro }: { pro: ProfessionalNameResult })
                 return (
                   <View
                     key={c.id}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: color, borderWidth: 2, borderColor: colors.ink, borderRadius: radius.pill, paddingLeft: 6, paddingRight: 9, paddingVertical: 2, maxWidth: '100%' }}
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 4,
+                      backgroundColor: color,
+                      borderWidth: 2,
+                      borderColor: colors.ink,
+                      borderRadius: radius.pill,
+                      paddingLeft: 6,
+                      paddingRight: 9,
+                      paddingVertical: 2,
+                      maxWidth: '100%',
+                    }}
                   >
                     <Icon size={13} color={colors.ink} strokeWidth={2.5} />
                     <AppText variant="small" numberOfLines={1} style={{ fontWeight: '700', fontSize: 12, flexShrink: 1 }}>
