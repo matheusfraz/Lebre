@@ -1,4 +1,5 @@
-import { QueryClient } from '@tanstack/react-query';
+import { focusManager, QueryClient } from '@tanstack/react-query';
+import { AppState, Platform } from 'react-native';
 import { ApiError } from './api';
 
 export const queryClient = new QueryClient({
@@ -9,6 +10,10 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// Back to the app from the background: what is on screen is read again if it is old. React Query only knows how to
+// notice this in a browser.
+if (Platform.OS !== 'web') AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
 
 /** Query keys shared by hooks, mutations and realtime invalidation. */
 export const keys = {

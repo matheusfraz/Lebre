@@ -119,8 +119,13 @@ function Work({ pro }: { pro: MeProfessional }) {
   const quotes = useMyQuotes();
   const bookings = useBookings('professional');
   const nearby = useNearbyOrdersCount(paused);
+  // The tabs stay mounted, so coming back to this one would show the list as it was: an order may have come in meanwhile.
+  const refetchOrders = orders.refetch;
+  useFocusEffect(useCallback(() => void refetchOrders(), [refetchOrders]));
   // The list read while the subscription was active may still have open orders: they no longer count.
   const received = orders.data?.filter((o) => !paused || o.type === 'DIRECT') ?? [];
+  const direct = received.filter((o) => o.type === 'DIRECT');
+  const open = received.filter((o) => o.type !== 'DIRECT');
 
   const busy = pro.status === 'BUSY';
   const active = bookings.data?.filter((b) => ACTIVE.includes(b.status)).length ?? 0;
@@ -180,8 +185,14 @@ function Work({ pro }: { pro: MeProfessional }) {
       ) : section === 'received' ? (
         received.length ? (
           <>
-            {paused && <SectionHeader title="Chegaram antes e esperam sua resposta" />}
-            {received.map((o) => (
+            {direct.length > 0 && (
+              <SectionHeader title={paused ? 'Chegaram antes e esperam sua resposta' : `Enviados direto para você (${direct.length})`} />
+            )}
+            {direct.map((o) => (
+              <AvailableOrderCard key={o.id} order={o} />
+            ))}
+            {direct.length > 0 && open.length > 0 && <SectionHeader title={`Abertos na sua região (${open.length})`} />}
+            {open.map((o) => (
               <AvailableOrderCard key={o.id} order={o} />
             ))}
           </>

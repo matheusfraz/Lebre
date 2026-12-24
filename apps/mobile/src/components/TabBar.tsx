@@ -40,12 +40,13 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
           const focused = state.index === index;
           const Icon = icons[route.name] ?? House;
           const label = descriptors[route.key].options.title ?? route.name;
+          const badge = descriptors[route.key].options.tabBarBadge;
           return (
             <Pressable
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: focused }}
-              accessibilityLabel={label}
+              accessibilityLabel={badge ? `${label}, ${badge} esperando resposta` : label}
               onPress={() => {
                 if (!focused) navigateToTab(route.key);
               }}
@@ -61,7 +62,29 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
                 backgroundColor: focused ? colors.yellow : 'transparent',
               }}
             >
-              <Icon size={22} color={focused ? colors.ink : colors.white} strokeWidth={2.5} />
+              <View>
+                <Icon size={22} color={focused ? colors.ink : colors.white} strokeWidth={2.5} />
+                {!!badge && !focused && (
+                  <View
+                    style={{
+                      position: 'absolute',
+                      top: -8,
+                      right: -10,
+                      minWidth: 19,
+                      height: 19,
+                      paddingHorizontal: 4,
+                      borderRadius: 10,
+                      borderWidth: 2,
+                      borderColor: colors.ink,
+                      backgroundColor: colors.category.coral,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <AppText style={{ fontSize: 10, lineHeight: 13, fontWeight: '900' }}>{badge}</AppText>
+                  </View>
+                )}
+              </View>
               {focused && (
                 <AppText variant="small" style={{ fontWeight: '900' }}>
                   {label}

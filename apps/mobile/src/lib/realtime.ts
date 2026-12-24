@@ -4,6 +4,9 @@ import { env } from './env';
 import { keys, queryClient } from './query';
 import { getAccessToken } from './supabase';
 
+/** Everything the events below keep up to date. */
+const LIVE = [['orders'], ['order'], ['quotes'], ['bookings'], ['booking'], keys.conversations, ['messages']];
+
 /**
  * Connects to the API Socket.IO gateway while signed in and refreshes the affected
  * screens when something changes (new quote, booking update, new message).
@@ -25,6 +28,13 @@ export function useRealtime(enabled: boolean) {
           void getAccessToken().then((fresh) => cb({ token: fresh ?? '' }));
         },
         transports: ['websocket'],
+      });
+
+      // What happened while the connection was down (phone locked, Wi-Fi lost) sent no event here: read it all again.
+      let connectedBefore = false;
+      socket.on('connect', () => {
+        if (connectedBefore) for (const queryKey of LIVE) void queryClient.invalidateQueries({ queryKey });
+        connectedBefore = true;
       });
 
       // Socket.IO does not reconnect by itself after a server-side close: reconnect,

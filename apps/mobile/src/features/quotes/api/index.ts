@@ -7,8 +7,8 @@ export const useQuotes = (orderId: string, enabled = true) =>
   useQuery({ queryKey: keys.quotes(orderId), queryFn: () => api<Quote[]>(`/orders/${orderId}/quotes`), enabled });
 
 /** Professional side: orders released to me (by wave or direct). */
-export const useAvailableOrders = () =>
-  useQuery({ queryKey: keys.availableOrders, queryFn: () => api<AvailableOrder[]>('/orders/available') });
+export const useAvailableOrders = (enabled = true) =>
+  useQuery({ queryKey: keys.availableOrders, queryFn: () => api<AvailableOrder[]>('/orders/available'), enabled });
 
 /** Professional side: how many orders came up in my city lately, for who has no subscription. */
 export const useNearbyOrdersCount = (enabled: boolean) =>
