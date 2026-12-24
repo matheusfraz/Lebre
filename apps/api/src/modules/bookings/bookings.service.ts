@@ -4,6 +4,8 @@ import { BusinessRules } from '../../config/business-rules';
 import { reviewWindowEnd, visibleReview } from '../reviews/reviews.service';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
+import { withPhotoUrl } from '../../integrations/supabase/photo-url';
+import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -23,6 +25,7 @@ export class BookingsService {
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeService,
     private readonly conversations: ConversationsService,
+    private readonly storage: SupabaseStorageService,
   ) {}
 
   listMine(user: AuthUser, query: ListBookingsDto) {
@@ -63,7 +66,14 @@ export class BookingsService {
     });
     // Whether the other side already reviewed (without its stars), so the app can say "it shows when you review too".
     const otherReviewed = !!(await this.prisma.review.count({ where: { bookingId: id, authorId: { not: user.id } } }));
-    return { ...booking, conversationId: conversation?.id ?? null, reviewUntil: reviewWindowEnd(booking), otherReviewed };
+    return {
+      ...booking,
+      client: withPhotoUrl(this.storage, booking.client),
+      professional: { ...booking.professional, user: withPhotoUrl(this.storage, booking.professional.user) },
+      conversationId: conversation?.id ?? null,
+      reviewUntil: reviewWindowEnd(booking),
+      otherReviewed,
+    };
   }
 
   async start(pro: AuthUser, id: string) {

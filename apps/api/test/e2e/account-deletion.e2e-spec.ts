@@ -144,7 +144,7 @@ describe('Account deletion', () => {
     const proAgent = await t.as(pro);
     const conversations = await proAgent.get('/conversations');
     const withClient = conversations.body.find((c: { clientId: string }) => c.clientId === client);
-    expect(withClient.client).toMatchObject({ name: null, photoPath: null });
+    expect(withClient.client).toMatchObject({ name: null, photoUrl: null });
     expect(withClient.client.deletedAt).not.toBeNull();
 
     const detail = await proAgent.get(`/bookings/${booking.id}`);

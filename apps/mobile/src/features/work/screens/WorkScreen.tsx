@@ -243,7 +243,7 @@ function SentQuoteRow({ quote: q }: { quote: MyQuote }) {
       onPress={() => router.push(`/orders/${q.orderId}`)}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <Avatar name={q.order.client.name} size={32} deleted={isDeleted(q.order.client)} />
+        <Avatar name={q.order.client.name} photoUrl={q.order.client.photoUrl} size={32} deleted={isDeleted(q.order.client)} />
         <AppText variant="h3" numberOfLines={1} style={{ flex: 1 }} color={isDeleted(q.order.client) ? colors.muted : undefined}>
           {personFirstName(q.order.client, 'Cliente do Lebre')}
         </AppText>

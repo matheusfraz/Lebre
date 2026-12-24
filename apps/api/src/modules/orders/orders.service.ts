@@ -5,6 +5,7 @@ import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
 import { Urgency } from '../../generated/prisma/enums.js';
 import { StoragePaths, isOrderPhotoPath } from '../../integrations/supabase/storage-paths';
+import { withPhotoUrl } from '../../integrations/supabase/photo-url';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -106,18 +107,24 @@ export class OrdersService {
     return order;
   }
 
-  listMine(clientId: string, query: ListOrdersDto) {
-    return this.prisma.order.findMany({
+  async listMine(clientId: string, query: ListOrdersDto) {
+    const orders = await this.prisma.order.findMany({
       where: { clientId, status: query.status },
       orderBy: { createdAt: 'desc' },
       skip: query.skip,
       take: query.pageSize,
       include: {
         category: { select: { name: true, slug: true } },
-        targetProfessional: { select: { userId: true, user: { select: { name: true, deletedAt: true } } } },
+        targetProfessional: { select: { userId: true, user: { select: { name: true, photoPath: true, deletedAt: true } } } },
         _count: { select: { quotes: { where: { status: { in: [...ACTIVE_QUOTE] } } } } },
       },
     });
+    return orders.map((o) => ({ ...o, targetProfessional: this.targetCard(o.targetProfessional) }));
+  }
+
+  /** The professional a direct order was sent to, with their photo. */
+  private targetCard(target: { userId: string; user: { name: string | null; photoPath: string | null; deletedAt: Date | null } } | null) {
+    return target && { userId: target.userId, user: withPhotoUrl(this.storage, target.user) };
   }
 
   /** Orders a professional can see right now. Only the neighborhood, never the address. */
@@ -189,7 +196,7 @@ export class OrdersService {
       include: {
         category: true,
         client: { select: { name: true, photoPath: true, deletedAt: true } },
-        targetProfessional: { select: { userId: true, user: { select: { name: true, deletedAt: true } } } },
+        targetProfessional: { select: { userId: true, user: { select: { name: true, photoPath: true, deletedAt: true } } } },
         address: { select: { text: true, complement: true, neighborhood: true, city: true, latitude: true, longitude: true } },
         photos: { orderBy: { position: 'asc' } },
         quotes: { where: { professionalId: user.id }, select: { id: true, status: true, createdAt: true } },
@@ -221,6 +228,7 @@ export class OrdersService {
         });
     return {
       ...rest,
+      targetProfessional: this.targetCard(rest.targetProfessional),
       clientCancellations,
       client: isClient ? null : this.clientCard(client.name, client.photoPath, client.deletedAt),
       clientRating: ratingTotals ? clientRating({ avg: ratingTotals._avg.stars, count: ratingTotals._count }) : null,

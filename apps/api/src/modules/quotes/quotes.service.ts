@@ -3,6 +3,8 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
+import { withPhotoUrl } from '../../integrations/supabase/photo-url';
+import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -26,6 +28,7 @@ export class QuotesService {
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeService,
     private readonly conversations: ConversationsService,
+    private readonly storage: SupabaseStorageService,
   ) {}
 
   /** Max 5 active quotes per order, checked with a row lock so two professionals can't take the 5th slot. */
@@ -104,8 +107,8 @@ export class QuotesService {
   }
 
   /** The client sees every quote; a professional sees only their own. */
-  listMine(pro: AuthUser) {
-    return this.prisma.quote.findMany({
+  async listMine(pro: AuthUser) {
+    const quotes = await this.prisma.quote.findMany({
       where: { professionalId: pro.id },
       orderBy: { createdAt: 'desc' },
       take: 50,
@@ -117,19 +120,20 @@ export class QuotesService {
             status: true,
             description: true,
             category: { select: { name: true, slug: true } },
-            // Only the client's name: phone and full address stay hidden until a booking exists.
-            client: { select: { name: true, deletedAt: true } },
+            // Only the client's name and photo: phone and full address stay hidden until a booking exists.
+            client: { select: { name: true, photoPath: true, deletedAt: true } },
           },
         },
       },
     });
+    return quotes.map((q) => ({ ...q, order: { ...q.order, client: withPhotoUrl(this.storage, q.order.client) } }));
   }
 
   async listForOrder(user: AuthUser, orderId: string) {
     const order = await this.prisma.order.findUnique({ where: { id: orderId }, select: { clientId: true } });
     if (!order) throw new NotFoundException('Order not found');
     const isClient = order.clientId === user.id;
-    return this.prisma.quote.findMany({
+    const quotes = await this.prisma.quote.findMany({
       // A professional the client blocked disappears from the order, except the one hired for it.
       where: {
         orderId,
@@ -147,6 +151,7 @@ export class QuotesService {
         },
       },
     });
+    return quotes.map((q) => ({ ...q, professional: { ...q.professional, user: withPhotoUrl(this.storage, q.professional.user) } }));
   }
 
   /** Accepting closes the order, rejects the other quotes and creates the booking. */

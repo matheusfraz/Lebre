@@ -467,7 +467,7 @@ const quoteFor = (
     professional: {
       userId: proId,
       verifiedAt: p.verified ? hours(-500) : null,
-      user: { name: p.name, photoPath: null },
+      user: { name: p.name, photoUrl: null },
       metrics: p.rating ? { adjustedRating: p.rating, ratingCount: p.count } : null,
     },
   };

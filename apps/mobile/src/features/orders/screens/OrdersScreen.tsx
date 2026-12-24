@@ -24,7 +24,13 @@ function OrderRow({ order }: { order: OrderSummary }) {
     >
       {direct && order.targetProfessional && (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <Avatar name={order.targetProfessional.user.name} size={32} round deleted={isDeleted(order.targetProfessional.user)} />
+          <Avatar
+            name={order.targetProfessional.user.name}
+            photoUrl={order.targetProfessional.user.photoUrl}
+            size={32}
+            round
+            deleted={isDeleted(order.targetProfessional.user)}
+          />
           <AppText variant="small" style={{ flex: 1 }}>
             Enviado para{' '}
             <AppText variant="small" style={{ fontWeight: '800' }}>

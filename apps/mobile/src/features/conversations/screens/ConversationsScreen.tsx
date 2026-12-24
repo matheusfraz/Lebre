@@ -37,7 +37,7 @@ export function ConversationsScreen() {
               accessibilityRole="button"
             >
               <Sticker contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
-                <Avatar name={otherName} size={52} round deleted={isDeleted(other)} />
+                <Avatar name={otherName} photoUrl={other.photoUrl} size={52} round deleted={isDeleted(other)} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                     <AppText variant="h3" color={isDeleted(other) ? colors.muted : undefined}>

@@ -71,6 +71,7 @@ export function BookingScreen() {
     name: personName(otherPerson, isPro ? 'Cliente' : 'Profissional'),
     first: gone ? '' : personFirstName(otherPerson),
     phone: otherPerson.phone,
+    photoUrl: otherPerson.photoUrl,
   };
   const step = b.status === 'COMPLETED' ? 3 : b.status === 'IN_PROGRESS' ? (b.completedByProAt ? 2 : 1) : 0;
   const ended = b.status === 'COMPLETED' || b.status === 'CANCELLED' || b.status === 'NO_SHOW';
@@ -90,7 +91,7 @@ export function BookingScreen() {
 
       <Sticker color={colors.purple} contentStyle={{ padding: spacing.lg, gap: spacing.lg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <Avatar name={other.name} size={60} deleted={gone} />
+          <Avatar name={other.name} photoUrl={other.photoUrl} size={60} deleted={gone} />
           <View style={{ flex: 1 }}>
             <AppText variant="h2" color={colors.white}>
               {other.name}

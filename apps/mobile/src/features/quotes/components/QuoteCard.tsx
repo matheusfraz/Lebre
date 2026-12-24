@@ -25,7 +25,7 @@ export function QuoteCard({ quote, onAccept, onReject, accepting, actionsDisable
       contentStyle={{ padding: spacing.lg, gap: spacing.md }}
     >
       <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
-        <Avatar name={p.user.name} size={52} deleted={isDeleted(p.user)} />
+        <Avatar name={p.user.name} photoUrl={p.user.photoUrl} size={52} deleted={isDeleted(p.user)} />
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <AppText variant="h3" numberOfLines={1} style={{ flexShrink: 1 }} color={isDeleted(p.user) ? colors.muted : undefined}>

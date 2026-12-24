@@ -3,6 +3,7 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import type { MessageEvent } from '../../generated/prisma/enums.js';
+import { withPhotoUrl } from '../../integrations/supabase/photo-url';
 import { StoragePaths, isChatPhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
@@ -52,6 +53,8 @@ export class ConversationsService {
     const me = new Set(blocks.filter((b) => b.blockedId === user.id).map((b) => b.blockerId));
     return conversations.map((c, i) => ({
       ...c,
+      client: withPhotoUrl(this.storage, c.client),
+      professional: { user: withPhotoUrl(this.storage, c.professional.user) },
       activeDeal: deals.get(`${c.clientId}:${c.professionalId}`) ?? null,
       blocked: byMe.has(others[i]) || me.has(others[i]),
       blockedByMe: byMe.has(others[i]),

@@ -88,7 +88,7 @@ export function OrderDetailScreen() {
 
       {isOwner && direct && o.targetProfessional && (
         <Sticker contentStyle={{ padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <Avatar name={o.targetProfessional.user.name} size={48} deleted={targetGone} />
+          <Avatar name={o.targetProfessional.user.name} photoUrl={o.targetProfessional.user.photoUrl} size={48} deleted={targetGone} />
           <View style={{ flex: 1 }}>
             <AppText variant="caption" color={colors.muted}>
               PEDIDO DIRETO PARA

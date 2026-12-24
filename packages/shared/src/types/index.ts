@@ -226,7 +226,7 @@ export interface ProfessionalProfile {
 /** The professional a direct order was sent to. */
 export interface OrderTarget {
   userId: string;
-  user: { name: string | null; deletedAt?: string | null };
+  user: { name: string | null; photoUrl?: string | null; deletedAt?: string | null };
 }
 
 export interface OrderSummary {
@@ -304,7 +304,7 @@ export interface Quote {
   professional: {
     userId: string;
     verifiedAt: string | null;
-    user: { name: string | null; photoPath: string | null; deletedAt?: string | null };
+    user: { name: string | null; photoUrl?: string | null; deletedAt?: string | null };
     metrics: { adjustedRating: number; ratingCount: number } | null;
   };
 }
@@ -324,8 +324,8 @@ export interface MyQuote {
     status: OrderStatus;
     description: string;
     category: { name: string; slug: string };
-    /** Only the name: no phone or full address before a booking. */
-    client: { name: string | null; deletedAt?: string | null };
+    /** Only the name and photo: no phone or full address before a booking. */
+    client: { name: string | null; photoUrl?: string | null; deletedAt?: string | null };
   };
 }
 
@@ -356,8 +356,11 @@ export interface BookingDetail {
   order: { description: string; category: Category; address: Address };
   /** The accepted quote, as the professional sent it. */
   quote: { amountCents: number; message: string | null; proposedStartDate: string; createdAt: string };
-  client: { id: string; name: string | null; phone: string | null; deletedAt?: string | null };
-  professional: { userId: string; user: { name: string | null; phone: string | null; deletedAt?: string | null } };
+  client: { id: string; name: string | null; phone: string | null; photoUrl?: string | null; deletedAt?: string | null };
+  professional: {
+    userId: string;
+    user: { name: string | null; phone: string | null; photoUrl?: string | null; deletedAt?: string | null };
+  };
   /** My review, and the other side's once revealed (blind until both review or the window ends). */
   reviews: { authorId: string; stars: number }[];
   /** Last moment to review (7 days after the job or the client's cancellation); null while it is not open. */
@@ -378,8 +381,8 @@ export interface ConversationSummary {
   order: { id: string; status: OrderStatus; category: { name: string } } | null;
   /** Order or service still running between the two. While set, the client cannot make another order. */
   activeDeal: { orderId: string; bookingId: string | null } | null;
-  client: { name: string | null; deletedAt?: string | null };
-  professional: { user: { name: string | null; deletedAt?: string | null } };
+  client: { name: string | null; photoUrl?: string | null; deletedAt?: string | null };
+  professional: { user: { name: string | null; photoUrl?: string | null; deletedAt?: string | null } };
   messages: Message[];
   _count: { messages: number };
   /** One of the two blocked the other: the history stays, without a composer. */
