@@ -219,7 +219,7 @@ function SignupChart({
         ) : (
           <>
             <strong>{fmtNumber(total)}</strong> contas novas · {fmtNumber(totalPros)} perfis de profissional criados.{' '}
-            <span className="muted">Clique num dia para ver quem entrou.</span>
+            <span className="muted">Cada barra mostra quantas contas foram criadas no dia. Clique numa barra para ver quem entrou.</span>
           </>
         )}
       </div>
@@ -231,7 +231,7 @@ function SignupChart({
       >
         <line x1="0" x2={W} y1={H} y2={H} className="axis" />
         {days.map((d, i) => {
-          const h = (d.accounts / max) * (H - 8);
+          const h = (d.accounts / max) * (H - 26);
           const x = i * step + (step - barW) / 2;
           return (
             <g
@@ -255,22 +255,29 @@ function SignupChart({
               {/* Hit area taller and wider than the bar. */}
               <rect className="hit" x={i * step} y={0} width={step} height={H} />
               {d.accounts > 0 && (
-                <path
-                  className={`bar ${d.day === selected ? 'picked' : hover === i ? 'on' : ''}`}
-                  d={roundedTop(x, H - h, barW, h, Math.min(4, barW / 2, h))}
-                />
+                <>
+                  <path
+                    className={`bar ${d.day === selected ? 'picked' : hover === i ? 'on' : ''}`}
+                    d={roundedTop(x, H - h, barW, h, Math.min(4, barW / 2, h))}
+                  />
+                  <text className="bar-value" x={x + barW / 2} y={H - h - 6} textAnchor="middle">
+                    {d.accounts}
+                  </text>
+                </>
               )}
               {(i % 5 === 4 || i === days.length - 1) && (
-                <text x={i * step + step / 2} y={H + 16} textAnchor="middle" className="tick">
+                <text
+                  x={i === days.length - 1 ? W : i * step + step / 2}
+                  y={H + 16}
+                  textAnchor={i === days.length - 1 ? 'end' : 'middle'}
+                  className="tick"
+                >
                   {dayLabel(d.day)}
                 </text>
               )}
             </g>
           );
         })}
-        <text x="0" y="10" className="tick">
-          {max}
-        </text>
       </svg>
     </div>
   );
