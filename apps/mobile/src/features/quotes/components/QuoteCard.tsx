@@ -33,11 +33,11 @@ export function QuoteCard({ quote, onAccept, onReject, accepting, actionsDisable
             </AppText>
             {p.verifiedAt && <BadgeCheck size={18} color={colors.ink} fill={colors.yellow} strokeWidth={2} />}
           </View>
-          {p.metrics && p.metrics.ratingCount > 0 ? (
+          {p.metrics?.averageRating != null ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <Star size={14} color={colors.ink} fill={colors.yellow} strokeWidth={2} />
               <AppText variant="small" style={{ fontWeight: '800' }}>
-                {formatRating(p.metrics.adjustedRating)}
+                {formatRating(p.metrics.averageRating)}
               </AppText>
               <AppText variant="small" color={colors.muted}>
                 ({p.metrics.ratingCount})

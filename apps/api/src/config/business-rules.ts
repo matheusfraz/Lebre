@@ -75,6 +75,11 @@ export const BusinessRules = {
    * its former 30 points were shared among the other three.
    */
   RANKING_WEIGHTS: { rating: 40, responseSpeed: 30, opportunity: 30 } as const,
+  /**
+   * Adjusted rating of the ranking: everyone starts as if they already had `reviews` reviews of `stars` stars, so
+   * one review does not decide a position. Only orders the lists: the app shows the real average (`shown-rating.ts`).
+   */
+  RANKING_STARTING_RATING: { stars: 4, reviews: 5 } as const,
   /** Cities returned by one search for the city a professional serves (`GET /cities`). */
   CITY_SEARCH_LIMIT: 20,
   /**

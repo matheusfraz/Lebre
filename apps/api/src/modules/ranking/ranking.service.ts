@@ -17,6 +17,8 @@ interface Candidate {
  * wave 1 goes to the top 8 by score, wave 2 (after 2 h with fewer than 5 quotes)
  * goes to every eligible professional of the order's city.
  */
+const START = BusinessRules.RANKING_STARTING_RATING;
+
 @Injectable()
 export class RankingService {
   private readonly logger = new Logger(RankingService.name);
@@ -93,7 +95,7 @@ export class RankingService {
                                         bookings_this_month, opportunity_share, updated_at)
       SELECT p.user_id,
              -- Bayesian average: new professionals start near 4.0 instead of 0 or 5
-             COALESCE((SUM(r.stars) + 4.0 * 5) / (COUNT(r.id) + 5), 4.0),
+             (COALESCE(SUM(r.stars), 0) + ${START.stars * START.reviews}::float) / (COUNT(r.id) + ${START.reviews}::int),
              COUNT(r.id),
              resp.avg_minutes,
              COALESCE(b.month_count, 0),

@@ -135,6 +135,7 @@ export interface ProfessionalSearchResult {
   name: string | null;
   photoUrl: string | null;
   description: string | null;
+  /** Real average of the stars received; null without reviews. */
   rating: number | null;
   ratingCount: number;
 }
@@ -217,7 +218,7 @@ export interface ProfessionalProfile {
   verifiedAt: string | null;
   createdAt: string;
   categories: { category: Pick<Category, 'id' | 'name' | 'slug'> }[];
-  metrics: { adjustedRating: number; ratingCount: number } | null;
+  metrics: { averageRating: number | null; ratingCount: number } | null;
   reviews: ReviewItem[];
   completedBookings: number;
   /** Their rating as a client (stars professionals gave them), shown next to the rating for their work. */
@@ -312,7 +313,7 @@ export interface Quote {
     userId: string;
     verifiedAt: string | null;
     user: { name: string | null; photoUrl?: string | null; deletedAt?: string | null };
-    metrics: { adjustedRating: number; ratingCount: number } | null;
+    metrics: { averageRating: number | null; ratingCount: number } | null;
   };
 }
 

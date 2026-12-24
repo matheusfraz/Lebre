@@ -70,7 +70,7 @@ export interface MyProfessional {
   verifiedAt: string | null;
   createdAt: string;
   categories: { category: Category }[];
-  metrics: { adjustedRating: number; ratingCount: number } | null;
+  metrics: { averageRating: number | null; ratingCount: number } | null;
   completedBookings: number;
 }
 

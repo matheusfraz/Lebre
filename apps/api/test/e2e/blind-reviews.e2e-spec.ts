@@ -101,6 +101,35 @@ describe('Blind reviews and client ratings', () => {
     expect(metrics.adjustedRating).toBeCloseTo((1 + 4 * 5) / 6);
   });
 
+  it('people see the real average, never the adjusted one, and no rating before the first review', async () => {
+    const { category, client, pro, booking } = await completedJob();
+    const asClient = await t.as(client);
+    await asClient.put(`/professionals/${pro}/favorite`);
+    const { cityId } = await t.prisma.professionalProfile.findUniqueOrThrow({ where: { userId: pro } });
+    const shown = async () => {
+      await t.app.get(RankingService).refreshMetrics();
+      const favorites = (await asClient.get('/professionals/favorites')).body;
+      const nearby = (await asClient.get(`/professionals?categoryId=${category}&cityId=${cityId}`)).body;
+      const profile = (await asClient.get(`/professionals/${pro}`)).body;
+      const mine = (await (await t.as(pro)).get('/professionals/me')).body;
+      const quotes = (await asClient.get(`/orders/${booking.orderId}/quotes`)).body;
+      return {
+        cards: [favorites[0], nearby[0]].map(({ rating, ratingCount }) => ({ rating, ratingCount })),
+        metrics: [profile.metrics, mine.metrics, quotes[0].professional.metrics],
+      };
+    };
+
+    const none = { rating: null, ratingCount: 0 };
+    const noMetrics = { averageRating: null, ratingCount: 0 };
+    expect(await shown()).toEqual({ cards: [none, none], metrics: [noMetrics, noMetrics, noMetrics] });
+
+    await review(client, booking.id, { stars: 5 });
+    await review(pro, booking.id, { stars: 4 });
+    const five = { rating: 5, ratingCount: 1 };
+    const fiveMetrics = { averageRating: 5, ratingCount: 1 };
+    expect(await shown()).toEqual({ cards: [five, five], metrics: [fiveMetrics, fiveMetrics, fiveMetrics] });
+  });
+
   it('professionals see the client average from 3 ratings, "Novo no Lebre" before', async () => {
     const category = await fx.category();
     const client = await fx.user('Cliente');

@@ -14,6 +14,8 @@ interface ProfessionalCardProps {
 }
 
 export function ProfessionalCard({ pro, category, city }: ProfessionalCardProps) {
+  // Same rule as the profile: no review yet means "Novo no Lebre" instead of a rating.
+  const isNew = pro.rating === null || pro.ratingCount === 0;
   return (
     <Pressable
       onPress={() => router.push(`/professionals/${pro.id}`)}
@@ -40,11 +42,11 @@ export function ProfessionalCard({ pro, category, city }: ProfessionalCardProps)
             </AppText>
           )}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            {pro.rating !== null ? (
+            {!isNew ? (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Star size={15} color={colors.ink} fill={colors.yellow} strokeWidth={2} />
                 <AppText variant="small" style={{ fontWeight: '800' }}>
-                  {formatRating(pro.rating)}
+                  {formatRating(pro.rating!)}
                 </AppText>
                 <AppText variant="small" color={colors.muted}>
                   ({pro.ratingCount})

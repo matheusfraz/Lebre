@@ -469,7 +469,7 @@ const quoteFor = (
       userId: proId,
       verifiedAt: p.verified ? hours(-500) : null,
       user: { name: p.name, photoUrl: null },
-      metrics: p.rating ? { adjustedRating: p.rating, ratingCount: p.count } : null,
+      metrics: p.rating ? { averageRating: p.rating, ratingCount: p.count } : null,
     },
   };
 };
@@ -954,7 +954,7 @@ const myProfessional = () => ({
   verifiedAt: me.professional?.verifiedAt ?? null,
   createdAt: hours(-24 * 400),
   categories: myCategories.map((s) => ({ category: cat(s) })),
-  metrics: { adjustedRating: 4.8, ratingCount: 2 },
+  metrics: { averageRating: 4.8, ratingCount: 2 },
   completedBookings: 14,
 });
 const myReviews = [
@@ -1049,7 +1049,7 @@ function profile(id: string): ProfessionalProfile {
     verifiedAt: p.verified ? hours(-500) : null,
     createdAt: hours(p.count ? -24 * 400 : -24 * 10),
     categories: p.slugs.map((s) => ({ category: cat(s) })),
-    metrics: p.rating ? { adjustedRating: p.rating, ratingCount: p.count } : null,
+    metrics: p.rating ? { averageRating: p.rating, ratingCount: p.count } : null,
     reviews: p.count
       ? [
           {

@@ -11,6 +11,7 @@ import { CitiesService } from '../cities/cities.service';
 import { clientRatingOf, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
 import { ageOn, parseBirthDate } from './birth-date';
 import { CPF_HASH_PURPOSE, cpfContext, isValidCpf } from './cpf';
+import { shownMetrics, shownRating } from '../ranking/shown-rating';
 import { eligibleProfessional, inCity, listedProfessional, score } from '../ranking/ranking.sql';
 import { hasBlocked, isBlockedBetween, notBlockedBy, notBlockedSql, notBlockedWith } from '../safety/blocks';
 import { trialEndFor } from '../subscriptions/free-trial';
@@ -86,7 +87,7 @@ export class ProfessionalsService {
       }),
       this.prisma.booking.count({ where: { professionalId: userId, status: 'COMPLETED' } }),
     ]);
-    return { ...profile, completedBookings };
+    return { ...profile, metrics: shownMetrics(profile.metrics), completedBookings };
   }
 
   async updateMine(userId: string, { cityId, ...dto }: UpdateProfessionalDto) {
@@ -145,8 +146,7 @@ export class ProfessionalsService {
       name: r.name,
       photoUrl: r.photo_path ? this.storage.publicUrl(r.photo_path) : null,
       description: r.description,
-      rating: r.adjusted_rating,
-      ratingCount: r.rating_count ?? 0,
+      ...shownRating({ adjustedRating: r.adjusted_rating, ratingCount: r.rating_count }),
     }));
   }
 
@@ -181,8 +181,7 @@ export class ProfessionalsService {
       name: r.name,
       photoUrl: r.photo_path ? this.storage.publicUrl(r.photo_path) : null,
       description: r.description,
-      rating: r.adjusted_rating,
-      ratingCount: r.rating_count ?? 0,
+      ...shownRating({ adjustedRating: r.adjusted_rating, ratingCount: r.rating_count }),
       city: r.city,
       state: r.state,
       categories: r.categories ?? [],
@@ -210,8 +209,7 @@ export class ProfessionalsService {
       name: p.user.name,
       photoUrl: p.user.photoPath ? this.storage.publicUrl(p.user.photoPath) : null,
       description: p.description,
-      rating: p.metrics?.adjustedRating ?? null,
-      ratingCount: p.metrics?.ratingCount ?? 0,
+      ...shownRating(p.metrics),
     }));
   }
 
@@ -271,6 +269,7 @@ export class ProfessionalsService {
     const { user, _count, ...rest } = profile;
     return {
       ...rest,
+      metrics: shownMetrics(rest.metrics),
       // A professional hires services too: their rating as a client shows next to the one for their work.
       asClient: await clientRatingOf(this.prisma, id),
       name: user.name,

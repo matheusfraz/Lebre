@@ -10,6 +10,7 @@ import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CapacityService } from '../professionals/capacity.service';
 import { assertTakesNewWork, isDirectTo } from '../professionals/takes-work';
+import { shownMetrics } from '../ranking/shown-rating';
 import { isBlockedBetween, notBlockedBy } from '../safety/blocks';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 import { isStaleQuote } from './stale-quote';
@@ -152,7 +153,14 @@ export class QuotesService {
         },
       },
     });
-    return quotes.map((q) => ({ ...q, professional: { ...q.professional, user: withPhotoUrl(this.storage, q.professional.user) } }));
+    return quotes.map((q) => ({
+      ...q,
+      professional: {
+        ...q.professional,
+        user: withPhotoUrl(this.storage, q.professional.user),
+        metrics: shownMetrics(q.professional.metrics),
+      },
+    }));
   }
 
   /**

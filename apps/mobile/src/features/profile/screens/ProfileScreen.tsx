@@ -152,10 +152,10 @@ export function ProfileScreen() {
     router.replace('/welcome');
   }
 
-  // Professionals show the ranking rating of their work; clients their rating as a client (stars only, shown from 3 ratings).
+  // Professionals show the average rating of their work; clients their rating as a client (stars only, shown from 3 ratings).
   const asClient = reviews.data?.asClient;
   const ratingCount = pro ? (myPro.data?.metrics?.ratingCount ?? 0) : (asClient?.count ?? 0);
-  const ratingValue = pro ? myPro.data?.metrics?.adjustedRating : asClient?.average;
+  const ratingValue = pro ? myPro.data?.metrics?.averageRating : asClient?.average;
   const workReviews = reviews.data?.reviews.filter((r) => r.about !== 'CLIENT') ?? [];
   const clientReviews = reviews.data?.reviews.filter((r) => r.about === 'CLIENT') ?? [];
   const waiting = reviews.data?.waiting ?? 0;

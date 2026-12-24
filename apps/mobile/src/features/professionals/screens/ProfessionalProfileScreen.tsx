@@ -53,7 +53,6 @@ export function ProfessionalProfileScreen() {
   if (pro.blockedByMe) return <BlockedProfile />;
 
   const busy = pro.status === 'BUSY';
-  const isNew = !pro.metrics || pro.metrics.ratingCount === 0;
   const mainCategory = pro.categories[0]?.category;
   const since = new Date(pro.createdAt).getFullYear();
   const self = me?.id === pro.userId;
@@ -94,7 +93,7 @@ export function ProfessionalProfileScreen() {
                     name: pro.name,
                     photoUrl: pro.photoUrl,
                     description: pro.description,
-                    rating: pro.metrics?.adjustedRating ?? null,
+                    rating: pro.metrics?.averageRating ?? null,
                     ratingCount: pro.metrics?.ratingCount ?? 0,
                   },
                   favorite: !favorite,
@@ -153,7 +152,7 @@ export function ProfessionalProfileScreen() {
         ratings={[
           {
             as: 'PROFESSIONAL',
-            average: isNew ? null : pro.metrics!.adjustedRating,
+            average: pro.metrics?.averageRating ?? null,
             count: pro.metrics?.ratingCount ?? 0,
             newHint: 'ainda sem notas',
           },
