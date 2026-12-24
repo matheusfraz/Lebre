@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
-import { Bell, ChevronDown, ChevronRight, Heart, MapPin, Plus, Search, X } from 'lucide-react-native';
+import { Bell, ChevronDown, ChevronRight, Heart, MapPin, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { Platform, Pressable, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { AppText, Avatar, IconButton, Loading, Screen, SectionHeader, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { CategoryTile } from '@/features/orders/components/CategoryTile';
 import { useCategories } from '@/features/orders/api';
 import { HowItWorksCarousel } from '../components/HowItWorksCarousel';
+import { NameSearchBar } from '../components/NameSearchBar';
 import { NameSearchResults } from '../components/NameSearchResults';
 import { ProfessionalCard } from '@/features/professionals/components/ProfessionalCard';
 import { NAME_SEARCH_MIN_CHARS, useFavorites, useProfessionals } from '@/features/professionals/api';
@@ -58,29 +59,7 @@ export function ClientHomeScreen() {
         </AppText>
       </AppText>
 
-      <Sticker contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, height: 58 }}>
-        <Search size={22} color={colors.ink} strokeWidth={2.75} style={{ flexShrink: 0 }} />
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Buscar profissional pelo nome"
-          placeholderTextColor={colors.subtle}
-          accessibilityRole="search"
-          accessibilityLabel="Buscar profissional pelo nome"
-          autoCapitalize="words"
-          autoCorrect={false}
-          returnKeyType="search"
-          style={[
-            { flex: 1, minWidth: 0, fontSize: 17, color: colors.text, height: '100%' },
-            Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
-          ]}
-        />
-        {search.length > 0 && (
-          <Pressable onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Limpar busca" hitSlop={10}>
-            <X size={20} color={colors.muted} strokeWidth={2.75} />
-          </Pressable>
-        )}
-      </Sticker>
+      <NameSearchBar value={search} onChange={setSearch} />
 
       {searching ? (
         <NameSearchResults text={search} />

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing } from '@/theme';
 import { AppText } from './AppText';
 import { FittedText } from './FittedText';
+import { useAndroidKeyboardOpen } from './KeyboardFit';
 
 type BottomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -14,6 +15,9 @@ const icons: Record<string, LucideIcon> = { home: House, orders: ClipboardList, 
 /** Floating black pill with the main tabs ("Trabalho" only for subscribed professionals); the active one gets a yellow bubble and its label. */
 export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  // On phones that shrink the window the bar would ride up on the keyboard, over what is being typed.
+  const typing = useAndroidKeyboardOpen();
+  if (typing) return null;
   // Five tabs need tighter bubbles to fit a small phone.
   const compact = state.routes.filter((r) => (descriptors[r.key].options as { href?: string | null }).href !== null).length > 4;
   return (

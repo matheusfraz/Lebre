@@ -1,8 +1,8 @@
 import { cityLabel, type City } from '@lebre/shared';
 import { Check, MapPin, Search } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, View } from 'react-native';
-import { AppText, Loading, Sticker, TextField, useRevealInScreen, type ViewHandle } from '@/components';
+import { useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { AppText, Loading, Sticker, TextField, useKeepAtTop, type ViewHandle } from '@/components';
 import { colors, radius, spacing } from '@/theme';
 import { CITY_SEARCH_MIN_CHARS, useCitySearch } from '../api';
 
@@ -18,14 +18,8 @@ export function CityPicker({ value, onChange }: { value: City | undefined; onCha
   const typed = text.trim().length >= CITY_SEARCH_MIN_CHARS;
   // While searching, the field goes to the top of the screen so the list fits between it and the keyboard.
   const box = useRef<ViewHandle>(null);
-  const reveal = useRevealInScreen();
   const [focused, setFocused] = useState(false);
-  useEffect(() => {
-    if (!focused) return;
-    reveal(box);
-    const shown = Keyboard.addListener('keyboardDidShow', () => reveal(box));
-    return () => shown.remove();
-  }, [focused, reveal, results.data]);
+  useKeepAtTop(box, focused, results.data);
 
   function pick(city: City) {
     onChange(city);

@@ -20,9 +20,20 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { Alert, FlatList, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText, Avatar, Badge, Button, GridBackground, Header, IconButton, Loading } from '@/components';
+import {
+  AppText,
+  Avatar,
+  Badge,
+  Button,
+  GridBackground,
+  Header,
+  IconButton,
+  KeyboardFit,
+  Loading,
+  useAndroidKeyboardOpen,
+} from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useBooking } from '@/features/bookings/api';
 import { OrderModal } from '@/features/orders/components/OrderModal';
@@ -45,6 +56,7 @@ export function ChatScreen() {
   const [text, setText] = useState('');
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   const list = useRef<FlatList<Message>>(null);
+  const typing = useAndroidKeyboardOpen();
 
   const conversation = conversations.data?.find((c) => c.id === id);
   // Both sides can open the other's profile from here; only the client side can make an order.
@@ -101,7 +113,7 @@ export function ChatScreen() {
     <View style={{ flex: 1 }}>
       <GridBackground />
       <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardFit>
           <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.sm }}>
             <Header
               title={otherName || 'Conversa'}
@@ -190,6 +202,8 @@ export function ChatScreen() {
           ) : (
             <FlatList
               ref={list}
+              // The keyboard took room from the list: the last messages stay in view.
+              onLayout={typing ? () => setTimeout(() => list.current?.scrollToEnd({ animated: false }), 50) : undefined}
               data={messages.data}
               keyExtractor={(m) => m.id}
               contentContainerStyle={{ padding: spacing.xl, gap: spacing.sm }}
@@ -220,7 +234,8 @@ export function ChatScreen() {
               }
             />
           )}
-          {isClient && !closed && (
+          {/* On Android the button leaves the little room above the keyboard to the messages. */}
+          {isClient && !closed && !typing && (
             <View style={{ paddingHorizontal: spacing.lg, gap: spacing.xs }}>
               <Button label="Fazer pedido" icon={ClipboardPlus} variant="secondary" compact onPress={makeOrder} disabled={busy} />
               {busy && (
@@ -279,7 +294,7 @@ export function ChatScreen() {
               </Pressable>
             </View>
           )}
-        </KeyboardAvoidingView>
+        </KeyboardFit>
       </SafeAreaView>
       <OrderModal orderId={openOrder} onClose={() => setOpenOrder(null)} />
     </View>
