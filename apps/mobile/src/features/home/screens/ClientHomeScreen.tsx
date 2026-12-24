@@ -9,10 +9,10 @@ import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress'
 import { colors, spacing } from '@/theme';
 import { CategorySection } from '../components/CategorySection';
 import { HomeTopBar } from '../components/HomeTopBar';
+import { HowItWorksCarousel } from '../components/HowItWorksCarousel';
 import { NameSearchBar } from '../components/NameSearchBar';
 import { NameSearchResults } from '../components/NameSearchResults';
 import { NewOrderCard } from '../components/NewOrderCard';
-import { UrgentOrderCard } from '../components/UrgentOrderCard';
 
 /** Professionals shown sideways under "Perto de você"; "Ver todos" has the whole list. */
 const NEARBY_SHOWN = 6;
@@ -45,6 +45,7 @@ export function ClientHomeScreen() {
         <NameSearchResults text={search} />
       ) : (
         <>
+          <HowItWorksCarousel />
           <CategorySection categories={categories.isLoading ? undefined : (categories.data ?? [])} />
 
           {featured && address && (
@@ -72,8 +73,6 @@ export function ClientHomeScreen() {
           ) : (
             <Hint icon={Heart} color={colors.danger} text="Toque no coração no perfil de um profissional para salvar ele aqui." />
           )}
-
-          <UrgentOrderCard />
         </>
       )}
     </TabPage>
