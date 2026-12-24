@@ -47,7 +47,7 @@ export function ChatScreen() {
   const list = useRef<FlatList<Message>>(null);
 
   const conversation = conversations.data?.find((c) => c.id === id);
-  // The client side talks to a professional: it can see their profile and make an order from here.
+  // Both sides can open the other's profile from here; only the client side can make an order.
   const isClient = !!conversation && conversation.clientId === me?.id;
   const other = conversation ? (isClient ? conversation.professional.user : conversation.client) : null;
   // The other side deleted the account: the history stays readable, but nothing new can be sent or ordered.
@@ -96,12 +96,18 @@ export function ChatScreen() {
             <Header
               title={otherName || 'Conversa'}
               right={
-                isClient && !gone ? (
+                conversation && !gone ? (
                   <IconButton
                     icon={UserRound}
-                    label="Ver perfil do profissional"
+                    label={isClient ? 'Ver perfil do profissional' : 'Ver perfil do cliente'}
                     size={48}
-                    onPress={() => router.push(`/professionals/${conversation.professionalId}`)}
+                    onPress={() =>
+                      router.push(
+                        isClient
+                          ? { pathname: '/professionals/[id]', params: { id: conversation.professionalId } }
+                          : { pathname: '/users/[id]', params: { id: conversation.clientId } },
+                      )
+                    }
                   />
                 ) : undefined
               }
