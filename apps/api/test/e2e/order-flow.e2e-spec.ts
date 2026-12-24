@@ -93,6 +93,49 @@ describe('Order flow', () => {
     expect(reviews.body).toEqual([expect.objectContaining({ stars: 5, comment: 'Ótimo serviço' })]);
   });
 
+  it('a direct order whose only quote is rejected or withdrawn stops waiting: the client opens it to everyone or cancels', async () => {
+    const category = await fx.category();
+    const client = await fx.user('Cliente');
+    const address = await fx.address(client);
+    const as = await t.as(client);
+    const status = async (id: string) => (await t.prisma.order.findUniqueOrThrow({ where: { id } })).status;
+    const direct = async (professionalId: string) => {
+      const res = await as.post('/orders').send({
+        type: 'DIRECT',
+        targetProfessionalId: professionalId,
+        categoryId: category,
+        addressId: address,
+        description: 'Trocar o chuveiro do banheiro.',
+        urgency: 'WITHIN_7D',
+      });
+      expect(res.status).toBe(201);
+      return (res.body as { id: string }).id;
+    };
+
+    const pro = await fx.professional(category);
+    const first = await direct(pro);
+    expect((await as.post(`/quotes/${(await flow.quote(pro, first)).id}/reject`)).status).toBe(201);
+    expect(await status(first)).toBe('EXPIRED');
+    expect((await as.post(`/orders/${first}/open-to-all`)).status).toBe(201);
+    expect(await status(first)).toBe('OPEN');
+
+    // It no longer blocks another order to the same professional.
+    const second = await direct(pro);
+    const quote = await flow.quote(pro, second);
+    expect((await (await t.as(pro)).post(`/quotes/${quote.id}/withdraw`)).status).toBe(201);
+    expect(await status(second)).toBe('EXPIRED');
+    expect((await as.post(`/orders/${second}/cancel`).send({ reason: 'Desisti' })).status).toBe(201);
+
+    // One left waiting without a deadline by the old rule is freed by the minute job; one still waiting is not touched.
+    const third = await direct(pro);
+    await as.post(`/quotes/${(await flow.quote(pro, third)).id}/reject`);
+    await t.prisma.order.update({ where: { id: third }, data: { status: 'OPEN' } });
+    const waiting = await direct(await fx.professional(category));
+    await t.app.get(OrdersService).processDirectDeadlines();
+    expect(await status(third)).toBe('EXPIRED');
+    expect(await status(waiting)).toBe('OPEN');
+  });
+
   it('withdrawing the only quote puts the order back to open', async () => {
     const category = await fx.category();
     const client = await fx.user();

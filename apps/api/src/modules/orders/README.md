@@ -1,6 +1,6 @@
 # modules/orders
 
-Order lifecycle (open, negotiating, closed, in progress, completed, cancelled, expired), direct orders with a 4 h deadline (the professional can refuse with a reason, freeing the client at once), photos, address privacy and the no-quote escalation (2 h, 24 h, 72 h).
+Order lifecycle (open, negotiating, closed, in progress, completed, cancelled, expired), direct orders with a 4 h deadline (the professional can refuse with a reason, freeing the client at once; so does the client rejecting its only quote), photos, address privacy and the no-quote escalation (2 h, 24 h, 72 h).
 
 A professional without a subscription sees in `GET /orders/available` only the direct orders that still wait for their answer; `GET /orders/nearby-count` gives how many orders their city and categories had in the last 7 days, only the number.
 

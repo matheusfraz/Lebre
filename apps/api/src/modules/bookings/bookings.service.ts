@@ -114,14 +114,14 @@ export class BookingsService {
     const booking = await this.find(id);
     if (booking.clientId !== client.id) throw new ForbiddenException('Not your booking');
     if (dto.type === 'NO_SHOW' && booking.scheduledStart > new Date()) {
-      throw new BadRequestException('A no-show can only be reported after the scheduled start');
+      throw new BadRequestException('Só dá para avisar que o profissional não veio depois do horário marcado.');
     }
 
     const allowed: BookingStatus[] = dto.type === 'NO_SHOW' ? ['SCHEDULED'] : ['SCHEDULED', 'IN_PROGRESS'];
     return this.update(booking, allowed, async (tx) => {
       // One report of each type per booking (also a unique index).
       const reported = await tx.incident.count({ where: { bookingId: id, type: dto.type } });
-      if (reported) throw new ConflictException('This problem was already reported');
+      if (reported) throw new ConflictException('Você já avisou sobre este problema.');
       await tx.incident.create({ data: { professionalId: booking.professionalId, bookingId: id, type: dto.type } });
       if (dto.type === 'LATE') return tx.booking.findUniqueOrThrow({ where: { id } });
 
@@ -294,7 +294,8 @@ export class BookingsService {
     const result = await this.prisma.$transaction(async (tx) => {
       await this.capacity.lock(booking.professionalId, tx);
       const current = await this.lockBooking(booking.id, tx);
-      if (!allowed.includes(current.status)) throw new ConflictException('This service changed in the meantime, refresh and try again');
+      if (!allowed.includes(current.status))
+        throw new ConflictException('Este serviço mudou enquanto isso. Atualize a tela e tente de novo.');
       const r = await fn(tx, current);
       await this.capacity.recompute(booking.professionalId, tx);
       return r;

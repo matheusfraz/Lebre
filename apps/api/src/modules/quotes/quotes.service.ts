@@ -35,29 +35,30 @@ export class QuotesService {
   async create(pro: AuthUser, orderId: string, dto: CreateQuoteDto) {
     const quote = await this.prisma.$transaction(async (tx) => {
       const order = await this.lockOrder(orderId, tx);
-      if (!['OPEN', 'NEGOTIATING'].includes(order.status)) throw new BadRequestException('This order is no longer open');
-      if (order.clientId === pro.id) throw new BadRequestException('You cannot quote your own order');
+      if (!['OPEN', 'NEGOTIATING'].includes(order.status)) throw new BadRequestException('Este pedido não recebe mais orçamentos.');
+      if (order.clientId === pro.id) throw new BadRequestException('Você não pode mandar orçamento para o seu próprio pedido.');
 
       const visible = await tx.orderVisibility.findUnique({
         where: { orderId_professionalId: { orderId, professionalId: pro.id } },
       });
       if (!visible || (await isBlockedBetween(tx, pro.id, order.clientId)))
-        throw new ForbiddenException('This order is not available to you');
+        throw new ForbiddenException('Este pedido não está disponível para você.');
       // Who refused a direct order does not quote it after the client opens it to everyone.
-      if (order.declinedAt && order.targetProfessionalId === pro.id) throw new ForbiddenException('You refused this order');
-      if (order.type === 'OPEN' && pro.suspended) throw new ForbiddenException('You are suspended from open orders');
+      if (order.declinedAt && order.targetProfessionalId === pro.id) throw new ForbiddenException('Você recusou este pedido.');
+      if (order.type === 'OPEN' && pro.suspended) throw new ForbiddenException('Você está suspenso dos pedidos abertos.');
 
       if (!isDirectTo(order, pro.id)) await assertTakesNewWork(tx, pro.id);
       const profile = await tx.professionalProfile.findUniqueOrThrow({ where: { userId: pro.id } });
-      if (profile.status !== 'AVAILABLE') throw new BadRequestException('You are busy and cannot send new quotes');
+      if (profile.status !== 'AVAILABLE')
+        throw new BadRequestException('Sua agenda está cheia. Conclua um serviço para mandar novos orçamentos.');
 
       // One quote per professional per order (also a unique index), whatever its status. Only a quote from
       // before the order was reopened gives way: the new quote takes its place.
       const mine = await tx.quote.findUnique({ where: { orderId_professionalId: { orderId, professionalId: pro.id } } });
-      if (mine && !isStaleQuote(mine, order)) throw new ConflictException('You already sent a quote for this order');
+      if (mine && !isStaleQuote(mine, order)) throw new ConflictException('Você já enviou um orçamento para este pedido.');
 
       const active = await tx.quote.count({ where: { orderId, status: { in: [...ACTIVE_QUOTE] } } });
-      if (active >= BusinessRules.MAX_QUOTES_PER_ORDER) throw new ConflictException('This order already has 5 quotes');
+      if (active >= BusinessRules.MAX_QUOTES_PER_ORDER) throw new ConflictException('Este pedido já recebeu 5 orçamentos.');
 
       const created = mine
         ? await tx.quote.update({
@@ -65,7 +66,7 @@ export class QuotesService {
             data: { ...dto, message: dto.message ?? null, status: 'SENT', createdAt: new Date() },
           })
         : await tx.quote.create({ data: { ...dto, orderId, professionalId: pro.id } }).catch((error: unknown) => {
-            if (isUniqueViolation(error)) throw new ConflictException('You already sent a quote for this order');
+            if (isUniqueViolation(error)) throw new ConflictException('Você já enviou um orçamento para este pedido.');
             throw error;
           });
       await tx.order.update({
@@ -163,13 +164,14 @@ export class QuotesService {
       const quote = await this.findQuote(quoteId, tx);
       const order = await this.lockOrder(quote.orderId, tx);
       if (order.clientId !== client.id) throw new ForbiddenException('Not your order');
-      if (!['OPEN', 'NEGOTIATING'].includes(order.status)) throw new BadRequestException('This order is closed');
-      if (quote.status !== 'SENT') throw new BadRequestException('This quote cannot be accepted now');
-      if (await isBlockedBetween(tx, client.id, quote.professionalId)) throw new ForbiddenException('You cannot hire this professional');
+      if (!['OPEN', 'NEGOTIATING'].includes(order.status)) throw new BadRequestException('Este pedido já foi encerrado.');
+      if (quote.status !== 'SENT') throw new BadRequestException('Este orçamento não pode ser aceito agora.');
+      if (await isBlockedBetween(tx, client.id, quote.professionalId))
+        throw new ForbiddenException('Você não pode contratar este profissional.');
 
       await this.capacity.lock(quote.professionalId, tx);
       if (!(await this.capacity.hasFreeSlot(quote.professionalId, tx))) {
-        throw new ConflictException('This professional has no free slots right now');
+        throw new ConflictException('Este profissional está com a agenda cheia agora. Tente mais tarde ou escolha outro orçamento.');
       }
 
       await tx.quote.update({ where: { id: quoteId }, data: { status: 'ACCEPTED' } });
@@ -259,7 +261,7 @@ export class QuotesService {
     const result = await this.prisma.$transaction(async (tx) => {
       await this.lockOrder(quote.orderId, tx);
       const changed = await tx.quote.updateMany({ where: { id: quoteId, status: { in: [...ACTIVE_QUOTE] } }, data: { status } });
-      if (changed.count === 0) throw new BadRequestException('Quote is not active');
+      if (changed.count === 0) throw new BadRequestException('Este orçamento não está mais ativo.');
       await this.reopenIfEmpty(quote.orderId, tx);
       const name = await this.conversations.firstName(tx, byId);
       const note = await this.conversations.postEvent(tx, {
@@ -276,11 +278,15 @@ export class QuotesService {
     return result.quote;
   }
 
-  /** Back to OPEN when the last active quote is gone. */
+  /**
+   * When the last active quote is gone, an open order goes back to OPEN. A direct order had only that professional,
+   * who cannot quote it again: it stops waiting, and the client opens it to everyone or cancels it, as after a refusal.
+   */
   private async reopenIfEmpty(orderId: string, tx: Tx): Promise<void> {
     const active = await tx.quote.count({ where: { orderId, status: { in: [...ACTIVE_QUOTE] } } });
     if (active === 0) {
-      await tx.order.updateMany({ where: { id: orderId, status: 'NEGOTIATING' }, data: { status: 'OPEN' } });
+      await tx.order.updateMany({ where: { id: orderId, type: 'DIRECT', status: 'NEGOTIATING' }, data: { status: 'EXPIRED' } });
+      await tx.order.updateMany({ where: { id: orderId, type: 'OPEN', status: 'NEGOTIATING' }, data: { status: 'OPEN' } });
     }
   }
 

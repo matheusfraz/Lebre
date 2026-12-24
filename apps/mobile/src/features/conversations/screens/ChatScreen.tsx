@@ -19,7 +19,7 @@ import {
   XCircle,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Alert, FlatList, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -55,7 +55,6 @@ export function ChatScreen() {
   useQuietConversation(id);
   const [text, setText] = useState('');
   const [openOrder, setOpenOrder] = useState<string | null>(null);
-  const list = useRef<FlatList<Message>>(null);
   const typing = useAndroidKeyboardOpen();
 
   const conversation = conversations.data?.find((c) => c.id === id);
@@ -69,10 +68,6 @@ export function ChatScreen() {
   const blocked = !!conversation?.blocked;
   const closed = gone || blocked;
   const { confirmUnblock } = useBlockActions();
-
-  useEffect(() => {
-    if (messages.data?.length) setTimeout(() => list.current?.scrollToEnd({ animated: true }), 50);
-  }, [messages.data?.length]);
 
   function submit() {
     const value = text.trim();
@@ -201,12 +196,17 @@ export function ChatScreen() {
             <Loading />
           ) : (
             <FlatList
-              ref={list}
-              // The keyboard took room from the list: the last messages stay in view.
-              onLayout={typing ? () => setTimeout(() => list.current?.scrollToEnd({ animated: false }), 50) : undefined}
               data={messages.data}
               keyExtractor={(m) => m.id}
-              contentContainerStyle={{ padding: spacing.xl, gap: spacing.sm }}
+              // Newest first, drawn from the bottom: the last messages stay in view when one arrives or the keyboard opens.
+              // Off while empty, or the text below would show upside down.
+              inverted={!!messages.data?.length}
+              // A short conversation starts at the top of the screen.
+              contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', padding: spacing.xl, gap: spacing.sm }}
+              onEndReached={() => {
+                if (messages.hasNextPage && !messages.isFetchingNextPage) void messages.fetchNextPage();
+              }}
+              ListFooterComponent={messages.isFetchingNextPage ? <Loading /> : undefined}
               ListEmptyComponent={
                 <AppText color={colors.muted} center>
                   {isClient ? 'Tire suas dúvidas com o profissional. Quando quiser, toque em "Fazer pedido".' : 'Nenhuma mensagem ainda.'}

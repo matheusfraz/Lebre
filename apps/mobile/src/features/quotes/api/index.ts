@@ -48,6 +48,13 @@ export function useAcceptQuote(orderId: string) {
 export function useRejectQuote(orderId: string) {
   return useMutation({
     mutationFn: (quoteId: string) => api<Quote>(`/quotes/${quoteId}/reject`, { method: 'POST' }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.quotes(orderId) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.quotes(orderId) });
+      void queryClient.invalidateQueries({ queryKey: keys.order(orderId) });
+      void queryClient.invalidateQueries({ queryKey: keys.myOrders });
+      // The rejected quote is posted in the chat, and a direct order stops blocking a new one.
+      void queryClient.invalidateQueries({ queryKey: keys.conversations });
+      void queryClient.invalidateQueries({ queryKey: ['messages'] });
+    },
   });
 }

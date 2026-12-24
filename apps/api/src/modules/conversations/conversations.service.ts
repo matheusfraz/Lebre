@@ -96,10 +96,11 @@ export class ConversationsService {
 
   /** Client opens (or reopens) the chat with a professional, with or without an order. */
   async start(client: AuthUser, professionalId: string) {
-    if (client.id === professionalId) throw new BadRequestException('You cannot message yourself');
+    if (client.id === professionalId) throw new BadRequestException('Você não pode mandar mensagem para si mesmo.');
     const pro = await this.prisma.professionalProfile.count({ where: { userId: professionalId, user: { deletedAt: null } } });
     if (!pro) throw new NotFoundException('Professional not found');
-    if (await isBlockedBetween(this.prisma, client.id, professionalId)) throw new ForbiddenException('You cannot message this person');
+    if (await isBlockedBetween(this.prisma, client.id, professionalId))
+      throw new ForbiddenException('Não é possível mandar mensagens para esta pessoa.');
     return this.prisma.conversation.upsert({
       where: { clientId_professionalId: { clientId: client.id, professionalId } },
       create: { clientId: client.id, professionalId },
@@ -137,7 +138,7 @@ export class ConversationsService {
     const other = conversation.clientId === user.id ? conversation.professionalId : conversation.clientId;
     // The history stays readable, but nobody receives messages after deleting the account.
     if (await this.prisma.user.count({ where: { id: other, deletedAt: { not: null } } })) {
-      throw new ConflictException('This account was deleted');
+      throw new ConflictException('Esta conta foi excluída.');
     }
     // Blocked either way: the chat stays readable, nothing new goes through.
     await this.assertNotBlocked(user, conversation);
@@ -257,7 +258,8 @@ export class ConversationsService {
 
   private async assertNotBlocked(user: AuthUser, conversation: { clientId: string; professionalId: string }): Promise<void> {
     const other = conversation.clientId === user.id ? conversation.professionalId : conversation.clientId;
-    if (await isBlockedBetween(this.prisma, user.id, other)) throw new ForbiddenException('You cannot message this person');
+    if (await isBlockedBetween(this.prisma, user.id, other))
+      throw new ForbiddenException('Não é possível mandar mensagens para esta pessoa.');
   }
 
   private async findParticipant(user: AuthUser, id: string) {

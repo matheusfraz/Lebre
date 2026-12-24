@@ -89,16 +89,16 @@ export class ReviewsService {
 
       const clientCancelled = booking.status === 'CANCELLED' && booking.cancelledById === booking.clientId;
       if (booking.status !== 'COMPLETED' && !(clientCancelled && !byClient))
-        throw new BadRequestException('Reviews open after the job is completed');
+        throw new BadRequestException('A avaliação abre depois que o serviço for concluído.');
       const windowEnd = reviewWindowEnd(booking)!;
-      if (windowEnd <= new Date()) throw new BadRequestException('The time to review this job has ended');
+      if (windowEnd <= new Date()) throw new BadRequestException('O prazo para avaliar este serviço acabou.');
       if (!byClient && dto.comment?.trim()) throw new BadRequestException('Clients are rated with stars only');
       // Nobody rates an account that was deleted: the rating would describe no one.
       const target = byClient ? booking.professionalId : booking.clientId;
-      if (await tx.user.count({ where: { id: target, deletedAt: { not: null } } })) throw new ConflictException('This account was deleted');
+      if (await tx.user.count({ where: { id: target, deletedAt: { not: null } } })) throw new ConflictException('Esta conta foi excluída.');
 
       const exists = await tx.review.findUnique({ where: { bookingId_authorId: { bookingId, authorId: user.id } } });
-      if (exists) throw new ConflictException('You already reviewed this job');
+      if (exists) throw new ConflictException('Você já avaliou este serviço.');
 
       // The other side already reviewed: both show now. A cancelled booking has no review from the client.
       const other = await tx.review.findFirst({ where: { bookingId, authorId: { not: user.id } } });
@@ -120,7 +120,7 @@ export class ReviewsService {
         })
         .catch((error: unknown) => {
           // Two taps at once both pass the check above; the unique index stops the second one.
-          if (isUniqueViolation(error)) throw new ConflictException('You already reviewed this job');
+          if (isUniqueViolation(error)) throw new ConflictException('Você já avaliou este serviço.');
           throw error;
         });
     });

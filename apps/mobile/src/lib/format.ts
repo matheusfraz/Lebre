@@ -30,12 +30,16 @@ export function orderStatusFor(order: {
   status: OrderStatus;
   targetProfessional: { user: { name: string | null } } | null;
   declinedAt?: string | null;
+  deadlineMissedAt?: string | null;
 }): StatusStyle {
   if (order.type === 'DIRECT') {
     const name = firstName(order.targetProfessional?.user.name) || 'o profissional';
     if (order.status === 'OPEN') return { label: `Aguardando ${name} responder`, color: colors.yellow };
     if (order.status === 'NEGOTIATING') return { label: `${name} enviou um orçamento`, color: colors.yellow };
     if (order.status === 'EXPIRED' && order.declinedAt) return { label: `${name} não pode atender`, color: colors.category.coral };
+    // Neither refused nor late: the client rejected the quote.
+    if (order.status === 'EXPIRED' && !order.deadlineMissedAt)
+      return { label: `Você recusou o orçamento de ${name}`, color: colors.category.coral };
     if (order.status === 'EXPIRED') return { label: `${name} não respondeu a tempo`, color: colors.category.coral };
   }
   return orderStatus[order.status];

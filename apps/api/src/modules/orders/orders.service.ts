@@ -55,7 +55,7 @@ export class OrdersService {
         await this.assertDirectTarget(dto, client.id, tx);
         // One order or service at a time with the same professional.
         if (await this.conversations.activeDeal(client.id, dto.targetProfessionalId!, tx)) {
-          throw new ConflictException('You already have an active order or service with this professional');
+          throw new ConflictException('Você já tem um pedido ou serviço ativo com este profissional.');
         }
       }
 
@@ -233,7 +233,7 @@ export class OrdersService {
 
     const isClient = order.clientId === user.id;
     const canSee = isClient || order.visibility.length > 0 || order.quotes.length > 0;
-    if (!canSee) throw new ForbiddenException('You cannot see this order');
+    if (!canSee) throw new ForbiddenException('Este pedido não está disponível para você.');
 
     const photos = await Promise.all(order.photos.map((p) => this.storage.createDownloadUrl(p.path)));
     const fullAddress = isClient || order.bookings.length > 0;
@@ -269,7 +269,7 @@ export class OrdersService {
       const order = await this.lockOwn(client.id, id, tx);
       const expiredDirect = order.type === 'DIRECT' && order.status === 'EXPIRED';
       if (!expiredDirect && !ACTIVE_ORDER.includes(order.status as (typeof ACTIVE_ORDER)[number])) {
-        throw new BadRequestException('Only open orders can be cancelled');
+        throw new BadRequestException('Este pedido não pode mais ser cancelado.');
       }
       const quoted = await tx.quote.findMany({
         where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } },
@@ -317,9 +317,9 @@ export class OrdersService {
       await RowLocks.order(tx, id);
       const order = await tx.order.findFirst({ where: { id, type: 'DIRECT', targetProfessionalId: pro.id } });
       if (!order) throw new NotFoundException('Order not found');
-      if (order.status !== 'OPEN') throw new BadRequestException('Only a direct order waiting for your answer can be refused');
+      if (order.status !== 'OPEN') throw new BadRequestException('Este pedido não está mais esperando sua resposta.');
       if (await tx.quote.count({ where: { orderId: id, professionalId: pro.id } })) {
-        throw new BadRequestException('You already sent a quote for this order');
+        throw new BadRequestException('Você já enviou um orçamento para este pedido.');
       }
       const declineReason = reason.trim();
       const declined = await tx.order.update({
@@ -360,7 +360,7 @@ export class OrdersService {
     const result = await this.prisma.$transaction(async (tx) => {
       const order = await this.lockOwn(client.id, id, tx);
       if (order.type !== 'DIRECT' || order.status !== 'EXPIRED') {
-        throw new BadRequestException('Only a direct order that was not answered in time can be opened to everyone');
+        throw new BadRequestException('Este pedido não pode ser aberto para todos agora.');
       }
       const opened = await tx.order.update({
         where: { id },
@@ -386,7 +386,7 @@ export class OrdersService {
     const result = await this.prisma.$transaction(async (tx) => {
       const order = await this.lockOwn(client.id, id, tx);
       if (order.type !== 'OPEN' || order.status !== 'EXPIRED' || order.renewed)
-        throw new BadRequestException('This order cannot be renewed');
+        throw new BadRequestException('Este pedido não pode ser renovado.');
       const renewed = await tx.order.update({
         where: { id },
         data: {
@@ -459,6 +459,12 @@ export class OrdersService {
    * open to every professional (openToAll) or cancel.
    */
   async processDirectDeadlines(): Promise<number> {
+    // A direct order waiting always has a deadline. Without one, its only quote was rejected before that ended the wait
+    // (see `reopenIfEmpty` in quotes): the client gets the same choice.
+    await this.prisma.order.updateMany({
+      where: { type: 'DIRECT', status: 'OPEN', expiresAt: null, quotes: { some: {}, none: { status: { in: [...ACTIVE_QUOTE] } } } },
+      data: { status: 'EXPIRED' },
+    });
     const due = await this.prisma.order.findMany({
       where: { type: 'DIRECT', status: 'OPEN', expiresAt: { lte: new Date() }, quotes: { none: {} } },
       take: 200,

@@ -410,6 +410,7 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
     urgency: 'WITHIN_7D',
     createdAt: hours(-6),
     expiresAt: hours(-2),
+    deadlineMissedAt: hours(-2),
     renewed: false,
     description: 'Pintar a parede da sala (uns 12 m²) de branco gelo.',
     category: cat('pintura'),
@@ -924,6 +925,7 @@ const summaries = (): OrderSummary[] =>
     createdAt: o.createdAt,
     expiresAt: o.expiresAt,
     declinedAt: o.declinedAt ?? null,
+    deadlineMissedAt: o.deadlineMissedAt ?? null,
     category: { name: o.category.name, slug: o.category.slug },
     targetProfessional: o.targetProfessional,
     _count: { quotes: quotes.filter((q) => q.orderId === o.id && q.status !== 'WITHDRAWN').length },
@@ -1655,6 +1657,9 @@ const routes: [string, RegExp, Handler][] = [
     (m) => {
       const q = quotes.find((x) => x.id === m[1])!;
       q.status = 'REJECTED';
+      // Same as the API: a direct order had only that professional, so the client chooses what to do with it.
+      const o = orders.find((x) => x.id === q.orderId);
+      if (o?.type === 'DIRECT') o.status = 'EXPIRED';
       return q;
     },
   ],

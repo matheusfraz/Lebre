@@ -60,7 +60,14 @@ export function useRealtime(enabled: boolean) {
         void queryClient.invalidateQueries({ queryKey: ['bookings'] });
       });
       socket.on('order.available', () => queryClient.invalidateQueries({ queryKey: keys.availableOrders }));
-      socket.on('message.created', ({ conversationId }: { conversationId: string }) => {
+      socket.on('message.created', ({ conversationId, orderId }: { conversationId: string; orderId?: string | null }) => {
+        // Every step of an order (quote sent or rejected, refused, cancelled, accepted) is posted in the chat with its order:
+        // the order screen and the lists follow it too.
+        if (orderId) {
+          void queryClient.invalidateQueries({ queryKey: keys.order(orderId) });
+          void queryClient.invalidateQueries({ queryKey: ['orders'] });
+          void queryClient.invalidateQueries({ queryKey: ['quotes'] });
+        }
         void queryClient.invalidateQueries({ queryKey: keys.messages(conversationId) });
         void queryClient.invalidateQueries({ queryKey: keys.conversations });
       });

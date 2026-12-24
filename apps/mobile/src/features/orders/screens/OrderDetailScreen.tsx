@@ -172,7 +172,7 @@ export function OrderDetailScreen() {
           <AppText variant="h3">Só {targetFirst} vê este pedido</AppText>
           <AppText variant="small" color={colors.muted}>
             O profissional tem {DIRECT_ORDER_DEADLINE_HOURS} horas para responder. Se não responder a tempo, você poderá abrir o pedido para
-            todos os profissionais ou cancelar.
+            todos os profissionais.
           </AppText>
         </Sticker>
       )}
@@ -196,7 +196,9 @@ export function OrderDetailScreen() {
 
       {isOwner && directExpired && (
         <>
-          <SectionHeader title={o.declinedAt ? 'Mande para outros profissionais' : `${targetFirst} não respondeu a tempo`} />
+          <SectionHeader
+            title={!o.declinedAt && o.deadlineMissedAt ? `${targetFirst} não respondeu a tempo` : 'Mande para outros profissionais'}
+          />
           <AppText color={colors.muted}>O que você quer fazer com o pedido?</AppText>
           <Button
             label="Abrir para todos os profissionais"
@@ -238,7 +240,7 @@ export function OrderDetailScreen() {
         </>
       )}
 
-      {isOwner && openish && !directWaiting && <CancelOrderBox orderId={o.id} variant="danger" />}
+      {isOwner && openish && <CancelOrderBox orderId={o.id} variant={directWaiting ? 'outline' : 'danger'} />}
 
       {o.status === 'CANCELLED' && o.cancelReason && (
         <Sticker color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>

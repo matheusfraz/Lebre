@@ -240,6 +240,8 @@ export interface OrderSummary {
   urgency: Urgency;
   createdAt: string;
   expiresAt: string | null;
+  /** Direct order the professional did not answer in time. */
+  deadlineMissedAt?: string | null;
   /** Direct order the professional refused. */
   declinedAt?: string | null;
   category: { name: string; slug: string };
@@ -279,6 +281,8 @@ export interface OrderDetail {
   /** Why the client cancelled the order, when they said. */
   cancelReason?: string | null;
   cancelledAt?: string | null;
+  /** Direct order the professional did not answer in time. */
+  deadlineMissedAt?: string | null;
   /** Direct order: the professional refused it, and why. */
   declinedAt?: string | null;
   declineReason?: string | null;
