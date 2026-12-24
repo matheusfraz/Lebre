@@ -1,8 +1,9 @@
 import type * as GoogleSignInModule from '@react-native-google-signin/google-signin';
-import Constants, { ExecutionEnvironment } from 'expo-constants';
+import { requireOptionalNativeModule } from 'expo';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import * as Crypto from 'expo-crypto';
-import { Platform } from 'react-native';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
+import type * as CryptoModule from 'expo-crypto';
+import { Platform, TurboModuleRegistry } from 'react-native';
 import { api } from '@/lib/api';
 import { env } from '@/lib/env';
 import { supabase } from '@/lib/supabase';
@@ -14,7 +15,9 @@ export class SignInCancelled extends Error {}
 
 /**
  * The Google module is native code that Expo Go does not have: loaded only in a development or store build,
- * and only when the client ids are set. Null means the Google button is hidden.
+ * and only when the client ids are set. Null means the Google button is hidden. The native module is looked
+ * up first, because the library's JS throws as it loads where the native part is missing (Expo Go, a build
+ * made before it was added), and Metro shows that as a crash even inside a try.
  */
 let googleModule: GoogleModule | null | undefined;
 function google(): GoogleModule | null {
@@ -22,6 +25,7 @@ function google(): GoogleModule | null {
   googleModule = null;
   if (!supabase || !env.googleWebClientId || Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return null;
   if (Platform.OS === 'ios' && !env.googleIosClientId) return null;
+  if (!TurboModuleRegistry.get('RNGoogleSignin')) return null;
   try {
     const mod = require('@react-native-google-signin/google-signin') as GoogleModule;
     mod.GoogleSignin.configure({ webClientId: env.googleWebClientId, iosClientId: env.googleIosClientId || undefined });
@@ -34,9 +38,15 @@ function google(): GoogleModule | null {
 
 export const googleAvailable = () => Platform.OS !== 'web' && !!google();
 
+/** The nonce for Apple is hashed with expo-crypto, also native: same care as the Google module. */
+function crypto(): typeof CryptoModule | null {
+  if (!requireOptionalNativeModule('ExpoCrypto')) return null;
+  return require('expo-crypto') as typeof CryptoModule;
+}
+
 /** Sign in with Apple exists only on iPhone (the App Store asks for it there, next to Google). */
 export async function appleAvailable(): Promise<boolean> {
-  if (!supabase || Platform.OS !== 'ios') return false;
+  if (!supabase || Platform.OS !== 'ios' || !crypto()) return false;
   return AppleAuthentication.isAvailableAsync().catch(() => false);
 }
 
@@ -78,7 +88,8 @@ export async function signInWithGoogle(): Promise<void> {
  * The e-mail may be an Apple relay address, when the person chose to hide theirs.
  */
 export async function signInWithApple(): Promise<void> {
-  if (!supabase) throw new Error(FAILED);
+  const Crypto = crypto();
+  if (!supabase || !Crypto) throw new Error(FAILED);
   const rawNonce = Crypto.randomUUID() + Crypto.randomUUID();
   const hashedNonce = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce);
   let credential: AppleAuthentication.AppleAuthenticationCredential;
