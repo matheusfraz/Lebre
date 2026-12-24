@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { border, pageStyles, spacing, text, type PageName } from '@/theme';
 import { AppText } from './AppText';
 import { GridBackground } from './GridBackground';
+import { HareSpeech } from './HareSpeech';
 import { PageHare, useHareHeight } from './PageHare';
 import { Screen } from './Screen';
 import { TAB_BAR_HEIGHT } from './TabBar';
@@ -16,8 +17,8 @@ export const PAGE_MARGIN = 20;
 interface TabPageProps {
   page: PageName;
   title?: string;
-  /** One line about what is new on the page. */
-  subtitle?: string;
+  /** What the hare says about the page: what is new on it, or that all is well. */
+  speech?: string;
   /** At the end of the title line, on a page without a hare. */
   action?: ReactNode;
   /** Above the title. */
@@ -37,7 +38,7 @@ interface TabPageProps {
  * A main tab: the top in the color of the page, with its hare peeking from behind the first card, over the
  * same graph paper as the other screens. Colors in `theme/pages.ts`, hares in `PageHare`.
  */
-export function TabPage({ page, title, subtitle, action, top, below, overlap = 30, hare = true, children, ...screen }: TabPageProps) {
+export function TabPage({ page, title, speech, action, top, below, overlap = 30, hare = true, children, ...screen }: TabPageProps) {
   const look = pageStyles[page];
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
@@ -78,11 +79,7 @@ export function TabPage({ page, title, subtitle, action, top, below, overlap = 3
               </AppText>
               {action}
             </View>
-            {subtitle && (
-              <AppText variant="body" color={look.onColor} maxFontSizeMultiplier={1.15} style={{ width: hare ? '56%' : '100%' }}>
-                {subtitle}
-              </AppText>
-            )}
+            {speech && <HareSpeech>{speech}</HareSpeech>}
             {below}
           </View>
         )}

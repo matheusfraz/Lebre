@@ -14,6 +14,13 @@ import { hasQuotesToSee, OrderList, QuotedOrderCard } from '../components/OrderC
 /** Services booked and not finished yet. */
 const ACTIVE = ['SCHEDULED', 'IN_PROGRESS'];
 
+/** What the hare says, by what matters most now: quotes to choose from, then services booked. */
+function speechFor(orders: number, toChoose: number, booked: number): string {
+  if (toChoose) return toChoose === 1 ? 'Chegou orçamento! Vem escolher' : `${toChoose} pedidos esperando você escolher`;
+  if (booked) return booked === 1 ? 'Você tem 1 serviço marcado' : `Você tem ${booked} serviços marcados`;
+  return orders ? 'Tudo em dia por aqui!' : 'Bora fazer o primeiro pedido?';
+}
+
 const newOrder = () => router.push('/orders/new');
 
 /**
@@ -38,19 +45,13 @@ export function OrdersScreen() {
   );
 
   const toChoose = orders.data?.filter(hasQuotesToSee).length ?? 0;
-  const booked = bookings.data?.filter((b) => ACTIVE.includes(b.status)).length;
+  const booked = bookings.data?.filter((b) => ACTIVE.includes(b.status)).length ?? 0;
 
   return (
     <TabPage
       page="orders"
       title="Pedidos"
-      subtitle={
-        toChoose === 0
-          ? 'Tudo o que você pediu fica aqui'
-          : toChoose === 1
-            ? '1 pedido com orçamento esperando sua escolha'
-            : `${toChoose} pedidos com orçamento esperando sua escolha`
-      }
+      speech={orders.data && speechFor(orders.data.length, toChoose, booked)}
       onRefresh={() => Promise.all([active.refetch(), isPro && available.refetch()])}
       refreshing={active.isRefetching}
     >

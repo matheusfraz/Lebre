@@ -8,6 +8,12 @@ import { isDeleted, personName, timeAgo } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { isUnread, useConversations } from '../api';
 
+/** What the hare says about the messages. */
+function speechFor(chats: number, unread: number): string {
+  if (unread) return unread === 1 ? 'Tem mensagem nova para você!' : `${unread} conversas com mensagem nova!`;
+  return chats ? 'Tudo lido por aqui!' : 'Bora puxar assunto?';
+}
+
 export function ConversationsScreen() {
   const { me } = useSession();
   const list = useConversations();
@@ -19,9 +25,7 @@ export function ConversationsScreen() {
     <TabPage
       page="chats"
       title="Conversas"
-      subtitle={
-        unread === 0 ? 'Nenhuma mensagem nova' : unread === 1 ? '1 conversa com mensagem nova' : `${unread} conversas com mensagem nova`
-      }
+      speech={list.data && speechFor(chats.length, unread)}
       onRefresh={() => list.refetch()}
       refreshing={list.isRefetching}
     >
