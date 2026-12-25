@@ -1,8 +1,9 @@
 import type { Category } from '@lebre/shared';
 import { router } from 'expo-router';
+import { LayoutGrid } from 'lucide-react-native';
 import { useState } from 'react';
 import { Loading, SectionHeader } from '@/components';
-import { CategoryTile, DrawingTile, TileGrid } from '@/features/orders/components/CategoryTile';
+import { CategoryTile, IconTileButton, TileGrid } from '@/features/orders/components/CategoryTile';
 
 /** Two lines of four, the last place being "Ver todas". */
 const SHOWN = 7;
@@ -25,7 +26,7 @@ export function CategorySection({ categories }: { categories?: Category[] }) {
               onPress={() => router.push({ pathname: '/professionals', params: { categoryId: c.id, name: c.name } })}
             />
           ))}
-          {cut && <DrawingTile drawing="all" label="Ver todas" onPress={() => setAll(true)} />}
+          {cut && <IconTileButton icon={LayoutGrid} label="Ver todas" onPress={() => setAll(true)} />}
         </TileGrid>
       )}
     </>
