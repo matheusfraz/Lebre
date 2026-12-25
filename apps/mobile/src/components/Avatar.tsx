@@ -28,12 +28,14 @@ interface AvatarProps {
   photoUrl?: string | null;
   size?: number;
   round?: boolean;
+  /** Color behind the initials, in place of the one of the name. */
+  tint?: string;
   /** The person deleted the account: a gray square with a crossed-out person, never initials. */
   deleted?: boolean;
 }
 
 /** Photo, or initials on a soft color square (as in the concept cards). */
-export function Avatar({ name, photoUrl, size = 64, round, deleted }: AvatarProps) {
+export function Avatar({ name, photoUrl, size = 64, round, tint, deleted }: AvatarProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const shape = {
     width: size,
@@ -54,7 +56,7 @@ export function Avatar({ name, photoUrl, size = 64, round, deleted }: AvatarProp
     return <Image source={{ uri: photoUrl }} style={shape} contentFit="cover" onError={() => setFailedUrl(photoUrl)} />;
   }
   return (
-    <View style={[shape, { backgroundColor: avatarTint(name), alignItems: 'center', justifyContent: 'center' }]}>
+    <View style={[shape, { backgroundColor: tint ?? avatarTint(name), alignItems: 'center', justifyContent: 'center' }]}>
       {/* The line height follows the font size: the body line height would cut the letters in half on iOS. */}
       <AppText
         style={{

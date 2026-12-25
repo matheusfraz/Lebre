@@ -1,15 +1,18 @@
+import type { LucideIcon } from 'lucide-react-native';
 import { Pressable } from 'react-native';
 import { colors, radius } from '@/theme';
 import { FittedText } from './FittedText';
 
 interface ChipProps {
   label: string;
+  icon?: LucideIcon;
   selected?: boolean;
   onPress?: () => void;
 }
 
 /** Selectable pill (urgency, filters, order type). */
-export function Chip({ label, selected, onPress }: ChipProps) {
+export function Chip({ label, icon: Icon, selected, onPress }: ChipProps) {
+  const ink = selected ? colors.white : colors.ink;
   return (
     <Pressable
       onPress={onPress}
@@ -17,15 +20,21 @@ export function Chip({ label, selected, onPress }: ChipProps) {
       accessibilityLabel={label}
       accessibilityState={{ selected: !!selected }}
       style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
         borderWidth: 2.5,
         borderColor: colors.ink,
         borderRadius: radius.pill,
-        paddingHorizontal: 16,
+        paddingLeft: Icon ? 12 : 16,
+        paddingRight: Icon ? 14 : 16,
         paddingVertical: 10,
         backgroundColor: selected ? colors.purple : colors.white,
       }}
     >
-      <FittedText variant="small" color={selected ? colors.white : colors.ink} style={{ fontWeight: '800', textAlign: 'center' }}>
+      {Icon && <Icon size={17} color={ink} strokeWidth={2.5} />}
+      <FittedText variant="small" color={ink} style={{ fontWeight: '800', textAlign: 'center' }}>
         {label}
       </FittedText>
     </Pressable>

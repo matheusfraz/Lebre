@@ -6,6 +6,8 @@ export const colors = {
   purple: '#6C47F5',
   purpleDark: '#5433D6',
   purpleSoft: '#EDE8FF',
+  /** Fill of round things next to purple: category icons, people without a photo in a list. */
+  purpleLight: '#DDD3FF',
   lavender: '#F4F1FF',
   gridLine: '#E4DDFF',
   yellow: '#FFD23F',

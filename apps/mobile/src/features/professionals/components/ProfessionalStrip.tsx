@@ -5,20 +5,15 @@ import { router } from 'expo-router';
 import { Star } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { AppText, avatarTint, IconTile, PAGE_MARGIN, Sticker } from '@/components';
+import { AppText, avatarTint, PAGE_MARGIN, Sticker } from '@/components';
 import { formatRating } from '@/lib/format';
-import { border, categoryStyle, colors, spacing } from '@/theme';
+import { border, colors, spacing } from '@/theme';
 
 const WIDTH = 158;
 const PHOTO = 92;
 
-interface ProfessionalTileProps {
-  pro: FavoriteProfessional;
-  category?: { name: string; slug: string };
-}
-
 /** A professional as an upright card: photo (or initials), first and last name, and stars. */
-function ProfessionalTile({ pro, category }: ProfessionalTileProps) {
+function ProfessionalTile({ pro }: { pro: FavoriteProfessional }) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   // Same rule as the profile: no review yet means "Novo no Lebre" instead of a rating.
   const isNew = pro.rating === null || pro.ratingCount === 0;
@@ -50,21 +45,11 @@ function ProfessionalTile({ pro, category }: ProfessionalTileProps) {
           ) : (
             <AppText variant="h1">{initials(pro.name)}</AppText>
           )}
-          {category && (
-            <View style={{ position: 'absolute', top: spacing.sm, right: spacing.sm }}>
-              <IconTile {...categoryStyle(category.slug)} size={32} />
-            </View>
-          )}
         </View>
         <View style={{ padding: spacing.md, gap: 3 }}>
           <AppText variant="h3" numberOfLines={1}>
             {pro.name}
           </AppText>
-          {category && (
-            <AppText variant="small" color={colors.muted} numberOfLines={1}>
-              {category.name}
-            </AppText>
-          )}
           {isNew ? (
             <AppText variant="small" color={colors.purpleDark} numberOfLines={1} style={{ fontWeight: '700' }}>
               Novo no Lebre
@@ -87,7 +72,7 @@ function ProfessionalTile({ pro, category }: ProfessionalTileProps) {
 }
 
 /** Professionals side by side, from edge to edge of a `TabPage`, scrolling sideways. */
-export function ProfessionalStrip({ pros, category }: { pros: FavoriteProfessional[]; category?: ProfessionalTileProps['category'] }) {
+export function ProfessionalStrip({ pros }: { pros: FavoriteProfessional[] }) {
   return (
     <ScrollView
       horizontal
@@ -96,7 +81,7 @@ export function ProfessionalStrip({ pros, category }: { pros: FavoriteProfession
       contentContainerStyle={{ paddingHorizontal: PAGE_MARGIN, gap: spacing.md }}
     >
       {pros.map((p) => (
-        <ProfessionalTile key={p.id} pro={p} category={category} />
+        <ProfessionalTile key={p.id} pro={p} />
       ))}
     </ScrollView>
   );

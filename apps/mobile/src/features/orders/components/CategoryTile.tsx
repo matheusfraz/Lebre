@@ -5,7 +5,6 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 import { AppText } from '@/components';
 import { border, categoryStyle, colors } from '@/theme';
 
-const CIRCLE_COLOR = '#DDD3FF';
 /** Smaller than the one of cards and buttons, to suit the size of the circle. */
 const SHADOW = 3;
 
@@ -55,7 +54,7 @@ export function IconTileButton({ icon: Icon, label, onPress, selected }: IconTil
                 borderColor: border.color,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: selected ? colors.purple : CIRCLE_COLOR,
+                backgroundColor: selected ? colors.purple : colors.purpleLight,
                 transform: pressed ? [{ translateX: SHADOW - 1 }, { translateY: SHADOW - 1 }] : [],
               }}
             >

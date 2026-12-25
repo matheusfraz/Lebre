@@ -7,6 +7,7 @@ export { ConfirmModal } from './ConfirmModal';
 export { FittedText } from './FittedText';
 export { GridBackground } from './GridBackground';
 export { Header } from './Header';
+export { Hint } from './Hint';
 export { IconButton } from './IconButton';
 export { CategoryIcon, IconTile } from './IconTile';
 export { KeyboardFit, useAndroidKeyboardOpen } from './KeyboardFit';
