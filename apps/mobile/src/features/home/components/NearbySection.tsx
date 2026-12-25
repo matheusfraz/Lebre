@@ -1,5 +1,4 @@
 import type { Category } from '@lebre/shared';
-import { router } from 'expo-router';
 import { MapPin } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -8,7 +7,7 @@ import { useProfessionals } from '@/features/professionals/api';
 import { ProfessionalRow } from '@/features/professionals/components/ProfessionalRow';
 import { categoryStyle, colors, spacing } from '@/theme';
 
-/** "Ver todos" has the whole list. */
+/** The whole list opens from the category itself, in the section above. */
 const SHOWN = 3;
 /** Of the full list, so the page does not jump when another category loads. */
 const LIST_HEIGHT = 224;
@@ -20,11 +19,7 @@ export function NearbySection({ categories, cityId }: { categories: Category[]; 
   const nearby = useProfessionals({ categoryId: category.id, cityId });
   return (
     <>
-      <SectionHeader
-        title="Perto de você"
-        action="Ver todos"
-        onAction={() => router.push({ pathname: '/professionals', params: { categoryId: category.id, name: category.name } })}
-      />
+      <SectionHeader title="Perto de você" />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
