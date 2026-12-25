@@ -1,5 +1,5 @@
 export { AppText } from './AppText';
-export { Avatar, avatarTint } from './Avatar';
+export { Avatar } from './Avatar';
 export { Badge } from './Badge';
 export { Button } from './Button';
 export { Chip } from './Chip';

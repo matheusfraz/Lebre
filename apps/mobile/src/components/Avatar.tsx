@@ -16,7 +16,7 @@ const tints = [
 ];
 
 /** Color behind the initials of a person without a photo: always the same for a name. */
-export function avatarTint(name?: string | null): string {
+function avatarTint(name?: string | null): string {
   const seed = name ?? '?';
   let hash = 0;
   for (const ch of seed) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
