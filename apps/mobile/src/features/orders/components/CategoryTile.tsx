@@ -3,10 +3,11 @@ import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { AppText } from '@/components';
-import { categoryStyle, colors } from '@/theme';
+import { border, categoryStyle, colors } from '@/theme';
 
-const CIRCLE = 64;
 const CIRCLE_COLOR = '#DDD3FF';
+/** Smaller than the one of cards and buttons, to suit the size of the circle. */
+const SHADOW = 3;
 
 /** The tiles below, four to a line. */
 export function TileGrid({ children }: { children: ReactNode }) {
@@ -20,39 +21,60 @@ interface IconTileButtonProps {
   selected?: boolean;
 }
 
-/** An icon in a light circle with its name below. The circle is purple when selected. */
+/** An icon in a round sticker with its name below. It is purple when selected and sinks into its shadow when pressed. */
 export function IconTileButton({ icon: Icon, label, onPress, selected }: IconTileButtonProps) {
-  const { width } = useWindowDimensions();
+  const small = useWindowDimensions().width < 360;
+  const size = small ? 56 : 64;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
-      style={({ pressed }) => ({ width: '25%', alignItems: 'center', gap: 7, opacity: pressed ? 0.7 : 1 })}
+      style={{ width: '25%', alignItems: 'center', gap: 7 }}
     >
-      <View
-        style={{
-          width: CIRCLE,
-          height: CIRCLE,
-          borderRadius: CIRCLE / 2,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: selected ? colors.purple : CIRCLE_COLOR,
-        }}
-      >
-        <Icon size={27} color={selected ? colors.white : colors.ink} strokeWidth={2.1} />
-      </View>
-      {/* Long names ("Marido de aluguel") wrap to a second line; the longest single words need smaller letters on small phones. */}
-      <AppText
-        variant="small"
-        center
-        numberOfLines={2}
-        maxFontSizeMultiplier={1.1}
-        color={colors.ink}
-        style={{ alignSelf: 'stretch', fontSize: width < 360 ? 11.5 : 13, lineHeight: 17, fontWeight: '700' }}
-      >
-        {label}
-      </AppText>
+      {({ pressed }) => (
+        <>
+          <View>
+            <View
+              style={{
+                position: 'absolute',
+                top: SHADOW,
+                left: SHADOW,
+                width: size,
+                height: size,
+                borderRadius: size / 2,
+                backgroundColor: colors.ink,
+              }}
+            />
+            <View
+              style={{
+                width: size,
+                height: size,
+                borderRadius: size / 2,
+                borderWidth: border.width,
+                borderColor: border.color,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: selected ? colors.purple : CIRCLE_COLOR,
+                transform: pressed ? [{ translateX: SHADOW - 1 }, { translateY: SHADOW - 1 }] : [],
+              }}
+            >
+              <Icon size={27} color={selected ? colors.white : colors.ink} strokeWidth={2.1} />
+            </View>
+          </View>
+          {/* Long names ("Marido de aluguel") wrap to a second line; the longest single words need smaller letters on small phones. */}
+          <AppText
+            variant="small"
+            center
+            numberOfLines={2}
+            maxFontSizeMultiplier={1.1}
+            color={colors.ink}
+            style={{ alignSelf: 'stretch', fontSize: small ? 11.5 : 13, lineHeight: 17, fontWeight: '700' }}
+          >
+            {label}
+          </AppText>
+        </>
+      )}
     </Pressable>
   );
 }
