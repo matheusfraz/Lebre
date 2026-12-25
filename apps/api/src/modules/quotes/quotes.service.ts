@@ -60,17 +60,19 @@ export class QuotesService {
         throw new BadRequestException('Sua agenda está cheia. Conclua um serviço para mandar novos orçamentos.');
 
       // One quote per professional per order (also a unique index), whatever its status. Only a quote from
-      // before the order was reopened gives way: the new quote takes its place.
+      // before the order was reopened, or whose proposed start passed, gives way: the new quote takes its place.
       const mine = await tx.quote.findUnique({ where: { orderId_professionalId: { orderId, professionalId: pro.id } } });
       if (mine && !isStaleQuote(mine, order)) throw new ConflictException('Você já enviou um orçamento para este pedido.');
 
       const active = await tx.quote.count({ where: { orderId, status: { in: [...ACTIVE_QUOTE] } } });
       if (active >= BusinessRules.MAX_QUOTES_PER_ORDER) throw new ConflictException('Este pedido já recebeu 5 orçamentos.');
 
+      // Another time for the same order is not a new answer: the response time counts from the first one.
+      const createdAt = mine?.status === 'EXPIRED' && mine.createdAt >= order.waveStartedAt ? mine.createdAt : new Date();
       const created = mine
         ? await tx.quote.update({
             where: { id: mine.id },
-            data: { ...dto, message: dto.message ?? null, status: 'SENT', createdAt: new Date() },
+            data: { ...dto, message: dto.message ?? null, status: 'SENT', createdAt },
           })
         : await tx.quote.create({ data: { ...dto, orderId, professionalId: pro.id } }).catch((error: unknown) => {
             if (isUniqueViolation(error)) throw new ConflictException('Você já enviou um orçamento para este pedido.');
@@ -179,6 +181,10 @@ export class QuotesService {
       const order = await this.lockOrder(quote.orderId, tx);
       if (order.clientId !== client.id) throw new ForbiddenException('Not your order');
       if (!['OPEN', 'NEGOTIATING'].includes(order.status)) throw new BadRequestException('Este pedido já foi encerrado.');
+      // Same answer in the minute before the job marks it.
+      if (quote.status === 'EXPIRED' || (quote.status === 'SENT' && quote.proposedStartDate <= new Date())) {
+        throw new BadRequestException('O horário deste orçamento já passou. O profissional pode mandar um novo.');
+      }
       if (quote.status !== 'SENT') throw new BadRequestException('Este orçamento não pode ser aceito agora.');
       if (await isBlockedBetween(tx, client.id, quote.professionalId))
         throw new ForbiddenException('Você não pode contratar este profissional.');

@@ -108,7 +108,8 @@ export class RankingService {
       LEFT JOIN reviews r ON r.target_id = p.user_id AND r.about = 'PROFESSIONAL' AND r.reveal_at <= (now() AT TIME ZONE 'UTC')
       LEFT JOIN LATERAL (
         -- Response time: a quote and a refused direct order both count as an answer, from when the order
-        -- reached the professional. A direct order left without an answer counts as the slowest answer.
+        -- reached the professional. A direct order left without an answer counts as the slowest answer, unless it was
+        -- urgent (its deadline is too short to be fair) or they had answered and only the new time was missing.
         -- None of this touches the stars.
         SELECT AVG(answers.minutes) AS avg_minutes FROM (
           SELECT EXTRACT(EPOCH FROM (q.created_at - v.released_at)) / 60.0 AS minutes
@@ -124,6 +125,10 @@ export class RankingService {
           SELECT ${BusinessRules.MISSED_DIRECT_DEADLINE_MINUTES}::numeric
           FROM orders o
           WHERE o.target_professional_id = p.user_id AND o.deadline_missed_at > now() - interval '90 days'
+            AND o.deadline_missed_at - o.created_at > make_interval(secs => ${(BusinessRules.URGENT_DIRECT_DEADLINE_MS * 2) / 1000})
+            AND NOT EXISTS (
+              SELECT 1 FROM quotes q WHERE q.order_id = o.id AND q.professional_id = p.user_id AND q.created_at < o.deadline_missed_at
+            )
         ) answers
       ) resp ON true
       LEFT JOIN LATERAL (

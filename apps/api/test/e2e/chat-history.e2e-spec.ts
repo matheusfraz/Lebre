@@ -1,3 +1,4 @@
+import { BusinessRules } from '../../src/config/business-rules';
 import { OrdersService } from '../../src/modules/orders/orders.service';
 import { RankingService } from '../../src/modules/ranking/ranking.service';
 import { createTestApp, type TestApp } from '../support/app';
@@ -187,7 +188,9 @@ describe('Chat history of orders', () => {
     );
 
     const missed = await directOrder(client, ignores, category, address);
-    await t.prisma.order.update({ where: { id: missed.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    const deadline = new Date(Date.now() - 1000);
+    const createdAt = new Date(deadline.getTime() - BusinessRules.DIRECT_ORDER_DEADLINE_MS);
+    await t.prisma.order.update({ where: { id: missed.id }, data: { createdAt, expiresAt: deadline } });
     await t.app.get(OrdersService).processDirectDeadlines();
     expect((await t.prisma.order.findUniqueOrThrow({ where: { id: missed.id } })).deadlineMissedAt).not.toBeNull();
 

@@ -15,6 +15,7 @@ export type NotificationType =
   | 'quote.created'
   | 'quote.accepted'
   | 'quote.rejected'
+  | 'quote.start_passed'
   | 'message.created'
   | 'booking.reminder'
   | 'booking.completed'

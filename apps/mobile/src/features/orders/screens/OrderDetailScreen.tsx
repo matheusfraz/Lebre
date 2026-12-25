@@ -1,4 +1,4 @@
-import { DIRECT_ORDER_DEADLINE_HOURS, MAX_QUOTES_PER_ORDER } from '@lebre/shared';
+import { MAX_QUOTES_PER_ORDER } from '@lebre/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Bell, RefreshCw, Send, Users } from 'lucide-react-native';
 import { Alert, View } from 'react-native';
@@ -7,7 +7,18 @@ import { useSession } from '@/features/auth/session';
 import { useAcceptQuote, useQuotes, useRejectQuote } from '@/features/quotes/api';
 import { ClientCancellations, ClientHeader } from '@/features/quotes/components/AvailableOrderCard';
 import { QuoteCard } from '@/features/quotes/components/QuoteCard';
-import { firstName, formatWhen, isDeleted, orderStatusFor, orderStatusForPro, personName, timeAgo, timeLeft } from '@/lib/format';
+import {
+  directDeadline,
+  firstName,
+  formatWhen,
+  isDeleted,
+  isUrgent,
+  orderStatusFor,
+  orderStatusForPro,
+  personName,
+  timeAgo,
+  timeLeft,
+} from '@/lib/format';
 import { RenewSubscriptionCard } from '@/features/subscription/components/RenewSubscriptionCard';
 import { colors, spacing } from '@/theme';
 import { useDemandAlert, useOpenToAll, useOrder, useRenewOrder } from '../api';
@@ -54,7 +65,9 @@ export function OrderDetailScreen() {
   const targetFirst = (!targetGone && firstName(o.targetProfessional?.user.name)) || 'O profissional';
   const openish = o.status === 'OPEN' || o.status === 'NEGOTIATING';
   const quoteList = quotes.data ?? [];
-  const noQuotes = isOwner && openish && !quotes.isLoading && quoteList.length === 0;
+  // Refused, withdrawn or with a time that passed: still listed, but the order waits for others.
+  const activeQuotes = quoteList.filter((q) => q.status !== 'REJECTED' && q.status !== 'WITHDRAWN' && q.status !== 'EXPIRED').length;
+  const noQuotes = isOwner && openish && !quotes.isLoading && activeQuotes === 0;
   const stale = noQuotes && Date.now() - new Date(o.createdAt).getTime() > 2 * 3_600_000;
 
   async function onAccept(quoteId: string) {
@@ -81,7 +94,7 @@ export function OrderDetailScreen() {
         </View>
         {isOwner && openish && o.type === 'OPEN' && (
           <AppText variant="small">
-            {quoteList.length} de {MAX_QUOTES_PER_ORDER} orçamentos recebidos{o.expiresAt ? ` · ${timeLeft(o.expiresAt)}` : ''}
+            {activeQuotes} de {MAX_QUOTES_PER_ORDER} orçamentos recebidos{o.expiresAt ? ` · ${timeLeft(o.expiresAt)}` : ''}
           </AppText>
         )}
         {isOwner && directWaiting && o.expiresAt && <AppText variant="small">Prazo para responder: {timeLeft(o.expiresAt)}</AppText>}
@@ -116,7 +129,7 @@ export function OrderDetailScreen() {
       )}
 
       <SectionHeader title={isOwner ? 'Seu pedido' : 'Detalhes do pedido'} />
-      <OrderInfo order={o} quoteCount={isOwner ? quoteList.length : undefined} viewer={isOwner ? 'client' : 'professional'} />
+      <OrderInfo order={o} quoteCount={isOwner ? activeQuotes : undefined} viewer={isOwner ? 'client' : 'professional'} />
 
       <SectionHeader title={o.photoUrls.length ? `Fotos (${o.photoUrls.length})` : 'Fotos'} />
       {o.photoUrls.length > 0 ? (
@@ -171,8 +184,8 @@ export function OrderDetailScreen() {
         <Sticker color={colors.white} contentStyle={{ padding: spacing.lg, gap: 4 }}>
           <AppText variant="h3">Só {targetFirst} vê este pedido</AppText>
           <AppText variant="small" color={colors.muted}>
-            O profissional tem {DIRECT_ORDER_DEADLINE_HOURS} horas para responder. Se não responder a tempo, você poderá abrir o pedido para
-            todos os profissionais.
+            O profissional tem {directDeadline(isUrgent(o.urgentUntil))} para responder. Se não responder a tempo, você poderá abrir o
+            pedido para todos os profissionais.
           </AppText>
         </Sticker>
       )}
@@ -199,7 +212,11 @@ export function OrderDetailScreen() {
           <SectionHeader
             title={!o.declinedAt && o.deadlineMissedAt ? `${targetFirst} não respondeu a tempo` : 'Mande para outros profissionais'}
           />
-          <AppText color={colors.muted}>O que você quer fazer com o pedido?</AppText>
+          <AppText color={colors.muted}>
+            {isUrgent(o.urgentUntil)
+              ? `O que você quer fazer com o pedido? Ele continua urgente até ${formatWhen(o.urgentUntil)}.`
+              : 'O que você quer fazer com o pedido?'}
+          </AppText>
           <Button
             label="Abrir para todos os profissionais"
             icon={Users}

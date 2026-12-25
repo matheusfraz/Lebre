@@ -11,7 +11,7 @@ export default function TabsLayout() {
   // Everyone gets the client tabs, and every professional "Trabalho": before the approval it shows what is missing, and
   // without a subscription what they already had, with the invitation to come back.
   const pro = !!me?.professional;
-  // Direct orders waiting for an answer have 4 h: the tab says how many, wherever the person is in the app.
+  // Direct orders waiting for an answer have a deadline: the tab says how many, wherever the person is in the app.
   const received = useAvailableOrders(!!me?.professional?.verifiedAt);
   const waiting = received.data?.filter((o) => o.type === 'DIRECT').length || undefined;
   const chats = useConversations();

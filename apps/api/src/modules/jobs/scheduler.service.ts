@@ -37,6 +37,7 @@ export class SchedulerService {
   @Cron(CronExpression.EVERY_MINUTE)
   everyMinute() {
     return this.run('minute', [
+      () => this.orders.processPassedStarts(),
       () => this.orders.processDirectDeadlines(),
       () => this.orders.processUrgentDeadlines(),
       () => this.orders.processSecondWave(),

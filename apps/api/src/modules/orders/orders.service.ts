@@ -15,10 +15,10 @@ import { takesNewWork } from '../professionals/takes-work';
 import { Prisma, type Order } from '../../generated/prisma/client.js';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
-import { assertNoOtherUrgent, firstNoQuoteStageAt } from './urgent';
+import { assertNoOtherUrgent, directDeadlineAt, firstNoQuoteStageAt } from './urgent';
 import { clientRating, visibleReview } from '../reviews/reviews.service';
 import { isBlockedBetween, notBlockedSql } from '../safety/blocks';
-import { nextNoQuoteStageAt } from '../quotes/reopen-order';
+import { nextNoQuoteStageAt, reopenIfNoQuotes } from '../quotes/reopen-order';
 import { isStaleQuote } from '../quotes/stale-quote';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
@@ -74,7 +74,7 @@ export class OrdersService {
           targetProfessionalId: dto.type === 'DIRECT' ? dto.targetProfessionalId : null,
           description: dto.description,
           urgentUntil,
-          expiresAt: dto.type === 'DIRECT' ? new Date(Date.now() + BusinessRules.DIRECT_ORDER_DEADLINE_MS) : null,
+          expiresAt: dto.type === 'DIRECT' ? directDeadlineAt({ urgentUntil }) : null,
           nextStageAt: dto.type === 'OPEN' ? firstNoQuoteStageAt({ urgentUntil }) : null,
           photos: dto.photoPaths ? { create: dto.photoPaths.map((path, position) => ({ path, position })) } : undefined,
         },
@@ -89,7 +89,7 @@ export class OrdersService {
           {
             type: 'order.direct',
             title: `Pedido direto${dto.urgent ? ' e urgente' : ''} de ${category.name.toLowerCase()}`,
-            body: 'Você tem 4 h para responder',
+            body: `Você tem ${dto.urgent ? '1 h' : '4 h'} para responder`,
             data: { orderId: created.id },
           },
           tx,
@@ -177,7 +177,7 @@ export class OrdersService {
         AND (${directOnly} = false OR (o.type = 'DIRECT' AND o.target_professional_id = ${pro.id}::uuid))
         AND NOT EXISTS (
           SELECT 1 FROM quotes q WHERE q.order_id = o.id AND q.professional_id = ${pro.id}::uuid
-            AND (q.status IN ('SENT', 'PAUSED', 'ACCEPTED') OR q.created_at >= o.wave_started_at)
+            AND (q.status IN ('SENT', 'PAUSED', 'ACCEPTED') OR (q.status <> 'EXPIRED' AND q.created_at >= o.wave_started_at))
         )
         AND NOT (o.declined_at IS NOT NULL AND o.target_professional_id = ${pro.id}::uuid)
         AND ${notBlockedSql(Prisma.sql`${pro.id}::uuid`, Prisma.sql`o.client_id`)}
@@ -324,7 +324,7 @@ export class OrdersService {
       const order = await tx.order.findFirst({ where: { id, type: 'DIRECT', targetProfessionalId: pro.id } });
       if (!order) throw new NotFoundException('Order not found');
       if (order.status !== 'OPEN') throw new BadRequestException('Este pedido não está mais esperando sua resposta.');
-      if (await tx.quote.count({ where: { orderId: id, professionalId: pro.id } })) {
+      if (await tx.quote.count({ where: { orderId: id, professionalId: pro.id, status: { not: 'EXPIRED' } } })) {
         throw new BadRequestException('Você já enviou um orçamento para este pedido.');
       }
       const declineReason = reason.trim();
@@ -474,7 +474,7 @@ export class OrdersService {
   }
 
   /**
-   * Direct orders without an answer in 4 h expire. The client then chooses in the app:
+   * Direct orders without an answer in time (4 h, or 1 h when urgent) expire. The client then chooses in the app:
    * open to every professional (openToAll) or cancel.
    */
   async processDirectDeadlines(): Promise<number> {
@@ -486,8 +486,9 @@ export class OrdersService {
     });
     const notes: { users: string[]; message: unknown }[] = [];
     let expired = 0;
-    await this.eachDue({ type: 'DIRECT', status: 'OPEN', expiresAt: { lte: new Date() }, quotes: { none: {} } }, async (order, tx) => {
-      await tx.order.update({ where: { id: order.id }, data: { status: 'EXPIRED', deadlineMissedAt: new Date() } });
+    await this.eachDue({ type: 'DIRECT', status: 'OPEN', expiresAt: { lte: new Date() }, quotes: NO_ACTIVE_QUOTE }, async (order, tx) => {
+      // The moment the deadline ran out, not of this step: the ranking tells by it whether it was the short, urgent one.
+      await tx.order.update({ where: { id: order.id }, data: { status: 'EXPIRED', deadlineMissedAt: order.expiresAt } });
       await this.notifications.enqueue(
         [order.clientId],
         {
@@ -573,6 +574,38 @@ export class OrdersService {
       done++;
     });
     return done;
+  }
+
+  /**
+   * Quotes whose proposed start passed without an answer stop being active (EXPIRED), so the client never books a time
+   * that is gone. The professional is told and can send another time. An order left without quotes waits again.
+   */
+  async processPassedStarts(): Promise<number> {
+    let passed = 0;
+    const active = { status: { in: [...ACTIVE_QUOTE] } };
+    const due = { quotes: { some: { ...active, proposedStartDate: { lte: new Date() } } }, status: { in: [...ACTIVE_ORDER] } };
+    const updated: { users: string[]; orderId: string }[] = [];
+    await this.eachDue(due, async (order, tx) => {
+      const where = { orderId: order.id, ...active, proposedStartDate: { lte: new Date() } };
+      const quotes = await tx.quote.findMany({ where, select: { id: true, professionalId: true, status: true } });
+      await tx.quote.updateMany({ where: { id: { in: quotes.map((q) => q.id) } }, data: { status: 'EXPIRED' } });
+      await reopenIfNoQuotes(tx, order.id, { answerAgain: true });
+      await this.notifications.enqueue(
+        // A paused one has a full schedule and could not send another time now.
+        quotes.filter((q) => q.status === 'SENT').map((q) => q.professionalId),
+        {
+          type: 'quote.start_passed',
+          title: 'O horário do seu orçamento passou',
+          body: 'O cliente ainda não respondeu. Mande um novo horário se puder atender.',
+          data: { orderId: order.id },
+        },
+        tx,
+      );
+      passed += quotes.length;
+      updated.push({ users: [order.clientId, ...quotes.map((q) => q.professionalId)], orderId: order.id });
+    });
+    for (const { users, orderId } of updated) this.realtime.emitToUsers(users, 'quote.updated', { orderId });
+    return passed;
   }
 
   /**

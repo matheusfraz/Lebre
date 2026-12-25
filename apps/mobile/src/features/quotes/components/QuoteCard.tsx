@@ -17,7 +17,9 @@ interface QuoteCardProps {
 export function QuoteCard({ quote, onAccept, onReject, accepting, actionsDisabled }: QuoteCardProps) {
   const { professional: p } = quote;
   const accepted = quote.status === 'ACCEPTED';
-  const closed = quote.status === 'REJECTED' || quote.status === 'WITHDRAWN';
+  // Marked by the API every minute; checked here too, on a screen left open.
+  const passed = quote.status === 'EXPIRED' || (quote.status === 'SENT' && new Date(quote.proposedStartDate).getTime() <= Date.now());
+  const closed = quote.status === 'REJECTED' || quote.status === 'WITHDRAWN' || passed;
   return (
     <Sticker
       color={accepted ? colors.successSoft : colors.white}
@@ -55,14 +57,19 @@ export function QuoteCard({ quote, onAccept, onReject, accepting, actionsDisable
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
         <CalendarClock size={16} color={colors.muted} strokeWidth={2.5} />
         <AppText variant="small" color={colors.muted}>
-          Pode começar {formatWhen(quote.proposedStartDate)}
+          {passed ? 'Podia começar' : 'Pode começar'} {formatWhen(quote.proposedStartDate)}
         </AppText>
       </View>
       {quote.message && <AppText>“{quote.message}”</AppText>}
 
       {accepted && <Badge label="Orçamento aceito" color={colors.category.mint} />}
       {quote.status === 'PAUSED' && <Badge label="Pausado: profissional com agenda cheia" color={colors.category.coral} />}
-      {quote.status === 'SENT' && onAccept && (
+      {passed && onAccept && (
+        <AppText variant="small" style={{ fontWeight: '700' }}>
+          Esse horário já passou. Avisamos o profissional para mandar um novo.
+        </AppText>
+      )}
+      {quote.status === 'SENT' && !passed && onAccept && (
         <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
           <Button label="Aceitar" compact onPress={onAccept} loading={accepting} disabled={actionsDisabled} style={{ flex: 1 }} />
           <Button
@@ -74,7 +81,7 @@ export function QuoteCard({ quote, onAccept, onReject, accepting, actionsDisable
           />
         </View>
       )}
-      {quote.status === 'SENT' && onReject && (
+      {quote.status === 'SENT' && !passed && onReject && (
         <Button label="Recusar" variant="danger" compact onPress={onReject} disabled={actionsDisabled} />
       )}
     </Sticker>

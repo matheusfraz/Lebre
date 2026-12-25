@@ -2,6 +2,7 @@
 export const MAX_QUOTES_PER_ORDER = 5;
 export const BOOKING_CAP = { STANDARD: 3, PLUS: 6 } as const;
 export const DIRECT_ORDER_DEADLINE_HOURS = 4;
+export const URGENT_DIRECT_DEADLINE_HOURS = 1;
 /** An urgent order must start within this many hours of being made; then it becomes a normal order. */
 export const URGENT_ORDER_HOURS = 24;
 export const MAX_ORDER_PHOTOS = 6;

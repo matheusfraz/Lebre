@@ -1,4 +1,4 @@
-import { DIRECT_ORDER_DEADLINE_HOURS, MAX_ORDER_PHOTOS, MAX_QUOTES_PER_ORDER } from '@lebre/shared';
+import { MAX_ORDER_PHOTOS, MAX_QUOTES_PER_ORDER } from '@lebre/shared';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -8,6 +8,7 @@ import { Pressable, View } from 'react-native';
 import { AppText, Button, Chip, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
 import { useProfessional } from '@/features/professionals/api';
 import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
+import { directDeadline } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
 import { PHOTO_PICKER_OPTIONS } from '@/lib/photo-picker';
 import { colors, radius, spacing } from '@/theme';
@@ -88,8 +89,8 @@ export function NewOrderScreen() {
         <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
           <AppText variant="h3">Pedido para {params.name?.split(' ')[0] ?? 'o profissional'}</AppText>
           <AppText variant="small" color={colors.muted}>
-            Ele aparece na sua conversa e em Pedidos. {params.name?.split(' ')[0] ?? 'O profissional'} tem {DIRECT_ORDER_DEADLINE_HOURS}{' '}
-            horas para mandar o orçamento.
+            Ele aparece na sua conversa e em Pedidos. {params.name?.split(' ')[0] ?? 'O profissional'} tem {directDeadline(urgent)} para
+            mandar o orçamento.
           </AppText>
         </Sticker>
       )}
@@ -107,7 +108,7 @@ export function NewOrderScreen() {
           </View>
           <AppText variant="small" color={colors.muted}>
             {direct
-              ? `O profissional tem ${DIRECT_ORDER_DEADLINE_HOURS} horas para responder. Se não responder a tempo, você escolhe: abrir para todos os profissionais ou cancelar.`
+              ? `O profissional tem ${directDeadline(urgent)} para responder. Se não responder a tempo, você escolhe: abrir para todos os profissionais ou cancelar.`
               : 'Os profissionais mais bem avaliados da região recebem primeiro.'}
           </AppText>
         </Sticker>
@@ -174,7 +175,7 @@ export function NewOrderScreen() {
         )}
       </View>
 
-      <UrgentSwitch value={urgent} onChange={setMarkedUrgent} blocked={!!otherUrgent} />
+      <UrgentSwitch value={urgent} direct={direct} onChange={setMarkedUrgent} blocked={!!otherUrgent} />
 
       <SectionHeader title="Onde?" action="Novo endereço" onAction={() => router.push('/addresses/new')} />
       {addresses.data?.length ? (

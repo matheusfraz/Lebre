@@ -2,6 +2,7 @@ import { URGENT_ORDER_HOURS } from '@lebre/shared';
 import { Zap } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AppText, Sticker } from '@/components';
+import { directDeadline } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
 
 interface UrgentSwitchProps {
@@ -9,10 +10,12 @@ interface UrgentSwitchProps {
   onChange: (urgent: boolean) => void;
   /** The client already has an urgent order: only one at a time. */
   blocked?: boolean;
+  /** Sent to one professional: the time they have to answer is shorter. */
+  direct?: boolean;
 }
 
 /** "É urgente", off unless the client turns it on, saying what it asks from the professional. */
-export function UrgentSwitch({ value, onChange, blocked }: UrgentSwitchProps) {
+export function UrgentSwitch({ value, onChange, blocked, direct }: UrgentSwitchProps) {
   return (
     <Sticker shadow={false} color={value ? colors.yellowSoft : colors.white}>
       <Pressable
@@ -29,7 +32,7 @@ export function UrgentSwitch({ value, onChange, blocked }: UrgentSwitchProps) {
           <AppText variant="small" color={colors.muted}>
             {blocked
               ? 'Você já tem um pedido urgente. Só dá para ter um por vez.'
-              : `O profissional precisa começar em até ${URGENT_ORDER_HOURS} horas.`}
+              : `O profissional precisa começar em até ${URGENT_ORDER_HOURS} horas${direct ? ` e tem ${directDeadline(true)} para responder` : ''}.`}
           </AppText>
         </View>
         <View

@@ -4,7 +4,7 @@ import { BusinessRules } from '../../../config/business-rules';
 import { OrderType } from '../../../generated/prisma/enums.js';
 
 export class CreateOrderDto {
-  @ApiProperty({ enum: OrderType, description: 'OPEN: up to 5 quotes. DIRECT: one chosen professional, 4 h to answer.' })
+  @ApiProperty({ enum: OrderType, description: 'OPEN: up to 5 quotes. DIRECT: one chosen professional, 4 h to answer (1 h when urgent).' })
   @IsEnum(OrderType)
   type: OrderType;
 

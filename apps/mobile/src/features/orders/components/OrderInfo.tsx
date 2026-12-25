@@ -60,7 +60,7 @@ export function OrderInfo({ order: o, quoteCount, viewer = 'client' }: OrderInfo
 
       <View style={{ height: 2, backgroundColor: colors.gridLine }} />
 
-      {isUrgent(o.urgentUntil) && (
+      {(open || o.status === 'EXPIRED') && isUrgent(o.urgentUntil) && (
         <Row icon={Zap} label="Pedido urgente" highlight>
           Começar até {formatWhen(o.urgentUntil)}
         </Row>

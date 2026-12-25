@@ -928,7 +928,7 @@ const summaries = (): OrderSummary[] =>
     deadlineMissedAt: o.deadlineMissedAt ?? null,
     category: { name: o.category.name, slug: o.category.slug },
     targetProfessional: o.targetProfessional,
-    _count: { quotes: quotes.filter((q) => q.orderId === o.id && q.status !== 'WITHDRAWN').length },
+    _count: { quotes: quotes.filter((q) => q.orderId === o.id && (q.status === 'SENT' || q.status === 'PAUSED')).length },
   }));
 
 const bookingSummary = (b: BookingDetail): BookingSummary => ({
@@ -1477,7 +1477,7 @@ const routes: [string, RegExp, Handler][] = [
         status: 'OPEN' as const,
         urgentUntil: b.urgent ? hours(24) : null,
         createdAt: new Date().toISOString(),
-        expiresAt: hours(b.type === 'DIRECT' ? 4 : 72),
+        expiresAt: hours(b.type === 'DIRECT' ? (b.urgent ? 1 : 4) : 72),
         renewed: false,
         description: b.description,
         category,
@@ -1620,6 +1620,8 @@ const routes: [string, RegExp, Handler][] = [
     /^\/quotes\/([^/]+)\/accept$/,
     (m) => {
       const q = quotes.find((x) => x.id === m[1])!;
+      if (new Date(q.proposedStartDate).getTime() <= Date.now())
+        throw new Error('O horário deste orçamento já passou. O profissional pode mandar um novo.');
       q.status = 'ACCEPTED';
       const o = orders.find((x) => x.id === q.orderId)!;
       o.status = 'CLOSED';

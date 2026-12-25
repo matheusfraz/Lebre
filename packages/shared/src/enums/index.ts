@@ -20,6 +20,8 @@ export const QuoteStatus = {
   ACCEPTED: 'ACCEPTED',
   REJECTED: 'REJECTED',
   WITHDRAWN: 'WITHDRAWN',
+  /** The proposed start passed without an answer: the professional can send another time. */
+  EXPIRED: 'EXPIRED',
 } as const;
 export type QuoteStatus = (typeof QuoteStatus)[keyof typeof QuoteStatus];
 

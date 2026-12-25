@@ -48,6 +48,8 @@ enum QuoteStatus {
   ACCEPTED
   REJECTED
   WITHDRAWN
+  /// The proposed start passed without an answer. Not active: the professional can send another time in its place.
+  EXPIRED
 }
 
 enum BookingStatus {
@@ -398,7 +400,7 @@ model Order {
   /// When the current first wave was released: at creation, and again when the order is renewed, opened to
   /// everyone or reopened after a cancelled or missed service. The second wave counts from here.
   waveStartedAt        DateTime    @default(now()) @map("wave_started_at")
-  /// Direct order: deadline for the professional to answer (4 h).
+  /// Direct order: deadline for the professional to answer (4 h, or 1 h when urgent).
   expiresAt            DateTime?   @map("expires_at")
   /// No-quote escalation: stage 0 to 3 and when the next stage runs.
   noQuoteStage         Int         @default(0) @map("no_quote_stage")
@@ -410,7 +412,7 @@ model Order {
   /// Direct order: the professional refused it, and why. The client is free at once to open it to everyone or cancel.
   declinedAt           DateTime?   @map("declined_at")
   declineReason        String?     @map("decline_reason")
-  /// Direct order: the deadline ran out without an answer. Weighs on the professional's response time, never on stars.
+  /// Direct order: the deadline ran out without an answer. Weighs on the professional's response time (not when it was urgent), never on stars.
   deadlineMissedAt     DateTime?   @map("deadline_missed_at")
   createdAt            DateTime    @default(now()) @map("created_at")
   updatedAt            DateTime    @updatedAt @map("updated_at")
@@ -480,6 +482,7 @@ model Quote {
 
   @@unique([orderId, professionalId])
   @@index([professionalId, status])
+  @@index([status, proposedStartDate])
   @@map("quotes")
 }
 

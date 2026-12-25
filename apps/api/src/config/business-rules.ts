@@ -13,6 +13,8 @@ export const BusinessRules = {
   SECOND_WAVE_AFTER_MS: 2 * 60 * 60 * 1000,
   /** Time a professional has to answer a direct order before it becomes an open order. */
   DIRECT_ORDER_DEADLINE_MS: 4 * 60 * 60 * 1000,
+  /** Same for an urgent direct order. So short that missing it does not weigh on the professional's response time. */
+  URGENT_DIRECT_DEADLINE_MS: 60 * 60 * 1000,
   /** No-quote escalation: delay before each stage (stage 1, 2 and 3). */
   NO_QUOTE_STAGE_DELAYS_MS: [2 * 3600_000, 22 * 3600_000, 48 * 3600_000] as const,
   /** An urgent order must start within this time of being made. After it, the order goes on as a normal one. */

@@ -15,6 +15,11 @@ export function firstNoQuoteStageAt(order: { urgentUntil: Date | null }): Date {
   );
 }
 
+/** Until when the professional a direct order was sent to can answer it, counted from now. */
+export function directDeadlineAt(order: { urgentUntil: Date | null }): Date {
+  return new Date(Date.now() + (isUrgent(order) ? BusinessRules.URGENT_DIRECT_DEADLINE_MS : BusinessRules.DIRECT_ORDER_DEADLINE_MS));
+}
+
 /**
  * One urgent order at a time per client, until it is done, cancelled or its 24 h end. The client row is locked, so two
  * taps at once cannot create two.

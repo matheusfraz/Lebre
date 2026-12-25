@@ -1,10 +1,22 @@
-import type { BookingStatus, OrderStatus, QuoteStatus } from '@lebre/shared';
+import {
+  type BookingStatus,
+  DIRECT_ORDER_DEADLINE_HOURS,
+  type OrderStatus,
+  type QuoteStatus,
+  URGENT_DIRECT_DEADLINE_HOURS,
+} from '@lebre/shared';
 import { CircleCheck, CircleX, type LucideIcon } from 'lucide-react-native';
 import { colors } from '@/theme';
 
 /** An urgent order still inside its 24 h. After that it is a normal one, even on a screen left open. */
 export function isUrgent(urgentUntil: string | null | undefined): urgentUntil is string {
   return !!urgentUntil && new Date(urgentUntil).getTime() > Date.now();
+}
+
+/** How long the professional has to answer a direct order: "4 horas", or "1 hora" when it is urgent. */
+export function directDeadline(urgent: boolean): string {
+  const hours = urgent ? URGENT_DIRECT_DEADLINE_HOURS : DIRECT_ORDER_DEADLINE_HOURS;
+  return `${hours} ${hours === 1 ? 'hora' : 'horas'}`;
 }
 
 export interface StatusStyle {
@@ -75,10 +87,13 @@ export const quoteStatusStyle: Record<QuoteStatus, StatusStyle> = {
   ACCEPTED: { label: 'Orçamento aceito', color: colors.successSoft, icon: CircleCheck },
   REJECTED: { label: 'Orçamento recusado', color: colors.category.coral, icon: CircleX },
   WITHDRAWN: { label: 'Você retirou o orçamento', color: colors.lavender, icon: CircleX },
+  EXPIRED: { label: 'O horário passou. Mande um novo', color: colors.category.coral },
 };
 
 /** Same, noting when the order closed before the client chose. */
 export function quoteStatusFor(q: { status: QuoteStatus; order: { status: OrderStatus } }): StatusStyle {
+  if (q.status === 'EXPIRED' && q.order.status !== 'OPEN' && q.order.status !== 'NEGOTIATING')
+    return { label: 'O horário passou', color: colors.lavender };
   const waiting = q.status === 'SENT' || q.status === 'PAUSED';
   if (waiting && (q.order.status === 'CANCELLED' || q.order.status === 'EXPIRED'))
     return { label: 'Pedido encerrado', color: colors.category.coral, icon: CircleX };
