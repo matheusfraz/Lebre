@@ -22,21 +22,19 @@ export function HareSpeech({ children }: { children: string }) {
       }}
     >
       {/* A turned square whose inner half hides the outline of the balloon. */}
-      <View
-        style={{
-          position: 'absolute',
-          right: -TAIL / 2 - 2,
-          top: '50%',
-          marginTop: -TAIL / 2,
-          width: TAIL,
-          height: TAIL,
-          borderTopWidth: 2,
-          borderRightWidth: 2,
-          borderColor: colors.ink,
-          backgroundColor: colors.white,
-          transform: [{ rotate: '45deg' }],
-        }}
-      />
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, right: -TAIL / 2 - 2, justifyContent: 'center' }}>
+        <View
+          style={{
+            width: TAIL,
+            height: TAIL,
+            borderTopWidth: 2,
+            borderRightWidth: 2,
+            borderColor: colors.ink,
+            backgroundColor: colors.white,
+            transform: [{ rotate: '45deg' }],
+          }}
+        />
+      </View>
       <AppText variant="label" maxFontSizeMultiplier={1.15} style={{ fontSize: 15, lineHeight: 20 }}>
         {children}
       </AppText>

@@ -14,7 +14,7 @@ interface Hare {
   right: number;
 }
 
-/** The hare in the color of each page. The profile has the person's photo instead. */
+/** The hare of each page. The profile has the person's photo instead. */
 const HARES: Partial<Record<PageName, Hare>> = {
   home: { source: require('../../assets/images/hare-hello.png'), size: 172, show: 0.79, crop: 1, right: 4 },
   orders: { source: require('../../assets/images/hare-urgent.png'), size: 158, show: 0.82, crop: 1, right: 14 },
@@ -25,7 +25,7 @@ const HARES: Partial<Record<PageName, Hare>> = {
 /** Pushes the cut edge of the hare a little under the card, where the round corners cannot show it. */
 const TUCK = 10;
 
-/** Shape behind the hare, by the size of its picture: its middle from the left and top, and its side. It fits under the status bar. */
+/** Shape behind the hare, on the pages that have one, by the size of its picture: its middle from the left and top, and its side. It fits under the status bar. */
 const EMBLEM = { x: 0.47, y: 0.49, size: 0.95 };
 
 /** Height a page's top needs above its first card for the hare to fit. */

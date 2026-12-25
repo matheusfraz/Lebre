@@ -10,16 +10,10 @@ import { useAvailableOrders } from '@/features/quotes/api';
 import { AvailableOrderCard } from '@/features/quotes/components/AvailableOrderCard';
 import { useMyOrders } from '../api';
 import { hasQuotesToSee, OrderList, QuotedOrderCard } from '../components/OrderCards';
+import { OrdersSummary } from '../components/OrdersSummary';
 
 /** Services booked and not finished yet. */
 const ACTIVE = ['SCHEDULED', 'IN_PROGRESS'];
-
-/** What the hare says, by what matters most now: quotes to choose from, then services booked. */
-function speechFor(orders: number, toChoose: number, booked: number): string {
-  if (toChoose) return toChoose === 1 ? 'Chegou orçamento! Vem escolher' : `${toChoose} pedidos esperando você escolher`;
-  if (booked) return booked === 1 ? 'Você tem 1 serviço marcado' : `Você tem ${booked} serviços marcados`;
-  return orders ? 'Tudo em dia por aqui!' : 'Bora fazer o primeiro pedido?';
-}
 
 const newOrder = () => router.push('/orders/new');
 
@@ -44,14 +38,14 @@ export function OrdersScreen() {
     }, [isPro, refetchReceived]),
   );
 
-  const toChoose = orders.data?.filter(hasQuotesToSee).length ?? 0;
   const booked = bookings.data?.filter((b) => ACTIVE.includes(b.status)).length ?? 0;
 
   return (
     <TabPage
       page="orders"
       title="Pedidos"
-      speech={orders.data && speechFor(orders.data.length, toChoose, booked)}
+      speech={orders.data?.length === 0 ? 'Bora fazer o primeiro pedido?' : undefined}
+      below={!!orders.data?.length && <OrdersSummary orders={orders.data} />}
       onRefresh={() => Promise.all([active.refetch(), isPro && available.refetch()])}
       refreshing={active.isRefetching}
     >

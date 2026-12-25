@@ -16,10 +16,10 @@ interface PageStyle {
 
 const onPurple = { color: colors.purple, onColor: colors.white, gridLine: '#7F5FF7', statusBar: 'light' } as const;
 
-/** The color of each main tab, the same as the hare that shows on it. */
+/** The color of the top of each main tab. */
 export const pageStyles: Record<PageName, PageStyle> = {
   home: onPurple,
-  orders: { color: colors.category.coral, onColor: colors.ink, gridLine: '#F3AD97', emblem: '#FF9476', statusBar: 'dark' },
+  orders: onPurple,
   work: { color: colors.yellow, onColor: colors.ink, gridLine: '#F2C636', emblem: '#F7B500', statusBar: 'dark' },
   chats: { color: colors.category.mint, onColor: colors.ink, gridLine: '#ACE6C4', emblem: '#83DDAA', statusBar: 'dark' },
   profile: onPurple,

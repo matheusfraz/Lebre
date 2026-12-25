@@ -23,7 +23,7 @@ interface TabPageProps {
   action?: ReactNode;
   /** Above the title. */
   top?: ReactNode;
-  /** Under the title, such as the status of the professional. */
+  /** Under the title, such as the status of the professional or the count of orders. */
   below?: ReactNode;
   /** How much of the first card goes over the colored top. */
   overlap?: number;
