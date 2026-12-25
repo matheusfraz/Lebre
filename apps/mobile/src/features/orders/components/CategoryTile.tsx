@@ -1,44 +1,45 @@
 import type { Category } from '@lebre/shared';
-import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { AppText } from '@/components';
-import { border, categoryStyle, colors, radius } from '@/theme';
+import { border, colors, radius } from '@/theme';
+import { CategoryDrawing } from './CategoryDrawing';
 
 /** Holds the tiles below, four to a line. */
 export function TileGrid({ children }: { children: ReactNode }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6, rowGap: 14 }}>{children}</View>;
 }
 
-interface IconTileButtonProps {
-  icon: LucideIcon;
+interface DrawingTileProps {
+  /** Slug of a category, or `all`. */
+  drawing: string;
   label: string;
-  color?: string;
   onPress?: () => void;
   selected?: boolean;
 }
 
-/** A tile with an icon and its name below. */
-export function IconTileButton({ icon: Icon, label, color = colors.white, onPress, selected }: IconTileButtonProps) {
+/** A white tile with a drawing and its name below. Selected, it looks like the slides of the home carousel: purple, with a white disc. */
+export function DrawingTile({ drawing, label, onPress, selected }: DrawingTileProps) {
+  const { width } = useWindowDimensions();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
-      style={({ pressed }) => ({ width: '25%', paddingHorizontal: 6, gap: 6, opacity: pressed ? 0.7 : 1 })}
+      style={({ pressed }) => ({ width: '25%', paddingHorizontal: 6, gap: 6, transform: pressed ? [{ scale: 0.95 }] : [] })}
     >
       <View
         style={{
-          height: 66,
+          height: 78,
           borderRadius: radius.md + 2,
           borderWidth: border.width,
           borderColor: border.color,
-          backgroundColor: selected ? colors.purple : color,
+          backgroundColor: selected ? colors.purple : colors.white,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <Icon size={28} color={selected ? colors.white : colors.ink} strokeWidth={2.5} />
+        <CategoryDrawing slug={drawing} size={Math.min(62, Math.round(width * 0.16))} disc={selected ? colors.white : undefined} />
       </View>
       {/* Long names ("Marido de aluguel") wrap to a second line, over the margins of the tile. */}
       <View style={{ marginHorizontal: -5 }}>
@@ -56,7 +57,7 @@ interface CategoryTileProps {
   selected?: boolean;
 }
 
-/** The tile of a category, in its color (home screen, order form, categories of a professional). */
+/** The tile of a category (home screen, order form, categories of a professional). */
 export function CategoryTile({ category, ...rest }: CategoryTileProps) {
-  return <IconTileButton {...categoryStyle(category.slug)} label={category.name} {...rest} />;
+  return <DrawingTile drawing={category.slug} label={category.name} {...rest} />;
 }
