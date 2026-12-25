@@ -136,6 +136,37 @@ describe('Order flow', () => {
     expect(await status(waiting)).toBe('OPEN');
   });
 
+  it('the minute job leaves alone an order that was answered or cancelled while it was running', async () => {
+    const category = await fx.category();
+    const client = await fx.user('Cliente');
+    const address = await fx.address(client);
+    const pro = await fx.professional(category);
+    const as = await t.as(client);
+    const past = new Date(Date.now() - 60_000);
+    const base = { categoryId: category, addressId: address, description: 'Trocar o chuveiro do banheiro.', urgency: 'WITHIN_7D' };
+    const service = t.app.get(OrdersService);
+    /** Changes the order after the job has already picked it, before the job gets to write it. */
+    const meanwhile = async (id: string, status: 'NEGOTIATING' | 'CANCELLED', job: () => Promise<number>) => {
+      let running: Promise<number> | undefined;
+      await t.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT 1 FROM orders WHERE id = ${id}::uuid FOR UPDATE`;
+        running = job();
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await tx.order.update({ where: { id }, data: { status } });
+      });
+      await running;
+      return (await t.prisma.order.findUniqueOrThrow({ where: { id } })).status;
+    };
+
+    const direct = (await as.post('/orders').send({ ...base, type: 'DIRECT', targetProfessionalId: pro })).body.id as string;
+    await t.prisma.order.update({ where: { id: direct }, data: { expiresAt: past } });
+    expect(await meanwhile(direct, 'NEGOTIATING', () => service.processDirectDeadlines())).toBe('NEGOTIATING');
+
+    const open = (await as.post('/orders').send({ ...base, type: 'OPEN' })).body.id as string;
+    await t.prisma.order.update({ where: { id: open }, data: { noQuoteStage: 2, nextStageAt: past } });
+    expect(await meanwhile(open, 'CANCELLED', () => service.processNoQuoteStages())).toBe('CANCELLED');
+  });
+
   it('withdrawing the only quote puts the order back to open', async () => {
     const category = await fx.category();
     const client = await fx.user();

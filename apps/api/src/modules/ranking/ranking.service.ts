@@ -12,13 +12,13 @@ interface Candidate {
   score: number;
 }
 
+const START = BusinessRules.RANKING_STARTING_RATING;
+
 /**
  * Decides which professionals see each open order:
  * wave 1 goes to the top 8 by score, wave 2 (after 2 h with fewer than 5 quotes)
  * goes to every eligible professional of the order's city.
  */
-const START = BusinessRules.RANKING_STARTING_RATING;
-
 @Injectable()
 export class RankingService {
   private readonly logger = new Logger(RankingService.name);

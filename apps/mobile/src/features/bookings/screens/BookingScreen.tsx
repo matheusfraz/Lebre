@@ -141,8 +141,8 @@ export function BookingScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <MapPin size={18} color={colors.ink} strokeWidth={2.5} />
           <AppText style={{ flex: 1 }}>
-            {b.order.address.text}
-            {b.order.address.complement ? ` (${b.order.address.complement})` : ''} · {b.order.address.neighborhood}
+            {b.order.address.text && `${b.order.address.text}${b.order.address.complement ? ` (${b.order.address.complement})` : ''} · `}
+            {b.order.address.neighborhood}
           </AppText>
         </View>
       </Sticker>

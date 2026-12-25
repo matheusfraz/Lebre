@@ -13,6 +13,7 @@ import { assertTakesNewWork, isDirectTo } from '../professionals/takes-work';
 import { shownMetrics } from '../ranking/shown-rating';
 import { isBlockedBetween, notBlockedBy } from '../safety/blocks';
 import { CreateQuoteDto } from './dto/create-quote.dto';
+import { reopenIfNoQuotes } from './reopen-order';
 import { isStaleQuote } from './stale-quote';
 import { isUniqueViolation } from '../../database/prisma-errors';
 
@@ -270,7 +271,7 @@ export class QuotesService {
       await this.lockOrder(quote.orderId, tx);
       const changed = await tx.quote.updateMany({ where: { id: quoteId, status: { in: [...ACTIVE_QUOTE] } }, data: { status } });
       if (changed.count === 0) throw new BadRequestException('Este orçamento não está mais ativo.');
-      await this.reopenIfEmpty(quote.orderId, tx);
+      await reopenIfNoQuotes(tx, quote.orderId);
       const name = await this.conversations.firstName(tx, byId);
       const note = await this.conversations.postEvent(tx, {
         clientId: quote.order.clientId,
@@ -284,18 +285,6 @@ export class QuotesService {
     });
     this.conversations.emitMessage(result.note.users, result.note.message);
     return result.quote;
-  }
-
-  /**
-   * When the last active quote is gone, an open order goes back to OPEN. A direct order had only that professional,
-   * who cannot quote it again: it stops waiting, and the client opens it to everyone or cancels it, as after a refusal.
-   */
-  private async reopenIfEmpty(orderId: string, tx: Tx): Promise<void> {
-    const active = await tx.quote.count({ where: { orderId, status: { in: [...ACTIVE_QUOTE] } } });
-    if (active === 0) {
-      await tx.order.updateMany({ where: { id: orderId, type: 'DIRECT', status: 'NEGOTIATING' }, data: { status: 'EXPIRED' } });
-      await tx.order.updateMany({ where: { id: orderId, type: 'OPEN', status: 'NEGOTIATING' }, data: { status: 'OPEN' } });
-    }
   }
 
   private async lockOrder(orderId: string, tx: Tx) {

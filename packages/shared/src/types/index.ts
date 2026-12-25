@@ -269,6 +269,10 @@ export interface AvailableOrder {
   client: ClientCard;
 }
 
+/** Where a service is: the street only for who is entitled to it, the neighborhood and city for the others. */
+export type OrderDetailAddress = Partial<Pick<Address, 'text' | 'complement' | 'latitude' | 'longitude'>> &
+  Pick<Address, 'neighborhood' | 'city'>;
+
 export interface OrderDetail {
   id: string;
   clientId: string;
@@ -297,7 +301,7 @@ export interface OrderDetail {
   client?: ClientCard | null;
   /** For professionals: the client's rating. Null for the client. */
   clientRating?: ClientRating | null;
-  address: Partial<Pick<Address, 'text' | 'complement' | 'latitude' | 'longitude'>> & Pick<Address, 'neighborhood' | 'city'>;
+  address: OrderDetailAddress;
 }
 
 export interface Quote {
@@ -361,7 +365,8 @@ export interface BookingDetail {
   cancelledAt?: string | null;
   /** When the client accepted the quote. */
   createdAt: string;
-  order: { description: string; category: Category; address: Address };
+  /** Only the neighborhood and city for the professional once the service is cancelled or missed. */
+  order: { description: string; category: Category; address: OrderDetailAddress };
   /** The accepted quote, as the professional sent it. */
   quote: { amountCents: number; message: string | null; proposedStartDate: string; createdAt: string };
   client: { id: string; name: string | null; phone: string | null; photoUrl?: string | null; deletedAt?: string | null };

@@ -9,6 +9,7 @@ import { SupabaseStorageService } from '../../integrations/supabase/supabase-sto
 import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { reopenIfNoQuotes } from '../quotes/reopen-order';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
@@ -65,12 +66,7 @@ export class AccountDeletionService {
   ) {}
 
   async deleteAccount(userId: string): Promise<void> {
-    const booked = await this.prisma.booking.count({
-      where: { OR: [{ clientId: userId }, { professionalId: userId }], status: { in: [...BOOKED] } },
-    });
-    if (booked > 0) {
-      throw new ConflictException('Finish or cancel your booked services before deleting the account');
-    }
+    await this.assertNothingBooked(this.prisma, userId);
 
     // Stop the charges first: if Asaas fails, nothing was deleted and the person can try again.
     const subscription = await this.prisma.subscription.findUnique({ where: { professionalId: userId } });
@@ -83,6 +79,8 @@ export class AccountDeletionService {
     const notes = await this.prisma.$transaction(
       async (tx) => {
         const notes = [...(await this.closeClientOrders(tx, userId)), ...(await this.closeProfessionalWork(tx, userId))];
+        // Every order and quote is closed now, so no new service can start: one booked since the first check stops it here.
+        await this.assertNothingBooked(tx, userId);
         await this.erase(tx, userId);
         // Last, so a failure here rolls everything back and the person can try again.
         await this.authAdmin.deleteUser(userId);
@@ -98,6 +96,13 @@ export class AccountDeletionService {
     await Promise.all([this.storage.remove('public', files.public), this.storage.remove('private', files.private)]).catch((error) =>
       this.logger.error(`Files of deleted account ${userId} were not removed: ${error}`),
     );
+  }
+
+  private async assertNothingBooked(tx: Tx, userId: string): Promise<void> {
+    const booked = await tx.booking.count({
+      where: { OR: [{ clientId: userId }, { professionalId: userId }], status: { in: [...BOOKED] } },
+    });
+    if (booked > 0) throw new ConflictException('Finish or cancel your booked services before deleting the account');
   }
 
   /**
@@ -182,8 +187,7 @@ export class AccountDeletionService {
       });
       if (changed.count === 0) continue;
       // Same as a withdrawn quote: with no quote left the order is open again.
-      const active = await tx.quote.count({ where: { orderId: quote.orderId, status: { in: [...ACTIVE_QUOTE] } } });
-      if (active === 0) await tx.order.updateMany({ where: { id: quote.orderId, status: 'NEGOTIATING' }, data: { status: 'OPEN' } });
+      await reopenIfNoQuotes(tx, quote.orderId);
       notes.push(
         await this.conversations.postEvent(tx, {
           clientId: quote.order.clientId,

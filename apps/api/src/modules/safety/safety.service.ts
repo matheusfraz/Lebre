@@ -4,6 +4,7 @@ import { RowLocks } from '../../database/row-locks';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ReportUserDto } from './dto/report-user.dto';
+import { reopenIfNoQuotes } from '../quotes/reopen-order';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
@@ -155,8 +156,7 @@ export class SafetyService {
       }
 
       // Same as a withdrawn quote: with no quote left the order is open again for the others.
-      const active = await tx.quote.count({ where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } } });
-      if (active === 0) await tx.order.updateMany({ where: { id, status: 'NEGOTIATING' }, data: { status: 'OPEN' } });
+      await reopenIfNoQuotes(tx, id);
     }
   }
 }

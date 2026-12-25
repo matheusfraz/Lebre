@@ -31,7 +31,9 @@ function Picker() {
   // Null until the professional touches a tile: until then the saved categories show.
   const [picked, setPicked] = useState<string[] | null>(null);
   const [error, setError] = useState<string>();
-  const selected = picked ?? mine.data?.categories.map((c) => c.category.id) ?? [];
+  // A saved category no longer offered has no tile to untick and the API refuses it, so it is left out.
+  const offered = new Set(categories.data?.map((c) => c.id));
+  const selected = picked ?? mine.data?.categories.map((c) => c.category.id).filter((id) => offered.has(id)) ?? [];
 
   const tooMany = selected.length > MAX;
 

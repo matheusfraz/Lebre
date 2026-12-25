@@ -36,42 +36,48 @@ export class SchedulerService {
 
   @Cron(CronExpression.EVERY_MINUTE)
   everyMinute() {
-    return this.run('minute', async () => {
-      await this.orders.processDirectDeadlines();
-      await this.orders.processSecondWave();
-      await this.orders.processNoQuoteStages();
-      await this.notifications.processQueue();
-      await this.asaasWebhook.processPending();
-    });
+    return this.run('minute', [
+      () => this.orders.processDirectDeadlines(),
+      () => this.orders.processSecondWave(),
+      () => this.orders.processNoQuoteStages(),
+      () => this.notifications.processQueue(),
+      () => this.asaasWebhook.processPending(),
+    ]);
   }
 
   @Cron('*/15 * * * *')
   everyQuarterHour() {
-    return this.run('quarter', () => this.ranking.refreshMetrics());
+    return this.run('quarter', [() => this.ranking.refreshMetrics()]);
   }
 
   @Cron(CronExpression.EVERY_HOUR)
   hourly() {
-    return this.run('hourly', () => this.bookings.processReminders());
+    return this.run('hourly', [() => this.bookings.processReminders()]);
   }
 
   @Cron('0 9 * * *', { timeZone: 'America/Sao_Paulo' })
   daily() {
-    return this.run('daily', async () => {
-      await this.bookings.processAutoConfirm();
-      await this.pix.processLate();
-      await this.pix.processReminders();
-      await this.subscriptions.processTrialWarnings();
-      await this.subscriptions.processAccessEndWarnings();
-      await this.admin.purgeReviewedVerificationFiles();
-    });
+    return this.run('daily', [
+      () => this.bookings.processAutoConfirm(),
+      () => this.pix.processLate(),
+      () => this.pix.processReminders(),
+      () => this.subscriptions.processTrialWarnings(),
+      () => this.subscriptions.processAccessEndWarnings(),
+      () => this.admin.purgeReviewedVerificationFiles(),
+    ]);
   }
 
-  private async run(name: keyof typeof LOCKS, fn: () => Promise<void>): Promise<void> {
+  /** Runs the steps in order. One that fails is logged and the next ones still run: a stuck order never holds the pushes or the payments. */
+  private async run(name: keyof typeof LOCKS, steps: (() => Promise<unknown>)[]): Promise<void> {
+    const failed = (error: unknown, what: string) => this.logger.error(what, error instanceof Error ? error.stack : String(error));
     try {
-      await this.prisma.withAdvisoryLock(LOCKS[name], fn);
+      await this.prisma.withAdvisoryLock(LOCKS[name], async () => {
+        for (const [i, step] of steps.entries()) {
+          await step().catch((error: unknown) => failed(error, `Scheduled cycle "${name}": step ${i + 1} failed`));
+        }
+      });
     } catch (error) {
-      this.logger.error(`Scheduled cycle "${name}" failed`, error instanceof Error ? error.stack : String(error));
+      failed(error, `Scheduled cycle "${name}" failed`);
     }
   }
 }

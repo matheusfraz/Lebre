@@ -22,12 +22,41 @@ function withQuery(path: string, query?: Query): string {
   return params.length ? `${path}?${params.join('&')}` : path;
 }
 
+const OFFLINE = 'Sem conexão com o Lebre. Confira sua internet e tente de novo.';
+/** A read gives up sooner; a change may wait for the card company (the API gives it 75 s). */
+const TIMEOUT_MS = { read: 20_000, write: 90_000 };
+
+/** `fetch` that never waits forever, and fails with a message for the person instead of "Network request failed". */
+async function request(url: string, init: RequestInit): Promise<Response> {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), init.method === 'GET' ? TIMEOUT_MS.read : TIMEOUT_MS.write);
+  try {
+    return await fetch(url, { ...init, signal: abort.signal });
+  } catch (cause) {
+    throw new Error(OFFLINE, { cause });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The answer's JSON. Null when there is none, or when something on the way (a proxy, a hosting error page) answered in another format. */
+async function readJson(res: Response) {
+  const text = await res.text().catch(() => '');
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch (cause) {
+    if (res.ok) throw new Error(OFFLINE, { cause });
+    return null;
+  }
+}
+
 /** Calls the Lebre API with the Supabase access token. In demo mode it answers from local data. */
 export async function api<T>(path: string, { method = 'GET', body, query }: RequestOptions = {}): Promise<T> {
   if (env.demo) return demoRequest<T>(method, path, body, query);
 
   const token = await getAccessToken();
-  const res = await fetch(`${env.apiUrl}${withQuery(path, query)}`, {
+  const res = await request(`${env.apiUrl}${withQuery(path, query)}`, {
     method,
     headers: {
       Accept: 'application/json',
@@ -37,10 +66,10 @@ export async function api<T>(path: string, { method = 'GET', body, query }: Requ
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  const data = await readJson(res);
   if (!res.ok) {
-    const raw = data?.message;
+    // An unexpected failure on the API comes with a fixed text in English.
+    const raw = data?.message === 'Internal server error' ? undefined : data?.message;
     const message = Array.isArray(raw) ? raw.join('\n') : (raw ?? 'Não foi possível concluir. Tente de novo.');
     throw new ApiError(res.status, message, typeof data?.code === 'string' ? data.code : undefined);
   }

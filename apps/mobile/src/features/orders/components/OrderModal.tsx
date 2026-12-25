@@ -53,7 +53,7 @@ function Content({ orderId, onClose }: { orderId: string; onClose: () => void })
   function go(path: string) {
     onClose();
     // `as never`: with Expo's typed routes (generated in .expo on a dev machine) a plain string is refused.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+
     router.push(path as never);
   }
 

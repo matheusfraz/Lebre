@@ -44,7 +44,10 @@ export class BookingsService {
     });
   }
 
-  /** Both sides see the full address once the booking exists. */
+  /**
+   * Both sides see the full address and the phones once the booking exists. After it is cancelled or missed, the
+   * professional is left with the neighborhood only (the order says the same) and neither side with the other's phone.
+   */
   async getById(user: AuthUser, id: string) {
     const booking = await this.prisma.booking.findUnique({
       where: { id },
@@ -66,10 +69,24 @@ export class BookingsService {
     });
     // Whether the other side already reviewed (without its stars), so the app can say "it shows when you review too".
     const otherReviewed = !!(await this.prisma.review.count({ where: { bookingId: id, authorId: { not: user.id } } }));
+    const { address, ...order } = booking.order;
+    const { client, professional } = booking;
+    const fell = booking.status === 'CANCELLED' || booking.status === 'NO_SHOW';
+    const phoneOf = (phone: string | null, own: boolean) => (fell && !own ? null : phone);
     return {
       ...booking,
-      client: withPhotoUrl(this.storage, booking.client),
-      professional: { ...booking.professional, user: withPhotoUrl(this.storage, booking.professional.user) },
+      order: {
+        ...order,
+        address: fell && user.id !== booking.clientId ? { neighborhood: address.neighborhood, city: address.city } : address,
+      },
+      client: { ...withPhotoUrl(this.storage, client), phone: phoneOf(client.phone, user.id === client.id) },
+      professional: {
+        ...professional,
+        user: {
+          ...withPhotoUrl(this.storage, professional.user),
+          phone: phoneOf(professional.user.phone, user.id === professional.userId),
+        },
+      },
       conversationId: conversation?.id ?? null,
       reviewUntil: reviewWindowEnd(booking),
       otherReviewed,

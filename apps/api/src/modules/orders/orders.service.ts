@@ -13,15 +13,17 @@ import { ConversationsService } from '../conversations/conversations.service';
 import { RankingService } from '../ranking/ranking.service';
 import { eligibleProfessional, inCity, score } from '../ranking/ranking.sql';
 import { takesNewWork } from '../professionals/takes-work';
-import { Prisma } from '../../generated/prisma/client.js';
+import { Prisma, type Order } from '../../generated/prisma/client.js';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
 import { clientRating, visibleReview } from '../reviews/reviews.service';
 import { isBlockedBetween, notBlockedSql } from '../safety/blocks';
+import { nextNoQuoteStageAt } from '../quotes/reopen-order';
 import { isStaleQuote } from '../quotes/stale-quote';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
+const NO_ACTIVE_QUOTE = { none: { status: { in: [...ACTIVE_QUOTE] } } };
 
 @Injectable()
 export class OrdersService {
@@ -53,7 +55,8 @@ export class OrdersService {
     const order = await this.prisma.$transaction(async (tx) => {
       if (dto.type === 'DIRECT') {
         await this.assertDirectTarget(dto, client.id, tx);
-        // One order or service at a time with the same professional.
+        // One order or service at a time with the same professional: two taps at once wait for each other here.
+        await RowLocks.client(tx, client.id);
         if (await this.conversations.activeDeal(client.id, dto.targetProfessionalId!, tx)) {
           throw new ConflictException('Você já tem um pedido ou serviço ativo com este profissional.');
         }
@@ -427,30 +430,43 @@ export class OrdersService {
   // ---------------------------------------------------------------------------
 
   /**
+   * Runs a scheduled step on each order that is due. The order is locked and checked again first: since the search, a
+   * professional may have quoted it or the client cancelled it. One that fails is logged and does not hold the others.
+   */
+  private async eachDue(due: Prisma.OrderWhereInput, step: (order: Order, tx: Tx) => Promise<void>): Promise<void> {
+    const orders = await this.prisma.order.findMany({ where: due, select: { id: true }, orderBy: { createdAt: 'asc' }, take: 200 });
+    for (const { id } of orders) {
+      try {
+        await this.prisma.$transaction(async (tx) => {
+          await RowLocks.order(tx, id);
+          const order = await tx.order.findFirst({ where: { AND: [due, { id }] } });
+          if (order) await step(order, tx);
+        });
+      } catch (error) {
+        this.logger.error(`Scheduled step failed for order ${id}`, error instanceof Error ? error.stack : String(error));
+      }
+    }
+  }
+
+  /**
    * Open orders whose first wave went out 2 h ago with fewer than 5 quotes become visible to every eligible
    * professional. Counted from the current first wave (`waveStartedAt`), so a renewed or reopened order gets its 2 h again.
    */
   async processSecondWave(): Promise<number> {
-    const due = await this.prisma.order.findMany({
-      where: {
+    let released = 0;
+    await this.eachDue(
+      {
         type: 'OPEN',
         status: { in: [...ACTIVE_ORDER] },
         currentWave: 1,
         waveStartedAt: { lte: new Date(Date.now() - BusinessRules.SECOND_WAVE_AFTER_MS) },
       },
-      select: { id: true, _count: { select: { quotes: { where: { status: { in: [...ACTIVE_QUOTE] } } } } } },
-      take: 200,
-    });
-    let released = 0;
-    for (const order of due) {
-      await this.prisma.$transaction(async (tx) => {
-        if (order._count.quotes >= BusinessRules.MAX_QUOTES_PER_ORDER) {
-          await tx.order.update({ where: { id: order.id }, data: { currentWave: 2 } });
-          return;
-        }
-        released += await this.ranking.releaseSecondWave(order.id, tx);
-      });
-    }
+      async ({ id }, tx) => {
+        const quotes = await tx.quote.count({ where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } } });
+        if (quotes >= BusinessRules.MAX_QUOTES_PER_ORDER) await tx.order.update({ where: { id }, data: { currentWave: 2 } });
+        else released += await this.ranking.releaseSecondWave(id, tx);
+      },
+    );
     return released;
   }
 
@@ -460,98 +476,100 @@ export class OrdersService {
    */
   async processDirectDeadlines(): Promise<number> {
     // A direct order waiting always has a deadline. Without one, its only quote was rejected before that ended the wait
-    // (see `reopenIfEmpty` in quotes): the client gets the same choice.
+    // (see `reopenIfNoQuotes` in quotes): the client gets the same choice.
     await this.prisma.order.updateMany({
-      where: { type: 'DIRECT', status: 'OPEN', expiresAt: null, quotes: { some: {}, none: { status: { in: [...ACTIVE_QUOTE] } } } },
+      where: { type: 'DIRECT', status: 'OPEN', expiresAt: null, quotes: { some: {}, ...NO_ACTIVE_QUOTE } },
       data: { status: 'EXPIRED' },
     });
-    const due = await this.prisma.order.findMany({
-      where: { type: 'DIRECT', status: 'OPEN', expiresAt: { lte: new Date() }, quotes: { none: {} } },
-      take: 200,
-    });
-    for (const order of due) {
-      const note = await this.prisma.$transaction(async (tx) => {
-        await tx.order.update({ where: { id: order.id }, data: { status: 'EXPIRED', deadlineMissedAt: new Date() } });
-        await this.notifications.enqueue(
-          [order.clientId],
-          {
-            type: 'order.direct_expiring',
-            title: 'O profissional não respondeu a tempo',
-            body: 'Abra o pedido para todos os profissionais ou cancele',
-            data: { orderId: order.id },
-          },
-          tx,
-        );
-        if (!order.targetProfessionalId) return null;
-        const name = await this.conversations.firstName(tx, order.targetProfessionalId);
-        return this.conversations.postEvent(tx, {
+    const notes: { users: string[]; message: unknown }[] = [];
+    let expired = 0;
+    await this.eachDue({ type: 'DIRECT', status: 'OPEN', expiresAt: { lte: new Date() }, quotes: { none: {} } }, async (order, tx) => {
+      await tx.order.update({ where: { id: order.id }, data: { status: 'EXPIRED', deadlineMissedAt: new Date() } });
+      await this.notifications.enqueue(
+        [order.clientId],
+        {
+          type: 'order.direct_expiring',
+          title: 'O profissional não respondeu a tempo',
+          body: 'Abra o pedido para todos os profissionais ou cancele',
+          data: { orderId: order.id },
+        },
+        tx,
+      );
+      expired++;
+      if (!order.targetProfessionalId) return;
+      const name = await this.conversations.firstName(tx, order.targetProfessionalId);
+      notes.push(
+        await this.conversations.postEvent(tx, {
           clientId: order.clientId,
           professionalId: order.targetProfessionalId,
           authorId: order.clientId,
           event: 'ORDER_EXPIRED',
           text: `O prazo acabou sem resposta de ${name}.`,
           orderId: order.id,
-        });
-      });
-      if (note) this.conversations.emitMessage(note.users, note.message);
-    }
-    return due.length;
+        }),
+      );
+    });
+    this.conversations.emitMessages(notes);
+    return expired;
   }
 
   /**
    * No-quote escalation. Stage 1: every professional of the category in range is notified.
    * Stage 2: up to 3 suggestions (including related categories) go to the admin queue.
-   * Stage 3: the order expires.
+   * Stage 3: the order expires. Only active quotes count: one rejected or withdrawn leaves the order without any.
    */
   async processNoQuoteStages(): Promise<number> {
-    const due = await this.prisma.order.findMany({
-      where: { status: 'OPEN', type: 'OPEN', nextStageAt: { lte: new Date() }, quotes: { none: {} } },
-      take: 200,
-    });
-    for (const order of due) {
-      await this.prisma.$transaction(async (tx) => {
-        const stage = order.noQuoteStage + 1;
-        const nextDelay = BusinessRules.NO_QUOTE_STAGE_DELAYS_MS[stage];
-        await tx.order.update({
-          where: { id: order.id },
-          data: {
-            noQuoteStage: stage,
-            nextStageAt: stage < 3 && nextDelay ? new Date(Date.now() + nextDelay) : null,
-            status: stage >= 3 ? 'EXPIRED' : undefined,
-            currentWave: stage === 1 ? 2 : undefined,
-          },
-        });
-
-        if (stage === 1) {
-          await this.ranking.releaseSecondWave(order.id, tx);
-          await this.notifications.enqueue(
-            [order.clientId],
-            {
-              type: 'order.no_quotes',
-              title: 'Ainda sem orçamentos',
-              body: 'Avisamos todos os profissionais perto de você',
-              data: { orderId: order.id },
-            },
-            tx,
-          );
-        } else if (stage === 2) {
-          const suggestions = await this.suggestions(order.id, tx);
-          await tx.adminQueueItem.create({ data: { orderId: order.id, suggestedProIds: suggestions } });
-        } else if (stage >= 3) {
-          await this.notifications.enqueue(
-            [order.clientId],
-            {
-              type: 'order.no_quotes',
-              title: 'Seu pedido expirou',
-              body: 'Você pode renovar o pedido uma vez',
-              data: { orderId: order.id },
-            },
-            tx,
-          );
-        }
+    // An open order without quotes always has a next stage. One left without it (its only quote was rejected before
+    // `reopenIfNoQuotes` set it) would wait forever: it counts again from now.
+    for (const noQuoteStage of [0, 1, 2]) {
+      await this.prisma.order.updateMany({
+        where: { type: 'OPEN', status: 'OPEN', noQuoteStage, nextStageAt: null, quotes: NO_ACTIVE_QUOTE },
+        data: { nextStageAt: nextNoQuoteStageAt(noQuoteStage) },
       });
     }
-    return due.length;
+    let done = 0;
+    await this.eachDue({ type: 'OPEN', status: 'OPEN', nextStageAt: { lte: new Date() }, quotes: NO_ACTIVE_QUOTE }, async (order, tx) => {
+      const stage = order.noQuoteStage + 1;
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          noQuoteStage: stage,
+          nextStageAt: stage < 3 ? nextNoQuoteStageAt(stage) : null,
+          status: stage >= 3 ? 'EXPIRED' : undefined,
+          currentWave: stage === 1 ? 2 : undefined,
+        },
+      });
+
+      if (stage === 1) {
+        await this.ranking.releaseSecondWave(order.id, tx);
+        await this.notifications.enqueue(
+          [order.clientId],
+          {
+            type: 'order.no_quotes',
+            title: 'Ainda sem orçamentos',
+            body: 'Avisamos todos os profissionais perto de você',
+            data: { orderId: order.id },
+          },
+          tx,
+        );
+      } else if (stage === 2) {
+        const suggestions = await this.suggestions(order.id, tx);
+        await tx.adminQueueItem.create({ data: { orderId: order.id, suggestedProIds: suggestions } });
+      } else {
+        await this.notifications.enqueue(
+          [order.clientId],
+          {
+            type: 'order.no_quotes',
+            title: 'Seu pedido expirou',
+            body: order.renewed ? 'Faça um pedido novo quando quiser tentar de novo' : 'Você pode renovar o pedido uma vez',
+            data: { orderId: order.id },
+          },
+          tx,
+        );
+      }
+      done++;
+    });
+    return done;
   }
 
   /** Best-ranked eligible professionals of the order's city for a direct order, including related categories. */
