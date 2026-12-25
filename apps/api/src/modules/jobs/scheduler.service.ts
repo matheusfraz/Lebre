@@ -38,6 +38,7 @@ export class SchedulerService {
   everyMinute() {
     return this.run('minute', [
       () => this.orders.processDirectDeadlines(),
+      () => this.orders.processUrgentDeadlines(),
       () => this.orders.processSecondWave(),
       () => this.orders.processNoQuoteStages(),
       () => this.notifications.processQueue(),

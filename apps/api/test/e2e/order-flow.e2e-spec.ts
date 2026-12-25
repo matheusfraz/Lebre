@@ -106,7 +106,6 @@ describe('Order flow', () => {
         categoryId: category,
         addressId: address,
         description: 'Trocar o chuveiro do banheiro.',
-        urgency: 'WITHIN_7D',
       });
       expect(res.status).toBe(201);
       return (res.body as { id: string }).id;
@@ -143,7 +142,7 @@ describe('Order flow', () => {
     const pro = await fx.professional(category);
     const as = await t.as(client);
     const past = new Date(Date.now() - 60_000);
-    const base = { categoryId: category, addressId: address, description: 'Trocar o chuveiro do banheiro.', urgency: 'WITHIN_7D' };
+    const base = { categoryId: category, addressId: address, description: 'Trocar o chuveiro do banheiro.' };
     const service = t.app.get(OrdersService);
     /** Changes the order after the job has already picked it, before the job gets to write it. */
     const meanwhile = async (id: string, status: 'NEGOTIATING' | 'CANCELLED', job: () => Promise<number>) => {
@@ -308,7 +307,6 @@ describe('Order flow', () => {
       categoryId: category,
       addressId: address,
       description: 'Preciso de ajuda com um serviço em casa.',
-      urgency: 'WITHIN_7D',
     });
     expect(sent.status).toBe(201);
     const open = await flow.openOrder(client, category, await fx.address(client));

@@ -43,7 +43,7 @@ const SLIDES: Slide[] = [
   },
   {
     title: 'Precisa pra já?',
-    text: 'No pedido urgente, quem está perto é avisado primeiro.',
+    text: 'No pedido urgente, o profissional começa em até 24 horas.',
     image: require('../../../../assets/images/hare-urgent-red.png'),
     onPress: () => router.push({ pathname: '/orders/new', params: { urgent: '1' } }),
     cta: 'Pedido urgente',

@@ -88,11 +88,7 @@ export class Flow {
     addressId: string,
     description = 'Trocar o chuveiro do banheiro, parou de esquentar.',
   ) {
-    const res = await (
-      await this.t.as(clientId)
-    )
-      .post('/orders')
-      .send({ type: 'OPEN', categoryId, addressId, description, urgency: 'WITHIN_7D' });
+    const res = await (await this.t.as(clientId)).post('/orders').send({ type: 'OPEN', categoryId, addressId, description });
     expect(res.status).toBe(201);
     return res.body as { id: string; status: string };
   }

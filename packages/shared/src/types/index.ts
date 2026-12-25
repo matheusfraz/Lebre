@@ -8,7 +8,6 @@ import type {
   Role,
   SubscriptionStatus,
   BillingMethod,
-  Urgency,
 } from '../enums';
 
 /** Response shapes of the Lebre API, as the app uses them. Dates arrive as ISO strings. */
@@ -238,7 +237,8 @@ export interface OrderSummary {
   type: OrderType;
   status: OrderStatus;
   description: string;
-  urgency: Urgency;
+  /** Urgent order: the service must start before this. In the past or null: a normal order (see `isUrgent` in the app). */
+  urgentUntil: string | null;
   createdAt: string;
   expiresAt: string | null;
   /** Direct order the professional did not answer in time. */
@@ -254,7 +254,8 @@ export interface AvailableOrder {
   id: string;
   type: OrderType;
   description: string;
-  urgency: Urgency;
+  /** Same as `urgentUntil`. */
+  urgent_until: string | null;
   created_at: string;
   expires_at: string | null;
   category: string;
@@ -279,7 +280,8 @@ export interface OrderDetail {
   type: OrderType;
   status: OrderStatus;
   description: string;
-  urgency: Urgency;
+  /** Urgent order: the service must start before this. */
+  urgentUntil: string | null;
   createdAt: string;
   expiresAt: string | null;
   renewed: boolean;

@@ -40,7 +40,6 @@ describe('Chat history of orders', () => {
       categoryId,
       addressId,
       description: 'Pintar a parede da sala de branco gelo.',
-      urgency: 'WITHIN_7D',
     });
     expect(res.status).toBe(201);
     return res.body as { id: string };

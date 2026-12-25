@@ -148,7 +148,6 @@ describe('Professional verification', () => {
         categoryId: category,
         addressId,
         description: 'Trocar a resistência do chuveiro.',
-        urgency: 'WITHIN_7D',
       });
       expect(direct.status).toBe(400);
 
@@ -258,7 +257,6 @@ describe('Professional verification', () => {
         categoryId: category,
         addressId,
         description: 'Trocar a torneira.',
-        urgency: 'WITHIN_7D',
       });
       expect(direct.status).toBe(400);
 

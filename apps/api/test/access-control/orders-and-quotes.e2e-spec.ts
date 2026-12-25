@@ -66,7 +66,6 @@ describe('Access control: orders and quotes', () => {
         categoryId: c.category,
         addressId: c.ownerAddress,
         description: 'Pedido no endereço de outra pessoa',
-        urgency: 'WITHIN_7D',
       });
       expectDenied(res);
     });
@@ -79,7 +78,6 @@ describe('Access control: orders and quotes', () => {
         categoryId: c.category,
         addressId: c.strangerAddress,
         description: 'Pedido com a foto de outra pessoa',
-        urgency: 'WITHIN_7D',
         photoPaths: [upload.body.path],
       });
       expect(res.status).toBe(400);

@@ -1,13 +1,20 @@
-import type { Category, OrderDetail, OrderSummary, OrderType, Urgency } from '@lebre/shared';
+import type { Category, OrderDetail, OrderSummary, OrderType } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, uploadPhoto } from '@/lib/api';
 import { env } from '@/lib/env';
+import { isUrgent } from '@/lib/format';
 import { keys, queryClient } from '@/lib/query';
 
 export const useCategories = () =>
   useQuery({ queryKey: keys.categories, queryFn: () => api<Category[]>('/categories'), staleTime: 60 * 60_000 });
 
 export const useMyOrders = () => useQuery({ queryKey: keys.myOrders, queryFn: () => api<OrderSummary[]>('/orders') });
+
+/** The client's urgent order that still counts, if any: only one at a time (the API enforces it). */
+export function useUrgentOrder(): OrderSummary | undefined {
+  const orders = useMyOrders();
+  return orders.data?.find((o) => isUrgent(o.urgentUntil) && o.status !== 'COMPLETED' && o.status !== 'CANCELLED');
+}
 
 export const useOrder = (id: string) => useQuery({ queryKey: keys.order(id), queryFn: () => api<OrderDetail>(`/orders/${id}`) });
 
@@ -17,7 +24,8 @@ export interface NewOrder {
   categoryId: string;
   addressId: string;
   description: string;
-  urgency: Urgency;
+  /** The service must start within 24 h. */
+  urgent: boolean;
   photoUris: string[];
 }
 

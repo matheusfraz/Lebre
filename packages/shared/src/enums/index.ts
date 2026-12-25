@@ -14,9 +14,6 @@ export const OrderStatus = {
 } as const;
 export type OrderStatus = (typeof OrderStatus)[keyof typeof OrderStatus];
 
-export const Urgency = { WITHIN_24H: 'WITHIN_24H', WITHIN_7D: 'WITHIN_7D', WITHIN_30D: 'WITHIN_30D' } as const;
-export type Urgency = (typeof Urgency)[keyof typeof Urgency];
-
 export const QuoteStatus = {
   SENT: 'SENT',
   PAUSED: 'PAUSED',

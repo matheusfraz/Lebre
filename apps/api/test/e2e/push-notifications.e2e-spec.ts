@@ -85,7 +85,6 @@ describe('Push notifications', () => {
       categoryId: cast.category,
       addressId: cast.ownerAddress,
       description: 'Trocar o chuveiro do banheiro, parou de esquentar.',
-      urgency: 'WITHIN_7D',
     });
     expect(res.status).toBe(201);
     const [message] = await rings(proPhone);

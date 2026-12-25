@@ -53,7 +53,6 @@ describe('Cancelled subscription', () => {
       categoryId: category,
       addressId,
       description: 'Trocar a torneira.',
-      urgency: 'WITHIN_7D',
     });
 
   /** Paid until `days` from now, then cancelled in the app. */

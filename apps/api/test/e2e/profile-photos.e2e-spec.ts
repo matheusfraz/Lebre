@@ -63,7 +63,6 @@ describe('Profile photos on lists and details', () => {
       categoryId: category,
       addressId,
       description: 'Trocar o chuveiro do banheiro, parou de esquentar.',
-      urgency: 'WITHIN_7D',
     });
     expect(res.status).toBe(201);
     const list = async () => (await asClient.get('/orders')).body[0].targetProfessional;

@@ -92,7 +92,6 @@ describe('Scheduled steps', () => {
         categoryId: category,
         addressId: await fx.address(client),
         description: 'Trocar o chuveiro do banheiro.',
-        urgency: 'WITHIN_7D',
       });
       expect(res.status).toBe(201);
       await t.prisma.order.update({ where: { id: res.body.id }, data: { expiresAt: new Date(Date.now() + 1500) } });
@@ -120,7 +119,6 @@ describe('Scheduled steps', () => {
       categoryId: category,
       addressId: await fx.address(client),
       description: 'Trocar o chuveiro do banheiro.',
-      urgency: 'WITHIN_7D',
     };
     const as = await t.as(client);
     const sent = await Promise.all([1, 2, 3].map(() => as.post('/orders').send(body)));

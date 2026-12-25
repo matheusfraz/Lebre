@@ -1,12 +1,11 @@
-import type { BookingStatus, OrderStatus, QuoteStatus, Urgency } from '@lebre/shared';
+import type { BookingStatus, OrderStatus, QuoteStatus } from '@lebre/shared';
 import { CircleCheck, CircleX, type LucideIcon } from 'lucide-react-native';
 import { colors } from '@/theme';
 
-export const urgencyLabel: Record<Urgency, string> = {
-  WITHIN_24H: 'Em até 24h',
-  WITHIN_7D: 'Nesta semana',
-  WITHIN_30D: 'Neste mês',
-};
+/** An urgent order still inside its 24 h. After that it is a normal one, even on a screen left open. */
+export function isUrgent(urgentUntil: string | null | undefined): urgentUntil is string {
+  return !!urgentUntil && new Date(urgentUntil).getTime() > Date.now();
+}
 
 export interface StatusStyle {
   label: string;

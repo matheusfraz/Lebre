@@ -5,6 +5,7 @@ import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { notBlockedSql } from '../safety/blocks';
+import { isUrgent } from '../orders/urgent';
 import { eligibleProfessional, inCity, score } from './ranking.sql';
 
 interface Candidate {
@@ -75,12 +76,13 @@ export class RankingService {
     });
     const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { category: true } });
     const ids = candidates.map((c) => c.professional_id);
+    const urgent = isUrgent(order);
     await this.notifications.enqueueNewOrder(
       ids,
       {
         type: 'order.available',
-        title: `Novo pedido de ${order.category.name.toLowerCase()}`,
-        body: 'Um cliente perto de você está pedindo orçamento',
+        title: `${urgent ? 'Pedido urgente' : 'Novo pedido'} de ${order.category.name.toLowerCase()}`,
+        body: urgent ? 'Um cliente perto de você precisa em até 24 horas' : 'Um cliente perto de você está pedindo orçamento',
         data: { orderId },
       },
       tx,

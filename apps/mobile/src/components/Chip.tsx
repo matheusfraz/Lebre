@@ -10,7 +10,7 @@ interface ChipProps {
   onPress?: () => void;
 }
 
-/** Selectable pill (urgency, filters, order type). */
+/** Selectable pill (filters, order type, start time). */
 export function Chip({ label, icon: Icon, selected, onPress }: ChipProps) {
   const ink = selected ? colors.white : colors.ink;
   return (

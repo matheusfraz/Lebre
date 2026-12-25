@@ -68,7 +68,6 @@ describe('Block and report', () => {
       categoryId: category,
       addressId: address,
       description: 'Trocar a resistência do chuveiro.',
-      urgency: 'WITHIN_7D',
     });
     expect(direct.status).toBe(403);
     expect((await (await t.as(client)).put(`/professionals/${pro}/favorite`)).status).toBe(403);
@@ -101,7 +100,6 @@ describe('Block and report', () => {
       categoryId: category,
       addressId: address,
       description: 'Pintar a parede da sala de branco.',
-      urgency: 'WITHIN_7D',
     });
     expect(direct.status).toBe(201);
     const open = await flow.openOrder(client, category, address);

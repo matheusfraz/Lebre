@@ -541,8 +541,8 @@ async function create() {
 
           const orderId = randomUUID();
           await q(
-            `INSERT INTO orders (id, client_id, category_id, type, target_professional_id, description, address_id, urgency, status, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'COMPLETED', $9, $10)`,
+            `INSERT INTO orders (id, client_id, category_id, type, target_professional_id, description, address_id, status, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'COMPLETED', $8, $9)`,
             [
               orderId,
               c.id,
@@ -551,7 +551,6 @@ async function create() {
               direct ? id : null,
               pick(ORDERS[jobSlug]),
               c.addressId,
-              pick(['WITHIN_24H', 'WITHIN_7D', 'WITHIN_30D']),
               at(orderAt),
               at(completedAt),
             ],

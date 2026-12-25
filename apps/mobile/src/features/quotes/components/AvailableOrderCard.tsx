@@ -1,10 +1,11 @@
 import { MAX_QUOTES_PER_ORDER, type AvailableOrder, type ClientCard, type ClientRating as Rating } from '@lebre/shared';
 import { router } from 'expo-router';
-import { CircleX, Clock, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star } from 'lucide-react-native';
+import { CircleX, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Avatar, Badge, Button, CategoryIcon, FittedText, SlotsBar, Sticker } from '@/components';
-import { DELETED_ACCOUNT, isDeleted, timeAgo, timeLeft, urgencyLabel } from '@/lib/format';
+import { DELETED_ACCOUNT, isDeleted, isUrgent, timeAgo, timeLeft } from '@/lib/format';
 import { border, colors, spacing } from '@/theme';
+import { UrgentBadge } from './UrgentBadge';
 
 /**
  * An order released to the professional. It opens with who asked, as in ride apps (first name, photo and stars),
@@ -25,6 +26,7 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
           </View>
           <CategoryIcon slug={order.categorySlug} size={42} />
         </View>
+        {isUrgent(order.urgent_until) && <UrgentBadge until={order.urgent_until} />}
         <View style={{ gap: 4 }}>
           <AppText variant="small" color={colors.muted}>
             <AppText variant="small" style={{ fontWeight: '800' }}>
@@ -34,10 +36,7 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
           </AppText>
           <AppText>{order.description}</AppText>
         </View>
-        <View style={{ flexDirection: 'row', columnGap: spacing.lg, rowGap: 4, flexWrap: 'wrap' }}>
-          <Meta icon={MapPin} text={order.neighborhood} />
-          <Meta icon={Clock} text={urgencyLabel[order.urgency]} />
-        </View>
+        <Meta icon={MapPin} text={order.neighborhood} />
         {!direct && (
           <View style={{ gap: 6 }}>
             <SlotsBar filled={filled} total={MAX_QUOTES_PER_ORDER} />

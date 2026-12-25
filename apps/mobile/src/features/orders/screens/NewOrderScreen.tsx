@@ -1,4 +1,4 @@
-import { DIRECT_ORDER_DEADLINE_HOURS, MAX_ORDER_PHOTOS, MAX_QUOTES_PER_ORDER, type Urgency } from '@lebre/shared';
+import { DIRECT_ORDER_DEADLINE_HOURS, MAX_ORDER_PHOTOS, MAX_QUOTES_PER_ORDER } from '@lebre/shared';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -8,14 +8,12 @@ import { Pressable, View } from 'react-native';
 import { AppText, Button, Chip, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
 import { useProfessional } from '@/features/professionals/api';
 import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
-import { urgencyLabel } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
 import { PHOTO_PICKER_OPTIONS } from '@/lib/photo-picker';
 import { colors, radius, spacing } from '@/theme';
-import { useCategories, useCreateOrder } from '../api';
+import { useCategories, useCreateOrder, useUrgentOrder } from '../api';
 import { CategoryTile, TileGrid } from '../components/CategoryTile';
-
-const URGENCIES: Urgency[] = ['WITHIN_24H', 'WITHIN_7D', 'WITHIN_30D'];
+import { UrgentSwitch } from '../components/UrgentSwitch';
 
 export function NewOrderScreen() {
   const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; name?: string; urgent?: string; from?: string }>();
@@ -25,10 +23,11 @@ export function NewOrderScreen() {
   const target = useProfessional(params.professionalId);
   const { address: current, addresses } = useSelectedAddress();
   const create = useCreateOrder();
+  const otherUrgent = useUrgentOrder();
 
   const [pickedCategory, setCategoryId] = useState(params.categoryId);
   const [description, setDescription] = useState('');
-  const [urgency, setUrgency] = useState<Urgency>(params.urgent ? 'WITHIN_24H' : 'WITHIN_7D');
+  const [markedUrgent, setMarkedUrgent] = useState(!!params.urgent);
   const [addressId, setAddressId] = useState<string>();
   const [photos, setPhotos] = useState<string[]>([]);
   const [direct, setDirect] = useState(!!params.professionalId);
@@ -40,6 +39,7 @@ export function NewOrderScreen() {
   const categoryId = options?.some((c) => c.id === pickedCategory) ? pickedCategory : options?.length === 1 ? options[0].id : undefined;
   // Starts on the address chosen on the home screen.
   const selectedAddress = addressId ?? current?.id;
+  const urgent = markedUrgent && !otherUrgent;
   const canSubmit = !!categoryId && description.trim().length >= 10 && !!selectedAddress;
 
   async function pickPhoto() {
@@ -60,7 +60,7 @@ export function NewOrderScreen() {
         categoryId: categoryId!,
         addressId: selectedAddress!,
         description: description.trim(),
-        urgency,
+        urgent,
         photoUris: photos,
       });
       if (fromChat) goBack();
@@ -174,12 +174,7 @@ export function NewOrderScreen() {
         )}
       </View>
 
-      <SectionHeader title="Para quando?" />
-      <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-        {URGENCIES.map((u) => (
-          <Chip key={u} label={urgencyLabel[u]} selected={urgency === u} onPress={() => setUrgency(u)} />
-        ))}
-      </View>
+      <UrgentSwitch value={urgent} onChange={setMarkedUrgent} blocked={!!otherUrgent} />
 
       <SectionHeader title="Onde?" action="Novo endereço" onAction={() => router.push('/addresses/new')} />
       {addresses.data?.length ? (

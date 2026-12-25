@@ -42,12 +42,6 @@ enum OrderStatus {
   EXPIRED
 }
 
-enum Urgency {
-  WITHIN_24H
-  WITHIN_7D
-  WITHIN_30D
-}
-
 enum QuoteStatus {
   SENT
   PAUSED
@@ -397,7 +391,8 @@ model Order {
   targetProfessionalId String?     @map("target_professional_id") @db.Uuid
   description          String
   addressId            String      @map("address_id") @db.Uuid
-  urgency              Urgency
+  /// Urgent order: the service must start before this (24 h from the order). Cleared when it passes: it becomes a normal order.
+  urgentUntil          DateTime?   @map("urgent_until")
   status               OrderStatus @default(OPEN)
   currentWave          Int         @default(1) @map("current_wave")
   /// When the current first wave was released: at creation, and again when the order is renewed, opened to
@@ -434,6 +429,7 @@ model Order {
 
   @@index([status, nextStageAt])
   @@index([type, status, expiresAt])
+  @@index([urgentUntil])
   @@index([clientId])
   @@index([categoryId, status])
   @@map("orders")

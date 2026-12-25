@@ -1,7 +1,7 @@
 import { formatBRL, parseBRL } from '@lebre/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { Send } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import {
   AppText,
@@ -18,11 +18,13 @@ import {
   TextField,
 } from '@/components';
 import { useOrder } from '@/features/orders/api';
-import { formatWhen, urgencyLabel } from '@/lib/format';
+import { formatWhen, isUrgent } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
 import { colors, spacing } from '@/theme';
 import { useSendQuote } from '../api';
 import { ClientHeader } from '../components/AvailableOrderCard';
+import { UrgentBadge } from '../components/UrgentBadge';
+import { urgentStartOptions } from '../start-options';
 
 type Format = 'fixed' | 'range' | 'visit';
 const FORMATS: { key: Format; label: string; hint: string }[] = [
@@ -59,11 +61,16 @@ export function SendQuoteScreen() {
   const [message, setMessage] = useState('');
   const [day, setDay] = useState(1);
   const [hour, setHour] = useState(8);
+  const [urgentStart, setUrgentStart] = useState<string>();
   const [error, setError] = useState<string>();
 
   const cents = parseBRL(amount);
   const maxCents = parseBRL(maxAmount);
-  const start = useMemo(() => startDate(day, hour), [day, hour]);
+  // An urgent order only takes a start inside its 24 h; the others take any date.
+  const urgentUntil = isUrgent(order.data?.urgentUntil) ? order.data.urgentUntil : null;
+  const urgentOptions = urgentUntil ? urgentStartOptions(urgentUntil) : [];
+  const urgentOption = urgentOptions.find((o) => o.label === urgentStart) ?? urgentOptions[0];
+  const start = urgentOption?.date ?? startDate(day, hour);
   const startInPast = start.getTime() <= Date.now();
   const valid = !!cents && cents >= 100 && (format !== 'range' || (!!maxCents && maxCents > cents)) && !startInPast;
 
@@ -124,8 +131,8 @@ export function SendQuoteScreen() {
         {o.client && <ClientHeader client={o.client} rating={o.clientRating} />}
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <Badge label={o.category.name} color={colors.purpleSoft} />
-          <Badge label={urgencyLabel[o.urgency]} color={colors.white} />
         </View>
+        {urgentUntil && <UrgentBadge until={urgentUntil} />}
         <AppText>{o.description}</AppText>
         <AppText variant="small" color={colors.muted}>
           {o.address.neighborhood}, {o.address.city}
@@ -160,16 +167,26 @@ export function SendQuoteScreen() {
       </View>
 
       <SectionHeader title="Quando pode começar?" />
-      <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-        {DAYS.map((d) => (
-          <Chip key={d.label} label={d.label} selected={day === d.offset} onPress={() => setDay(d.offset)} />
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-        {TIMES.map((t) => (
-          <Chip key={t.label} label={t.label} selected={hour === t.hour} onPress={() => setHour(t.hour)} />
-        ))}
-      </View>
+      {urgentUntil ? (
+        <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+          {urgentOptions.map((u) => (
+            <Chip key={u.label} label={u.label} selected={u === urgentOption} onPress={() => setUrgentStart(u.label)} />
+          ))}
+        </View>
+      ) : (
+        <>
+          <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+            {DAYS.map((d) => (
+              <Chip key={d.label} label={d.label} selected={day === d.offset} onPress={() => setDay(d.offset)} />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+            {TIMES.map((t) => (
+              <Chip key={t.label} label={t.label} selected={hour === t.hour} onPress={() => setHour(t.hour)} />
+            ))}
+          </View>
+        </>
+      )}
       <AppText variant="small" color={startInPast ? colors.danger : colors.muted}>
         {startInPast ? 'Esse horário já passou. Escolha outro.' : `Início: ${formatWhen(start.toISOString())}`}
       </AppText>

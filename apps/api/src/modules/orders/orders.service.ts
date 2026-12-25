@@ -3,7 +3,6 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
-import { Urgency } from '../../generated/prisma/enums.js';
 import { StoragePaths, isOrderPhotoPath } from '../../integrations/supabase/storage-paths';
 import { withPhotoUrl } from '../../integrations/supabase/photo-url';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
@@ -16,6 +15,7 @@ import { takesNewWork } from '../professionals/takes-work';
 import { Prisma, type Order } from '../../generated/prisma/client.js';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
+import { assertNoOtherUrgent, firstNoQuoteStageAt } from './urgent';
 import { clientRating, visibleReview } from '../reviews/reviews.service';
 import { isBlockedBetween, notBlockedSql } from '../safety/blocks';
 import { nextNoQuoteStageAt } from '../quotes/reopen-order';
@@ -62,6 +62,9 @@ export class OrdersService {
         }
       }
 
+      if (dto.urgent) await assertNoOtherUrgent(tx, client.id);
+      const urgentUntil = dto.urgent ? new Date(Date.now() + BusinessRules.URGENT_ORDER_MS) : null;
+
       const created = await tx.order.create({
         data: {
           clientId: client.id,
@@ -70,9 +73,9 @@ export class OrdersService {
           type: dto.type,
           targetProfessionalId: dto.type === 'DIRECT' ? dto.targetProfessionalId : null,
           description: dto.description,
-          urgency: dto.urgency,
+          urgentUntil,
           expiresAt: dto.type === 'DIRECT' ? new Date(Date.now() + BusinessRules.DIRECT_ORDER_DEADLINE_MS) : null,
-          nextStageAt: dto.type === 'OPEN' ? this.firstStageAt(dto.urgency) : null,
+          nextStageAt: dto.type === 'OPEN' ? firstNoQuoteStageAt({ urgentUntil }) : null,
           photos: dto.photoPaths ? { create: dto.photoPaths.map((path, position) => ({ path, position })) } : undefined,
         },
       });
@@ -85,7 +88,7 @@ export class OrdersService {
           [dto.targetProfessionalId!],
           {
             type: 'order.direct',
-            title: `Pedido direto de ${category.name.toLowerCase()}`,
+            title: `Pedido direto${dto.urgent ? ' e urgente' : ''} de ${category.name.toLowerCase()}`,
             body: 'Você tem 4 h para responder',
             data: { orderId: created.id },
           },
@@ -140,7 +143,7 @@ export class OrdersService {
         id: string;
         type: string;
         description: string;
-        urgency: string;
+        urgent_until: Date | null;
         created_at: Date;
         category: string;
         category_slug: string;
@@ -154,7 +157,7 @@ export class OrdersService {
         client_photo_path: string | null;
       }[]
     >`
-      SELECT o.id, o.type, o.description, o.urgency, o.created_at, o.expires_at, c.name AS category, c.slug AS category_slug, a.neighborhood,
+      SELECT o.id, o.type, o.description, o.urgent_until, o.created_at, o.expires_at, c.name AS category, c.slug AS category_slug, a.neighborhood,
              (SELECT COUNT(*)::int FROM quotes q WHERE q.order_id = o.id AND q.status IN ('SENT', 'PAUSED')) AS quote_count,
              (SELECT COUNT(*)::int FROM bookings b WHERE b.client_id = o.client_id AND b.cancelled_by_id = o.client_id) AS client_cancellations,
              cr.avg AS client_rating_avg, cr.count AS client_rating_count,
@@ -374,7 +377,7 @@ export class OrdersService {
           noQuoteStage: 0,
           currentWave: 1,
           waveStartedAt: new Date(),
-          nextStageAt: this.firstStageAt(order.urgency),
+          nextStageAt: firstNoQuoteStageAt(order),
         },
       });
       await this.ranking.releaseFirstWave(id, tx);
@@ -400,7 +403,7 @@ export class OrdersService {
           currentWave: 1,
           waveStartedAt: new Date(),
           expiresAt: null,
-          nextStageAt: this.firstStageAt(order.urgency),
+          nextStageAt: firstNoQuoteStageAt(order),
         },
       });
       await this.ranking.releaseFirstWave(id, tx);
@@ -572,6 +575,31 @@ export class OrdersService {
     return done;
   }
 
+  /**
+   * An urgent order whose 24 h ended becomes a normal one, with the quotes it already has. The client is told while it is
+   * still looking for someone; one waiting for their choice (EXPIRED) just loses the date.
+   */
+  async processUrgentDeadlines(): Promise<number> {
+    let ended = 0;
+    const waiting: Prisma.EnumOrderStatusFilter = { in: [...ACTIVE_ORDER, 'EXPIRED'] };
+    await this.eachDue({ urgentUntil: { lte: new Date() }, status: waiting }, async (order, tx) => {
+      await tx.order.update({ where: { id: order.id }, data: { urgentUntil: null } });
+      ended++;
+      if (order.status === 'EXPIRED') return;
+      await this.notifications.enqueue(
+        [order.clientId],
+        {
+          type: 'order.urgency_ended',
+          title: 'Seu pedido não é mais urgente',
+          body: 'Passaram 24 horas. Ele continua como um pedido normal.',
+          data: { orderId: order.id },
+        },
+        tx,
+      );
+    });
+    return ended;
+  }
+
   /** Best-ranked eligible professionals of the order's city for a direct order, including related categories. */
   private async suggestions(orderId: string, tx: Tx): Promise<string[]> {
     const rows = await tx.$queryRaw<{ id: string }[]>`
@@ -592,11 +620,6 @@ export class OrdersService {
       ORDER BY score DESC
     `;
     return rows.slice(0, BusinessRules.NO_QUOTE_SUGGESTIONS).map((r) => r.id);
-  }
-
-  private firstStageAt(urgency: Urgency): Date {
-    const delay = urgency === 'WITHIN_24H' ? BusinessRules.NO_QUOTE_FIRST_STAGE_URGENT_MS : BusinessRules.NO_QUOTE_STAGE_DELAYS_MS[0];
-    return new Date(Date.now() + delay);
   }
 
   private async assertDirectTarget(dto: CreateOrderDto, clientId: string, tx: Tx): Promise<void> {

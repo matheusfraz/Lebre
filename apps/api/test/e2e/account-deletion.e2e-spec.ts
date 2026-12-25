@@ -101,7 +101,6 @@ describe('Account deletion', () => {
       categoryId: category,
       addressId: address,
       description: 'Pintar a parede da sala de branco gelo.',
-      urgency: 'WITHIN_7D',
     });
     expect(direct.status).toBe(201);
 
