@@ -15,14 +15,23 @@ interface HeaderProps {
   titlePressLabel?: string;
   right?: ReactNode;
   back?: boolean;
+  /** Color of the title, over a colored top. */
+  color?: string;
+  /** A smaller back button, where the top is short. */
+  small?: boolean;
 }
 
 /** Back button (square sticker), optional title (with an avatar) and a right-side action. */
-export function Header({ title, avatar, onTitlePress, titlePressLabel, right, back = true }: HeaderProps) {
+export function Header({ title, avatar, onTitlePress, titlePressLabel, right, back = true, color, small }: HeaderProps) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
       {back ? (
-        <IconButton icon={ArrowLeft} label="Voltar" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        <IconButton
+          icon={ArrowLeft}
+          size={small ? 44 : undefined}
+          label="Voltar"
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+        />
       ) : (
         <View />
       )}
@@ -42,7 +51,7 @@ export function Header({ title, avatar, onTitlePress, titlePressLabel, right, ba
           </View>
         </Pressable>
       ) : title ? (
-        <AppText variant="h2" style={{ flex: 1 }} numberOfLines={1}>
+        <AppText variant="h2" color={color} accessibilityRole="header" style={{ flex: 1 }} numberOfLines={1}>
           {title}
         </AppText>
       ) : (

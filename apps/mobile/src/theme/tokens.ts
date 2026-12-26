@@ -19,6 +19,8 @@ export const colors = {
   white: '#FFFFFF',
   danger: '#C8312B',
   success: '#1E9E5A',
+  /** Fill of "Aceitar", dark enough for white letters. */
+  accept: '#17834A',
   successSoft: '#C9F3DA',
   category: {
     yellow: '#FFD23F',

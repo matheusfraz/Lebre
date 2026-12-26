@@ -385,7 +385,7 @@ export interface BookingDetail {
   /** When the client accepted the quote. */
   createdAt: string;
   /** Only the neighborhood and city for the professional once the service is cancelled or missed. */
-  order: { description: string; category: Category; address: OrderDetailAddress };
+  order: { type: OrderType; description: string; category: Category; address: OrderDetailAddress };
   /** The accepted quote, as the professional sent it. */
   quote: { amountCents: number; message: string | null; proposedStartDate: string; createdAt: string };
   client: { id: string; name: string | null; phone: string | null; photoUrl?: string | null; deletedAt?: string | null };

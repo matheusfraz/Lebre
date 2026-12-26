@@ -10,7 +10,8 @@ export const useCategories = () =>
 export const useMyOrders = () =>
   useQuery({ queryKey: keys.myOrders, queryFn: () => api<OrderSummary[]>('/orders', { query: { pageSize: 100 } }) });
 
-export const useOrder = (id: string) => useQuery({ queryKey: keys.order(id), queryFn: () => api<OrderDetail>(`/orders/${id}`) });
+export const useOrder = (id: string, enabled = true) =>
+  useQuery({ queryKey: keys.order(id), queryFn: () => api<OrderDetail>(`/orders/${id}`), enabled });
 
 export interface NewOrder {
   type: OrderType;

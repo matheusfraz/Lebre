@@ -1,4 +1,3 @@
-import { XCircle } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { AppText, Button, Sticker, TextField } from '@/components';
@@ -9,12 +8,12 @@ import { useCancelOrder } from '../api';
  * "Cancelar pedido", then the reason: it stays in the chat with the professional the order was
  * sent to and with each one who quoted it, so they keep a record of what happened.
  */
-export function CancelOrderBox({ orderId, variant }: { orderId: string; variant: 'danger' | 'outline' }) {
+export function CancelOrderBox({ orderId }: { orderId: string }) {
   const cancel = useCancelOrder();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
 
-  if (!open) return <Button label="Cancelar pedido" icon={XCircle} variant={variant} onPress={() => setOpen(true)} />;
+  if (!open) return <Button label="Cancelar pedido" variant="danger" compact onPress={() => setOpen(true)} />;
 
   return (
     <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>

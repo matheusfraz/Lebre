@@ -494,7 +494,7 @@ const bookings: DemoBooking[] = [
     confirmedByClientAt: null,
     completedAt: null,
     createdAt: hours(-2.5),
-    order: { description: orders[1].description, category: cat('hidraulica'), address: SAMPLE_ADDRESS },
+    order: { type: 'DIRECT', description: orders[1].description, category: cat('hidraulica'), address: SAMPLE_ADDRESS },
     quote: { amountCents: 18000, message: JOAO_MESSAGE, proposedStartDate: hours(-2), createdAt: hours(-3.5) },
     client: { id: ME_ID, name: 'Matheus', phone: '+5511999990000' },
     professional: { userId: 'pro-3', user: { name: 'João Batista', phone: '+5511988887777' } },
@@ -515,6 +515,7 @@ const bookings: DemoBooking[] = [
     confirmedByClientAt: null,
     completedAt: null,
     order: {
+      type: 'OPEN',
       description: 'Trocar tomadas da cozinha e instalar uma nova para o micro-ondas.',
       category: cat('eletrica'),
       address: { ...SAMPLE_ADDRESS, text: 'Rua Harmonia, 410', neighborhood: 'Vila Madalena' },
@@ -546,6 +547,7 @@ const bookings: DemoBooking[] = [
     completedAt: hours(-24 * 5),
     createdAt: hours(-24 * 8),
     order: {
+      type: 'OPEN',
       description: 'Instalar 3 luminárias de LED na cozinha.',
       category: cat('eletrica'),
       address: { ...SAMPLE_ADDRESS, text: 'Rua Augusta, 500', neighborhood: 'Consolação', complement: null },
@@ -574,6 +576,7 @@ const bookings: DemoBooking[] = [
     cancelledAt: hours(-24 * 3),
     createdAt: hours(-24 * 4),
     order: {
+      type: 'OPEN',
       description: 'Trocar o disjuntor geral do apartamento.',
       category: cat('eletrica'),
       address: { ...SAMPLE_ADDRESS, text: 'Rua Oscar Freire, 88', neighborhood: 'Jardins', complement: 'Apto 12' },
@@ -1659,7 +1662,7 @@ const routes: [string, RegExp, Handler][] = [
         noShow: null,
         confirmedByClientAt: null,
         completedAt: null,
-        order: { description: o.description, category: o.category, address: SAMPLE_ADDRESS },
+        order: { type: o.type, description: o.description, category: o.category, address: SAMPLE_ADDRESS },
         quote: { amountCents: q.amountCents, message: q.message, proposedStartDate: q.proposedStartDate, createdAt: q.createdAt },
         createdAt: new Date().toISOString(),
         client: { id: ME_ID, name: me.name, phone: me.phone },

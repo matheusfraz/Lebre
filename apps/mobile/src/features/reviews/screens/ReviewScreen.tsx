@@ -13,11 +13,12 @@ import { colors, spacing } from '@/theme';
 const LABELS = ['', 'Ruim', 'Fraco', 'Ok', 'Bom', 'Excelente!'];
 
 export function ReviewScreen() {
-  const { bookingId } = useLocalSearchParams<{ bookingId: string }>();
+  /** `stars`: already chosen on the screen of the service. */
+  const { bookingId, stars: chosen } = useLocalSearchParams<{ bookingId: string; stars?: string }>();
   const { me } = useSession();
   const booking = useBooking(bookingId);
   const send = useSendReview(bookingId);
-  const [stars, setStars] = useState(0);
+  const [stars, setStars] = useState(Number(chosen) || 0);
   const [comment, setComment] = useState('');
 
   if (booking.isLoading)

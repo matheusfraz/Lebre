@@ -41,13 +41,6 @@ export function orderStatusFor(order: {
   return orderStatus[order.status];
 }
 
-export const bookingStatus: Record<BookingStatus, string> = {
-  SCHEDULED: 'Agendado',
-  COMPLETED: 'Concluído',
-  NO_SHOW: 'Profissional não compareceu',
-  CANCELLED: 'Cancelado',
-};
-
 /** Status of a booked service, as shown on the chat card and in "Serviços agendados". */
 export const bookingStatusStyle: Record<BookingStatus, StatusStyle> = {
   SCHEDULED: { label: 'Serviço agendado', color: colors.successSoft, icon: CircleCheck },
@@ -135,11 +128,15 @@ export function formatWhen(iso: string): string {
 /** "27/12". */
 const formatDay = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 
+/** "9h", "14h30". */
+export function formatClock(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getHours()}h${d.getMinutes() ? String(d.getMinutes()).padStart(2, '0') : ''}`;
+}
+
 /** When a service is booked for, always with the day of the month: "27/12 às 9h", "27/12 às 14h30". */
 export function formatSchedule(iso: string): string {
-  const d = new Date(iso);
-  const minutes = d.getMinutes() ? String(d.getMinutes()).padStart(2, '0') : '';
-  return `${formatDay(iso)} às ${d.getHours()}h${minutes}`;
+  return `${formatDay(iso)} às ${formatClock(iso)}`;
 }
 
 /** "há 5 min", "há 2 h", "há 3 dias". */

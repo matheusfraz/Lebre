@@ -12,10 +12,12 @@ import { PhotoGallery } from './PhotoGallery';
 interface OrderModalProps {
   orderId: string | null;
   onClose: () => void;
+  /** Opened from the screen of the order itself or of its service: no button to go there. */
+  here?: boolean;
 }
 
-/** Order details over the chat, opened from the order card in the conversation. */
-export function OrderModal({ orderId, onClose }: OrderModalProps) {
+/** Order details over the chat, opened from the order card in the conversation, or over the screen that shows it in one line. */
+export function OrderModal({ orderId, onClose, here }: OrderModalProps) {
   const { height } = useWindowDimensions();
   return (
     <Modal visible={!!orderId} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
@@ -39,14 +41,14 @@ export function OrderModal({ orderId, onClose }: OrderModalProps) {
             alignSelf: 'center',
           }}
         >
-          {orderId && <Content orderId={orderId} onClose={onClose} />}
+          {orderId && <Content orderId={orderId} onClose={onClose} here={here} />}
         </View>
       </View>
     </Modal>
   );
 }
 
-function Content({ orderId, onClose }: { orderId: string; onClose: () => void }) {
+function Content({ orderId, onClose, here }: { orderId: string; onClose: () => void; here?: boolean }) {
   const { me } = useSession();
   const order = useOrder(orderId);
 
@@ -97,10 +99,10 @@ function Content({ orderId, onClose }: { orderId: string; onClose: () => void })
         <ErrorState error={order.error} onRetry={() => order.refetch()} />
       ) : (
         <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingTop: 0, gap: spacing.md, paddingBottom: spacing.xxl }}>
-          {status && <Badge label={status.label} color={status.color} icon={status.icon} />}
+          {status && !here && <Badge label={status.label} color={status.color} icon={status.icon} />}
           <OrderInfo order={o} viewer={isOwner ? 'client' : 'professional'} />
           {o.photoUrls.length > 0 && <PhotoGallery photos={o.photoUrls} />}
-          {canQuote ? (
+          {here ? null : canQuote ? (
             <Button label="Enviar orçamento" icon={Send} variant="secondary" onPress={() => go(`/pro/quote/${o.id}`)} />
           ) : (
             <Button label="Abrir pedido" icon={ExternalLink} variant="outline" onPress={() => go(`/orders/${o.id}`)} />

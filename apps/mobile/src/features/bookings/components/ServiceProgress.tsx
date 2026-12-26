@@ -20,7 +20,7 @@ interface ServiceProgressProps {
 /**
  * What each side can do to end a booked service. Both have the same "Concluir serviço", from the booked day on. The
  * client's ends it at once; the professional's asks the client, who has 3 days to disagree. Also "Não veio", and the
- * professional's answer to it.
+ * professional's answer to it. It goes inside the card of the service, so nothing here has a shadow.
  */
 export function ServiceProgress({ booking: b, isPro, other, onStale }: ServiceProgressProps) {
   const action = useBookingAction(b.id);
@@ -63,6 +63,7 @@ export function ServiceProgress({ booking: b, isPro, other, onStale }: ServicePr
         )}
         {dayArrived ? (
           <Button
+            flat
             label="Concluir serviço"
             icon={CheckCircle2}
             loading={action.isPending}
@@ -80,14 +81,15 @@ export function ServiceProgress({ booking: b, isPro, other, onStale }: ServicePr
 
   if (missing)
     return (
-      <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+      <Sticker shadow={false} color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
         <AppText variant="h3">{name} não veio?</AppText>
         <AppText variant="small">
           O serviço se encerra e seu pedido volta a receber orçamentos de outros profissionais. {name} recebe um aviso e pode contestar.
         </AppText>
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <Button label="Voltar" variant="outline" compact style={{ flex: 1 }} onPress={() => setMissing(false)} />
+          <Button flat label="Voltar" variant="outline" compact style={{ flex: 1 }} onPress={() => setMissing(false)} />
           <Button
+            flat
             label="Não veio"
             icon={TriangleAlert}
             compact
@@ -106,36 +108,47 @@ export function ServiceProgress({ booking: b, isPro, other, onStale }: ServicePr
           O serviço terminou mesmo? Se você não responder até {formatSchedule(b.answerUntil!)}, ele se encerra sozinho.
         </Note>
         <Button
+          flat
           label="Concluir e avaliar"
           icon={CheckCircle2}
           disabled={busy}
           loading={action.variables === 'confirm' && busy}
           onPress={finish}
         />
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           {b.notDoneAt ? (
             <Button
+              flat
               label="Relatar problema"
               icon={Flag}
               compact
               variant="outline"
-              style={{ flex: 1 }}
+              style={{ flexGrow: 1 }}
               onPress={() =>
                 router.push({ pathname: '/report/[id]', params: { id: b.professionalId, name: b.professional.user.name ?? '' } })
               }
             />
           ) : (
             <Button
+              flat
               label="Ainda não terminou"
               compact
               variant="outline"
-              style={{ flex: 1.7 }}
+              style={{ flexGrow: 1 }}
               disabled={busy}
               onPress={() => action.mutate('not-done', { onError })}
             />
           )}
           {timePassed && (
-            <Button label="Não veio" compact variant="outline" style={{ flex: 1 }} disabled={busy} onPress={() => setMissing(true)} />
+            <Button
+              flat
+              label="Não veio"
+              compact
+              variant="outline"
+              style={{ flexGrow: 1 }}
+              disabled={busy}
+              onPress={() => setMissing(true)}
+            />
           )}
         </View>
       </>
@@ -149,7 +162,7 @@ export function ServiceProgress({ booking: b, isPro, other, onStale }: ServicePr
         </Note>
       )}
       {dayArrived ? (
-        <Button label="Concluir serviço" icon={CheckCircle2} loading={action.isPending} disabled={busy} onPress={finish} />
+        <Button flat label="Concluir serviço" icon={CheckCircle2} loading={action.isPending} disabled={busy} onPress={finish} />
       ) : (
         <FromTheDay from={b.finishFrom} />
       )}
@@ -158,6 +171,7 @@ export function ServiceProgress({ booking: b, isPro, other, onStale }: ServicePr
           <SectionHeader title="O profissional não chegou?" />
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <Button
+              flat
               label="Está atrasado"
               compact
               variant="outline"
@@ -166,6 +180,7 @@ export function ServiceProgress({ booking: b, isPro, other, onStale }: ServicePr
               onPress={() => incident.mutate('LATE', { onError })}
             />
             <Button
+              flat
               label="Não veio"
               icon={TriangleAlert}
               compact
@@ -190,7 +205,7 @@ function FromTheDay({ from }: { from: string }) {
   const day = new Date(from).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
   return (
     <AppText variant="small" color={colors.muted}>
-      O botão de concluir aparece no dia do serviço, {day}.
+      No dia {day} aparece aqui o botão para concluir o serviço.
     </AppText>
   );
 }
@@ -216,7 +231,7 @@ function NoShowAnswer({
           Se você foi, avise até {formatSchedule(contestUntil)}. Sem resposta, conta como falta. Faltas com dois clientes em 30 dias deixam
           você 7 dias sem pedidos abertos.
         </Note>
-        <Button label="Eu fui" icon={ThumbsUp} loading={busy} onPress={onContest} />
+        <Button flat label="Eu fui" icon={ThumbsUp} loading={busy} onPress={onContest} />
       </>
     );
   const ended = {
@@ -233,7 +248,7 @@ function NoShowAnswer({
 
 function Note({ icon: Icon, title, children }: { icon: typeof Clock; title: string; children: ReactNode }) {
   return (
-    <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
+    <Sticker shadow={false} color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Icon size={20} color={colors.ink} strokeWidth={2.5} />
         <AppText variant="h3" style={{ flex: 1 }}>

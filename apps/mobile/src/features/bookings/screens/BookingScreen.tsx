@@ -1,52 +1,34 @@
 import { formatBRL } from '@lebre/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarClock, CheckCircle2, CircleX, MapPin, MessageCircle, Phone, Quote, Send, Star } from 'lucide-react-native';
-import { useState } from 'react';
-import { Linking, View } from 'react-native';
-import {
-  AppText,
-  Avatar,
-  Badge,
-  Button,
-  ErrorState,
-  Header,
-  IconButton,
-  Loading,
-  Screen,
-  SectionHeader,
-  StatusSteps,
-  Sticker,
-  TextField,
-} from '@/components';
+import { CalendarCheck, CalendarClock, CircleX, type LucideIcon, MapPin, MessageCircle, Phone, Star, X } from 'lucide-react-native';
+import { type ReactNode, useState } from 'react';
+import { Linking, Pressable, View } from 'react-native';
+import { AppText, Badge, Button, ErrorState, Loading, PersonRow, StepsPage, Sticker, TextField } from '@/components';
 import { useSession } from '@/features/auth/session';
-import { bookingStatus, formatSchedule, formatWhen, isDeleted, personFirstName, personName } from '@/lib/format';
+import { useOrder } from '@/features/orders/api';
+import { OrderBrief } from '@/features/orders/components/OrderBrief';
+import { stepsOf } from '@/features/orders/service';
+import { bookingStatusFor, formatSchedule, isDeleted, personFirstName, personName } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { useBooking, useCancelBooking } from '../api';
 import { ServiceProgress } from '../components/ServiceProgress';
 
-const STEPS = ['Agendado', 'Concluído'];
-
+/** A booked service, for both sides: the last two steps of the path of its order. */
 export function BookingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { me } = useSession();
   const booking = useBooking(id);
+  // For the photo beside "Seu pedido"; without it the icon of the category shows.
+  const order = useOrder(booking.data?.orderId ?? '', !!booking.data);
   const cancel = useCancelBooking(id);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
 
-  if (booking.isLoading)
+  if (booking.isLoading || booking.error || !booking.data)
     return (
-      <Screen>
-        <Header />
-        <Loading />
-      </Screen>
-    );
-  if (booking.error || !booking.data)
-    return (
-      <Screen>
-        <Header />
-        <ErrorState error={booking.error} onRetry={() => booking.refetch()} />
-      </Screen>
+      <StepsPage title="Serviço">
+        {booking.isLoading ? <Loading /> : <ErrorState error={booking.error} onRetry={() => booking.refetch()} />}
+      </StepsPage>
     );
 
   const b = booking.data;
@@ -60,9 +42,10 @@ export function BookingScreen() {
     phone: otherPerson.phone,
     photoUrl: otherPerson.photoUrl,
   };
-  const ended = b.status === 'COMPLETED' || b.status === 'CANCELLED' || b.status === 'NO_SHOW';
+  const booked = b.status === 'SCHEDULED';
+  const fell = b.status === 'CANCELLED' || b.status === 'NO_SHOW';
   // Once the professional finished it, it is completed or missed, no longer cancelled.
-  const canCancel = !isPro && b.status === 'SCHEDULED' && !b.completedByProAt && !b.notDoneAt;
+  const canCancel = !isPro && booked && !b.completedByProAt && !b.notDoneAt;
   // The admin saw that the professional went: they can review the client who said otherwise.
   const wronged = b.status === 'NO_SHOW' && b.noShow?.status === 'DISMISSED';
   const reviewed = b.reviews.some((r) => r.authorId === me?.id);
@@ -73,131 +56,127 @@ export function BookingScreen() {
   const canReview = (b.status === 'COMPLETED' || (isPro && (clientCancelled || wronged))) && reviewOpen && !gone;
   const theirReview = b.reviews.find((r) => r.authorId !== me?.id);
   const phoneDigits = other.phone?.replace(/\D/g, '');
+  const { address } = b.order;
+  const review = (stars?: number) =>
+    router.push({ pathname: '/reviews/[bookingId]', params: { bookingId: b.id, ...(stars && { stars: String(stars) }) } });
 
   return (
-    <Screen onRefresh={() => booking.refetch()} refreshing={booking.isRefetching}>
-      <Header title="Serviço" />
-
-      <Sticker color={colors.purple} contentStyle={{ padding: spacing.lg, gap: spacing.lg }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <Avatar name={other.name} photoUrl={other.photoUrl} size={60} deleted={gone} />
-          <View style={{ flex: 1 }}>
-            <AppText variant="h2" color={colors.white}>
-              {other.name}
-            </AppText>
-            <AppText color={colors.purpleSoft}>{b.order.category.name}</AppText>
-          </View>
-          {!ended && !gone && (
-            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-              {phoneDigits && (
-                <IconButton
-                  icon={Phone}
-                  label="Ligar"
-                  size={46}
-                  color={colors.yellow}
-                  onPress={() => Linking.openURL(`tel:+${phoneDigits}`)}
-                />
-              )}
-              <IconButton
-                icon={MessageCircle}
-                label="Conversar"
-                size={46}
-                onPress={() => router.push(b.conversationId ? `/chats/${b.conversationId}` : '/chats')}
-              />
-            </View>
-          )}
-        </View>
-        {b.status === 'NO_SHOW' || b.status === 'CANCELLED' ? (
-          <Badge label={bookingStatus[b.status]} color={colors.category.coral} />
-        ) : (
-          <Sticker shadow={false} contentStyle={{ padding: spacing.md }}>
-            <StatusSteps steps={STEPS} current={ended ? STEPS.length : 0} />
-          </Sticker>
-        )}
-      </Sticker>
+    <StepsPage
+      title={b.order.category.name}
+      steps={{
+        labels: stepsOf(b.order.type),
+        current: b.status === 'COMPLETED' ? 3 : 2,
+        icon: fell ? X : booked ? CalendarCheck : Star,
+        stopped: fell,
+      }}
+      onRefresh={() => booking.refetch()}
+      refreshing={booking.isRefetching}
+    >
+      <AppText variant="h2">{bookingStatusFor(b, !isPro).label}</AppText>
 
       <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <AppText color={colors.muted}>Valor combinado</AppText>
-          <AppText variant="h2" color={colors.purple}>
-            {formatBRL(b.quote.amountCents)}
-          </AppText>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <CalendarClock size={18} color={colors.ink} strokeWidth={2.5} />
-          <AppText>
-            {b.status === 'SCHEDULED' ? 'Agendado para ' : ''}
-            {formatSchedule(b.scheduledStart)}
-          </AppText>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <MapPin size={18} color={colors.ink} strokeWidth={2.5} />
-          <AppText style={{ flex: 1 }}>
-            {b.order.address.text && `${b.order.address.text}${b.order.address.complement ? ` (${b.order.address.complement})` : ''} · `}
-            {b.order.address.neighborhood}
-          </AppText>
-        </View>
-      </Sticker>
-
-      {/* The accepted quote as the professional sent it, so both sides can check what was agreed. */}
-      <SectionHeader title={isPro ? 'Seu orçamento' : `Orçamento de ${other.first || 'o profissional'}`} />
-      <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
-        {b.quote.message ? (
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Quote size={20} color={colors.ink} fill={colors.yellow} strokeWidth={2} />
-            <AppText style={{ flex: 1 }}>{b.quote.message}</AppText>
-          </View>
-        ) : (
-          <AppText color={colors.muted}>
-            {isPro
-              ? 'Você não escreveu uma mensagem neste orçamento.'
-              : `${other.first || 'O profissional'} não escreveu uma mensagem neste orçamento.`}
-          </AppText>
+        <PersonRow
+          name={other.name}
+          photoUrl={other.photoUrl}
+          deleted={gone}
+          value={formatBRL(b.quote.amountCents)}
+          onPress={gone ? undefined : () => router.push(isPro ? `/users/${b.clientId}` : `/professionals/${b.professionalId}`)}
+        />
+        {/* What was agreed, as the professional sent it, for both sides to check. */}
+        {b.quote.message && <AppText>“{b.quote.message}”</AppText>}
+        {/* The title already says the day while the service is only booked. */}
+        {(!booked || b.completedByProAt) && <Fact icon={CalendarClock}>{`Agendado para ${formatSchedule(b.scheduledStart)}`}</Fact>}
+        {isPro && (
+          <Fact icon={MapPin}>
+            {[address.text && `${address.text}${address.complement ? ` (${address.complement})` : ''}`, address.neighborhood, address.city]
+              .filter(Boolean)
+              .join(', ')}
+          </Fact>
         )}
-        <View style={{ borderTopWidth: 2, borderColor: colors.ink, borderStyle: 'dashed', paddingTop: spacing.md, gap: 6 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Send size={16} color={colors.ink} strokeWidth={2.5} />
-            <AppText variant="small">Enviado {formatWhen(b.quote.createdAt)}</AppText>
+        {booked && !gone && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            {phoneDigits && (
+              <Button
+                label="Ligar"
+                icon={Phone}
+                flat
+                compact
+                style={{ flexGrow: 1 }}
+                onPress={() => Linking.openURL(`tel:+${phoneDigits}`)}
+              />
+            )}
+            <Button
+              label="Conversar"
+              icon={MessageCircle}
+              flat
+              compact
+              style={{ flexGrow: 1 }}
+              onPress={() => router.push(b.conversationId ? `/chats/${b.conversationId}` : '/chats')}
+            />
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <CheckCircle2 size={16} color={colors.ink} strokeWidth={2.5} />
-            <AppText variant="small">Aceito {formatWhen(b.createdAt)}</AppText>
+        )}
+        <ServiceProgress booking={b} isPro={isPro} other={other.first} onStale={() => void booking.refetch()} />
+
+        {canReview && !reviewed && (
+          <View style={{ gap: spacing.md, borderTopWidth: 2, borderColor: colors.purpleSoft, paddingTop: spacing.md }}>
+            <AppText variant="h3" center>
+              {isPro ? `Como foi atender ${other.first || 'o cliente'}?` : 'Como foi o serviço?'}
+            </AppText>
+            <Stars size={36} onPress={review} />
+            <Button label={isPro ? 'Avaliar o cliente' : 'Avaliar o serviço'} variant="secondary" flat compact onPress={() => review()} />
+            <AppText variant="small" color={colors.muted} center>
+              {b.otherReviewed ? `${other.first} já avaliou. A nota aparece quando você avaliar também. ` : ''}
+              Prazo para avaliar: até {formatSchedule(b.reviewUntil!)}
+            </AppText>
           </View>
-          {b.quote.proposedStartDate !== b.scheduledStart && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <CalendarClock size={16} color={colors.ink} strokeWidth={2.5} />
-              <AppText variant="small">Início proposto {formatSchedule(b.quote.proposedStartDate)}</AppText>
-            </View>
-          )}
-        </View>
+        )}
+        {reviewed && (
+          <Badge
+            label={
+              !theirReview && reviewOpen
+                ? `Avaliação enviada. A nota de ${other.first} aparece quando avaliar também.`
+                : 'Avaliação enviada. Obrigado!'
+            }
+            color={colors.category.mint}
+          />
+        )}
       </Sticker>
-
-      <SectionHeader title={isPro ? 'Pedido do cliente' : 'Seu pedido'} />
-      <AppText color={colors.muted}>{b.order.description}</AppText>
-
-      {!ended && (
-        <AppText variant="small" color={colors.muted}>
-          {isPro
-            ? 'Quando terminar, toque em Concluir serviço. O cliente tem 3 dias para conferir, e depois o serviço se encerra sozinho.'
-            : 'Quando terminar, qualquer um dos dois pode concluir. O pagamento é combinado direto com o profissional.'}
-        </AppText>
-      )}
-
-      <ServiceProgress booking={b} isPro={isPro} other={other.first} onStale={() => void booking.refetch()} />
 
       {b.status === 'CANCELLED' && b.cancelReason && (
-        <Sticker color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
+        <Sticker shadow={false} color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
           <AppText variant="h3">
             {b.cancelledById === me?.id ? 'Você cancelou o serviço' : `${other.first || 'A outra parte'} cancelou o serviço`}
           </AppText>
           <AppText>Motivo: {b.cancelReason}</AppText>
-          {b.cancelledAt && <AppText variant="small">{formatWhen(b.cancelledAt)}</AppText>}
+          {b.cancelledAt && <AppText variant="small">{formatSchedule(b.cancelledAt)}</AppText>}
         </Sticker>
       )}
 
-      {canCancel && !cancelling && (
-        <Button label="Cancelar serviço" icon={CircleX} variant="outline" compact onPress={() => setCancelling(true)} />
+      {theirReview && (
+        <Sticker shadow={false} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
+          <AppText variant="h3">{isPro ? 'A nota que o cliente deu' : 'A nota que o profissional deu'}</AppText>
+          <Stars size={24} value={theirReview.stars} />
+        </Sticker>
       )}
+
+      <OrderBrief
+        title={isPro ? 'Pedido do cliente' : 'Seu pedido'}
+        orderId={b.orderId}
+        description={b.order.description}
+        categorySlug={b.order.category.slug}
+        address={address}
+        photoUrl={order.data?.photoUrls[0]}
+      />
+
+      {booked && (
+        <AppText variant="small" color={colors.muted}>
+          {isPro
+            ? 'Quando você concluir, o cliente tem 3 dias para conferir. Depois o serviço se encerra sozinho.'
+            : 'O pagamento é combinado direto com o profissional. O Lebre não cobra nada de você.'}
+        </AppText>
+      )}
+
+      {canCancel && !cancelling && <Button label="Cancelar serviço" variant="danger" compact onPress={() => setCancelling(true)} />}
       {canCancel && cancelling && (
         <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
           <AppText variant="h3">Cancelar o serviço?</AppText>
@@ -228,36 +207,33 @@ export function BookingScreen() {
           </View>
         </Sticker>
       )}
+    </StepsPage>
+  );
+}
 
-      {canReview && !reviewed && (
-        <>
-          {b.otherReviewed && (
-            <AppText variant="small" color={colors.muted}>
-              {other.first} já avaliou. A nota aparece quando você avaliar também.
-            </AppText>
-          )}
-          <Button label={isPro ? 'Avaliar o cliente' : 'Avaliar o serviço'} icon={Star} onPress={() => router.push(`/reviews/${b.id}`)} />
-          <AppText variant="small" color={colors.muted}>
-            Prazo para avaliar: até {formatWhen(b.reviewUntil!)}
-          </AppText>
-        </>
-      )}
-      {reviewed && !theirReview && reviewOpen && (
-        <Badge label={`Avaliação enviada. A nota de ${other.first} aparece quando avaliar também.`} color={colors.category.mint} />
-      )}
-      {reviewed && (theirReview || !reviewOpen) && <Badge label="Avaliação enviada. Obrigado!" color={colors.category.mint} />}
-      {theirReview && (
-        <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
-          <AppText variant="caption" color={colors.muted}>
-            {isPro ? 'NOTA QUE O CLIENTE DEU' : 'NOTA QUE O PROFISSIONAL DEU'}
-          </AppText>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <Star key={n} size={22} color={colors.ink} fill={n <= theirReview.stars ? colors.yellow : colors.white} strokeWidth={2} />
-            ))}
-          </View>
-        </Sticker>
-      )}
-    </Screen>
+function Fact({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+      <Icon size={18} color={colors.muted} strokeWidth={2.5} style={{ marginTop: 2 }} />
+      <AppText style={{ flex: 1, fontWeight: '600' }}>{children}</AppText>
+    </View>
+  );
+}
+
+/** Five stars: a grade already given, or empty ones to tap and give one. */
+function Stars({ size, value = 0, onPress }: { size: number; value?: number; onPress?: (stars: number) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 6, justifyContent: onPress ? 'center' : 'flex-start' }}>
+      {[1, 2, 3, 4, 5].map((n) => {
+        const star: ReactNode = <Star size={size} color={colors.ink} fill={n <= value ? colors.yellow : colors.white} strokeWidth={2} />;
+        return onPress ? (
+          <Pressable key={n} onPress={() => onPress(n)} accessibilityRole="button" accessibilityLabel={`${n} estrelas`} hitSlop={3}>
+            {star}
+          </Pressable>
+        ) : (
+          <View key={n}>{star}</View>
+        );
+      })}
+    </View>
   );
 }

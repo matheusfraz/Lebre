@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { AppText, Avatar, Button, CategoryCircle, FittedText, ListCard, ListRow, SlotsBar, Sticker } from '@/components';
 import { bookingStatusFor, finishedAt, isDeleted, orderStatusFor, personName, timeAgo, timeLeft } from '@/lib/format';
 import { colors, spacing } from '@/theme';
+import { serviceOf } from '../service';
 
 /** Quotes came in and the client has not chosen yet: these orders come first, each in its own card. */
 export function hasQuotesToSee(order: OrderSummary): boolean {
@@ -101,17 +102,11 @@ const ENDED: Partial<Record<OrderSummary['status'], { label: string; color: stri
   CANCELLED: { label: 'Cancelado', color: colors.purpleSoft },
 };
 
-/** The service that ended the order: completed, or cancelled by the client. After any other ending the order looks for a professional again. */
-const lastService = (order: OrderSummary, bookings: BookingSummary[]) =>
-  bookings.find(
-    (b) => b.orderId === order.id && (b.status === 'COMPLETED' || (b.status === 'CANCELLED' && b.cancelledById === b.clientId)),
-  );
-
 /** The orders that are over, in one card, the last to end on top. One that had a service shows its price and day, and opens it. */
 export function PastOrders({ orders, bookings }: { orders: OrderSummary[]; bookings: BookingSummary[] }) {
   const past = orders
     .map((order) => {
-      const service = lastService(order, bookings);
+      const service = serviceOf(order.id, bookings);
       return { order, service, end: (service && (finishedAt(service) ?? service.cancelledAt)) ?? order.createdAt };
     })
     .sort((a, b) => b.end.localeCompare(a.end));

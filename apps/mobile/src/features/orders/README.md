@@ -10,4 +10,6 @@ Each order is in one place of the list (`OrdersScreen`) at a time:
 
 If the professional cancels or does not come, the order looks for someone again and is back under "Em andamento".
 
+`OrderDetailScreen` opens `ClientOrder`, with every moment of the order for who made it, or `ProOrder`, for a professional. As soon as there is a service, the order of the client opens it (`/bookings/:id`), which has the same look and continues the same steps (`stepsOf`): Pedido, Escolha (Resposta in a direct order), Agendado, Concluído. The order itself is one line, "Seu pedido" (`OrderBrief`), and the tap shows the whole text, the photos and the address.
+
 An order has no "when": it is just an order, and the professional proposes when to start in the quote.
