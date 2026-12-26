@@ -29,8 +29,8 @@ export function SignInScreen() {
     setLoading(true);
     setError(undefined);
     try {
-      await sendCode(clean);
-      router.push({ pathname: '/verify', params: { email: clean, pro } });
+      const request = await sendCode(clean);
+      router.push({ pathname: '/verify', params: { email: clean, pro, late: request === 'late' ? '1' : undefined } });
     } catch (e) {
       setError((e as Error).message);
     } finally {

@@ -10,6 +10,7 @@ import { keys, queryClient } from '@/lib/query';
 import { useRealtime } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
 import { proIntent } from '@/lib/pro-intent';
+import { type CodeRequest, requestEmailCode } from './email-code';
 import { signInWithApple as appleSignIn, signInWithGoogle as googleSignIn, signOutGoogle } from './social';
 
 /**
@@ -28,7 +29,7 @@ interface SessionContextValue {
   meError: Error | null;
   reloadMe: () => void;
   /** Sign-in and sign-up are the same: a 6-digit code sent to the e-mail (Supabase Auth), or Google, or Apple (iPhone). */
-  sendCode: (email: string) => Promise<void>;
+  sendCode: (email: string) => Promise<CodeRequest>;
   verifyCode: (email: string, code: string) => Promise<void>;
   /** Throw `SignInCancelled` when the person closes the sheet. A new account then goes through the same sign-up steps. */
   signInWithGoogle: () => Promise<void>;
@@ -60,11 +61,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (status === 'signedIn') void registerForPush();
   }, [status]);
 
-  const sendCode = useCallback(async (email: string) => {
-    if (!supabase) return;
-    const { error } = await supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
-    if (error) throw new Error('Não conseguimos enviar o código. Confira o e-mail.');
-  }, []);
+  const sendCode = useCallback(async (email: string): Promise<CodeRequest> => (supabase ? requestEmailCode(supabase, email) : 'sent'), []);
 
   const verifyCode = useCallback(async (email: string, code: string) => {
     if (!supabase) {
