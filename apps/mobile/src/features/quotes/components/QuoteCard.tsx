@@ -73,7 +73,7 @@ export function QuoteCard({ quote, direct, shadow = false, onAccept, onReject, a
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
           <Button
             label="Recusar"
-            variant="destructive"
+            variant="outline"
             flat
             compact
             style={{ flexGrow: 1 }}
@@ -82,7 +82,7 @@ export function QuoteCard({ quote, direct, shadow = false, onAccept, onReject, a
           />
           <Button
             label="Aceitar"
-            variant="accept"
+            variant="secondary"
             flat
             compact
             style={{ flexGrow: 2 }}

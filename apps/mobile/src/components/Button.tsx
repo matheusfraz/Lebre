@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type Vi
 import { colors, radius, shadowOffset, spacing } from '@/theme';
 import { FittedText } from './FittedText';
 
-type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'accept' | 'destructive';
+type Variant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'destructive';
 
 interface ButtonProps {
   label: string;
@@ -24,9 +24,7 @@ const palette: Record<Variant, { bg: string; fg: string; outlined: boolean; shad
   outline: { bg: colors.white, fg: colors.ink, outlined: true, shadow: true },
   ghost: { bg: 'transparent', fg: colors.purple, outlined: false, shadow: false },
   danger: { bg: 'transparent', fg: colors.danger, outlined: false, shadow: false },
-  /** "Aceitar", beside a `destructive` "Recusar". */
-  accept: { bg: colors.accept, fg: colors.white, outlined: true, shadow: true },
-  /** A no, or the final step of something that cannot be undone, such as deleting the account. */
+  /** The final step of something that cannot be undone, such as deleting the account. */
   destructive: { bg: colors.danger, fg: colors.white, outlined: true, shadow: true },
 };
 

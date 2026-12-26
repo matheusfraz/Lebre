@@ -99,6 +99,7 @@ export function BookingScreen() {
               <Button
                 label="Ligar"
                 icon={Phone}
+                variant="outline"
                 flat
                 compact
                 style={{ flexGrow: 1 }}
@@ -108,6 +109,7 @@ export function BookingScreen() {
             <Button
               label="Conversar"
               icon={MessageCircle}
+              variant="outline"
               flat
               compact
               style={{ flexGrow: 1 }}
