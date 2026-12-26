@@ -1,14 +1,15 @@
 import type { AppNotification } from '@lebre/shared';
 import { type Href, router } from 'expo-router';
-import { Bell, X } from 'lucide-react-native';
+import { Bell } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, CountBadge, EmptyState, ErrorState, IconButton, Loading, SideDrawer } from '@/components';
+import { CountBadge, EmptyState, ErrorState, Loading, SideDrawer } from '@/components';
 import { screenOf } from '@/lib/push';
-import { border, colors, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 import { useMarkNotificationsSeen, useNotifications } from '../api';
 import { NotificationRow } from './NotificationRow';
+import { PanelTop } from './PanelTop';
 
 /** The bell of the home screen: how many are new, and the panel with all of them. */
 export function NotificationBell() {
@@ -60,24 +61,7 @@ export function NotificationBell() {
         </View>
       </Pressable>
       <SideDrawer open={open} onClose={close} onClosed={onClosed}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: spacing.md,
-            paddingTop: insets.top + spacing.md,
-            paddingBottom: spacing.lg,
-            paddingHorizontal: spacing.lg,
-            backgroundColor: colors.purple,
-            borderBottomWidth: border.width,
-            borderColor: border.color,
-          }}
-        >
-          <AppText variant="h2" color={colors.white} accessibilityRole="header" style={{ flex: 1 }}>
-            Notificações
-          </AppText>
-          <IconButton icon={X} size={40} label="Fechar" onPress={close} />
-        </View>
+        <PanelTop unread={unread} onClose={close} />
         {list ? (
           <FlatList
             data={list}
