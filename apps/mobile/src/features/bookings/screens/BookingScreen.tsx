@@ -1,6 +1,6 @@
 import { formatBRL } from '@lebre/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { CalendarCheck, CalendarClock, CircleX, type LucideIcon, MapPin, MessageCircle, Phone, Star, X } from 'lucide-react-native';
+import { CalendarCheck, CircleX, MessageCircle, Phone, Star, X } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { AppText, Badge, Button, ErrorState, Loading, PersonRow, StepsPage, Sticker, TextField } from '@/components';
@@ -8,10 +8,11 @@ import { useSession } from '@/features/auth/session';
 import { useOrder } from '@/features/orders/api';
 import { OrderBrief } from '@/features/orders/components/OrderBrief';
 import { stepsOf } from '@/features/orders/service';
-import { bookingStatusFor, formatSchedule, isDeleted, personFirstName, personName } from '@/lib/format';
+import { bookingStatusFor, daysUntilService, formatSchedule, isDeleted, personFirstName, personName } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { useBooking, useCancelBooking } from '../api';
 import { ServiceProgress } from '../components/ServiceProgress';
+import { ServiceTicket } from '../components/ServiceTicket';
 
 /** A booked service, for both sides: the last two steps of the path of its order. */
 export function BookingScreen() {
@@ -56,7 +57,9 @@ export function BookingScreen() {
   const canReview = (b.status === 'COMPLETED' || (isPro && (clientCancelled || wronged))) && reviewOpen && !gone;
   const theirReview = b.reviews.find((r) => r.authorId !== me?.id);
   const phoneDigits = other.phone?.replace(/\D/g, '');
-  const { address } = b.order;
+  // The card itself says the day while the service is only booked.
+  const onlyBooked = booked && !b.completedByProAt;
+  const away = onlyBooked ? daysUntilService(b.scheduledStart) : undefined;
   const review = (stars?: number) =>
     router.push({ pathname: '/reviews/[bookingId]', params: { bookingId: b.id, ...(stars && { stars: String(stars) }) } });
 
@@ -72,9 +75,14 @@ export function BookingScreen() {
       onRefresh={() => booking.refetch()}
       refreshing={booking.isRefetching}
     >
-      <AppText variant="h2">{bookingStatusFor(b, !isPro).label}</AppText>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <AppText variant="h2" style={{ flex: 1 }}>
+          {onlyBooked ? 'Serviço agendado' : bookingStatusFor(b, !isPro).label}
+        </AppText>
+        {away && <AppText color={colors.muted}>{away}</AppText>}
+      </View>
 
-      <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+      <ServiceTicket booking={b} isPro={isPro}>
         <PersonRow
           name={other.name}
           photoUrl={other.photoUrl}
@@ -84,15 +92,6 @@ export function BookingScreen() {
         />
         {/* What was agreed, as the professional sent it, for both sides to check. */}
         {b.quote.message && <AppText>“{b.quote.message}”</AppText>}
-        {/* The title already says the day while the service is only booked. */}
-        {(!booked || b.completedByProAt) && <Fact icon={CalendarClock}>{`Agendado para ${formatSchedule(b.scheduledStart)}`}</Fact>}
-        {isPro && (
-          <Fact icon={MapPin}>
-            {[address.text && `${address.text}${address.complement ? ` (${address.complement})` : ''}`, address.neighborhood, address.city]
-              .filter(Boolean)
-              .join(', ')}
-          </Fact>
-        )}
         {booked && !gone && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             {phoneDigits && (
@@ -142,7 +141,7 @@ export function BookingScreen() {
             color={colors.category.mint}
           />
         )}
-      </Sticker>
+      </ServiceTicket>
 
       {b.status === 'CANCELLED' && b.cancelReason && (
         <Sticker shadow={false} color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
@@ -166,7 +165,6 @@ export function BookingScreen() {
         orderId={b.orderId}
         description={b.order.description}
         categorySlug={b.order.category.slug}
-        address={address}
         photoUrl={order.data?.photoUrls[0]}
       />
 
@@ -210,15 +208,6 @@ export function BookingScreen() {
         </Sticker>
       )}
     </StepsPage>
-  );
-}
-
-function Fact({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
-  return (
-    <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-      <Icon size={18} color={colors.muted} strokeWidth={2.5} style={{ marginTop: 2 }} />
-      <AppText style={{ flex: 1, fontWeight: '600' }}>{children}</AppText>
-    </View>
   );
 }
 

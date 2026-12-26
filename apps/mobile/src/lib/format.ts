@@ -139,6 +139,13 @@ export function formatSchedule(iso: string): string {
   return `${formatDay(iso)} às ${formatClock(iso)}`;
 }
 
+/** How far the day of a service is: "Hoje", "Amanhã", "Faltam 5 dias". Nothing once it has passed. */
+export function daysUntilService(iso: string): string | undefined {
+  const days = Math.round((new Date(iso).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
+  if (days < 0) return undefined;
+  return days === 0 ? 'Hoje' : days === 1 ? 'Amanhã' : `Faltam ${days} dias`;
+}
+
 /** Until when the client wants the service: "Até 29/12", or "O mais cedo possível" when they set no last day. */
 export const wantedBy = (startBy: string | null) => (startBy ? `Até ${formatDay(startBy)}` : 'O mais cedo possível');
 

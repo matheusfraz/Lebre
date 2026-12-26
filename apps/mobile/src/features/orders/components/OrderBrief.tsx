@@ -11,7 +11,8 @@ interface OrderBriefProps {
   orderId: string;
   description: string;
   categorySlug: string;
-  address: { text?: string; neighborhood: string };
+  /** Left out where the screen already says it. */
+  address?: { text?: string; neighborhood: string };
   photoUrl?: string;
   /** Until when the client wants it, while someone still has to be chosen. */
   wanted?: string;
@@ -62,7 +63,7 @@ export function OrderBrief({ title, orderId, description, categorySlug, address,
               </AppText>
             )}
             <AppText variant="small" color={colors.muted} numberOfLines={1}>
-              {address.text ?? address.neighborhood}
+              {address ? (address.text ?? address.neighborhood) : 'Ver detalhes do pedido'}
             </AppText>
           </View>
           <ChevronRight size={22} color={colors.ink} strokeWidth={2.5} />

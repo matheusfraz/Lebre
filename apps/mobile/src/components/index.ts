@@ -16,6 +16,7 @@ export { PersonRow } from './PersonRow';
 export { Screen, useKeepAtTop, type ViewHandle } from './Screen';
 export { SectionHeader } from './SectionHeader';
 export { SectionTabs } from './SectionTabs';
+export { ServiceDay } from './ServiceDay';
 export { SlotsBar } from './SlotsBar';
 export { EmptyState, ErrorState, Loading } from './States';
 export { StepsPage, type Steps } from './StepsPage';
