@@ -142,8 +142,8 @@ export function NewOrderScreen() {
       <DeadlineOptions value={startWithinDays} onChange={setStartWithinDays} />
       <AppText variant="small" color={colors.muted}>
         {startWithinDays
-          ? 'Cada orçamento já vem com um dia e uma hora dentro desse prazo.'
-          : 'Cada orçamento já vem com um dia e uma hora. Você escolhe o que for melhor.'}
+          ? 'Cada orçamento já vem com dias e horas dentro desse prazo. Você escolhe o que for melhor.'
+          : 'Cada orçamento já vem com dias e horas. Você escolhe o que for melhor.'}
       </AppText>
 
       <SectionHeader title="Fotos (opcional)" />

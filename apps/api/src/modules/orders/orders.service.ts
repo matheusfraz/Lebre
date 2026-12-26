@@ -21,6 +21,7 @@ import { clientRating, clientRatingOf } from '../reviews/ratings';
 import { isBlockedBetween, notBlockedSql } from '../safety/blocks';
 import { reopenIfNoQuotes } from '../quotes/reopen-order';
 import { hasCurrentQuoteSql, isStaleQuote } from '../quotes/stale-quote';
+import { quotesWithoutStarts } from '../quotes/starts';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
@@ -593,32 +594,34 @@ export class OrdersService {
   }
 
   /**
-   * Quotes whose proposed start passed without an answer stop being active (EXPIRED), so the client never books a time
-   * that is gone. The professional is told and can send another time. An order left without quotes waits again.
+   * Quotes left without a day and hour to pick (they passed, or the professional booked another service for them) stop
+   * being active (EXPIRED). The professional is told and can send others. An order left without quotes waits again.
    */
   async processPassedStarts(): Promise<number> {
     let passed = 0;
-    const active = { status: { in: [...ACTIVE_QUOTE] } };
-    const due = { quotes: { some: { ...active, proposedStartDate: { lte: new Date() } } }, status: { in: [...ACTIVE_ORDER] } };
+    const orderIds = [...new Set((await quotesWithoutStarts(this.prisma)).map((q) => q.order_id))];
+    if (!orderIds.length) return 0;
+    const due = { id: { in: orderIds }, status: { in: [...ACTIVE_ORDER] } };
     const updated: { users: string[]; orderId: string }[] = [];
     await this.eachDue(due, async (order, tx) => {
-      const where = { orderId: order.id, ...active, proposedStartDate: { lte: new Date() } };
-      const quotes = await tx.quote.findMany({ where, select: { id: true, professionalId: true, status: true } });
+      // Read again with the order locked: one may have been answered, or have the hour of a cancelled service back.
+      const quotes = await quotesWithoutStarts(tx, order.id);
+      if (!quotes.length) return;
       await tx.quote.updateMany({ where: { id: { in: quotes.map((q) => q.id) } }, data: { status: 'EXPIRED' } });
       await reopenIfNoQuotes(tx, order.id, { answerAgain: true });
       await this.notifications.enqueue(
         // A paused one has a full schedule and could not send another time now.
-        quotes.filter((q) => q.status === 'SENT').map((q) => q.professionalId),
+        quotes.filter((q) => q.status === 'SENT').map((q) => q.professional_id),
         {
           type: 'quote.start_passed',
-          title: 'O horário do seu orçamento passou',
-          body: 'O cliente ainda não respondeu. Mande um novo horário se puder atender.',
+          title: 'Seu orçamento ficou sem horários',
+          body: 'Eles passaram ou você agendou outro serviço neles. Mande novos horários se puder atender.',
           data: { orderId: order.id },
         },
         tx,
       );
       passed += quotes.length;
-      updated.push({ users: [order.clientId, ...quotes.map((q) => q.professionalId)], orderId: order.id });
+      updated.push({ users: [order.clientId, ...quotes.map((q) => q.professional_id)], orderId: order.id });
     });
     for (const { users, orderId } of updated) this.realtime.emitToUsers(users, 'quote.updated', { orderId });
     return passed;

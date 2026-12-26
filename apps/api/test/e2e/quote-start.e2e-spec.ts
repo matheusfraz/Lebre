@@ -4,8 +4,8 @@ import { RankingService } from '../../src/modules/ranking/ranking.service';
 import { createTestApp, type TestApp } from '../support/app';
 import { Fixtures, Flow } from '../support/fixtures';
 
-/** An order has no date of its own: the professional proposes when to start, and a time that passed cannot be booked. */
-describe('Proposed start of a quote', () => {
+/** The professional offers up to 5 days and hours in a quote and the client picks one; one that is gone cannot be booked. */
+describe('Days and hours of a quote', () => {
   let t: TestApp;
   let fx: Fixtures;
   let flow: Flow;
@@ -32,8 +32,8 @@ describe('Proposed start of a quote', () => {
     const as = await t.as(client);
     const create = (extra: object = {}) =>
       as.post('/orders').send({ type: 'OPEN', categoryId: category, addressId, description: 'Cano estourado na cozinha.', ...extra });
-    const quote = async (id: string, start: Date) =>
-      (await t.as(pro)).post(`/orders/${id}/quotes`).send({ amountCents: 15000, proposedStartDate: start.toISOString() });
+    const quote = async (id: string, ...starts: Date[]) =>
+      (await t.as(pro)).post(`/orders/${id}/quotes`).send({ amountCents: 15000, starts: starts.map((s) => s.toISOString()) });
     return { category, client, pro, as, create, quote };
   }
 
@@ -65,18 +65,117 @@ describe('Proposed start of a quote', () => {
     expect(await response(pro)).toBe(BusinessRules.MISSED_DIRECT_DEADLINE_MINUTES);
   });
 
-  const passStart = (id: string) => t.prisma.quote.update({ where: { id }, data: { proposedStartDate: new Date(Date.now() - 1000) } });
+  /** As if the first day and hour of the quote had gone by. */
+  const passStart = async (quoteId: string) => {
+    const { start } = await t.prisma.quoteStart.findFirstOrThrow({ where: { quoteId }, orderBy: { start: 'asc' } });
+    await t.prisma.quoteStart.update({ where: { quoteId_start: { quoteId, start } }, data: { start: new Date(Date.now() - 1000) } });
+  };
+  const iso = (dates: Date[]) => dates.map((d) => d.toISOString());
 
-  it('cannot be accepted, before and after the minute job, and the professional sends another time', async () => {
+  it('offers from 1 to 5, none twice and none that passed', async () => {
+    const { create, quote } = await setup();
+    const { id } = (await create()).body;
+    const six = [1, 2, 3, 4, 5, 6].map(inHours);
+    expect((await quote(id)).status).toBe(400);
+    expect((await quote(id, ...six)).status).toBe(400);
+    expect((await quote(id, six[0], six[1], six[0])).status).toBe(400);
+    expect((await quote(id, six[0], inHours(-1))).status).toBe(400);
+    expect((await quote(id, ...six.slice(1))).status).toBe(201);
+  });
+
+  it('every one is within the days the client gave', async () => {
+    const { create, quote } = await setup();
+    const { id } = (await create({ startWithinDays: 3 })).body;
+    expect((await quote(id, inHours(24), inHours(24 * 5))).status).toBe(400);
+    expect((await quote(id, inHours(24), inHours(48))).status).toBe(201);
+  });
+
+  it('the client sees them in order and the one picked is booked', async () => {
     const { client, pro, as, create, quote } = await setup();
+    const { id } = (await create()).body;
+    const [first, second, third] = [24, 30, 50].map(inHours);
+    const quoteId = (await quote(id, third, first, second)).body.id as string;
+    const shown = async () => (await as.get(`/orders/${id}/quotes`)).body[0].starts;
+    expect(await shown()).toEqual(iso([first, second, third]));
+
+    expect((await as.post(`/quotes/${quoteId}/accept`)).status).toBe(400);
+    const notOffered = await flow.tryAccept(client, quoteId, inHours(26));
+    expect(notOffered.status).toBe(400);
+    expect(notOffered.body.message).toContain('um dos horários');
+
+    expect(await flow.accept(client, quoteId, second)).toMatchObject({ scheduledStart: second.toISOString() });
+    expect(await shown()).toEqual(iso([second]));
+    expect((await (await t.as(pro)).get('/quotes/mine')).body[0].starts).toEqual(iso([second]));
+  });
+
+  it('one that passed leaves, and the quote lasts while another is ahead', async () => {
+    const { client, pro, as, create, quote } = await setup();
+    const { id } = (await create()).body;
+    const later = inHours(10);
+    const quoteId = (await quote(id, inHours(1), later)).body.id as string;
+    await passStart(quoteId);
+    await orders().processPassedStarts();
+    expect((await as.get(`/orders/${id}/quotes`)).body[0]).toMatchObject({ status: 'SENT', starts: iso([later]) });
+    expect(await notified(pro, 'quote.start_passed')).toHaveLength(0);
+    expect((await flow.tryAccept(client, quoteId)).body.message).toContain('já passou');
+    expect((await flow.accept(client, quoteId, later)).status).toBe('SCHEDULED');
+  });
+
+  it('an hour booked with one client leaves the quotes for the others, and comes back if that service is cancelled', async () => {
+    const { client, pro, create, quote } = await setup();
+    const other = await setup();
+    // The same professional, for a client of another category.
+    await t.prisma.professionalCategory.create({ data: { professionalId: pro, categoryId: other.category } });
+    const [hour, next, day] = [24, 25, 48].map(inHours);
+    const orderA = (await create()).body.id as string;
+    const orderB = (await other.create()).body.id as string;
+    const orderC = (await create()).body.id as string;
+    const a = (await quote(orderA, hour, day)).body.id as string;
+    const b = (await quote(orderB, hour, next)).body.id as string;
+    const c = (await quote(orderC, hour)).body.id as string;
+    const startsOfB = async () => (await other.as.get(`/orders/${orderB}/quotes`)).body[0].starts;
+
+    const booking = await flow.accept(client, a, hour);
+    expect(await startsOfB()).toEqual(iso([next]));
+    const taken = await flow.tryAccept(other.client, b, hour);
+    expect(taken.status).toBe(409);
+    expect(taken.body.message).toContain('acabou de agendar');
+
+    // The one that only had that hour ran out: the professional is told and sends others, but not that one.
+    await orders().processPassedStarts();
+    expect((await t.prisma.quote.findUniqueOrThrow({ where: { id: c } })).status).toBe('EXPIRED');
+    expect((await t.prisma.quote.findUniqueOrThrow({ where: { id: b } })).status).toBe('SENT');
+    expect(await notified(pro, 'quote.start_passed')).toHaveLength(1);
+    const again = await quote(orderC, hour, day);
+    expect(again.status).toBe(409);
+    expect(again.body.message).toContain('Você já tem um serviço agendado para');
+    expect((await quote(orderC, next, day)).status).toBe(201);
+
+    expect((await (await t.as(client)).post(`/bookings/${booking.id}/cancel`).send({ reason: 'Mudei de ideia' })).status).toBe(201);
+    expect(await startsOfB()).toEqual(iso([hour, next]));
+    expect((await flow.accept(other.client, b, hour)).status).toBe('SCHEDULED');
+  });
+
+  it('two clients who pick the same hour at once: only one gets it', async () => {
+    const { client, pro, create, quote } = await setup();
+    const hour = inHours(24);
+    const quotes: string[] = [];
+    for (let i = 0; i < 2; i++) quotes.push((await quote((await create()).body.id, hour)).body.id);
+    const answers = await Promise.all(quotes.map((id) => flow.tryAccept(client, id, hour)));
+    expect(answers.map((a) => a.status).sort()).toEqual([201, 409]);
+    expect(await t.prisma.booking.count({ where: { professionalId: pro } })).toBe(1);
+  });
+
+  it('with none left it cannot be accepted, before and after the minute job, and the professional sends others', async () => {
+    const { client, pro, create, quote } = await setup();
     const { id } = (await create()).body;
     const first = (await quote(id, inHours(1))).body;
     await passStart(first.id);
     for (const step of [() => Promise.resolve(), () => orders().processPassedStarts()]) {
       await step();
-      const refused = await as.post(`/quotes/${first.id}/accept`);
+      const refused = await flow.tryAccept(client, first.id);
       expect(refused.status).toBe(400);
-      expect(refused.body.message).toContain('já passou');
+      expect(refused.body.message).toMatch(/já passou|não estão mais livres/);
     }
     // The order waits for others again, and the professional sees it as one they can quote.
     expect(await orderOf(id)).toMatchObject({ status: 'OPEN', nextStageAt: expect.any(Date) });

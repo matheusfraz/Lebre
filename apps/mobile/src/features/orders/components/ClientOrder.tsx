@@ -32,6 +32,8 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
   const accept = useAcceptQuote(o.id);
   const reject = useRejectQuote(o.id);
   const dismiss = useDismissQuotes(o.id);
+  // One day and hour on the whole screen: picking it in a quote lets go of the one picked in another.
+  const [picked, setPicked] = useState<{ quoteId: string; start: string }>();
   const [dismissing, setDismissing] = useState(false);
   const reopen = useReopenOrder();
 
@@ -53,15 +55,15 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
   // First name of the professional a direct order went to; a deleted account has none.
   const name = (!targetGone && firstName(target?.user.name)) || 'O profissional';
 
-  // The order may have changed meanwhile (quote withdrawn, order expired): say why, and read it again.
+  // The order may have changed meanwhile (quote withdrawn, hour taken, order expired): say why, and read it again.
   const onError = (e: Error) => {
     Alert.alert('Não deu certo', e.message);
     void refetch();
     void quotes.refetch();
   };
 
-  async function onAccept(quoteId: string) {
-    const booking = await accept.mutateAsync(quoteId).catch((e: Error) => {
+  async function onAccept(quoteId: string, start: string) {
+    const booking = await accept.mutateAsync({ quoteId, start }).catch((e: Error) => {
       onError(e);
       return null;
     });
@@ -156,9 +158,11 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
       quote={q}
       direct={direct}
       shadow={shadow}
-      accepting={accept.isPending && accept.variables === q.id}
+      accepting={accept.isPending && accept.variables?.quoteId === q.id}
       actionsDisabled={accept.isPending || reject.isPending || dismiss.isPending || !looking}
-      onAccept={looking ? () => onAccept(q.id) : undefined}
+      picked={picked?.quoteId === q.id ? picked.start : undefined}
+      onPick={(start) => setPicked({ quoteId: q.id, start })}
+      onAccept={looking ? (start) => onAccept(q.id, start) : undefined}
       onReject={direct && looking ? () => reject.mutate(q.id, { onError }) : undefined}
     />
   );

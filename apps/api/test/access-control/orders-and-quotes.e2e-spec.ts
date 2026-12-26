@@ -100,7 +100,7 @@ describe('Access control: orders and quotes', () => {
         await t.as(c.stranger)
       )
         .post(`/orders/${orderId}/quotes`)
-        .send({ amountCents: 10_000, proposedStartDate: new Date(Date.now() + 86_400_000).toISOString() });
+        .send({ amountCents: 10_000, starts: [new Date(Date.now() + 86_400_000).toISOString()] });
       expect(res.status).toBe(403);
     });
 
@@ -109,7 +109,7 @@ describe('Access control: orders and quotes', () => {
         await t.as(c.outsiderPro)
       )
         .post(`/orders/${orderId}/quotes`)
-        .send({ amountCents: 10_000, proposedStartDate: new Date(Date.now() + 86_400_000).toISOString() });
+        .send({ amountCents: 10_000, starts: [new Date(Date.now() + 86_400_000).toISOString()] });
       expectDenied(res);
     });
 
@@ -146,13 +146,27 @@ describe('Access control: orders and quotes', () => {
     });
 
     it.each(['accept', 'reject'])('another client cannot %s a quote', async (action) => {
-      expectDenied(await (await t.as(c.stranger)).post(`/quotes/${quoteId}/${action}`));
+      expectDenied(
+        await (
+          await t.as(c.stranger)
+        )
+          .post(`/quotes/${quoteId}/${action}`)
+          .send(action === 'accept' ? { start: new Date().toISOString() } : {}),
+      );
       expect((await quote(quoteId)).status).toBe('SENT');
     });
 
     it.each(['accept', 'reject'])('a professional cannot %s their own or a rival quote', async (action) => {
-      expectDenied(await (await t.as(c.pro)).post(`/quotes/${quoteId}/${action}`));
-      expectDenied(await (await t.as(c.pro)).post(`/quotes/${rivalQuoteId}/${action}`));
+      expectDenied(
+        await (await t.as(c.pro)).post(`/quotes/${quoteId}/${action}`).send(action === 'accept' ? { start: new Date().toISOString() } : {}),
+      );
+      expectDenied(
+        await (
+          await t.as(c.pro)
+        )
+          .post(`/quotes/${rivalQuoteId}/${action}`)
+          .send(action === 'accept' ? { start: new Date().toISOString() } : {}),
+      );
       expect((await quote(quoteId)).status).toBe('SENT');
       expect((await quote(rivalQuoteId)).status).toBe('SENT');
     });

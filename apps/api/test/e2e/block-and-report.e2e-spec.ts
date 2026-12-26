@@ -121,7 +121,7 @@ describe('Block and report', () => {
       await t.as(pro)
     )
       .post(`/orders/${open.id}/quotes`)
-      .send({ amountCents: 10_000, message: 'Faço', proposedStartDate: new Date(Date.now() + 2 * 86_400_000).toISOString() });
+      .send({ amountCents: 10_000, message: 'Faço', starts: [new Date(Date.now() + 2 * 86_400_000).toISOString()] });
     expect(quote.status).toBe(403);
     expect(await search(client, category)).not.toContain(pro);
     expect((await (await t.as(client)).get(`/professionals/${pro}`)).status).toBe(404);

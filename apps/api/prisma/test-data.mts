@@ -561,10 +561,11 @@ async function create() {
           ]);
           const quoteId = randomUUID();
           await q(
-            `INSERT INTO quotes (id, order_id, professional_id, amount_cents, message, proposed_start_date, status, created_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, 'ACCEPTED', $7, $7)`,
-            [quoteId, orderId, id, amount, chance(0.6) ? 'Valor com material incluso.' : null, at(startAt), at(quoteAt)],
+            `INSERT INTO quotes (id, order_id, professional_id, amount_cents, message, status, created_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, 'ACCEPTED', $6, $6)`,
+            [quoteId, orderId, id, amount, chance(0.6) ? 'Valor com material incluso.' : null, at(quoteAt)],
           );
+          await q(`INSERT INTO quote_starts (quote_id, start) VALUES ($1, $2)`, [quoteId, at(startAt)]);
           const bookingId = randomUUID();
           await q(
             `INSERT INTO bookings (id, order_id, quote_id, professional_id, client_id, scheduled_start, status, started_at,

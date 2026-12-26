@@ -218,7 +218,7 @@ export class UsersService {
         addresses: true,
         consents: true,
         professional: { include: { categories: true, verifications: { select: { status: true, createdAt: true } } } },
-        ordersAsClient: { include: { quotes: true } },
+        ordersAsClient: { include: { quotes: { include: { starts: true } } } },
         bookingsAsClient: true,
         reviewsWritten: true,
         reviewsReceived: true,

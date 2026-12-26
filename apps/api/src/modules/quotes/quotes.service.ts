@@ -15,10 +15,12 @@ import { assertTakesNewWork, isDirectTo } from '../professionals/takes-work';
 import { RankingService } from '../ranking/ranking.service';
 import { shownMetrics } from '../ranking/shown-rating';
 import { isBlockedBetween, notBlockedBy } from '../safety/blocks';
+import { AcceptQuoteDto } from './dto/accept-quote.dto';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 import { nextNoQuoteStageAt } from '../orders/deadlines';
 import { reopenIfNoQuotes } from './reopen-order';
 import { isStaleQuote } from './stale-quote';
+import { servicesAt, withOpenStarts } from './starts';
 import { isUniqueViolation } from '../../database/prisma-errors';
 
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
@@ -28,6 +30,11 @@ const formatBRL = (cents: number) =>
 
 /** "29/12", in Brasília. */
 const formatDay = (date: Date) => date.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
+/** "29/12 às 9h" or "29/12 às 9h30", in Brasília. */
+const formatStart = (date: Date) => {
+  const [hour, minute] = date.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: 'numeric', minute: '2-digit' }).split(':');
+  return `${formatDay(date)} às ${Number(hour)}h${minute === '00' ? '' : minute}`;
+};
 
 @Injectable()
 export class QuotesService {
@@ -42,7 +49,7 @@ export class QuotesService {
   ) {}
 
   /** Max 5 active quotes per order, checked with a row lock so two professionals can't take the 5th slot. */
-  async create(pro: AuthUser, orderId: string, dto: CreateQuoteDto) {
+  async create(pro: AuthUser, orderId: string, { starts, ...dto }: CreateQuoteDto) {
     const quote = await this.prisma.$transaction(async (tx) => {
       const order = await this.lockOrder(orderId, tx);
       if (!['OPEN', 'NEGOTIATING'].includes(order.status)) throw new BadRequestException('Este pedido não recebe mais orçamentos.');
@@ -55,8 +62,8 @@ export class QuotesService {
         throw new ForbiddenException('Este pedido não está disponível para você.');
       // Who refused a direct order does not quote it after the client opens it to everyone.
       if (order.declinedAt && order.targetProfessionalId === pro.id) throw new ForbiddenException('Você recusou este pedido.');
-      if (order.startBy && dto.proposedStartDate > order.startBy)
-        throw new BadRequestException(`O cliente quer o serviço até ${formatDay(order.startBy)}. Escolha um dia dentro do prazo.`);
+      if (order.startBy && starts.some((start) => start > order.startBy!))
+        throw new BadRequestException(`O cliente quer o serviço até ${formatDay(order.startBy)}. Escolha dias dentro do prazo.`);
       if (order.type === 'OPEN' && pro.suspended) throw new ForbiddenException('Você está suspenso dos pedidos abertos.');
 
       if (!isDirectTo(order, pro.id)) await assertTakesNewWork(tx, pro.id);
@@ -66,8 +73,12 @@ export class QuotesService {
       if (profile.status !== 'AVAILABLE')
         throw new BadRequestException('Sua agenda está cheia. Conclua um serviço para mandar novos orçamentos.');
 
+      const [booked] = await servicesAt(tx, pro.id, starts);
+      if (booked)
+        throw new ConflictException(`Você já tem um serviço agendado para ${formatStart(booked.scheduledStart)}. Tire esse horário.`);
+
       // One quote per professional per order (also a unique index), whatever its status. Only a quote from
-      // before the order was reopened, or whose proposed start passed, gives way: the new quote takes its place.
+      // before the order was reopened, or left without a day and hour to pick, gives way: the new quote takes its place.
       const mine = await tx.quote.findUnique({ where: { orderId_professionalId: { orderId, professionalId: pro.id } } });
       if (mine && !isStaleQuote(mine, order)) throw new ConflictException('Você já enviou um orçamento para este pedido.');
 
@@ -76,15 +87,18 @@ export class QuotesService {
 
       // Another time for the same order is not a new answer: the response time counts from the first one.
       const createdAt = mine?.status === 'EXPIRED' && mine.createdAt >= order.waveStartedAt ? mine.createdAt : new Date();
+      const options = starts.map((start) => ({ start }));
       const created = mine
         ? await tx.quote.update({
             where: { id: mine.id },
-            data: { ...dto, message: dto.message ?? null, status: 'SENT', createdAt },
+            data: { ...dto, message: dto.message ?? null, status: 'SENT', createdAt, starts: { deleteMany: {}, create: options } },
           })
-        : await tx.quote.create({ data: { ...dto, orderId, professionalId: pro.id } }).catch((error: unknown) => {
-            if (isUniqueViolation(error)) throw new ConflictException('Você já enviou um orçamento para este pedido.');
-            throw error;
-          });
+        : await tx.quote
+            .create({ data: { ...dto, orderId, professionalId: pro.id, starts: { create: options } } })
+            .catch((error: unknown) => {
+              if (isUniqueViolation(error)) throw new ConflictException('Você já enviou um orçamento para este pedido.');
+              throw error;
+            });
       await tx.order.update({
         where: { id: orderId },
         data: { status: 'NEGOTIATING', nextStageAt: null, expiresAt: order.type === 'DIRECT' ? null : undefined },
@@ -113,7 +127,7 @@ export class QuotesService {
         },
         tx,
       );
-      return { ...created, clientId: order.clientId, note };
+      return { ...created, starts, clientId: order.clientId, note };
     });
 
     this.notifications.sendSoon();
@@ -142,17 +156,19 @@ export class QuotesService {
           },
         },
         // An accepted quote whose service was cancelled or missed is no longer good news.
-        booking: { select: { status: true } },
+        booking: { select: { status: true, scheduledStart: true } },
+        starts: true,
       },
     });
-    return quotes.map((q) => ({ ...q, order: { ...q.order, client: withPhotoUrl(this.storage, q.order.client) } }));
+    const shown = await withOpenStarts(this.prisma, quotes);
+    return shown.map((q) => ({ ...q, order: { ...q.order, client: withPhotoUrl(this.storage, q.order.client) } }));
   }
 
   async listForOrder(user: AuthUser, orderId: string) {
     const order = await this.prisma.order.findUnique({ where: { id: orderId }, select: { clientId: true } });
     if (!order) throw new NotFoundException('Order not found');
     const isClient = order.clientId === user.id;
-    const quotes = await this.prisma.quote.findMany({
+    const stored = await this.prisma.quote.findMany({
       // A professional the client blocked disappears from the order, except the one hired for it.
       where: {
         orderId,
@@ -168,9 +184,11 @@ export class QuotesService {
             metrics: { select: { adjustedRating: true, ratingCount: true } },
           },
         },
-        booking: { select: { status: true } },
+        booking: { select: { status: true, scheduledStart: true } },
+        starts: true,
       },
     });
+    const quotes = await withOpenStarts(this.prisma, stored);
     const kept = await Promise.all(quotes.map((q) => keptPercentOf(this.prisma, 'professional', q.professionalId)));
     return quotes.map((q, i) => ({
       ...q,
@@ -184,10 +202,10 @@ export class QuotesService {
   }
 
   /**
-   * Accepting closes the order, rejects the other quotes and creates the booking. The professional's subscription is
-   * not checked: a quote sent while it was active is worth the same after it ends.
+   * Accepting closes the order, rejects the other quotes and books the day and hour the client picked in this one. The
+   * professional's subscription is not checked: a quote sent while it was active is worth the same after it ends.
    */
-  async accept(client: AuthUser, quoteId: string) {
+  async accept(client: AuthUser, quoteId: string, { start }: AcceptQuoteDto) {
     const result = await this.prisma.$transaction(async (tx) => {
       const { orderId } = await this.findQuote(quoteId, tx);
       const order = await this.lockOrder(orderId, tx);
@@ -195,11 +213,12 @@ export class QuotesService {
       const quote = await this.findQuote(quoteId, tx);
       if (order.clientId !== client.id) throw new ForbiddenException('Not your order');
       if (!['OPEN', 'NEGOTIATING'].includes(order.status)) throw new BadRequestException('Este pedido já foi encerrado.');
-      // Same answer in the minute before the job marks it.
-      if (quote.status === 'EXPIRED' || (quote.status === 'SENT' && quote.proposedStartDate <= new Date())) {
-        throw new BadRequestException('O horário deste orçamento já passou. O profissional pode mandar um novo.');
-      }
+      if (quote.status === 'EXPIRED')
+        throw new BadRequestException('Os horários deste orçamento não estão mais livres. O profissional pode mandar novos.');
       if (quote.status !== 'SENT') throw new BadRequestException('Este orçamento não pode ser aceito agora.');
+      if (!quote.starts.some((s) => s.start.getTime() === start.getTime()))
+        throw new BadRequestException('Escolha um dos horários do orçamento.');
+      if (start <= new Date()) throw new BadRequestException('Esse horário já passou.');
       if (await isBlockedBetween(tx, client.id, quote.professionalId))
         throw new ForbiddenException('Você não pode contratar este profissional.');
 
@@ -207,6 +226,8 @@ export class QuotesService {
       if (!(await this.capacity.hasFreeSlot(quote.professionalId, tx))) {
         throw new ConflictException('Este profissional está com a agenda cheia agora. Tente mais tarde ou escolha outro orçamento.');
       }
+      if ((await servicesAt(tx, quote.professionalId, [start])).length)
+        throw new ConflictException('O profissional acabou de agendar outro serviço nesse horário.');
 
       await tx.quote.update({ where: { id: quoteId }, data: { status: 'ACCEPTED' } });
       const others = await tx.quote.findMany({
@@ -224,7 +245,7 @@ export class QuotesService {
           quoteId,
           professionalId: quote.professionalId,
           clientId: client.id,
-          scheduledStart: quote.proposedStartDate,
+          scheduledStart: start,
           code: { create: { code: newStartCode() } },
         },
       });
@@ -258,11 +279,17 @@ export class QuotesService {
         },
         tx,
       );
-      return { booking, chat, notify: [quote.professionalId, ...others.map((o) => o.professionalId)] };
+      // The other clients this professional offered the same hour to: it is not there to pick any more.
+      const sameStart = await tx.quote.findMany({
+        where: { professionalId: quote.professionalId, status: { in: [...ACTIVE_QUOTE] }, starts: { some: { start } } },
+        select: { orderId: true, order: { select: { clientId: true } } },
+      });
+      return { booking, chat, sameStart, notify: [quote.professionalId, ...others.map((o) => o.professionalId)] };
     });
 
     this.notifications.sendSoon();
     this.realtime.emitToUsers(result.notify, 'quote.updated', { bookingId: result.booking.id });
+    for (const { orderId, order } of result.sameStart) this.realtime.emitToUsers([order.clientId], 'quote.updated', { orderId });
     this.conversations.emitMessage(result.chat.users, result.chat.message);
     return result.booking;
   }
@@ -364,7 +391,7 @@ export class QuotesService {
   }
 
   private async findQuote(quoteId: string, tx: Tx = this.prisma) {
-    const quote = await tx.quote.findUnique({ where: { id: quoteId }, include: { order: { select: { clientId: true } } } });
+    const quote = await tx.quote.findUnique({ where: { id: quoteId }, include: { starts: true, order: { select: { clientId: true } } } });
     if (!quote) throw new NotFoundException('Quote not found');
     return quote;
   }

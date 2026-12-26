@@ -8,4 +8,4 @@ Waves: the first wave goes to the 8 best-ranked professionals of the city, the s
 
 The client says until when they want the service: as soon as possible (no last day, nothing else changes) or within 3, 7 or 30 days (`startWithinDays`). `startBy` is the end of that last day in Brasília. A quote proposes one day and hour, never after it, and accepting the quote books it. Whenever the order is reopened the days count again from then. If the last day ends with nobody chosen, the order expires (`processPassedDeadlines`).
 
-Quotes whose proposed start passed without an answer become EXPIRED (`processPassedStarts`): they cannot be accepted, free their place among the 5, and the professional is told and can send another time in place of the old one. A direct order then gives that professional a new deadline.
+Quotes left without a day and hour to pick, because they passed or the professional booked another service for them, become EXPIRED (`processPassedStarts`): they cannot be accepted, free their place among the 5, and the professional is told and can send another one in their place. A direct order then gives that professional a new deadline.

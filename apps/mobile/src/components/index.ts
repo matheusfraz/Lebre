@@ -20,6 +20,7 @@ export { PersonRow } from './PersonRow';
 export { Screen, useKeepAtTop, type ViewHandle } from './Screen';
 export { SectionHeader } from './SectionHeader';
 export { SectionTabs } from './SectionTabs';
+export { DayLeaf } from './DayLeaf';
 export { ServiceDay } from './ServiceDay';
 export { SideDrawer } from './SideDrawer';
 export { SlotsBar } from './SlotsBar';

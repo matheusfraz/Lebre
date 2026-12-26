@@ -4,11 +4,11 @@ import { directDeadlineAt, nextNoQuoteStageAt } from '../orders/deadlines';
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
 
 /**
- * Call after a quote stops being active (rejected, withdrawn, start passed, account deleted, block), with the order row locked.
+ * Call after a quote stops being active (rejected, withdrawn, no start left, account deleted, block), with the order row locked.
  * When it was the last active one, an open order goes back to OPEN and its no-quote stages count again from now, so it
  * cannot wait forever. A direct order had only that professional, who cannot quote it again: it stops waiting, and the
- * client opens it to everyone or cancels it, as after a refusal. With `answerAgain` (only the proposed start passed) that
- * professional gets a new deadline to send another time.
+ * client opens it to everyone or cancels it, as after a refusal. With `answerAgain` (only its days and hours ran out) that
+ * professional gets a new deadline to send others.
  */
 export async function reopenIfNoQuotes(tx: Tx, orderId: string, { answerAgain = false } = {}): Promise<void> {
   const active = await tx.quote.count({ where: { orderId, status: { in: [...ACTIVE_QUOTE] } } });

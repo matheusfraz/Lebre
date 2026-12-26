@@ -5,6 +5,8 @@
 export const BusinessRules = {
   /** Maximum active quotes per open order. */
   MAX_QUOTES_PER_ORDER: 5,
+  /** Days and hours a professional can offer in one quote. Same in packages/shared. */
+  MAX_STARTS_PER_QUOTE: 5,
   /** Simultaneous bookings per professional, by plan. */
   BOOKING_CAP: { STANDARD: 3, PLUS: 6 } as const,
   /** Professionals who see an open order in the first wave. */

@@ -1,5 +1,7 @@
 /** Business numbers the app shows to people. The API enforces them (apps/api/src/config/business-rules.ts). */
 export const MAX_QUOTES_PER_ORDER = 5;
+/** Days and hours a professional can offer in one quote, for the client to pick one. */
+export const MAX_STARTS_PER_QUOTE = 5;
 export const BOOKING_CAP = { STANDARD: 3, PLUS: 6 } as const;
 export const DIRECT_ORDER_DEADLINE_HOURS = 4;
 /** Days a client can choose from for the service to start, besides "o mais cedo possível". */

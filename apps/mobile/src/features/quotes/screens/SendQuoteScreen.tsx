@@ -1,4 +1,4 @@
-import { formatBRL, parseBRL } from '@lebre/shared';
+import { formatBRL, MAX_STARTS_PER_QUOTE, parseBRL } from '@lebre/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { Send } from 'lucide-react-native';
 import { useState } from 'react';
@@ -17,13 +17,14 @@ import {
   Sticker,
   TextField,
 } from '@/components';
+import { useBookings } from '@/features/bookings/api';
 import { useOrder } from '@/features/orders/api';
-import { formatDay, formatSchedule } from '@/lib/format';
+import { formatDay } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
 import { colors, spacing } from '@/theme';
 import { useSendQuote } from '../api';
 import { ClientHeader } from '../components/AvailableOrderCard';
-import { daysUntil, type Start, StartPicker, startOf } from '../components/StartPicker';
+import { daysUntil, StartPicker } from '../components/StartPicker';
 
 type Format = 'fixed' | 'range' | 'visit';
 const FORMATS: { key: Format; label: string; hint: string }[] = [
@@ -35,21 +36,23 @@ const FORMATS: { key: Format; label: string; hint: string }[] = [
 export function SendQuoteScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const order = useOrder(orderId);
+  const bookings = useBookings('professional');
   const send = useSendQuote(orderId);
   const [format, setFormat] = useState<Format>('fixed');
   const [amount, setAmount] = useState('');
   const [maxAmount, setMaxAmount] = useState('');
   const [message, setMessage] = useState('');
-  const [picked, setPicked] = useState<Start>({});
+  const [picked, setPicked] = useState<Date[]>([]);
   const [error, setError] = useState<string>();
 
   const cents = parseBRL(amount);
   const maxCents = parseBRL(maxAmount);
-  const start = startOf(picked);
-  const valid = !!cents && cents >= 100 && (format !== 'range' || (!!maxCents && maxCents > cents)) && !!start;
+  // One may pass while the screen is open.
+  const starts = picked.filter((start) => start.getTime() > Date.now());
+  const valid = !!cents && cents >= 100 && (format !== 'range' || (!!maxCents && maxCents > cents)) && starts.length > 0;
 
   async function submit() {
-    if (!cents || !start) return;
+    if (!cents || !starts.length) return;
     setError(undefined);
     const prefix =
       format === 'range' && maxCents
@@ -61,7 +64,7 @@ export function SendQuoteScreen() {
       await send.mutateAsync({
         amountCents: cents,
         message: [prefix, message.trim()].filter(Boolean).join(' ') || undefined,
-        proposedStartDate: start.toISOString(),
+        starts: starts.map((start) => start.toISOString()),
       });
       goBack();
     } catch (e) {
@@ -85,6 +88,8 @@ export function SendQuoteScreen() {
     );
   const o = order.data;
   const days = daysUntil(o.startBy);
+  // Same rule as the API: once finished, the professional is free again.
+  const booked = (bookings.data ?? []).filter((b) => b.status === 'SCHEDULED' && !b.completedByProAt && !b.notDoneAt);
   if (o.myQuote) {
     return (
       <Screen>
@@ -140,25 +145,21 @@ export function SendQuoteScreen() {
         )}
       </View>
 
-      <SectionHeader title="Que dia você pode ir?" />
+      <SectionHeader title="Quando você pode ir?" />
       <AppText>
         {o.startBy ? (
           <>
-            O cliente quer o serviço <AppText style={{ fontWeight: '800' }}>até {formatDay(o.startBy)}</AppText>. Escolha um dia e uma hora.
+            O cliente quer o serviço <AppText style={{ fontWeight: '800' }}>até {formatDay(o.startBy)}</AppText>. Marque até{' '}
+            {MAX_STARTS_PER_QUOTE} horários e ele escolhe um.
           </>
         ) : (
-          'O cliente quer o serviço o mais cedo possível. Escolha um dia e uma hora.'
+          `O cliente quer o serviço o mais cedo possível. Marque até ${MAX_STARTS_PER_QUOTE} horários e ele escolhe um.`
         )}
       </AppText>
       {days.length > 0 ? (
-        <StartPicker days={days} value={picked} onChange={setPicked} />
+        <StartPicker days={days} value={starts} onChange={setPicked} booked={booked.map((b) => new Date(b.scheduledStart))} />
       ) : (
         <AppText color={colors.danger}>O prazo do cliente termina hoje e não sobrou horário.</AppText>
-      )}
-      {start && (
-        <AppText variant="small" color={colors.muted}>
-          Se o cliente escolher você, o serviço fica agendado para {formatSchedule(start.toISOString())}.
-        </AppText>
       )}
 
       <TextField

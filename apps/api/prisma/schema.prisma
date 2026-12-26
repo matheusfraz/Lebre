@@ -466,19 +466,30 @@ model Quote {
   professionalId    String      @map("professional_id") @db.Uuid
   amountCents       Int         @map("amount_cents")
   message           String?
-  proposedStartDate DateTime    @map("proposed_start_date")
   status            QuoteStatus @default(SENT)
   createdAt         DateTime    @default(now()) @map("created_at")
   updatedAt         DateTime    @updatedAt @map("updated_at")
 
   order        Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
   professional ProfessionalProfile @relation(fields: [professionalId], references: [userId])
+  starts       QuoteStart[]
   booking      Booking?
 
   @@unique([orderId, professionalId])
   @@index([professionalId, status])
-  @@index([status, proposedStartDate])
+  @@index([status])
   @@map("quotes")
+}
+
+/// A day and hour the professional can go, up to 5 per quote: the client picks one when choosing the quote.
+model QuoteStart {
+  quoteId String   @map("quote_id") @db.Uuid
+  start   DateTime
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@id([quoteId, start])
+  @@map("quote_starts")
 }
 
 /// A booked service: created when the client accepts a quote. Counts toward the professional's cap.
@@ -517,6 +528,7 @@ model Booking {
   code         BookingCode?
 
   @@index([professionalId, status])
+  @@index([professionalId, scheduledStart])
   @@index([clientId])
   @@index([cancelledById])
   @@index([status, scheduledStart])

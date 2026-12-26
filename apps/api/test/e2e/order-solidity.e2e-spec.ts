@@ -70,10 +70,10 @@ describe('Orders and quotes under pressure', () => {
     for (const action of ['withdraw', 'reject'] as const) {
       const { client, pro, order } = await openOrder();
       const quote = await flow.quote(pro, order.id);
-      const [asClient, by] = [await t.as(client), await t.as(action === 'withdraw' ? pro : client)];
+      const by = await t.as(action === 'withdraw' ? pro : client);
       const [closed, accepted] = await inLine(order.id, [
         async () => by.post(`/quotes/${quote.id}/${action}`),
-        async () => asClient.post(`/quotes/${quote.id}/accept`),
+        async () => flow.tryAccept(client, quote.id),
       ]);
       expect(closed.status).toBe(201);
       expect(accepted.status).toBe(400);
@@ -129,7 +129,7 @@ describe('Orders and quotes under pressure', () => {
       const { client, order, quotes } = await fullOrder();
       const asClient = await t.as(client);
       const [accepted, dismissed] = await inLine(order.id, [
-        async () => asClient.post(`/quotes/${quotes[0]}/accept`),
+        async () => flow.tryAccept(client, quotes[0]),
         async () => asClient.post(`/orders/${order.id}/quotes/dismiss`),
       ]);
       expect([accepted.status, dismissed.status]).toEqual([201, 400]);
@@ -178,9 +178,9 @@ describe('Orders and quotes under pressure', () => {
 
     // Both sides read that this accepted quote ended in a service that did not happen.
     const [listed] = (await (await t.as(client)).get(`/orders/${order.id}/quotes`)).body.filter((q: { id: string }) => q.id === quote.id);
-    expect(listed.booking).toEqual({ status: 'NO_SHOW' });
+    expect(listed.booking).toMatchObject({ status: 'NO_SHOW' });
     const asPro = await t.as(pro);
-    expect((await asPro.get('/quotes/mine')).body[0].booking).toEqual({ status: 'NO_SHOW' });
+    expect((await asPro.get('/quotes/mine')).body[0].booking).toMatchObject({ status: 'NO_SHOW' });
     expect((await asPro.get(`/orders/${order.id}`)).body.myQuote).toMatchObject({ status: 'ACCEPTED', booking: { status: 'NO_SHOW' } });
   });
 
@@ -233,12 +233,10 @@ describe('Orders and quotes under pressure', () => {
     }
     const last = await flow.quote(pro, order.id);
     const next = await flow.openOrder(client, category, await fx.address(client));
-    const [asClient, asPro] = [await t.as(client), await t.as(pro)];
+    const asPro = await t.as(pro);
     await Promise.all([
-      asClient.post(`/quotes/${last.id}/accept`),
-      asPro
-        .post(`/orders/${next.id}/quotes`)
-        .send({ amountCents: 9000, proposedStartDate: new Date(Date.now() + 48 * HOUR).toISOString() }),
+      flow.tryAccept(client, last.id),
+      asPro.post(`/orders/${next.id}/quotes`).send({ amountCents: 9000, starts: [new Date(Date.now() + 48 * HOUR).toISOString()] }),
     ]);
     expect((await t.prisma.professionalProfile.findUniqueOrThrow({ where: { userId: pro } })).status).toBe('BUSY');
     expect(await t.prisma.quote.count({ where: { professionalId: pro, status: 'SENT' } })).toBe(0);

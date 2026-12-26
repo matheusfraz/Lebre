@@ -171,7 +171,7 @@ describe('Chat history of orders', () => {
       await t.as(pro)
     )
       .post(`/orders/${order.id}/quotes`)
-      .send({ amountCents: 20_000, proposedStartDate: new Date(Date.now() + 2 * 86_400_000).toISOString() });
+      .send({ amountCents: 20_000, starts: [new Date(Date.now() + 2 * 86_400_000).toISOString()] });
     expect(quote.status).toBe(403);
   });
 

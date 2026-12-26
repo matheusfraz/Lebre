@@ -67,7 +67,7 @@ export class BookingsService {
       where: { id },
       include: {
         order: { include: { address: true, category: true } },
-        quote: true,
+        quote: { select: { amountCents: true, message: true, createdAt: true } },
         client: { select: { id: true, name: true, phone: true, photoPath: true, deletedAt: true } },
         professional: { select: { userId: true, user: { select: { name: true, phone: true, photoPath: true, deletedAt: true } } } },
         // Each side sees its own, and the other one once it shows.

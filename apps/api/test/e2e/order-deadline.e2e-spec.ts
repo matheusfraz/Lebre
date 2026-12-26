@@ -2,7 +2,7 @@ import { OrdersService } from '../../src/modules/orders/orders.service';
 import { createTestApp, type TestApp } from '../support/app';
 import { Fixtures, Flow, inDays } from '../support/fixtures';
 
-/** The client says until when they want the service, and each quote proposes one day and hour within it. */
+/** The client says until when they want the service, and each quote offers days and hours within it. */
 describe('Deadline of an order', () => {
   let t: TestApp;
   let fx: Fixtures;
@@ -34,7 +34,7 @@ describe('Deadline of an order', () => {
     const create = (extra: object = {}) =>
       as.post('/orders').send({ type: 'OPEN', categoryId: category, addressId, description: 'Cortar a grama do quintal.', ...extra });
     const quote = async (id: string, start: Date, by = pro) =>
-      (await t.as(by)).post(`/orders/${id}/quotes`).send({ amountCents: 15000, proposedStartDate: start.toISOString() });
+      (await t.as(by)).post(`/orders/${id}/quotes`).send({ amountCents: 15000, starts: [start.toISOString()] });
     /** As if every day the client gave had gone by. */
     const passDeadline = (id: string) => t.prisma.order.update({ where: { id }, data: { startBy: new Date(Date.now() - 1000) } });
     return { category, client, pro, as, create, quote, passDeadline };
@@ -66,7 +66,7 @@ describe('Deadline of an order', () => {
 
     const late = await quote(id, new Date(lastMoment(3).getTime() + 60_000));
     expect(late.status).toBe(400);
-    expect(late.body.message).toContain('Escolha um dia dentro do prazo');
+    expect(late.body.message).toContain('Escolha dias dentro do prazo');
 
     const lastHour = new Date(lastMoment(3).getTime() - 3600_000);
     const sent = await quote(id, lastHour);
@@ -86,7 +86,7 @@ describe('Deadline of an order', () => {
     await orders().processPassedDeadlines();
     expect(await orderOf(id)).toMatchObject({ status: 'EXPIRED', nextStageAt: null });
     expect((await t.prisma.quote.findUniqueOrThrow({ where: { id: quoteId } })).status).toBe('EXPIRED');
-    expect((await as.post(`/quotes/${quoteId}/accept`)).status).toBe(400);
+    expect((await flow.tryAccept(client, quoteId)).status).toBe(400);
     expect(await notified(client, 'order.deadline_passed')).toBe(1);
     // Nothing to send again: the order is over for the professional.
     expect(await notified(pro, 'quote.start_passed')).toBe(0);

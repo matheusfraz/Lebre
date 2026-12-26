@@ -45,7 +45,7 @@ describe('Cancelled subscription', () => {
   const quoteOn = async (pro: string, orderId: string) =>
     (await t.as(pro))
       .post(`/orders/${orderId}/quotes`)
-      .send({ amountCents: 20_000, message: 'Faço amanhã.', proposedStartDate: inDays(2).toISOString() });
+      .send({ amountCents: 20_000, message: 'Faço amanhã.', starts: [inDays(2).toISOString()] });
   const sendDirect = async (pro: string) =>
     (await t.as(client)).post('/orders').send({
       type: 'DIRECT',

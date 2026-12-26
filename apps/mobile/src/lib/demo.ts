@@ -457,13 +457,16 @@ const JOAO_MESSAGE =
 /** As in the API: only from 5 services on. */
 const keptPercent = (p: { done: number }) => (p.done >= 5 ? 96 : null);
 
+/** On the hour, as the professional picks them. */
+const inHours = (h: number) => new Date(new Date(hours(h)).setMinutes(0, 0, 0)).toISOString();
+
 const quoteFor = (
   id: string,
   orderId: string,
   proId: string,
   cents: number,
   message: string,
-  startIn: number,
+  startsIn: number[],
   status: Quote['status'] = 'SENT',
 ): Quote => {
   const p = pros.find((x) => x.id === proId)!;
@@ -473,7 +476,7 @@ const quoteFor = (
     professionalId: proId,
     amountCents: cents,
     message,
-    proposedStartDate: hours(startIn),
+    starts: startsIn.map(inHours),
     status,
     createdAt: hours(-2),
     professional: {
@@ -487,9 +490,9 @@ const quoteFor = (
 };
 
 const quotes: Quote[] = [
-  quoteFor('quote-1', 'order-1', 'pro-1', 35000, 'Levo o material. Consigo ir amanhã de manhã.', 18),
-  quoteFor('quote-2', 'order-1', 'pro-4', 28000, 'Posso fazer na quinta à tarde.', 70),
-  quoteFor('quote-3', 'order-2', 'pro-3', 18000, JOAO_MESSAGE, -2, 'ACCEPTED'),
+  quoteFor('quote-1', 'order-1', 'pro-1', 35000, 'Levo o material. Qualquer um desses horários fica bom para mim.', [42, 47, 66]),
+  quoteFor('quote-2', 'order-1', 'pro-4', 28000, 'Só consigo nesse dia.', [70]),
+  quoteFor('quote-3', 'order-2', 'pro-3', 18000, JOAO_MESSAGE, [-2], 'ACCEPTED'),
 ];
 
 /** As stored: the API works out the dates that follow from the others. `proStars`: what the professional gave, still kept. */
@@ -516,7 +519,7 @@ const bookings: DemoBooking[] = [
     completedAt: null,
     createdAt: hours(-2.5),
     order: { type: 'DIRECT', description: orders[1].description, category: cat('hidraulica'), address: SAMPLE_ADDRESS },
-    quote: { amountCents: 18000, message: JOAO_MESSAGE, proposedStartDate: hours(-2), createdAt: hours(-3.5) },
+    quote: { amountCents: 18000, message: JOAO_MESSAGE, createdAt: hours(-3.5) },
     client: { id: ME_ID, name: 'Matheus', phone: '+5511999990000' },
     professional: { userId: 'pro-3', user: { name: 'João Batista', phone: '+5511988887777' } },
     reviews: [],
@@ -529,7 +532,7 @@ const bookings: DemoBooking[] = [
     clientId: 'client-2',
     professionalId: ME_ID,
     status: 'SCHEDULED',
-    scheduledStart: hours(26),
+    scheduledStart: inHours(26),
     startedAt: null,
     completedByProAt: null,
     notDoneAt: null,
@@ -546,7 +549,6 @@ const bookings: DemoBooking[] = [
     quote: {
       amountCents: 22000,
       message: 'Levo as tomadas novas e um disjuntor reserva.',
-      proposedStartDate: hours(26),
       createdAt: hours(-22),
     },
     client: { id: 'client-2', name: 'Ana Souza', phone: '+5511966665555' },
@@ -575,7 +577,7 @@ const bookings: DemoBooking[] = [
       category: cat('eletrica'),
       address: { ...SAMPLE_ADDRESS, text: 'Rua Augusta, 500', neighborhood: 'Consolação', complement: null },
     },
-    quote: { amountCents: 15000, message: 'Instalo as três no mesmo dia.', proposedStartDate: hours(-24 * 6), createdAt: hours(-24 * 8.2) },
+    quote: { amountCents: 15000, message: 'Instalo as três no mesmo dia.', createdAt: hours(-24 * 8.2) },
     client: { id: 'client-3', name: 'Roberto Lima', phone: '+5511955554444' },
     professional: { userId: ME_ID, user: { name: 'Matheus', phone: '+5511999990000' } },
     reviews: [],
@@ -604,7 +606,7 @@ const bookings: DemoBooking[] = [
       category: cat('eletrica'),
       address: { ...SAMPLE_ADDRESS, text: 'Rua Oscar Freire, 88', neighborhood: 'Jardins', complement: 'Apto 12' },
     },
-    quote: { amountCents: 32000, message: null, proposedStartDate: hours(-24 * 2), createdAt: hours(-24 * 4.5) },
+    quote: { amountCents: 32000, message: null, createdAt: hours(-24 * 4.5) },
     client: { id: 'client-4', name: 'Beatriz Nunes', phone: '+5511944443333' },
     professional: { userId: ME_ID, user: { name: 'Matheus', phone: '+5511999990000' } },
     reviews: [],
@@ -1170,7 +1172,7 @@ const myQuotes: MyQuote[] = [
     orderId: 'avail-1',
     amountCents: 26000,
     message: 'Instalo hoje à tarde.',
-    proposedStartDate: hours(6),
+    starts: [inHours(6), inHours(28)],
     status: 'SENT',
     createdAt: hours(-0.5),
     order: {
@@ -1675,7 +1677,7 @@ const routes: [string, RegExp, Handler][] = [
         orderId: m[1],
         amountCents: b.amountCents,
         message: b.message ?? null,
-        proposedStartDate: b.proposedStartDate,
+        starts: b.starts,
         status: 'SENT' as const,
         createdAt: new Date().toISOString(),
       };
@@ -1697,21 +1699,21 @@ const routes: [string, RegExp, Handler][] = [
   [
     'POST',
     /^\/quotes\/([^/]+)\/accept$/,
-    (m) => {
+    (m, b) => {
       const q = quotes.find((x) => x.id === m[1])!;
-      if (new Date(q.proposedStartDate).getTime() <= Date.now())
-        throw new Error('O horário deste orçamento já passou. O profissional pode mandar um novo.');
+      if (new Date(b.start).getTime() <= Date.now()) throw new Error('Esse horário já passou.');
       q.status = 'ACCEPTED';
+      q.starts = [b.start];
       const o = orders.find((x) => x.id === q.orderId)!;
       o.status = 'CLOSED';
       const p = pros.find((x) => x.id === q.professionalId)!;
-      const b: DemoBooking = {
+      const booking: DemoBooking = {
         id: id('booking'),
         orderId: o.id,
         clientId: ME_ID,
         professionalId: p.id,
         status: 'SCHEDULED',
-        scheduledStart: q.proposedStartDate,
+        scheduledStart: b.start,
         startedAt: null,
         completedByProAt: null,
         notDoneAt: null,
@@ -1719,21 +1721,21 @@ const routes: [string, RegExp, Handler][] = [
         confirmedByClientAt: null,
         completedAt: null,
         order: { type: o.type, description: o.description, category: o.category, address: SAMPLE_ADDRESS },
-        quote: { amountCents: q.amountCents, message: q.message, proposedStartDate: q.proposedStartDate, createdAt: q.createdAt },
+        quote: { amountCents: q.amountCents, message: q.message, createdAt: q.createdAt },
         createdAt: new Date().toISOString(),
         client: { id: ME_ID, name: me.name, phone: me.phone },
         professional: { userId: p.id, user: { name: p.name, phone: '+5511977776666' } },
         reviews: [],
         conversationId: conversationFor(p.id, o.id),
       };
-      bookings.unshift(b);
-      pushMessage(b.conversationId!, {
+      bookings.unshift(booking);
+      pushMessage(booking.conversationId!, {
         authorId: ME_ID,
         orderId: o.id,
-        bookingId: b.id,
+        bookingId: booking.id,
         text: `Orçamento de ${(q.amountCents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} aceito`,
       });
-      return b;
+      return booking;
     },
   ],
   ['GET', /^\/quotes\/mine$/, () => myQuotes],

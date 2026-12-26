@@ -158,7 +158,7 @@ describe('Professional verification', () => {
         await t.as(pro)
       )
         .post(`/orders/${order.id}/quotes`)
-        .send({ amountCents: 20_000, message: 'Faço amanhã.', proposedStartDate: new Date(Date.now() + 2 * 86_400_000).toISOString() });
+        .send({ amountCents: 20_000, message: 'Faço amanhã.', starts: [new Date(Date.now() + 2 * 86_400_000).toISOString()] });
       expect(quote.status).toBe(403);
     });
   });
@@ -248,7 +248,7 @@ describe('Professional verification', () => {
         await t.as(pro)
       )
         .post(`/orders/${order.id}/quotes`)
-        .send({ amountCents: 20_000, message: 'Faço amanhã.', proposedStartDate: new Date(Date.now() + 2 * 86_400_000).toISOString() });
+        .send({ amountCents: 20_000, message: 'Faço amanhã.', starts: [new Date(Date.now() + 2 * 86_400_000).toISOString()] });
       expect(quote.status).toBe(403);
       expect(quote.body.code).toBe('professional_not_active');
       const direct = await (await t.as(client)).post('/orders').send({

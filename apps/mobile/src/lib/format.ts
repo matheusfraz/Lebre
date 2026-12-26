@@ -81,7 +81,7 @@ export const quoteStatusStyle: Record<QuoteStatus, StatusStyle> = {
   ACCEPTED: { label: 'Orçamento aceito', color: colors.successSoft, icon: CircleCheck },
   REJECTED: { label: 'Orçamento recusado', color: colors.category.coral, icon: CircleX },
   WITHDRAWN: { label: 'Você retirou o orçamento', color: colors.lavender, icon: CircleX },
-  EXPIRED: { label: 'O horário passou. Mande um novo', color: colors.category.coral },
+  EXPIRED: { label: 'Sem horários livres. Mande novos', color: colors.category.coral },
 };
 
 /** An accepted quote whose service was cancelled or missed: it no longer holds the order. */
@@ -96,7 +96,7 @@ export function quoteStatusFor(q: {
 }): StatusStyle {
   if (q.booking && serviceFell(q)) return bookingStatusStyle[q.booking.status];
   if (q.status === 'EXPIRED' && q.order.status !== 'OPEN' && q.order.status !== 'NEGOTIATING')
-    return { label: 'O horário passou', color: colors.lavender };
+    return { label: 'Sem horários livres', color: colors.lavender };
   const waiting = q.status === 'SENT' || q.status === 'PAUSED';
   if (waiting && (q.order.status === 'CANCELLED' || q.order.status === 'EXPIRED'))
     return { label: 'Pedido encerrado', color: colors.category.coral, icon: CircleX };
@@ -145,6 +145,31 @@ export function formatClock(iso: string): string {
 export function formatSchedule(iso: string): string {
   return `${formatDay(iso)} às ${formatClock(iso)}`;
 }
+
+const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+
+/** "Segunda". */
+export const weekdayOf = (iso: string) => WEEKDAYS[new Date(iso).getDay()];
+
+/** Days and hours, soonest first, by day: "28/12" with its 9h and 14h, then "29/12" with its 15h. */
+export function byDay(starts: string[]): { day: string; starts: string[] }[] {
+  const days: { day: string; starts: string[] }[] = [];
+  for (const start of starts) {
+    const last = days.at(-1);
+    if (last && new Date(last.starts[0]).toDateString() === new Date(start).toDateString()) last.starts.push(start);
+    else days.push({ day: formatDay(start), starts: [start] });
+  }
+  return days;
+}
+
+/** "9h", "9h e 14h", "9h, 14h e 16h". */
+export const joinWords = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} e ${words.at(-1)}`);
+
+/** Several days and hours in a line: "28/12 às 9h e 14h, 29/12 às 15h". */
+export const formatStarts = (starts: string[]) =>
+  byDay(starts)
+    .map((d) => `${d.day} às ${joinWords(d.starts.map(formatClock))}`)
+    .join(', ');
 
 /** How far the day of a service is: "Hoje", "Amanhã", "Faltam 5 dias". Nothing once it has passed. */
 export function daysUntilService(iso: string): string | undefined {

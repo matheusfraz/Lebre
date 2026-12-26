@@ -25,7 +25,7 @@ import { BookingList } from '@/features/bookings/components/BookingList';
 import { useAvailableOrders, useMyQuotes, useNearbyOrdersCount } from '@/features/quotes/api';
 import { AvailableOrderCard } from '@/features/quotes/components/AvailableOrderCard';
 import { RenewSubscriptionCard } from '@/features/subscription/components/RenewSubscriptionCard';
-import { formatWhen, isDeleted, personFirstName, quoteStatusFor, timeAgo } from '@/lib/format';
+import { formatStarts, isDeleted, personFirstName, quoteStatusFor, timeAgo } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
 
 type Section = 'received' | 'quotes' | 'schedule';
@@ -280,9 +280,11 @@ function SentQuoteCard({ quote: q }: { quote: MyQuote }) {
         </View>
         <AppText numberOfLines={2}>{q.order.description}</AppText>
         <View style={{ gap: spacing.xs, padding: spacing.md, borderRadius: radius.sm, backgroundColor: colors.lavender }}>
-          <AppText variant="small" style={{ fontWeight: '700' }}>
-            Início proposto: {formatWhen(q.proposedStartDate)}
-          </AppText>
+          {q.starts.length > 0 && (
+            <AppText variant="small" style={{ fontWeight: '700' }}>
+              {q.status === 'ACCEPTED' ? 'Dia do serviço' : q.starts.length > 1 ? 'Seus horários' : 'Seu horário'}: {formatStarts(q.starts)}
+            </AppText>
+          )}
           {q.message ? (
             <AppText variant="small" numberOfLines={3}>
               “{q.message}”

@@ -325,7 +325,8 @@ export interface Quote {
   professionalId: string;
   amountCents: number;
   message: string | null;
-  proposedStartDate: string;
+  /** Days and hours the client can still pick, soonest first. The one picked, once accepted; all it offered, if it ended another way. */
+  starts: string[];
   status: QuoteStatus;
   createdAt: string;
   professional: {
@@ -346,7 +347,8 @@ export interface MyQuote {
   orderId: string;
   amountCents: number;
   message: string | null;
-  proposedStartDate: string;
+  /** Same as in `Quote`. */
+  starts: string[];
   status: QuoteStatus;
   createdAt: string;
   order: {
@@ -410,7 +412,7 @@ export interface BookingDetail {
   /** Only the neighborhood and city for the professional once the service is cancelled or missed. */
   order: { type: OrderType; description: string; category: Category; address: OrderDetailAddress };
   /** The accepted quote, as the professional sent it. */
-  quote: { amountCents: number; message: string | null; proposedStartDate: string; createdAt: string };
+  quote: { amountCents: number; message: string | null; createdAt: string };
   client: { id: string; name: string | null; phone: string | null; photoUrl?: string | null; deletedAt?: string | null };
   professional: {
     userId: string;

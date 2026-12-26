@@ -1,3 +1,4 @@
+import type { Response } from 'supertest';
 import { randomUUID } from 'node:crypto';
 import type { TestApp } from './app';
 
@@ -98,13 +99,19 @@ export class Flow {
       await this.t.as(proId)
     )
       .post(`/orders/${orderId}/quotes`)
-      .send({ amountCents, message: 'Levo o material.', proposedStartDate: inDays(2).toISOString() });
+      .send({ amountCents, message: 'Levo o material.', starts: [inDays(2).toISOString()] });
     expect(res.status).toBe(201);
     return res.body as { id: string; status: string };
   }
 
-  async accept(clientId: string, quoteId: string) {
-    const res = await (await this.t.as(clientId)).post(`/quotes/${quoteId}/accept`);
+  /** The client picks this day and hour, or the first one of the quote. */
+  async tryAccept(clientId: string, quoteId: string, start?: Date): Promise<Response> {
+    const picked = start ?? (await this.t.prisma.quoteStart.findFirstOrThrow({ where: { quoteId }, orderBy: { start: 'asc' } })).start;
+    return (await this.t.as(clientId)).post(`/quotes/${quoteId}/accept`).send({ start: picked.toISOString() });
+  }
+
+  async accept(clientId: string, quoteId: string, start?: Date) {
+    const res = await this.tryAccept(clientId, quoteId, start);
     expect(res.status).toBe(201);
     return res.body as { id: string; status: string; orderId: string };
   }

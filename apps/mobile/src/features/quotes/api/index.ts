@@ -24,7 +24,7 @@ export const useMyQuotes = (enabled = true) =>
 
 export function useSendQuote(orderId: string) {
   return useMutation({
-    mutationFn: (body: { amountCents: number; message?: string; proposedStartDate: string }) =>
+    mutationFn: (body: { amountCents: number; message?: string; starts: string[] }) =>
       api<Quote>(`/orders/${orderId}/quotes`, { method: 'POST', body }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.availableOrders });
@@ -34,9 +34,11 @@ export function useSendQuote(orderId: string) {
   });
 }
 
+/** Chooses a quote for one of its days and hours: the service is booked for it. */
 export function useAcceptQuote(orderId: string) {
   return useMutation({
-    mutationFn: (quoteId: string) => api<BookingDetail>(`/quotes/${quoteId}/accept`, { method: 'POST' }),
+    mutationFn: ({ quoteId, start }: { quoteId: string; start: string }) =>
+      api<BookingDetail>(`/quotes/${quoteId}/accept`, { method: 'POST', body: { start } }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: keys.quotes(orderId) });
       void queryClient.invalidateQueries({ queryKey: keys.order(orderId) });

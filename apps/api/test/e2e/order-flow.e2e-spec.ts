@@ -50,7 +50,7 @@ describe('Order flow', () => {
       await t.as(pro)
     )
       .post(`/orders/${order.id}/quotes`)
-      .send({ amountCents: 30_000, proposedStartDate: inDays(3).toISOString() });
+      .send({ amountCents: 30_000, starts: [inDays(3).toISOString()] });
     expect(duplicate.status).toBe(409);
 
     // 5. The client accepts one quote: booking created, order closed, the other quote rejected.
@@ -59,7 +59,7 @@ describe('Order flow', () => {
     expect((await db().order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('CLOSED');
     expect((await db().quote.findUniqueOrThrow({ where: { id: quote.id } })).status).toBe('ACCEPTED');
     expect((await db().quote.findUniqueOrThrow({ where: { id: rivalQuote.id } })).status).toBe('REJECTED');
-    expect((await (await t.as(client)).post(`/quotes/${rivalQuote.id}/accept`)).status).toBe(400);
+    expect((await flow.tryAccept(client, rivalQuote.id)).status).toBe(400);
 
     // 6. The chosen professional now sees the full address; the booking links to the chat with a service card.
     const full = await (await t.as(pro)).get(`/orders/${order.id}`);
@@ -180,7 +180,7 @@ describe('Order flow', () => {
     expect(res.body.status).toBe('WITHDRAWN');
     expect((await db().order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('OPEN');
     // A withdrawn quote cannot be accepted.
-    expect((await (await t.as(client)).post(`/quotes/${quote.id}/accept`)).status).toBe(400);
+    expect((await flow.tryAccept(client, quote.id)).status).toBe(400);
   });
 
   describe('cancellation', () => {
@@ -201,9 +201,9 @@ describe('Order flow', () => {
         await t.as(late)
       )
         .post(`/orders/${order.id}/quotes`)
-        .send({ amountCents: 20_000, proposedStartDate: inDays(1).toISOString() });
+        .send({ amountCents: 20_000, starts: [inDays(1).toISOString()] });
       expect(lateQuote.status).toBe(400);
-      expect((await (await t.as(client)).post(`/quotes/${quote.id}/accept`)).status).toBe(400);
+      expect((await flow.tryAccept(client, quote.id)).status).toBe(400);
       expect((await (await t.as(client)).post(`/orders/${order.id}/cancel`)).status).toBe(400);
     });
 
@@ -321,7 +321,7 @@ describe('Order flow', () => {
     const sendQuote = async (pro: string, orderId: string) =>
       (await t.as(pro))
         .post(`/orders/${orderId}/quotes`)
-        .send({ amountCents: 30_000, message: 'Posso ir amanhã.', proposedStartDate: inDays(3).toISOString() });
+        .send({ amountCents: 30_000, message: 'Posso ir amanhã.', starts: [inDays(3).toISOString()] });
 
     it('a reopened order gets its first wave again: the second wave waits 2 h from then', async () => {
       const category = await fx.category();
