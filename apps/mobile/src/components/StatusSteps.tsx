@@ -8,7 +8,7 @@ interface StatusStepsProps {
   current: number;
 }
 
-/** Segmented progress bar with labels (Confirmado · Em serviço · Concluído). */
+/** Segmented progress bar with labels (Agendado · Concluído). */
 export function StatusSteps({ steps, current }: StatusStepsProps) {
   return (
     <View style={{ flexDirection: 'row', gap: spacing.sm }}>

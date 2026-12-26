@@ -8,7 +8,8 @@ export const useBookings = (as: 'client' | 'professional') =>
 
 export const useBooking = (id: string) => useQuery({ queryKey: keys.booking(id), queryFn: () => api<BookingDetail>(`/bookings/${id}`) });
 
-type Action = 'start' | 'done' | 'confirm';
+/** `done` and `confirm` finish it (professional, client); `not-done` and `contest` are their answers to the other side. */
+type Action = 'done' | 'confirm' | 'not-done' | 'contest';
 
 /**
  * The actions answer with the booking alone, without the people, the order or the quote the service screen shows.

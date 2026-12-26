@@ -197,11 +197,11 @@ describe('Orders and quotes under pressure', () => {
       return { client, pro, id: booking.id, orderId: order.id };
     }
 
-    it('one service that fails does not hold the automatic confirmation of the others', async () => {
+    it('one service that fails does not hold the automatic completion of the others', async () => {
       const [a, b] = [await booked(new Date()), await booked(new Date())];
       await t.prisma.booking.updateMany({
         where: { id: { in: [a.id, b.id] } },
-        data: { status: 'IN_PROGRESS', completedByProAt: new Date(Date.now() - 8 * 24 * HOUR) },
+        data: { completedByProAt: new Date(Date.now() - 8 * 24 * HOUR) },
       });
       const service = bookings();
       const lock = service['lockBooking'].bind(service);
@@ -209,7 +209,7 @@ describe('Orders and quotes under pressure', () => {
         if (id === a.id) throw new Error(`broken ${randomUUID()}`);
         return lock(id, tx);
       }) as never);
-      await service.processAutoConfirm();
+      await service.processAutoComplete();
       expect((await orderOf(b.orderId)).status).toBe('COMPLETED');
       expect((await orderOf(a.orderId)).status).not.toBe('COMPLETED');
     });

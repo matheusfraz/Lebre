@@ -1,6 +1,6 @@
 # modules/reviews
 
-1 to 5 star reviews, one per side, within 7 days of a completed booking (or of a booked service the client cancelled, when only the professional reviews).
+1 to 5 star reviews, one per side, within 7 days of a completed booking (or of a booked service the client cancelled, or a no-show the admin dismissed, when only the professional reviews).
 
 - The client rates the professional with stars and an optional comment; these feed the adjusted rating used by the ranking.
 - The professional rates the client with stars only (`about: CLIENT`).

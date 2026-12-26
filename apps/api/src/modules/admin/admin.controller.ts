@@ -6,11 +6,13 @@ import { AdminWithoutMfa, Roles } from '../../common/decorators/roles.decorator'
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
+import { AdminNoShowsService } from './admin-no-shows.service';
 import { AdminService } from './admin.service';
 import { SignInCodeDto } from './dto/sign-in-code.dto';
 import { ListUsersDto } from './dto/list-users.dto';
 import { SignupsDto } from './dto/signups.dto';
 import { ListVerificationsDto } from './dto/list-verifications.dto';
+import { DecideNoShowDto, ListNoShowsDto } from './dto/no-show.dto';
 import { CloseReportDto, ListReportsDto } from './dto/report.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
 import { UpdateQueueItemDto } from './dto/update-queue-item.dto';
@@ -25,7 +27,10 @@ import { UpdateQueueItemDto } from './dto/update-queue-item.dto';
 @Roles('admin')
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly noShows: AdminNoShowsService,
+  ) {}
 
   /** Signed out on purpose: the e-mail code is sent only if the e-mail may get in, with the same answer for all. */
   @Post('sign-in-code')
@@ -101,5 +106,20 @@ export class AdminController {
   @Patch('reports/:id')
   closeReport(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CloseReportDto) {
     return this.admin.closeReport(user, id, dto);
+  }
+
+  @Get('no-shows')
+  listNoShows(@Query() query: ListNoShowsDto) {
+    return this.noShows.list(query);
+  }
+
+  @Get('no-shows/:id/messages')
+  noShowMessages(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.noShows.messages(user, id);
+  }
+
+  @Patch('no-shows/:id')
+  decideNoShow(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DecideNoShowDto) {
+    return this.noShows.decide(user, id, dto);
   }
 }

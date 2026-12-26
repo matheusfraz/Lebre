@@ -154,9 +154,10 @@ export class AdminService {
       WHERE o.created_at > now() - interval '30 days'
       GROUP BY o.status
     `;
-    const [pendingVerifications, openReports] = await Promise.all([
+    const [pendingVerifications, openReports, contestedNoShows] = await Promise.all([
       this.prisma.verification.count({ where: { status: 'PENDING' } }),
       this.prisma.report.count({ where: { status: 'OPEN' } }),
+      this.prisma.incident.count({ where: { type: 'NO_SHOW', status: 'CONTESTED' } }),
     ]);
 
     return {
@@ -182,7 +183,7 @@ export class AdminService {
         professionals: r.professionals,
         activeProfessionals: r.active_professionals,
       })),
-      pending: { verifications: pendingVerifications, reports: openReports },
+      pending: { verifications: pendingVerifications, reports: openReports, noShows: contestedNoShows },
       generatedAt: new Date().toISOString(),
     };
   }

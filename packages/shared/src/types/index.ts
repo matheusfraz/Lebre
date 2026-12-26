@@ -1,5 +1,6 @@
 import type {
   BookingStatus,
+  IncidentStatus,
   OrderStatus,
   OrderType,
   Plan,
@@ -245,6 +246,8 @@ export interface OrderSummary {
   declinedAt?: string | null;
   category: { name: string; slug: string };
   targetProfessional: OrderTarget | null;
+  /** When its service is booked for, until it is finished. */
+  scheduledStart?: string | null;
   _count: { quotes: number };
 }
 
@@ -349,6 +352,8 @@ export interface BookingSummary {
   orderId: string;
   status: BookingStatus;
   scheduledStart: string;
+  completedByProAt: string | null;
+  notDoneAt: string | null;
   order: { description: string; category: { name: string; slug: string } };
   quote: { amountCents: number };
 }
@@ -360,8 +365,16 @@ export interface BookingDetail {
   professionalId: string;
   status: BookingStatus;
   scheduledStart: string;
-  startedAt: string | null;
+  /** From when either side can finish it: the start of the booked day. */
+  finishFrom: string;
+  /** The professional finished it; empty again when the client answers that it is not finished. */
   completedByProAt: string | null;
+  /** The client answered "Ainda não terminou", which they can do once. */
+  notDoneAt: string | null;
+  /** While the professional waits for the client: when it is completed by itself. */
+  answerUntil: string | null;
+  /** The client said the professional did not come. */
+  noShow: { status: IncidentStatus; contestUntil: string } | null;
   confirmedByClientAt: string | null;
   cancelledById?: string | null;
   cancelReason?: string | null;

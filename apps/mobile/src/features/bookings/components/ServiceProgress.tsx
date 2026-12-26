@@ -1,0 +1,246 @@
+import type { BookingDetail } from '@lebre/shared';
+import { router } from 'expo-router';
+import { CheckCircle2, Clock, Flag, ThumbsUp, TriangleAlert } from 'lucide-react-native';
+import { type ReactNode, useState } from 'react';
+import { Alert, View } from 'react-native';
+import { AppText, Button, SectionHeader, Sticker } from '@/components';
+import { formatSchedule } from '@/lib/format';
+import { colors, spacing } from '@/theme';
+import { useBookingAction, useReportIncident } from '../api';
+
+interface ServiceProgressProps {
+  booking: BookingDetail;
+  isPro: boolean;
+  /** First name of the other side, empty when there is none. */
+  other: string;
+  /** Read the service again: it may have changed meanwhile. */
+  onStale: () => void;
+}
+
+/**
+ * What each side can do to end a booked service. Both have the same "Concluir serviço", from the booked day on. The
+ * client's ends it at once; the professional's asks the client, who has 3 days to disagree. Also "Não veio", and the
+ * professional's answer to it.
+ */
+export function ServiceProgress({ booking: b, isPro, other, onStale }: ServiceProgressProps) {
+  const action = useBookingAction(b.id);
+  const incident = useReportIncident(b.id);
+  const [missing, setMissing] = useState(false);
+  const busy = action.isPending || incident.isPending;
+  const onError = (e: Error) => {
+    Alert.alert('Não deu certo', e.message);
+    onStale();
+  };
+
+  if (b.status === 'NO_SHOW')
+    return isPro ? (
+      <NoShowAnswer booking={b} other={other} busy={busy} onContest={() => action.mutate('contest', { onError })} />
+    ) : (
+      <Note icon={Clock} title="Seu pedido está aberto de novo">
+        Outros profissionais já podem mandar orçamentos. Acompanhe em Pedidos.
+      </Note>
+    );
+  if (b.status !== 'SCHEDULED') return null;
+
+  const now = Date.now();
+  const dayArrived = now >= new Date(b.finishFrom).getTime();
+  const timePassed = now >= new Date(b.scheduledStart).getTime();
+  const waiting = !!b.completedByProAt;
+
+  if (isPro) {
+    if (waiting)
+      return (
+        <Note icon={Clock} title={`Esperando ${other || 'o cliente'}`}>
+          Sua vaga já está livre. Se ninguém responder até {formatSchedule(b.answerUntil!)}, o serviço se encerra sozinho.
+        </Note>
+      );
+    return (
+      <>
+        {b.notDoneAt && (
+          <Note icon={TriangleAlert} title={`${other || 'O cliente'} disse que ainda não terminou`}>
+            Combine pelo chat o que falta e conclua de novo quando terminar. Sua vaga continua livre.
+          </Note>
+        )}
+        {dayArrived ? (
+          <Button
+            label="Concluir serviço"
+            icon={CheckCircle2}
+            loading={action.isPending}
+            onPress={() => action.mutate('done', { onError })}
+          />
+        ) : (
+          <FromTheDay from={b.finishFrom} />
+        )}
+      </>
+    );
+  }
+
+  const finish = () => action.mutate('confirm', { onError, onSuccess: () => router.push(`/reviews/${b.id}`) });
+  const name = other || 'O profissional';
+
+  if (missing)
+    return (
+      <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+        <AppText variant="h3">{name} não veio?</AppText>
+        <AppText variant="small">
+          O serviço se encerra e seu pedido volta a receber orçamentos de outros profissionais. {name} recebe um aviso e pode contestar.
+        </AppText>
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          <Button label="Voltar" variant="outline" compact style={{ flex: 1 }} onPress={() => setMissing(false)} />
+          <Button
+            label="Não veio"
+            icon={TriangleAlert}
+            compact
+            style={{ flex: 1 }}
+            loading={incident.isPending}
+            onPress={() => incident.mutate('NO_SHOW', { onError })}
+          />
+        </View>
+      </Sticker>
+    );
+
+  if (waiting)
+    return (
+      <>
+        <Note icon={CheckCircle2} title={`${name} marcou como concluído`}>
+          O serviço terminou mesmo? Se você não responder até {formatSchedule(b.answerUntil!)}, ele se encerra sozinho.
+        </Note>
+        <Button
+          label="Concluir e avaliar"
+          icon={CheckCircle2}
+          disabled={busy}
+          loading={action.variables === 'confirm' && busy}
+          onPress={finish}
+        />
+        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+          {b.notDoneAt ? (
+            <Button
+              label="Relatar problema"
+              icon={Flag}
+              compact
+              variant="outline"
+              style={{ flex: 1 }}
+              onPress={() =>
+                router.push({ pathname: '/report/[id]', params: { id: b.professionalId, name: b.professional.user.name ?? '' } })
+              }
+            />
+          ) : (
+            <Button
+              label="Ainda não terminou"
+              compact
+              variant="outline"
+              style={{ flex: 1.7 }}
+              disabled={busy}
+              onPress={() => action.mutate('not-done', { onError })}
+            />
+          )}
+          {timePassed && (
+            <Button label="Não veio" compact variant="outline" style={{ flex: 1 }} disabled={busy} onPress={() => setMissing(true)} />
+          )}
+        </View>
+      </>
+    );
+
+  return (
+    <>
+      {b.notDoneAt && (
+        <Note icon={Clock} title={`Avisamos ${other || 'o profissional'}`}>
+          Combine pelo chat o que falta. Quando terminar, qualquer um dos dois pode concluir.
+        </Note>
+      )}
+      {dayArrived ? (
+        <Button label="Concluir serviço" icon={CheckCircle2} loading={action.isPending} disabled={busy} onPress={finish} />
+      ) : (
+        <FromTheDay from={b.finishFrom} />
+      )}
+      {timePassed && !b.notDoneAt && (
+        <>
+          <SectionHeader title="O profissional não chegou?" />
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+            <Button
+              label="Está atrasado"
+              compact
+              variant="outline"
+              style={{ flex: 1 }}
+              disabled={busy || incident.isSuccess}
+              onPress={() => incident.mutate('LATE', { onError })}
+            />
+            <Button
+              label="Não veio"
+              icon={TriangleAlert}
+              compact
+              variant="outline"
+              style={{ flex: 1 }}
+              disabled={busy}
+              onPress={() => setMissing(true)}
+            />
+          </View>
+          {incident.isSuccess && (
+            <AppText variant="small" color={colors.muted}>
+              Registramos. Obrigado por avisar.
+            </AppText>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+function FromTheDay({ from }: { from: string }) {
+  const day = new Date(from).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  return (
+    <AppText variant="small" color={colors.muted}>
+      O botão de concluir aparece no dia do serviço, {day}.
+    </AppText>
+  );
+}
+
+/** The professional's side of a no-show: "Eu fui" while there is time, then how it ended. */
+function NoShowAnswer({
+  booking: b,
+  other,
+  busy,
+  onContest,
+}: {
+  booking: BookingDetail;
+  other: string;
+  busy: boolean;
+  onContest: () => void;
+}) {
+  if (!b.noShow) return null;
+  const { status, contestUntil } = b.noShow;
+  if (status === 'OPEN')
+    return (
+      <>
+        <Note icon={TriangleAlert} title={`${other || 'O cliente'} avisou que você não veio`}>
+          Se você foi, avise até {formatSchedule(contestUntil)}. Sem resposta, conta como falta. Faltas com dois clientes em 30 dias deixam
+          você 7 dias sem pedidos abertos.
+        </Note>
+        <Button label="Eu fui" icon={ThumbsUp} loading={busy} onPress={onContest} />
+      </>
+    );
+  const ended = {
+    CONTESTED: ['Contestação enviada', 'A equipe do Lebre vai analisar o caso e a conversa de vocês. Enquanto isso, a falta não conta.'],
+    CONFIRMED: ['Conta como falta', 'Faltas com dois clientes em 30 dias deixam você 7 dias sem pedidos abertos.'],
+    DISMISSED: ['Falta retirada', 'Analisamos sua contestação, e esta falta não conta.'],
+  }[status];
+  return (
+    <Note icon={status === 'CONTESTED' ? Clock : status === 'DISMISSED' ? ThumbsUp : TriangleAlert} title={ended[0]}>
+      {ended[1]}
+    </Note>
+  );
+}
+
+function Note({ icon: Icon, title, children }: { icon: typeof Clock; title: string; children: ReactNode }) {
+  return (
+    <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Icon size={20} color={colors.ink} strokeWidth={2.5} />
+        <AppText variant="h3" style={{ flex: 1 }}>
+          {title}
+        </AppText>
+      </View>
+      <AppText variant="small">{children}</AppText>
+    </Sticker>
+  );
+}

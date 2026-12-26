@@ -36,7 +36,6 @@ enum OrderStatus {
   OPEN
   NEGOTIATING
   CLOSED
-  IN_PROGRESS
   COMPLETED
   CANCELLED
   EXPIRED
@@ -54,7 +53,6 @@ enum QuoteStatus {
 
 enum BookingStatus {
   SCHEDULED
-  IN_PROGRESS
   COMPLETED
   NO_SHOW
   CANCELLED
@@ -79,6 +77,18 @@ enum MessageEvent {
 enum IncidentType {
   NO_SHOW
   LATE
+}
+
+/// Where a no-show stands. The client's word alone never counts against the professional.
+enum IncidentStatus {
+  /// The professional has 24 h to say they went.
+  OPEN
+  /// They said so: waits for the admin panel, and does not count meanwhile.
+  CONTESTED
+  /// Not answered in time, or the admin decided so: it counts. A LATE report is only a record and is born like this.
+  CONFIRMED
+  /// The admin decided the professional went.
+  DISMISSED
 }
 
 enum VerificationStatus {
@@ -492,8 +502,10 @@ model Booking {
   clientId            String        @map("client_id") @db.Uuid
   scheduledStart      DateTime      @map("scheduled_start")
   status              BookingStatus @default(SCHEDULED)
-  startedAt           DateTime?     @map("started_at")
+  /// The professional said it is finished: the slot is free and the client has 3 days to disagree.
   completedByProAt    DateTime?     @map("completed_by_pro_at")
+  /// The client answered "Ainda não terminou" (once per service): `completedByProAt` is empty again, the slot stays free.
+  notDoneAt           DateTime?     @map("not_done_at")
   confirmedByClientAt DateTime?     @map("confirmed_by_client_at")
   /// When the job was completed (confirmed by the client or automatically). Reviews are open for 7 days after it.
   completedAt         DateTime?     @map("completed_at")
@@ -524,13 +536,21 @@ model Incident {
   professionalId String       @map("professional_id") @db.Uuid
   bookingId      String       @map("booking_id") @db.Uuid
   type           IncidentType
-  createdAt      DateTime     @default(now()) @map("created_at")
+  status         IncidentStatus
+  createdAt      DateTime       @default(now()) @map("created_at")
+  contestedAt    DateTime?      @map("contested_at")
+  /// Set by the admin site when a contested no-show is decided.
+  reviewerId     String?        @map("reviewer_id") @db.Uuid
+  reviewedAt     DateTime?      @map("reviewed_at")
+  /// What the admin wrote when deciding. Never shown to the people involved.
+  resolutionNote String?        @map("resolution_note")
 
   professional ProfessionalProfile @relation(fields: [professionalId], references: [userId])
   booking      Booking             @relation(fields: [bookingId], references: [id])
 
   @@unique([bookingId, type])
   @@index([professionalId, createdAt])
+  @@index([type, status])
   @@map("incidents")
 }
 
@@ -819,9 +839,10 @@ model AdminQueueItem {
 model AdminAction {
   id         String   @id @default(uuid()) @db.Uuid
   adminId    String   @map("admin_id") @db.Uuid
-  /// verification.files_opened | verification.approved | verification.rejected | report.reviewed | report.dismissed
+  /// verification.files_opened | verification.approved | verification.rejected | report.reviewed | report.dismissed |
+  /// no_show.chat_opened | no_show.confirmed | no_show.dismissed
   action     String
-  /// verification | report
+  /// verification | report | incident
   targetType String   @map("target_type")
   targetId   String   @map("target_id") @db.Uuid
   /// The user the action is about (the professional, the reported person), to find everything about someone.

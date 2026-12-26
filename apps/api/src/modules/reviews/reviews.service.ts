@@ -6,16 +6,27 @@ import { PrismaService } from '../../database/prisma.service';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { RowLocks } from '../../database/row-locks';
-import type { Booking } from '../../generated/prisma/client.js';
+import type { Booking, Incident } from '../../generated/prisma/client.js';
 import { CreateReviewDto } from './dto/create-review.dto';
 
 /** Reviews anyone can see: both sides reviewed, or the review window ended. */
 export const visibleReview = () => ({ revealAt: { lte: new Date() } });
 
-/** End of the window to review a booking: 7 days after the job was completed or the client cancelled it. */
-export function reviewWindowEnd(booking: Pick<Booking, 'status' | 'completedAt' | 'cancelledAt'>): Date | null {
-  const end = booking.status === 'COMPLETED' ? booking.completedAt : booking.status === 'CANCELLED' ? booking.cancelledAt : null;
-  return end ? new Date(end.getTime() + BusinessRules.REVIEW_WINDOW_MS) : null;
+/**
+ * End of the window to review a booking: 7 days after the job was completed, the client cancelled it, or the admin
+ * decided that a no-show the professional contested did not happen.
+ */
+export function reviewWindowEnd(
+  booking: Pick<Booking, 'status' | 'completedAt' | 'cancelledAt'>,
+  noShow?: Pick<Incident, 'status' | 'reviewedAt'> | null,
+): Date | null {
+  const opened = {
+    SCHEDULED: null,
+    COMPLETED: booking.completedAt,
+    CANCELLED: booking.cancelledAt,
+    NO_SHOW: noShow?.status === 'DISMISSED' ? noShow.reviewedAt : null,
+  }[booking.status];
+  return opened ? new Date(opened.getTime() + BusinessRules.REVIEW_WINDOW_MS) : null;
 }
 
 /**
@@ -76,7 +87,8 @@ export class ReviewsService {
    * One review per side, within 7 days of the job. The client rates the professional (stars and an
    * optional comment); the professional rates the client with stars only. Reviews are blind: each
    * stays hidden until the other side also reviews or the window ends, so nobody answers a bad
-   * rating with another. If the client cancelled a booked service, the professional can rate them.
+   * rating with another. If the client cancelled a booked service, or reported a
+   * no-show that the admin dismissed, the professional can rate them.
    */
   async create(user: AuthUser, bookingId: string, dto: CreateReviewDto) {
     return this.prisma.$transaction(async (tx) => {
@@ -88,9 +100,11 @@ export class ReviewsService {
       const byClient = booking.clientId === user.id;
 
       const clientCancelled = booking.status === 'CANCELLED' && booking.cancelledById === booking.clientId;
-      if (booking.status !== 'COMPLETED' && !(clientCancelled && !byClient))
+      const noShow = booking.status === 'NO_SHOW' ? await tx.incident.findFirst({ where: { bookingId, type: 'NO_SHOW' } }) : null;
+      const againstClient = clientCancelled || noShow?.status === 'DISMISSED';
+      const windowEnd = reviewWindowEnd(booking, noShow);
+      if (!windowEnd || (booking.status !== 'COMPLETED' && !(againstClient && !byClient)))
         throw new BadRequestException('A avaliação abre depois que o serviço for concluído.');
-      const windowEnd = reviewWindowEnd(booking)!;
       if (windowEnd <= new Date()) throw new BadRequestException('O prazo para avaliar este serviço acabou.');
       if (!byClient && dto.comment?.trim()) throw new BadRequestException('Clients are rated with stars only');
       // Nobody rates an account that was deleted: the rating would describe no one.
@@ -100,10 +114,10 @@ export class ReviewsService {
       const exists = await tx.review.findUnique({ where: { bookingId_authorId: { bookingId, authorId: user.id } } });
       if (exists) throw new ConflictException('Você já avaliou este serviço.');
 
-      // The other side already reviewed: both show now. A cancelled booking has no review from the client.
+      // The other side already reviewed: both show now. A cancelled or missed booking has no review from the client.
       const other = await tx.review.findFirst({ where: { bookingId, authorId: { not: user.id } } });
       const now = new Date();
-      const revealAt = other || booking.status === 'CANCELLED' ? now : windowEnd;
+      const revealAt = other || booking.status !== 'COMPLETED' ? now : windowEnd;
       if (other) await tx.review.update({ where: { id: other.id }, data: { revealAt: now } });
 
       return tx.review

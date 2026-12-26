@@ -8,7 +8,6 @@ import { reopenIfNoQuotes } from '../quotes/reopen-order';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
-const BOOKED = ['SCHEDULED', 'IN_PROGRESS'] as const;
 
 /**
  * Blocking and reporting, from the "⋯" menu of someone's profile.
@@ -68,7 +67,7 @@ export class SafetyService {
 
     const bookedServices = await this.prisma.booking.count({
       where: {
-        status: { in: [...BOOKED] },
+        status: 'SCHEDULED',
         OR: [
           { clientId: userId, professionalId: targetId },
           { clientId: targetId, professionalId: userId },

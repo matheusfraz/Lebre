@@ -8,13 +8,17 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { BookingsService } from './bookings.service';
 import { ListBookingsDto } from './dto/list-bookings.dto';
 import { CancelBookingDto } from './dto/cancel-booking.dto';
+import { NoShowsService } from './no-shows.service';
 import { ReportIncidentDto } from './dto/report-incident.dto';
 
 @ApiTags('bookings')
 @ApiBearerAuth()
 @Controller('bookings')
 export class BookingsController {
-  constructor(private readonly bookings: BookingsService) {}
+  constructor(
+    private readonly bookings: BookingsService,
+    private readonly noShows: NoShowsService,
+  ) {}
 
   @Get()
   list(@CurrentUser() user: AuthUser, @Query() query: ListBookingsDto) {
@@ -26,21 +30,30 @@ export class BookingsController {
     return this.bookings.getById(user, id);
   }
 
-  @Post(':id/start')
-  @Roles('professional')
-  start(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.bookings.start(user, id);
-  }
-
+  /** The professional finished the service. The client has 3 days to disagree. */
   @Post(':id/done')
   @Roles('professional')
   markDone(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.bookings.markDone(user, id);
   }
 
+  /** The client finished the service, before or after the professional did: it is completed at once. */
   @Post(':id/confirm')
   confirm(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.bookings.confirm(user, id);
+  }
+
+  /** "Ainda não terminou", the client's answer to a finished service. Once per service. */
+  @Post(':id/not-done')
+  notDone(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.bookings.notDone(user, id);
+  }
+
+  /** "Eu fui", the professional's answer to a no-show, within 24 h. */
+  @Post(':id/contest')
+  @Roles('professional')
+  contest(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.noShows.contest(user, id);
   }
 
   @Post(':id/incidents')

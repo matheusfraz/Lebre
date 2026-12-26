@@ -117,11 +117,18 @@ export class Flow {
     return { order, quote, booking };
   }
 
-  /** Started, marked done and confirmed: reviews are open. */
+  /** The booked time was `hoursAgo` hours ago. */
+  async arrive(bookingId: string, hoursAgo = 1) {
+    await this.t.prisma.booking.update({
+      where: { id: bookingId },
+      data: { scheduledStart: new Date(Date.now() - hoursAgo * 3600_000) },
+    });
+  }
+
+  /** The day came and both finished it: reviews are open. */
   async complete(clientId: string, proId: string, bookingId: string) {
-    const pro = await this.t.as(proId);
-    expect((await pro.post(`/bookings/${bookingId}/start`)).status).toBe(201);
-    expect((await pro.post(`/bookings/${bookingId}/done`)).status).toBe(201);
+    await this.arrive(bookingId);
+    expect((await (await this.t.as(proId)).post(`/bookings/${bookingId}/done`)).status).toBe(201);
     expect((await (await this.t.as(clientId)).post(`/bookings/${bookingId}/confirm`)).status).toBe(201);
   }
 }

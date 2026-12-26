@@ -141,7 +141,7 @@ describe('Scheduled steps', () => {
     const webhook = { processPending: jest.fn().mockResolvedValue(0) };
     const none = undefined as never;
     const queueOwner = t.app.get(NotificationsService);
-    await new SchedulerService(t.prisma, orders(), none, none, none, none, webhook as never, queueOwner, none).everyMinute();
+    await new SchedulerService(t.prisma, orders(), none, none, none, none, none, webhook as never, queueOwner, none).everyMinute();
     expect(webhook.processPending).toHaveBeenCalled();
     expect((await orderOf(first.order.id)).noQuoteStage).toBe(0);
     expect((await orderOf(second.order.id)).noQuoteStage).toBe(1);

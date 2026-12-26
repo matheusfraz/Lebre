@@ -12,9 +12,6 @@ import { useMyOrders } from '../api';
 import { hasQuotesToSee, OrderList, QuotedOrderCard } from '../components/OrderCards';
 import { OrdersSummary } from '../components/OrdersSummary';
 
-/** Services booked and not finished yet. */
-const ACTIVE = ['SCHEDULED', 'IN_PROGRESS'];
-
 const newOrder = () => router.push('/orders/new');
 
 /**
@@ -38,7 +35,7 @@ export function OrdersScreen() {
     }, [isPro, refetchReceived]),
   );
 
-  const booked = bookings.data?.filter((b) => ACTIVE.includes(b.status)).length ?? 0;
+  const booked = bookings.data?.filter((b) => b.status === 'SCHEDULED').length ?? 0;
 
   return (
     <TabPage

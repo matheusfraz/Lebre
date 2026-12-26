@@ -1,6 +1,6 @@
 # apps/admin
 
-Admin website of the Lebre: requests to become a verified professional (documents + selfie), reports made in the app, a dashboard with the numbers (accounts, active professionals, subscriptions, orders, cities) and the history of what was done here. React + Vite, talking only to the Lebre API (`/admin` routes, see `apps/api/src/modules/admin`). The mobile app has no admin screens.
+Admin website of the Lebre: requests to become a verified professional (documents + selfie), reports made in the app, missed services the professional contested, a dashboard with the numbers (accounts, active professionals, subscriptions, orders, cities) and the history of what was done here. React + Vite, talking only to the Lebre API (`/admin` routes, see `apps/api/src/modules/admin`). The mobile app has no admin screens.
 
 ## Who gets in
 
@@ -11,7 +11,7 @@ Four locks, all needed:
 3. **The e-mail on `ADMIN_EMAILS`** in the API's environment. A database change alone, or a leaked `.env` alone, makes nobody admin.
 4. **Authenticator app code** (Google Authenticator, Microsoft Authenticator, Authy). Set up with a QR code on the first sign-in, asked on every sign-in after that. The API refuses every admin route without it.
 
-Also: the session lives in `sessionStorage` (ends when the tab closes), 30 minutes without use signs out, every document opening goes to the history, the built page has a strict Content Security Policy (only this site's scripts; only the API and Supabase), and search engines are told to stay out.
+Also: the session lives in `sessionStorage` (ends when the tab closes), 30 minutes without use signs out, every opening of a document or chat goes to the history, the built page has a strict Content Security Policy (only this site's scripts; only the API and Supabase), and search engines are told to stay out.
 
 ## First setup
 

@@ -122,9 +122,15 @@ export class OrdersService {
         category: { select: { name: true, slug: true } },
         targetProfessional: { select: { userId: true, user: { select: { name: true, photoPath: true, deletedAt: true } } } },
         _count: { select: { quotes: { where: { status: { in: [...ACTIVE_QUOTE] } } } } },
+        bookings: { where: { status: 'SCHEDULED' }, select: { scheduledStart: true } },
       },
     });
-    return orders.map((o) => ({ ...o, targetProfessional: this.targetCard(o.targetProfessional) }));
+    return orders.map(({ bookings, ...o }) => ({
+      ...o,
+      targetProfessional: this.targetCard(o.targetProfessional),
+      /** When its service is booked for ("Agendado para 27/12 às 9h"). */
+      scheduledStart: bookings[0]?.scheduledStart ?? null,
+    }));
   }
 
   /** The professional a direct order was sent to, with their photo. */
@@ -230,7 +236,7 @@ export class OrdersService {
         },
         visibility: { where: { professionalId: user.id }, select: { wave: true } },
         // A cancelled or no-show booking no longer gives the professional the full address.
-        bookings: { where: { professionalId: user.id, status: { in: ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED'] } }, select: { id: true } },
+        bookings: { where: { professionalId: user.id, status: { in: ['SCHEDULED', 'COMPLETED'] } }, select: { id: true } },
       },
     });
     if (!order) throw new NotFoundException('Order not found');

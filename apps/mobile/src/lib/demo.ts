@@ -388,7 +388,7 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
     id: 'order-2',
     clientId: ME_ID,
     type: 'DIRECT',
-    status: 'IN_PROGRESS',
+    status: 'CLOSED',
     createdAt: hours(-4),
     expiresAt: null,
     renewed: false,
@@ -476,16 +476,21 @@ const quotes: Quote[] = [
   quoteFor('quote-3', 'order-2', 'pro-3', 18000, JOAO_MESSAGE, -2, 'ACCEPTED'),
 ];
 
-const bookings: BookingDetail[] = [
+/** As stored: the API works out the dates that follow from the others (`finishFrom`, `answerUntil`). */
+type DemoBooking = Omit<BookingDetail, 'finishFrom' | 'answerUntil'>;
+
+const bookings: DemoBooking[] = [
   {
     id: 'booking-1',
     orderId: 'order-2',
     clientId: ME_ID,
     professionalId: 'pro-3',
-    status: 'IN_PROGRESS',
+    // João finished it a moment ago: the demo user answers.
+    status: 'SCHEDULED',
     scheduledStart: hours(-2),
-    startedAt: hours(-1),
-    completedByProAt: null,
+    completedByProAt: hours(-0.5),
+    notDoneAt: null,
+    noShow: null,
     confirmedByClientAt: null,
     createdAt: hours(-2.5),
     order: { description: orders[1].description, category: cat('hidraulica'), address: SAMPLE_ADDRESS },
@@ -503,8 +508,9 @@ const bookings: BookingDetail[] = [
     professionalId: ME_ID,
     status: 'SCHEDULED',
     scheduledStart: hours(26),
-    startedAt: null,
     completedByProAt: null,
+    notDoneAt: null,
+    noShow: null,
     confirmedByClientAt: null,
     order: {
       description: 'Trocar tomadas da cozinha e instalar uma nova para o micro-ondas.',
@@ -531,8 +537,9 @@ const bookings: BookingDetail[] = [
     professionalId: ME_ID,
     status: 'COMPLETED',
     scheduledStart: hours(-24 * 6),
-    startedAt: hours(-24 * 6),
     completedByProAt: hours(-24 * 6 + 3),
+    notDoneAt: null,
+    noShow: null,
     confirmedByClientAt: hours(-24 * 5),
     createdAt: hours(-24 * 8),
     order: {
@@ -554,8 +561,9 @@ const bookings: BookingDetail[] = [
     professionalId: ME_ID,
     status: 'CANCELLED',
     scheduledStart: hours(-24 * 2),
-    startedAt: null,
     completedByProAt: null,
+    notDoneAt: null,
+    noShow: null,
     confirmedByClientAt: null,
     cancelledById: 'client-4',
     cancelReason: 'Consegui resolver com o síndico do prédio.',
@@ -573,6 +581,21 @@ const bookings: BookingDetail[] = [
     conversationId: null,
   },
 ];
+
+bookings.push({
+  // Fernando says the demo user did not come: "Eu fui" is still open.
+  ...bookings.find((b) => b.id === 'booking-pro-3')!,
+  id: 'booking-pro-4',
+  orderId: 'work-4',
+  clientId: 'client-5',
+  status: 'NO_SHOW',
+  scheduledStart: hours(-5),
+  cancelledById: null,
+  cancelReason: null,
+  cancelledAt: null,
+  noShow: { status: 'OPEN', contestUntil: hours(21) },
+  client: { id: 'client-5', name: 'Fernando Dias', phone: null },
+});
 
 const available: AvailableOrder[] = [
   {
@@ -626,7 +649,7 @@ const conversations: ConversationSummary[] = [
     clientId: ME_ID,
     professionalId: 'pro-3',
     lastMessageAt: hours(-1.2),
-    order: { id: 'order-2', status: 'IN_PROGRESS', category: { name: 'Hidráulica' } },
+    order: { id: 'order-2', status: 'CLOSED', category: { name: 'Hidráulica' } },
     client: { name: 'Matheus' },
     professional: { user: { name: 'João Batista' } },
     messages: [],
@@ -715,7 +738,7 @@ function conversationFor(proId: string, orderId?: string): string {
 
 /** Order or service still running with this professional (same rule as the API). */
 function activeDeal(proId: string): ConversationSummary['activeDeal'] {
-  const b = bookings.find((x) => x.professionalId === proId && (x.status === 'SCHEDULED' || x.status === 'IN_PROGRESS'));
+  const b = bookings.find((x) => x.professionalId === proId && x.status === 'SCHEDULED');
   if (b) return { orderId: b.orderId, bookingId: b.id };
   const o = orders.find(
     (x) => x.type === 'DIRECT' && x.targetProfessional?.userId === proId && (x.status === 'OPEN' || x.status === 'NEGOTIATING'),
@@ -920,14 +943,17 @@ const summaries = (): OrderSummary[] =>
     deadlineMissedAt: o.deadlineMissedAt ?? null,
     category: { name: o.category.name, slug: o.category.slug },
     targetProfessional: o.targetProfessional,
+    scheduledStart: bookings.find((b) => b.orderId === o.id && b.status === 'SCHEDULED')?.scheduledStart ?? null,
     _count: { quotes: quotes.filter((q) => q.orderId === o.id && (q.status === 'SENT' || q.status === 'PAUSED')).length },
   }));
 
-const bookingSummary = (b: BookingDetail): BookingSummary => ({
+const bookingSummary = (b: DemoBooking): BookingSummary => ({
   id: b.id,
   orderId: b.orderId,
   status: b.status,
   scheduledStart: b.scheduledStart,
+  completedByProAt: b.completedByProAt,
+  notDoneAt: b.notDoneAt,
   order: { description: b.order.description, category: { name: b.order.category.name, slug: b.order.category.slug } },
   quote: { amountCents: b.quote.amountCents },
 });
@@ -972,11 +998,11 @@ const hiddenAboutMe = () =>
   bookings.filter((b) => b.otherReviewed && !b.reviews.some((r) => r.authorId === ME_ID) && reviewWindowOpen(b)).length;
 
 /** As in the API: 7 days after the job is confirmed (or the client cancelled) to review; null while not open. */
-function reviewUntil(b: BookingDetail): string | null {
+function reviewUntil(b: DemoBooking): string | null {
   const from = b.status === 'COMPLETED' ? (b.confirmedByClientAt ?? b.completedByProAt) : b.status === 'CANCELLED' ? b.cancelledAt : null;
   return from ? new Date(new Date(from).getTime() + REVIEW_WINDOW_DAYS * 86_400_000).toISOString() : null;
 }
-const reviewWindowOpen = (b: BookingDetail) => {
+const reviewWindowOpen = (b: DemoBooking) => {
   const until = reviewUntil(b);
   return !!until && Date.now() < new Date(until).getTime();
 };
@@ -1614,15 +1640,16 @@ const routes: [string, RegExp, Handler][] = [
       const o = orders.find((x) => x.id === q.orderId)!;
       o.status = 'CLOSED';
       const p = pros.find((x) => x.id === q.professionalId)!;
-      const b: BookingDetail = {
+      const b: DemoBooking = {
         id: id('booking'),
         orderId: o.id,
         clientId: ME_ID,
         professionalId: p.id,
         status: 'SCHEDULED',
         scheduledStart: q.proposedStartDate,
-        startedAt: null,
         completedByProAt: null,
+        notDoneAt: null,
+        noShow: null,
         confirmedByClientAt: null,
         order: { description: o.description, category: o.category, address: SAMPLE_ADDRESS },
         quote: { amountCents: q.amountCents, message: q.message, proposedStartDate: q.proposedStartDate, createdAt: q.createdAt },
@@ -1666,17 +1693,29 @@ const routes: [string, RegExp, Handler][] = [
     /^\/bookings\/([^/]+)$/,
     (m) => {
       const b = bookings.find((x) => x.id === m[1]);
-      return b && { ...b, reviewUntil: reviewUntil(b), otherReviewed: !!b.otherReviewed };
+      if (!b) return b;
+      const answerUntil =
+        b.status === 'SCHEDULED' && b.completedByProAt
+          ? new Date(new Date(b.completedByProAt).getTime() + 3 * 86_400_000).toISOString()
+          : null;
+      return {
+        ...b,
+        finishFrom: new Date(new Date(b.scheduledStart).setHours(0, 0, 0, 0)).toISOString(),
+        answerUntil,
+        reviewUntil: reviewUntil(b),
+        otherReviewed: !!b.otherReviewed,
+      };
     },
   ],
   [
     'POST',
-    /^\/bookings\/([^/]+)\/(start|done|confirm|cancel|incidents)$/,
+    /^\/bookings\/([^/]+)\/(done|confirm|not-done|contest|cancel|incidents)$/,
     (m, b) => {
       const booking = bookings.find((x) => x.id === m[1])!;
       const t = new Date().toISOString();
-      if (m[2] === 'start') Object.assign(booking, { status: 'IN_PROGRESS', startedAt: t });
       if (m[2] === 'done') Object.assign(booking, { completedByProAt: t });
+      if (m[2] === 'not-done') Object.assign(booking, { completedByProAt: null, notDoneAt: t });
+      if (m[2] === 'contest' && booking.noShow) booking.noShow = { ...booking.noShow, status: 'CONTESTED' };
       if (m[2] === 'confirm') Object.assign(booking, { status: 'COMPLETED', confirmedByClientAt: t });
       if (m[2] === 'cancel') {
         Object.assign(booking, { status: 'CANCELLED', cancelledById: ME_ID, cancelReason: b?.reason ?? null, cancelledAt: t });
@@ -1691,9 +1730,10 @@ const routes: [string, RegExp, Handler][] = [
           });
         }
       }
-      if (m[2] === 'incidents' && b?.type === 'NO_SHOW') Object.assign(booking, { status: 'NO_SHOW' });
+      if (m[2] === 'incidents' && b?.type === 'NO_SHOW')
+        Object.assign(booking, { status: 'NO_SHOW', noShow: { status: 'OPEN', contestUntil: hours(24) } });
       const order = orders.find((o) => o.id === booking.orderId);
-      const orderStatus = { IN_PROGRESS: 'IN_PROGRESS', COMPLETED: 'COMPLETED', CANCELLED: 'CANCELLED' } as const;
+      const orderStatus = { COMPLETED: 'COMPLETED', CANCELLED: 'CANCELLED', NO_SHOW: 'OPEN' } as const;
       if (order && booking.status in orderStatus) order.status = orderStatus[booking.status as keyof typeof orderStatus];
       // Only the booking itself, like the API: the people, order and quote come from GET /bookings/:id.
       const { client: _client, professional: _professional, order: _order, quote: _quote, reviews: _reviews, ...row } = booking;

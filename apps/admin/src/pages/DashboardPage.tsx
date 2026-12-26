@@ -9,21 +9,20 @@ import mascot from '../assets/mascot.png';
 const ORDER_STATUS: Record<string, string> = {
   OPEN: 'Abertos',
   NEGOTIATING: 'Negociando',
-  CLOSED: 'Fechados',
-  IN_PROGRESS: 'Em andamento',
+  CLOSED: 'Agendados',
   COMPLETED: 'Concluídos',
   CANCELLED: 'Cancelados',
   EXPIRED: 'Vencidos',
 };
 
-export function DashboardPage({ go }: { go: (page: 'verifications' | 'reports') => void }) {
+export function DashboardPage({ go }: { go: (page: 'verifications' | 'reports' | 'noShows') => void }) {
   const { data, error, loading, reload } = useLoad(useCallback(() => api<Dashboard>('/admin/dashboard'), []));
 
   if (!data) return <p className={error ? 'error' : 'muted'}>{error || 'Carregando…'}</p>;
   const { accounts, professionals, subscriptions, pending } = data;
   const orders = Object.entries(data.ordersLast30Days).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
   const ordersTotal = orders.reduce((sum, [, n]) => sum + (n ?? 0), 0);
-  const hasPending = pending.verifications > 0 || pending.reports > 0;
+  const hasPending = pending.verifications > 0 || pending.reports > 0 || pending.noShows > 0;
 
   return (
     <div className="stack-lg">
@@ -47,10 +46,12 @@ export function DashboardPage({ go }: { go: (page: 'verifications' | 'reports') 
                   pending.verifications > 0 &&
                     `${fmtNumber(pending.verifications)} ${pending.verifications === 1 ? 'pedido de profissional esperando análise' : 'pedidos de profissional esperando análise'}`,
                   pending.reports > 0 && `${fmtNumber(pending.reports)} ${pending.reports === 1 ? 'denúncia aberta' : 'denúncias abertas'}`,
+                  pending.noShows > 0 &&
+                    `${fmtNumber(pending.noShows)} ${pending.noShows === 1 ? 'falta contestada' : 'faltas contestadas'}`,
                 ]
                   .filter(Boolean)
-                  .join(' e ') + '.'
-              : 'Nenhum pedido de profissional nem denúncia esperando análise.'}
+                  .join(', ') + '.'
+              : 'Nenhum pedido de profissional, denúncia ou falta contestada esperando análise.'}
           </p>
           {hasPending && (
             <div className="row wrap">
@@ -61,6 +62,9 @@ export function DashboardPage({ go }: { go: (page: 'verifications' | 'reports') 
               )}
               {pending.reports > 0 && (
                 <button onClick={() => go('reports')}>{pending.reports === 1 ? 'Ver a denúncia' : 'Ver as denúncias'}</button>
+              )}
+              {pending.noShows > 0 && (
+                <button onClick={() => go('noShows')}>{pending.noShows === 1 ? 'Ver a falta' : 'Ver as faltas'}</button>
               )}
             </div>
           )}

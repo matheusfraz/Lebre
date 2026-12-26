@@ -15,13 +15,11 @@ function countsOf(orders: OrderSummary[]) {
   const quoted = count(hasQuotesToSee);
   const waiting = count((o) => (o.status === 'OPEN' || o.status === 'NEGOTIATING') && !hasQuotesToSee(o));
   const booked = count((o) => o.status === 'CLOSED');
-  const running = count((o) => o.status === 'IN_PROGRESS');
   const done = count((o) => o.status === 'COMPLETED');
   const ended = count((o) => o.status === 'CANCELLED' || o.status === 'EXPIRED');
   return [
     { n: quoted, label: `${quoted} com orçamento`, color: colors.category.lilac },
     { n: waiting, label: `${waiting} aguardando`, color: colors.yellow },
-    { n: running, label: `${running} em andamento`, color: colors.successSoft },
     { n: booked, label: plural(booked, 'agendado', 'agendados'), color: colors.successSoft },
     { n: done, label: plural(done, 'concluído', 'concluídos'), color: colors.category.mint },
     { n: ended, label: plural(ended, 'encerrado', 'encerrados'), color: colors.category.coral },

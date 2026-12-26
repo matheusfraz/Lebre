@@ -6,7 +6,7 @@ export interface Dashboard {
   subscriptions: Partial<Record<'TRIAL' | 'ACTIVE' | 'OVERDUE' | 'CANCELLED' | 'AWAITING_PAYMENT', number>>;
   ordersLast30Days: Partial<Record<string, number>>;
   byCity: { city: string; accounts: number; professionals: number; activeProfessionals: number }[];
-  pending: { verifications: number; reports: number };
+  pending: { verifications: number; reports: number; noShows: number };
   generatedAt: string;
 }
 
@@ -71,6 +71,41 @@ export interface Report {
   author: Person;
   target: Person;
   reportsAgainstTarget: number;
+}
+
+/** "Não veio" that the professional answered with "Eu fui". */
+export interface NoShow {
+  id: string;
+  status: 'CONTESTED' | 'CONFIRMED' | 'DISMISSED';
+  /** When the client reported it, and when the professional contested. */
+  createdAt: string;
+  contestedAt: string | null;
+  reviewedAt: string | null;
+  resolutionNote: string | null;
+  service: {
+    id: string;
+    scheduledStart: string;
+    createdAt: string;
+    completedByProAt: string | null;
+    notDoneAt: string | null;
+    quote: { amountCents: number };
+    order: { description: string; category: { name: string } };
+  };
+  professional: Person;
+  client: Person;
+  /** No-shows this client reported that a professional contested, and how many of them were dismissed. */
+  contestedByClient: number;
+  dismissedByClient: number;
+}
+
+export interface NoShowMessage {
+  id: string;
+  by: 'client' | 'professional';
+  text: string | null;
+  hasPhoto: boolean;
+  /** Set on a note the app wrote ("Ana enviou um orçamento"). */
+  event: string | null;
+  createdAt: string;
 }
 
 export interface AdminAction {

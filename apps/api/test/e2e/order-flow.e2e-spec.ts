@@ -68,12 +68,15 @@ describe('Order flow', () => {
     expect(details.body.conversationId).toEqual(expect.any(String));
     expect(await db().message.count({ where: { bookingId: booking.id } })).toBe(1);
 
-    // 7. Service: start → done (by the professional) → confirmed (by the client).
+    // 7. Service: booked until the day comes, then finished by the professional and by the client.
     const proAgent = await t.as(pro);
-    expect((await proAgent.post(`/bookings/${booking.id}/start`)).body.status).toBe('IN_PROGRESS');
-    expect((await db().order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('IN_PROGRESS');
-    expect((await proAgent.post(`/bookings/${booking.id}/start`)).status).toBe(409);
-    expect((await proAgent.post(`/bookings/${booking.id}/done`)).body.completedByProAt).toEqual(expect.any(String));
+    expect((await proAgent.post(`/bookings/${booking.id}/done`)).status).toBe(400);
+    await flow.arrive(booking.id);
+    expect((await proAgent.post(`/bookings/${booking.id}/done`)).body).toMatchObject({
+      status: 'SCHEDULED',
+      completedByProAt: expect.any(String),
+    });
+    expect((await db().order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('CLOSED');
     const confirmed = await (await t.as(client)).post(`/bookings/${booking.id}/confirm`);
     expect(confirmed.status).toBe(201);
     expect(confirmed.body.status).toBe('COMPLETED');
@@ -241,7 +244,7 @@ describe('Order flow', () => {
       expect(seen.body.clientCancellations).toBe(1);
 
       // A cancelled booking cannot move on.
-      expect((await (await t.as(pro)).post(`/bookings/${booking.id}/start`)).status).toBe(409);
+      expect((await (await t.as(pro)).post(`/bookings/${booking.id}/done`)).status).toBe(409);
       expect((await (await t.as(client)).post(`/bookings/${booking.id}/confirm`)).status).toBe(409);
     });
 
@@ -270,17 +273,18 @@ describe('Order flow', () => {
       expect(seen.body.clientCancellations).toBe(0);
     });
 
-    it('a service already started cannot be cancelled', async () => {
+    it('a service the professional already finished cannot be cancelled', async () => {
       const category = await fx.category();
       const client = await fx.user();
       const pro = await fx.professional(category);
       const { booking } = await flow.booking(client, pro, category, await fx.address(client));
-      expect((await (await t.as(pro)).post(`/bookings/${booking.id}/start`)).status).toBe(201);
+      await flow.arrive(booking.id);
+      expect((await (await t.as(pro)).post(`/bookings/${booking.id}/done`)).status).toBe(201);
 
       for (const user of [client, pro]) {
         expect((await (await t.as(user)).post(`/bookings/${booking.id}/cancel`).send({ reason: 'Desisti' })).status).toBe(409);
       }
-      expect((await db().booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe('IN_PROGRESS');
+      expect((await db().booking.findUniqueOrThrow({ where: { id: booking.id } })).status).toBe('SCHEDULED');
     });
 
     it('a cancellation needs a reason', async () => {

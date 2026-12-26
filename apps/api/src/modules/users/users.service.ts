@@ -8,6 +8,7 @@ import { CepService } from '../../integrations/cep/cep.service';
 import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { AccountDeletionService } from './account-deletion.service';
+import { TAKES_SLOT } from '../professionals/capacity.service';
 import { hasBlocked } from '../safety/blocks';
 import { CreateAddressDto } from './dto/create-address.dto';
 import type { FindCepDto } from './dto/find-cep.dto';
@@ -41,7 +42,7 @@ export class UsersService {
             verifiedAt: true,
             subscription: { select: { ...standingSelect, billingMethod: true, nextChargeAt: true } },
             verifications: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true, reason: true, createdAt: true } },
-            _count: { select: { bookings: { where: { status: { in: ['SCHEDULED', 'IN_PROGRESS'] } } } } },
+            _count: { select: { bookings: { where: TAKES_SLOT } } },
           },
         },
         _count: { select: { addresses: true } },

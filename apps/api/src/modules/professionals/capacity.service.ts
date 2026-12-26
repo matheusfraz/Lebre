@@ -4,6 +4,12 @@ import type { Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
 
 /**
+ * Booked services that take a slot. The slot is free from the moment the professional finishes: neither waiting for the
+ * client nor the client answering "Ainda não terminou" takes it back.
+ */
+export const TAKES_SLOT = { status: 'SCHEDULED', completedByProAt: null, notDoneAt: null } as const;
+
+/**
  * Keeps the "Busy" status in sync with the booking cap (3, or 6 on the PLUS plan).
  * Runs inside the same transaction as the action that changed a booking.
  */
@@ -15,7 +21,7 @@ export class CapacityService {
   }
 
   async activeBookings(professionalId: string, tx: Tx): Promise<number> {
-    return tx.booking.count({ where: { professionalId, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } } });
+    return tx.booking.count({ where: { professionalId, ...TAKES_SLOT } });
   }
 
   async hasFreeSlot(professionalId: string, tx: Tx): Promise<boolean> {

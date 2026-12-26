@@ -30,8 +30,6 @@ import { colors, radius, spacing } from '@/theme';
 
 type Section = 'received' | 'quotes' | 'schedule';
 
-const ACTIVE = ['SCHEDULED', 'IN_PROGRESS'];
-
 /**
  * The "Trabalho" tab of every professional: new orders from the region, quotes sent and the schedule. One without a
  * subscription (cancelled and over, not paid, free period over) keeps it with what they already had: "Novos" invites
@@ -129,12 +127,13 @@ function Work({ pro }: { pro: MeProfessional }) {
   const open = received.filter((o) => o.type !== 'DIRECT');
 
   const busy = pro.status === 'BUSY';
-  const active = bookings.data?.filter((b) => ACTIVE.includes(b.status)).length ?? 0;
+  // Same rule as the API: the slot is free as soon as the professional finishes, even while the client does not answer.
+  const active = bookings.data?.filter((b) => b.status === 'SCHEDULED' && !b.completedByProAt && !b.notDoneAt).length ?? 0;
   const cap = BOOKING_CAP[pro.plan];
   // Every service a client confirmed: the next ones first (soonest on top), then the past ones (latest on top).
   const all = bookings.data ?? [];
-  const upcoming = all.filter((b) => ACTIVE.includes(b.status)).sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart));
-  const past = all.filter((b) => !ACTIVE.includes(b.status)).sort((a, b) => b.scheduledStart.localeCompare(a.scheduledStart));
+  const upcoming = all.filter((b) => b.status === 'SCHEDULED').sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart));
+  const past = all.filter((b) => b.status !== 'SCHEDULED').sort((a, b) => b.scheduledStart.localeCompare(a.scheduledStart));
   const current = section === 'received' ? orders : section === 'quotes' ? quotes : bookings;
 
   const refresh = () => {
@@ -199,7 +198,7 @@ function Work({ pro }: { pro: MeProfessional }) {
       ) : all.length ? (
         <>
           <SectionHeader title={`Próximos (${upcoming.length})`} />
-          {upcoming.length ? <BookingList bookings={upcoming} /> : <AppText color={colors.muted}>Nenhum serviço marcado agora.</AppText>}
+          {upcoming.length ? <BookingList bookings={upcoming} /> : <AppText color={colors.muted}>Nenhum serviço agendado agora.</AppText>}
           {past.length > 0 && (
             <>
               <SectionHeader title={`Anteriores (${past.length})`} />
@@ -214,13 +213,13 @@ function Work({ pro }: { pro: MeProfessional }) {
   );
 }
 
-/** The services under way against the limit of the plan, and the way to the subscription. */
+/** The booked services against the limit of the plan, and the way to the subscription. */
 function CapacityCard({ active, cap, busy, paused }: { active: number; cap: number; busy: boolean; paused: boolean }) {
   return (
     <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <AppText variant="h3" style={{ flex: 1 }}>
-          Serviços em andamento
+          Serviços agendados
         </AppText>
         <AppText variant="h3">
           {active} de {cap}

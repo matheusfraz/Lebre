@@ -7,7 +7,6 @@ export const OrderStatus = {
   OPEN: 'OPEN',
   NEGOTIATING: 'NEGOTIATING',
   CLOSED: 'CLOSED',
-  IN_PROGRESS: 'IN_PROGRESS',
   COMPLETED: 'COMPLETED',
   CANCELLED: 'CANCELLED',
   EXPIRED: 'EXPIRED',
@@ -27,12 +26,15 @@ export type QuoteStatus = (typeof QuoteStatus)[keyof typeof QuoteStatus];
 
 export const BookingStatus = {
   SCHEDULED: 'SCHEDULED',
-  IN_PROGRESS: 'IN_PROGRESS',
   COMPLETED: 'COMPLETED',
   NO_SHOW: 'NO_SHOW',
   CANCELLED: 'CANCELLED',
 } as const;
 export type BookingStatus = (typeof BookingStatus)[keyof typeof BookingStatus];
+
+/** Where a no-show stands: OPEN (the professional can still contest it), CONTESTED (the Lebre team decides), CONFIRMED (it counts) or DISMISSED. */
+export const IncidentStatus = { OPEN: 'OPEN', CONTESTED: 'CONTESTED', CONFIRMED: 'CONFIRMED', DISMISSED: 'DISMISSED' } as const;
+export type IncidentStatus = (typeof IncidentStatus)[keyof typeof IncidentStatus];
 
 export const ProfessionalStatus = { AVAILABLE: 'AVAILABLE', BUSY: 'BUSY', SUSPENDED: 'SUSPENDED' } as const;
 export type ProfessionalStatus = (typeof ProfessionalStatus)[keyof typeof ProfessionalStatus];

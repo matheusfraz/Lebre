@@ -10,6 +10,9 @@ const ACTIONS: Record<string, string> = {
   'verification.rejected': 'Recusou como profissional',
   'report.reviewed': 'Resolveu denúncia contra',
   'report.dismissed': 'Arquivou denúncia contra',
+  'no_show.chat_opened': 'Abriu a conversa da falta de',
+  'no_show.confirmed': 'Manteve a falta de',
+  'no_show.dismissed': 'Retirou a falta de',
 };
 
 /** Everything done on this site, newest first. Kept by the API; nothing here can change or delete it. */

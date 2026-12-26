@@ -1,20 +1,8 @@
 import { formatBRL } from '@lebre/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import {
-  CalendarClock,
-  CheckCircle2,
-  CircleX,
-  MapPin,
-  MessageCircle,
-  Phone,
-  Play,
-  Quote,
-  Send,
-  Star,
-  TriangleAlert,
-} from 'lucide-react-native';
+import { CalendarClock, CheckCircle2, CircleX, MapPin, MessageCircle, Phone, Quote, Send, Star } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import {
   AppText,
   Avatar,
@@ -31,18 +19,17 @@ import {
   TextField,
 } from '@/components';
 import { useSession } from '@/features/auth/session';
-import { bookingStatus, formatWhen, isDeleted, personFirstName, personName } from '@/lib/format';
+import { bookingStatus, formatSchedule, formatWhen, isDeleted, personFirstName, personName } from '@/lib/format';
 import { colors, spacing } from '@/theme';
-import { useBooking, useBookingAction, useCancelBooking, useReportIncident } from '../api';
+import { useBooking, useCancelBooking } from '../api';
+import { ServiceProgress } from '../components/ServiceProgress';
 
-const STEPS = ['Confirmado', 'Em serviço', 'Concluído'];
+const STEPS = ['Agendado', 'Concluído'];
 
 export function BookingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { me } = useSession();
   const booking = useBooking(id);
-  const action = useBookingAction(id);
-  const incident = useReportIncident(id);
   const cancel = useCancelBooking(id);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
@@ -73,22 +60,19 @@ export function BookingScreen() {
     phone: otherPerson.phone,
     photoUrl: otherPerson.photoUrl,
   };
-  const step = b.status === 'COMPLETED' ? 3 : b.status === 'IN_PROGRESS' ? (b.completedByProAt ? 2 : 1) : 0;
   const ended = b.status === 'COMPLETED' || b.status === 'CANCELLED' || b.status === 'NO_SHOW';
-  const late = b.status === 'SCHEDULED' && new Date(b.scheduledStart).getTime() < Date.now();
+  // Once the professional finished it, it is completed or missed, no longer cancelled.
+  const canCancel = !isPro && b.status === 'SCHEDULED' && !b.completedByProAt && !b.notDoneAt;
+  // The admin saw that the professional went: they can review the client who said otherwise.
+  const wronged = b.status === 'NO_SHOW' && b.noShow?.status === 'DISMISSED';
   const reviewed = b.reviews.some((r) => r.authorId === me?.id);
   const clientCancelled = b.status === 'CANCELLED' && b.cancelledById === b.clientId;
   // After a completed job both sides review; if the client cancelled a booked service, the professional can review them.
   // Each side has 7 days (reviewUntil) to review; the stars stay hidden until both reviewed or the time ends.
   const reviewOpen = !!b.reviewUntil && Date.now() < new Date(b.reviewUntil).getTime();
-  const canReview = (b.status === 'COMPLETED' || (isPro && clientCancelled)) && reviewOpen && !gone;
+  const canReview = (b.status === 'COMPLETED' || (isPro && (clientCancelled || wronged))) && reviewOpen && !gone;
   const theirReview = b.reviews.find((r) => r.authorId !== me?.id);
   const phoneDigits = other.phone?.replace(/\D/g, '');
-  // The service may have changed meanwhile (cancelled by the other side): say why, and read it again.
-  const onError = (e: Error) => {
-    Alert.alert('Não deu certo', e.message);
-    void booking.refetch();
-  };
 
   return (
     <Screen onRefresh={() => booking.refetch()} refreshing={booking.isRefetching}>
@@ -127,7 +111,7 @@ export function BookingScreen() {
           <Badge label={bookingStatus[b.status]} color={colors.category.coral} />
         ) : (
           <Sticker shadow={false} contentStyle={{ padding: spacing.md }}>
-            <StatusSteps steps={STEPS} current={step} />
+            <StatusSteps steps={STEPS} current={ended ? STEPS.length : 0} />
           </Sticker>
         )}
       </Sticker>
@@ -141,7 +125,10 @@ export function BookingScreen() {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <CalendarClock size={18} color={colors.ink} strokeWidth={2.5} />
-          <AppText>{formatWhen(b.scheduledStart)}</AppText>
+          <AppText>
+            {b.status === 'SCHEDULED' ? 'Agendado para ' : ''}
+            {formatSchedule(b.scheduledStart)}
+          </AppText>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <MapPin size={18} color={colors.ink} strokeWidth={2.5} />
@@ -179,7 +166,7 @@ export function BookingScreen() {
           {b.quote.proposedStartDate !== b.scheduledStart && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <CalendarClock size={16} color={colors.ink} strokeWidth={2.5} />
-              <AppText variant="small">Início proposto {formatWhen(b.quote.proposedStartDate)}</AppText>
+              <AppText variant="small">Início proposto {formatSchedule(b.quote.proposedStartDate)}</AppText>
             </View>
           )}
         </View>
@@ -191,68 +178,12 @@ export function BookingScreen() {
       {!ended && (
         <AppText variant="small" color={colors.muted}>
           {isPro
-            ? 'Marque quando começar e quando terminar. O cliente confirma no app; se não confirmar em 7 dias, confirmamos automaticamente.'
-            : 'O profissional marca quando começa e quando termina. Você confirma no final. O pagamento é combinado direto com ele.'}
+            ? 'Quando terminar, toque em Concluir serviço. O cliente tem 3 dias para conferir, e depois o serviço se encerra sozinho.'
+            : 'Quando terminar, qualquer um dos dois pode concluir. O pagamento é combinado direto com o profissional.'}
         </AppText>
       )}
 
-      {isPro && b.status === 'SCHEDULED' && (
-        <Button
-          label="Iniciar serviço"
-          icon={Play}
-          variant="secondary"
-          loading={action.isPending}
-          onPress={() => action.mutate('start', { onError })}
-        />
-      )}
-      {isPro && b.status === 'IN_PROGRESS' && !b.completedByProAt && (
-        <Button
-          label="Marcar como concluído"
-          icon={CheckCircle2}
-          loading={action.isPending}
-          onPress={() => action.mutate('done', { onError })}
-        />
-      )}
-      {isPro && b.completedByProAt && b.status !== 'COMPLETED' && <Badge label="Aguardando confirmação do cliente" color={colors.yellow} />}
-
-      {!isPro && b.completedByProAt && b.status !== 'COMPLETED' && (
-        <Button
-          label="Confirmar que terminou"
-          icon={CheckCircle2}
-          loading={action.isPending}
-          onPress={() => action.mutate('confirm', { onError })}
-        />
-      )}
-      {!isPro && late && (
-        <>
-          <SectionHeader title="O profissional não chegou?" />
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <Button
-              label="Está atrasado"
-              compact
-              variant="outline"
-              style={{ flex: 1 }}
-              disabled={incident.isPending || incident.isSuccess}
-              onPress={() => incident.mutate('LATE', { onError })}
-            />
-            <Button
-              label="Não veio"
-              icon={TriangleAlert}
-              compact
-              variant="outline"
-              style={{ flex: 1 }}
-              // Reported late first: they may still not show up at all.
-              disabled={incident.isPending || (incident.isSuccess && incident.variables === 'NO_SHOW')}
-              onPress={() => incident.mutate('NO_SHOW', { onError })}
-            />
-          </View>
-          {incident.isSuccess && (
-            <AppText variant="small" color={colors.muted}>
-              Registramos. Obrigado por avisar.
-            </AppText>
-          )}
-        </>
-      )}
+      <ServiceProgress booking={b} isPro={isPro} other={other.first} onStale={() => void booking.refetch()} />
 
       {b.status === 'CANCELLED' && b.cancelReason && (
         <Sticker color={colors.category.coral} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
@@ -264,10 +195,10 @@ export function BookingScreen() {
         </Sticker>
       )}
 
-      {!isPro && b.status === 'SCHEDULED' && !cancelling && (
+      {canCancel && !cancelling && (
         <Button label="Cancelar serviço" icon={CircleX} variant="outline" compact onPress={() => setCancelling(true)} />
       )}
-      {!isPro && b.status === 'SCHEDULED' && cancelling && (
+      {canCancel && cancelling && (
         <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
           <AppText variant="h3">Cancelar o serviço?</AppText>
           <AppText variant="small">

@@ -64,7 +64,7 @@ export class ConversationsService {
   /**
    * The order or service still running between a client and a professional: a direct order waiting for
    * the professional, or a booked service not yet finished. While there is one, the client cannot make
-   * another order from the chat. It frees up when it is cancelled, expires, or both sides confirm the work.
+   * another order from the chat. It frees up when it is cancelled, expires, or the service is completed.
    */
   async activeDeal(clientId: string, professionalId: string, tx: Tx = this.prisma) {
     const deals = await this.activeDeals([{ clientId, professionalId }], tx);
@@ -77,7 +77,7 @@ export class ConversationsService {
     const where = pairs.map((p) => ({ clientId: p.clientId, professionalId: p.professionalId }));
     const [bookings, orders] = await Promise.all([
       tx.booking.findMany({
-        where: { OR: where, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } },
+        where: { OR: where, status: 'SCHEDULED' },
         select: { id: true, orderId: true, clientId: true, professionalId: true },
       }),
       tx.order.findMany({

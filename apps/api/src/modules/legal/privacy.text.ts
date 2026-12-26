@@ -1,5 +1,5 @@
 /**
- * Política de Privacidade, in Portuguese as the app shows it. Draft of 11/12/2026. {{OWNER_DOCUMENT}} and {{OWNER_ADDRESS}} come from the environment (LegalController).
+ * Política de Privacidade, in Portuguese as the app shows it. Draft of 26/12/2026. {{OWNER_DOCUMENT}} and {{OWNER_ADDRESS}} come from the environment (LegalController).
  * Changing what this text says means a new version in `legal-documents.ts`: everyone is asked to accept it again.
  */
 export const PRIVACY_TEXT = `Vigente a partir de 9 de dezembro de 2026. Esta Política explica quais dados pessoais o Lebre trata, por que, com quem compartilha e como você exerce seus direitos, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).
@@ -32,6 +32,7 @@ O Lebre não guarda número de cartão de crédito. Esses dados ficam com a Asaa
 - O endereço do serviço é usado no pedido para o profissional entender onde o serviço será feito.
 - A média de estrelas do cliente aparece apenas para profissionais.
 - O documento, a selfie e o CPF do profissional não são mostrados a ninguém. Apenas a equipe do Lebre acessa esses dados para a verificação.
+- Suas conversas são vistas só por você e pela outra pessoa. A equipe do Lebre só pode ler a conversa de um serviço quando o cliente avisa que o profissional não veio e o profissional contesta, para decidir o caso. Cada consulta fica registrada.
 
 ## 4. Com quem compartilhamos
 

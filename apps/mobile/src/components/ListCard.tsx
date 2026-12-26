@@ -70,7 +70,7 @@ export function ListRow({ left, title, detail, status, note, value, onPress }: L
                 style={{ width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: colors.ink, backgroundColor: status.color }}
               />
             )}
-            <AppText variant="small" numberOfLines={1} style={{ flex: 1, fontWeight: '700' }}>
+            <AppText variant="small" numberOfLines={2} style={{ flex: 1, fontWeight: '700' }}>
               {status.label}
             </AppText>
           </View>

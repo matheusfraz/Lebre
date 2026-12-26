@@ -13,7 +13,6 @@ import { reopenIfNoQuotes } from '../quotes/reopen-order';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
-const BOOKED = ['SCHEDULED', 'IN_PROGRESS'] as const;
 
 type Note = { users: string[]; message: unknown };
 
@@ -45,7 +44,7 @@ export function scrubName(text: string, first: string): string {
  * "Conta excluída", plus what the law requires (payment records, accepted terms, reports). Their first
  * name also leaves the system notes in the chat.
  *
- * Refused while a booked service is scheduled or in progress: the other side counts on it, so it must be
+ * Refused while there is a booked service: the other side counts on it, so it must be
  * finished or cancelled first. Open orders are cancelled, active quotes withdrawn and direct orders
  * waiting for this professional are refused, each with a note in the chat.
  */
@@ -100,7 +99,7 @@ export class AccountDeletionService {
 
   private async assertNothingBooked(tx: Tx, userId: string): Promise<void> {
     const booked = await tx.booking.count({
-      where: { OR: [{ clientId: userId }, { professionalId: userId }], status: { in: [...BOOKED] } },
+      where: { OR: [{ clientId: userId }, { professionalId: userId }], status: 'SCHEDULED' },
     });
     if (booked > 0) throw new ConflictException('Finish or cancel your booked services before deleting the account');
   }

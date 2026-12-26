@@ -55,11 +55,11 @@ describe('Access control: bookings (services) and reviews', () => {
       }
     });
 
-    it.each(['start', 'done'])('a rival professional cannot %s the booking', async (action) => {
+    it.each(['done', 'contest'])('a rival professional cannot %s the booking', async (action) => {
       expectDenied(await (await t.as(c.rivalPro)).post(`/bookings/${bookingId}/${action}`));
     });
 
-    it.each(['start', 'done'])('a client cannot %s the booking (professional only)', async (action) => {
+    it.each(['done', 'contest'])('a client cannot %s the booking (professional only)', async (action) => {
       expect((await (await t.as(c.stranger)).post(`/bookings/${bookingId}/${action}`)).status).toBe(403);
       expect((await (await t.as(c.owner)).post(`/bookings/${bookingId}/${action}`)).status).toBe(403);
     });
@@ -67,6 +67,11 @@ describe('Access control: bookings (services) and reviews', () => {
     it('only the client can confirm the booking', async () => {
       expectDenied(await (await t.as(c.stranger)).post(`/bookings/${bookingId}/confirm`));
       expectDenied(await (await t.as(c.pro)).post(`/bookings/${bookingId}/confirm`));
+    });
+
+    it('only the client can say it is not finished yet', async () => {
+      expectDenied(await (await t.as(c.stranger)).post(`/bookings/${bookingId}/not-done`));
+      expectDenied(await (await t.as(c.pro)).post(`/bookings/${bookingId}/not-done`));
     });
 
     it('only the client can report a problem', async () => {
@@ -82,8 +87,8 @@ describe('Access control: bookings (services) and reviews', () => {
     it('nothing above changed the booking', async () => {
       const b = await booking();
       expect(b.status).toBe('SCHEDULED');
-      expect(b.startedAt).toBeNull();
       expect(b.completedByProAt).toBeNull();
+      expect(b.notDoneAt).toBeNull();
       expect(b.cancelledById).toBeNull();
       expect(await t.prisma.incident.count({ where: { bookingId } })).toBe(0);
     });

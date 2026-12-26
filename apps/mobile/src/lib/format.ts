@@ -15,7 +15,6 @@ export const orderStatus: Record<OrderStatus, StatusStyle> = {
   OPEN: { label: 'Aguardando orçamentos', color: colors.yellow },
   NEGOTIATING: { label: 'Recebendo orçamentos', color: colors.yellow },
   CLOSED: { label: 'Serviço agendado', color: colors.successSoft, icon: CircleCheck },
-  IN_PROGRESS: { label: 'Serviço em andamento', color: colors.successSoft, icon: CircleCheck },
   COMPLETED: { label: 'Concluído', color: colors.category.mint, icon: CircleCheck },
   CANCELLED: { label: 'Pedido cancelado', color: colors.category.coral, icon: CircleX },
   EXPIRED: { label: 'Expirado', color: colors.category.coral },
@@ -28,7 +27,9 @@ export function orderStatusFor(order: {
   targetProfessional: { user: { name: string | null } } | null;
   declinedAt?: string | null;
   deadlineMissedAt?: string | null;
+  scheduledStart?: string | null;
 }): StatusStyle {
+  if (order.status === 'CLOSED' && order.scheduledStart) return scheduledFor(order.scheduledStart);
   if (order.type === 'DIRECT') {
     const name = firstName(order.targetProfessional?.user.name) || 'o profissional';
     if (order.status === 'OPEN') return { label: `Aguardando ${name} responder`, color: colors.yellow };
@@ -43,8 +44,7 @@ export function orderStatusFor(order: {
 }
 
 export const bookingStatus: Record<BookingStatus, string> = {
-  SCHEDULED: 'Confirmado',
-  IN_PROGRESS: 'Em serviço',
+  SCHEDULED: 'Agendado',
   COMPLETED: 'Concluído',
   NO_SHOW: 'Profissional não compareceu',
   CANCELLED: 'Cancelado',
@@ -53,17 +53,23 @@ export const bookingStatus: Record<BookingStatus, string> = {
 /** Status of a booked service, as shown on the chat card and in "Serviços agendados". */
 export const bookingStatusStyle: Record<BookingStatus, StatusStyle> = {
   SCHEDULED: { label: 'Serviço agendado', color: colors.successSoft, icon: CircleCheck },
-  IN_PROGRESS: { label: 'Serviço em andamento', color: colors.successSoft, icon: CircleCheck },
   COMPLETED: { label: 'Serviço concluído', color: colors.category.mint, icon: CircleCheck },
   NO_SHOW: { label: 'Profissional não compareceu', color: colors.category.coral, icon: CircleX },
   CANCELLED: { label: 'Serviço cancelado', color: colors.category.coral, icon: CircleX },
 };
 
-/** Same, noting when the professional finished and the client still has to confirm. */
-export function bookingStatusFor(b: { status: BookingStatus; completedByProAt?: string | null }): StatusStyle {
-  if (b.status === 'IN_PROGRESS' && b.completedByProAt)
-    return { ...bookingStatusStyle.IN_PROGRESS, label: 'Aguardando confirmação do cliente' };
-  return bookingStatusStyle[b.status];
+/** "Agendado para 27/12 às 9h", the status of a booked service until it is finished. */
+const scheduledFor = (start: string): StatusStyle => ({
+  label: `Agendado para ${formatSchedule(start)}`,
+  color: colors.successSoft,
+  icon: CircleCheck,
+});
+
+/** Same, with the day it is booked for, or noting when the professional finished and the client still has to answer. */
+export function bookingStatusFor(b: { status: BookingStatus; scheduledStart: string; completedByProAt?: string | null }): StatusStyle {
+  if (b.status !== 'SCHEDULED') return bookingStatusStyle[b.status];
+  if (b.completedByProAt) return { label: 'Falta o cliente confirmar', color: colors.yellow };
+  return scheduledFor(b.scheduledStart);
 }
 
 /** Status of a quote the professional sent, as listed in "Trabalho". */
@@ -122,6 +128,13 @@ export function formatWhen(iso: string): string {
   if (diffDays === 1) return `amanhã, ${time}`;
   if (diffDays === -1) return `ontem, ${time}`;
   return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${time}`;
+}
+
+/** When a service is booked for, always with the day of the month: "27/12 às 9h", "27/12 às 14h30". */
+export function formatSchedule(iso: string): string {
+  const d = new Date(iso);
+  const minutes = d.getMinutes() ? String(d.getMinutes()).padStart(2, '0') : '';
+  return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${d.getHours()}h${minutes}`;
 }
 
 /** "há 5 min", "há 2 h", "há 3 dias". */

@@ -17,13 +17,17 @@ export const BusinessRules = {
   NO_QUOTE_STAGE_DELAYS_MS: [2 * 3600_000, 22 * 3600_000, 48 * 3600_000] as const,
   /** Suggestions created for the admin queue in no-quote stage 2. */
   NO_QUOTE_SUGGESTIONS: 3,
-  /** A completed booking is confirmed automatically if the client does not answer. */
-  AUTO_CONFIRM_AFTER_MS: 7 * 24 * 3600_000,
+  /** The professional finished a service: time the client has to disagree before it is completed by itself. */
+  CLIENT_ANSWER_MS: 3 * 24 * 3600_000,
+  /** Nobody said a service is finished: it is completed by itself this long after the booked time. */
+  CLOSE_SERVICE_AFTER_MS: 7 * 24 * 3600_000,
   /** Days after the job (or the client's cancellation) to review the other side. Reviews stay blind until both review or it ends. */
   REVIEW_WINDOW_MS: 7 * 24 * 3600_000,
   /** A client's average shows to professionals only from this many ratings; before that, "Novo no Lebre". */
   CLIENT_RATING_MIN_REVIEWS: 3,
-  /** Two no-shows in this window suspend the professional from open orders. */
+  /** Time a professional has to contest a no-show ("Eu fui"). Without an answer it counts. */
+  NO_SHOW_CONTEST_MS: 24 * 3600_000,
+  /** No-shows that count, with this many different clients in the window, suspend the professional from open orders. */
   NO_SHOW_WINDOW_MS: 30 * 24 * 3600_000,
   NO_SHOWS_TO_SUSPEND: 2,
   SUSPENSION_MS: 7 * 24 * 3600_000,

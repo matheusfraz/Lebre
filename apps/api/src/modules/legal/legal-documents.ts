@@ -21,7 +21,7 @@ export interface LegalDocumentContent {
  */
 export const CURRENT_LEGAL: Record<LegalDocument, LegalDocumentContent> = {
   terms: { document: 'terms', title: 'Termos de Uso', version: '2026-12-24', text: TERMS_TEXT },
-  privacy: { document: 'privacy', title: 'Política de Privacidade', version: '2026-12-11', text: PRIVACY_TEXT },
+  privacy: { document: 'privacy', title: 'Política de Privacidade', version: '2026-12-26', text: PRIVACY_TEXT },
 };
 
 export const isLegalDocument = (value: string): value is LegalDocument => (LEGAL_DOCUMENTS as readonly string[]).includes(value);

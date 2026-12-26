@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
 import { Modal } from '../components/Modal';
+import { PersonCard } from '../components/PersonCard';
 import { Segmented } from '../components/Segmented';
 import { api, errorText } from '../lib/api';
-import { fmtDate, fmtDateTime, fmtPhone, since } from '../lib/format';
-import type { Person, Report } from '../lib/types';
+import { fmtDateTime, since } from '../lib/format';
+import type { Report } from '../lib/types';
 import { useLoad } from '../lib/useLoad';
 
 type Tab = 'OPEN' | 'CLOSED';
@@ -150,30 +151,5 @@ function ReportModal({ report: r, onClose, onDone }: { report: Report; onClose: 
         )}
       </div>
     </Modal>
-  );
-}
-
-function PersonCard({ title, person, extra }: { title: string; person: Person; extra?: string }) {
-  const whatsapp = person.phone ? `https://wa.me/${person.phone.replace(/\D/g, '')}` : null;
-  return (
-    <section className="card tight">
-      <h3>{title}</h3>
-      <p>
-        <strong>{person.name ?? 'Sem nome'}</strong> {person.deletedAt && <span className="badge gray">conta apagada</span>}
-      </p>
-      <p className="small">{person.email ?? '—'}</p>
-      <p className="small">
-        {fmtPhone(person.phone)}{' '}
-        {whatsapp && (
-          <a href={whatsapp} target="_blank" rel="noopener noreferrer">
-            WhatsApp
-          </a>
-        )}
-      </p>
-      <p className="muted small">
-        {person.professional ? `Profissional em ${person.professional.city}` : 'Cliente'} · conta desde {fmtDate(person.createdAt)}
-      </p>
-      {extra && <p className="small">{extra}</p>}
-    </section>
   );
 }

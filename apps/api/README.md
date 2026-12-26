@@ -47,7 +47,7 @@ A new database (local or Supabase) starts empty: run `pnpm db:seed` once after t
 | ranking | no routes: score, first and second wave, metrics |
 | orders | create, list, available orders, detail, cancel, renew, demand alert |
 | quotes | send, list, accept, reject, withdraw |
-| bookings | list, detail, start, done, confirm, incidents, cancel |
+| bookings | list, detail, done, confirm, not-done, incidents, contest, cancel |
 | reviews | review a completed booking, list a user's reviews |
 | conversations | conversations, messages, chat photos |
 | safety | block, unblock, blocked users, report a user |

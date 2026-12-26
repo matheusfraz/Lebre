@@ -4,6 +4,7 @@ import { AuthGate } from './auth/AuthGate';
 import { envMissing } from './lib/env';
 import { DashboardPage } from './pages/DashboardPage';
 import { HistoryPage } from './pages/HistoryPage';
+import { NoShowsPage } from './pages/NoShowsPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { VerificationsPage } from './pages/VerificationsPage';
 
@@ -11,6 +12,7 @@ const PAGES = {
   dashboard: 'Painel',
   verifications: 'Profissionais',
   reports: 'Denúncias',
+  noShows: 'Faltas',
   history: 'Histórico',
 } as const;
 type Page = keyof typeof PAGES;
@@ -58,6 +60,7 @@ function Shell({ email, signOut }: { email: string; signOut: () => void }) {
         {page === 'dashboard' && <DashboardPage go={setPage} />}
         {page === 'verifications' && <VerificationsPage />}
         {page === 'reports' && <ReportsPage />}
+        {page === 'noShows' && <NoShowsPage />}
         {page === 'history' && <HistoryPage />}
       </main>
     </div>
