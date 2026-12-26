@@ -22,3 +22,4 @@ export { Sticker } from './Sticker';
 export { TextField } from './TextField';
 export { PAGE_MARGIN, TabPage } from './TabPage';
 export { TabBar } from './TabBar';
+export { TabCards } from './TabCards';

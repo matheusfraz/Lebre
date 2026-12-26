@@ -158,7 +158,6 @@ function Work({ pro }: { pro: MeProfessional }) {
     >
       <CapacityCard active={active} cap={cap} busy={busy} paused={paused} />
       <SectionTabs
-        look="line"
         value={section}
         onChange={setSection}
         tabs={[

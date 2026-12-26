@@ -1,9 +1,9 @@
 import type { OrderSummary } from '@lebre/shared';
 import { router, useFocusEffect } from 'expo-router';
-import { Plus } from 'lucide-react-native';
+import { CalendarCheck, ClipboardList, Plus } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
-import { AppText, EmptyState, ErrorState, FittedText, Loading, SectionHeader, SectionTabs, TabPage } from '@/components';
+import { AppText, EmptyState, ErrorState, FittedText, Loading, SectionHeader, TabCards, TabPage } from '@/components';
 import { useBookings } from '@/features/bookings/api';
 import { BookingList } from '@/features/bookings/components/BookingList';
 import { useSession } from '@/features/auth/session';
@@ -15,6 +15,10 @@ import { OrdersSummary } from '../components/OrdersSummary';
 import { border, colors, radius, spacing } from '@/theme';
 
 const newOrder = () => router.push('/orders/new');
+
+/** "3 em andamento", "nenhum"; nothing while the list loads. */
+const countOf = (n: number | undefined, one: string, many: string) =>
+  n === undefined ? undefined : n === 0 ? 'nenhum' : `${n} ${n === 1 ? one : many}`;
 
 /**
  * What I ordered as a client: my orders and the services booked from them. For a professional, the direct orders
@@ -37,7 +41,8 @@ export function OrdersScreen() {
     }, [isPro, refetchReceived]),
   );
 
-  const booked = bookings.data?.filter((b) => b.status === 'SCHEDULED').length ?? 0;
+  const underWay = orders.data?.filter((o) => isLooking(o) || o.status === 'CLOSED').length;
+  const booked = bookings.data?.filter((b) => b.status === 'SCHEDULED').length;
 
   return (
     <TabPage
@@ -48,12 +53,22 @@ export function OrdersScreen() {
       onRefresh={() => Promise.all([active.refetch(), isPro && available.refetch()])}
       refreshing={active.isRefetching}
     >
-      <SectionTabs
+      <TabCards
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: 'orders', label: 'Pedidos' },
-          { value: 'bookings', label: 'Agendados', count: booked },
+          {
+            value: 'orders',
+            label: 'Pedidos',
+            icon: ClipboardList,
+            detail: countOf(underWay, 'em andamento', 'em andamento'),
+          },
+          {
+            value: 'bookings',
+            label: 'Agendados',
+            icon: CalendarCheck,
+            detail: countOf(booked, 'marcado', 'marcados'),
+          },
         ]}
       />
       {tab === 'orders' && received.length > 0 && (
