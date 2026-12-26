@@ -4,7 +4,6 @@ import { BusinessRules } from '../../config/business-rules';
 import { reviewWindowEnd, visibleReview } from '../reviews/reviews.service';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
-import { startOfBrasiliaDay } from '../../integrations/asaas/asaas-dates';
 import { withPhotoUrl } from '../../integrations/supabase/photo-url';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
@@ -21,9 +20,6 @@ import type { BookingStatus } from '../../generated/prisma/enums.js';
 
 const HOUR_MS = 3600_000;
 const CLOSE_HOURS = BusinessRules.CLOSE_SERVICE_AFTER_MS / HOUR_MS;
-
-/** From when either side can finish a service: the start of the booked day. Earlier, it would only free the professional's slot. */
-export const finishFrom = (booking: { scheduledStart: Date }) => startOfBrasiliaDay(booking.scheduledStart);
 
 @Injectable()
 export class BookingsService {
@@ -102,7 +98,6 @@ export class BookingsService {
         },
       },
       conversationId: conversation?.id ?? null,
-      finishFrom: finishFrom(booking),
       /** Set while the professional waits for the client: when the service is completed by itself. */
       answerUntil:
         booking.status === 'SCHEDULED' && booking.completedByProAt
@@ -123,7 +118,7 @@ export class BookingsService {
     if (booking.professionalId !== pro.id) throw new ForbiddenException('Not your booking');
     return this.update(booking, ['SCHEDULED'], async (tx, current) => {
       if (current.completedByProAt) return current;
-      this.assertDayArrived(current);
+      this.assertStarted(current);
       await this.notifications.enqueue(
         [booking.clientId],
         {
@@ -143,7 +138,7 @@ export class BookingsService {
     const booking = await this.find(id);
     if (booking.clientId !== client.id) throw new ForbiddenException('Not your booking');
     return this.update(booking, ['SCHEDULED'], (tx, current) => {
-      this.assertDayArrived(current);
+      this.assertStarted(current);
       return this.complete(current, tx);
     });
   }
@@ -424,8 +419,9 @@ export class BookingsService {
     return booking;
   }
 
-  private assertDayArrived(booking: Booking): void {
-    if (finishFrom(booking) > new Date()) throw new BadRequestException('Só dá para concluir o serviço a partir do dia agendado.');
+  /** Nobody finishes a service before its time: the client's word ends it for good, and the professional's frees a slot. */
+  private assertStarted(booking: Booking): void {
+    if (booking.scheduledStart > new Date()) throw new BadRequestException('Só dá para concluir o serviço a partir do horário marcado.');
   }
 
   private assertParticipant(user: AuthUser, booking: { clientId: string; professionalId: string }): void {

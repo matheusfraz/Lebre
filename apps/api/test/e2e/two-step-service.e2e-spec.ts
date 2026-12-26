@@ -57,16 +57,12 @@ describe('A service: booked, then completed', () => {
       expect((await post(b.pro, b.id, 'reviews', { stars: 5 })).status).toBe(201);
     });
 
-    it('nobody finishes it before the booked day, and anyone can from its first minute in Brasília', async () => {
+    it('nobody finishes it before the booked time, and anyone can from then on', async () => {
       const b = await booked();
-      await set(b.id, { scheduledStart: new Date(Date.now() + 25 * HOUR) });
+      await set(b.id, { scheduledStart: new Date(Date.now() + 60_000) });
       expect((await post(b.pro, b.id, 'done')).status).toBe(400);
       expect((await post(b.client, b.id, 'confirm')).status).toBe(400);
-      expect((await (await t.as(b.pro)).get(`/bookings/${b.id}`)).body.finishFrom).toMatch(/T03:00:00\.000Z$/);
-
-      // Late tonight in Brasília: already today, although it is tomorrow in UTC.
-      const today = new Date(Date.now() - 3 * HOUR).toISOString().slice(0, 10);
-      await set(b.id, { scheduledStart: new Date(`${today}T23:59:00-03:00`) });
+      await set(b.id, { scheduledStart: ago(1000) });
       expect((await post(b.pro, b.id, 'done')).status).toBe(201);
     });
 

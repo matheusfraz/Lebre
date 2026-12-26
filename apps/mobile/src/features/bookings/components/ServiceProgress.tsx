@@ -1,7 +1,7 @@
 import type { BookingDetail } from '@lebre/shared';
 import { router } from 'expo-router';
 import { CheckCircle2, Clock, Flag, ThumbsUp, TriangleAlert } from 'lucide-react-native';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { AppText, Button, SectionHeader, Sticker } from '@/components';
 import { formatSchedule } from '@/lib/format';
@@ -18,7 +18,7 @@ interface ServiceProgressProps {
 }
 
 /**
- * What each side can do to end a booked service. Both have the same "Concluir serviço", from the booked day on. The
+ * What each side can do to end a booked service. Both have the same "Concluir serviço", from the booked time on. The
  * client's ends it at once; the professional's asks the client, who has 3 days to disagree. Also "Não veio", and the
  * professional's answer to it. It goes inside the card of the service, so nothing here has a shadow.
  */
@@ -27,6 +27,7 @@ export function ServiceProgress({ booking: b, isPro, other, onStale }: ServicePr
   const incident = useReportIncident(b.id);
   const [missing, setMissing] = useState(false);
   const busy = action.isPending || incident.isPending;
+  const started = useStarted(b.scheduledStart);
   const onError = (e: Error) => {
     Alert.alert('Não deu certo', e.message);
     onStale();
@@ -42,9 +43,6 @@ export function ServiceProgress({ booking: b, isPro, other, onStale }: ServicePr
     );
   if (b.status !== 'SCHEDULED') return null;
 
-  const now = Date.now();
-  const dayArrived = now >= new Date(b.finishFrom).getTime();
-  const timePassed = now >= new Date(b.scheduledStart).getTime();
   const waiting = !!b.completedByProAt;
 
   if (isPro) {
@@ -61,7 +59,7 @@ export function ServiceProgress({ booking: b, isPro, other, onStale }: ServicePr
             Combine pelo chat o que falta e conclua de novo quando terminar. Sua vaga continua livre.
           </Note>
         )}
-        {dayArrived ? (
+        {started ? (
           <Button
             flat
             label="Concluir serviço"
@@ -70,7 +68,7 @@ export function ServiceProgress({ booking: b, isPro, other, onStale }: ServicePr
             onPress={() => action.mutate('done', { onError })}
           />
         ) : (
-          <FromTheDay from={b.finishFrom} />
+          <FromThen start={b.scheduledStart} />
         )}
       </>
     );
@@ -139,7 +137,7 @@ export function ServiceProgress({ booking: b, isPro, other, onStale }: ServicePr
               onPress={() => action.mutate('not-done', { onError })}
             />
           )}
-          {timePassed && (
+          {started && (
             <Button
               flat
               label="Não veio"
@@ -161,12 +159,12 @@ export function ServiceProgress({ booking: b, isPro, other, onStale }: ServicePr
           Combine pelo chat o que falta. Quando terminar, qualquer um dos dois pode concluir.
         </Note>
       )}
-      {dayArrived ? (
+      {started ? (
         <Button flat label="Concluir serviço" icon={CheckCircle2} loading={action.isPending} disabled={busy} onPress={finish} />
       ) : (
-        <FromTheDay from={b.finishFrom} />
+        <FromThen start={b.scheduledStart} />
       )}
-      {timePassed && !b.notDoneAt && (
+      {started && !b.notDoneAt && (
         <>
           <SectionHeader title="O profissional não chegou?" />
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
@@ -201,11 +199,23 @@ export function ServiceProgress({ booking: b, isPro, other, onStale }: ServicePr
   );
 }
 
-function FromTheDay({ from }: { from: string }) {
-  const day = new Date(from).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+/** Whether the booked time has come, noticed also on a screen left open. */
+function useStarted(start: string): boolean {
+  const left = new Date(start).getTime() - Date.now();
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    // A phone cannot hold a timer for many days; nobody leaves the screen open that long.
+    if (left <= 0 || left > 86_400_000) return;
+    const timer = setTimeout(() => refresh((n) => n + 1), left + 500);
+    return () => clearTimeout(timer);
+  });
+  return left <= 0;
+}
+
+function FromThen({ start }: { start: string }) {
   return (
     <AppText variant="small" color={colors.muted}>
-      No dia {day} aparece aqui o botão para concluir o serviço.
+      Em {formatSchedule(start)} aparece aqui o botão para concluir o serviço.
     </AppText>
   );
 }

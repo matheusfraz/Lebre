@@ -491,8 +491,8 @@ const quotes: Quote[] = [
   quoteFor('quote-3', 'order-2', 'pro-3', 18000, JOAO_MESSAGE, -2, 'ACCEPTED'),
 ];
 
-/** As stored: the API works out the dates that follow from the others (`finishFrom`, `answerUntil`). */
-type DemoBooking = Omit<BookingDetail, 'finishFrom' | 'answerUntil'>;
+/** As stored: the API works out the dates that follow from the others (`answerUntil`). */
+type DemoBooking = Omit<BookingDetail, 'answerUntil'>;
 
 const bookings: DemoBooking[] = [
   {
@@ -1751,7 +1751,6 @@ const routes: [string, RegExp, Handler][] = [
           : null;
       return {
         ...b,
-        finishFrom: new Date(new Date(b.scheduledStart).setHours(0, 0, 0, 0)).toISOString(),
         answerUntil,
         reviewUntil: reviewUntil(b),
         otherReviewed: !!b.otherReviewed,

@@ -374,8 +374,6 @@ export interface BookingDetail {
   professionalId: string;
   status: BookingStatus;
   scheduledStart: string;
-  /** From when either side can finish it: the start of the booked day. */
-  finishFrom: string;
   /** The professional finished it; empty again when the client answers that it is not finished. */
   completedByProAt: string | null;
   /** The client answered "Ainda não terminou", which they can do once. */
