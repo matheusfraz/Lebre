@@ -20,8 +20,8 @@ export type NotificationType =
   | 'booking.reminder'
   | 'booking.completed'
   | 'booking.not_done'
-  | 'booking.no_show'
-  | 'booking.no_show_decided'
+  | 'booking.started'
+  | 'booking.not_started'
   | 'booking.cancelled'
   | 'review.available'
   | 'subscription.trial_ending'
@@ -31,7 +31,6 @@ export type NotificationType =
   | 'subscription.payment_received'
   | 'subscription.pix_ready'
   | 'subscription.pix_due'
-  | 'professional.suspended'
   | 'verification.approved'
   | 'verification.rejected'
   | 'demand.professional_available';

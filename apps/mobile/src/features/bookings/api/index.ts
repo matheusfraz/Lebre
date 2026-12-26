@@ -8,8 +8,8 @@ export const useBookings = (as: 'client' | 'professional') =>
 
 export const useBooking = (id: string) => useQuery({ queryKey: keys.booking(id), queryFn: () => api<BookingDetail>(`/bookings/${id}`) });
 
-/** `done` and `confirm` finish it (professional, client); `not-done` and `contest` are their answers to the other side. */
-type Action = 'done' | 'confirm' | 'not-done' | 'contest';
+/** `done` and `confirm` finish it (professional, client); `not-done` is the client's answer to a professional who finished. */
+type Action = 'done' | 'confirm' | 'not-done';
 
 /**
  * The actions answer with the booking alone, without the people, the order or the quote the service screen shows.
@@ -17,7 +17,7 @@ type Action = 'done' | 'confirm' | 'not-done' | 'contest';
  */
 function refreshBooking(id: string) {
   void queryClient.invalidateQueries({ queryKey: ['bookings'] });
-  // The order follows its service: a cancelled or missed one may open it again.
+  // The order follows its service: a cancelled one ends it too.
   for (const queryKey of [['orders'], ['order'], ['quotes']]) void queryClient.invalidateQueries({ queryKey });
   // The service card in the chat and the "Fazer pedido" lock follow the booking.
   void queryClient.invalidateQueries({ queryKey: keys.conversations });
@@ -31,7 +31,15 @@ export function useBookingAction(id: string) {
   });
 }
 
-/** Cancel a booked service. The reason is required and a client cancellation stays in their history. */
+/** The professional types the client's code: the service is under way for both. */
+export function useStartBooking(id: string) {
+  return useMutation({
+    mutationFn: (code: string) => api(`/bookings/${id}/start`, { method: 'POST', body: { code } }),
+    onSuccess: () => refreshBooking(id),
+  });
+}
+
+/** Either side, with a reason. */
 export function useCancelBooking(id: string) {
   return useMutation({
     mutationFn: (reason: string) => api(`/bookings/${id}/cancel`, { method: 'POST', body: { reason } }),
@@ -39,20 +47,13 @@ export function useCancelBooking(id: string) {
   });
 }
 
-export function useReportIncident(id: string) {
-  return useMutation({
-    mutationFn: (type: 'NO_SHOW' | 'LATE') => api(`/bookings/${id}/incidents`, { method: 'POST', body: { type } }),
-    onSuccess: () => refreshBooking(id),
-  });
-}
-
+/** The client's review also completes a service that waited for their answer. */
 export function useSendReview(bookingId: string) {
   return useMutation({
     mutationFn: (body: { stars: number; comment?: string }) => api(`/bookings/${bookingId}/reviews`, { method: 'POST', body }),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.booking(bookingId) });
-      // A blind review about me may show now that I reviewed too.
       void queryClient.invalidateQueries({ queryKey: keys.myReviews });
+      return refreshBooking(bookingId);
     },
   });
 }

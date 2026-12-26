@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { AppText, Button, Header, Screen } from '@/components';
+import { AppText, Button, CodeInput, Header, Screen } from '@/components';
 import { DEMO_CODE } from '@/lib/demo';
 import { env } from '@/lib/env';
 import { colors } from '@/theme';
-import { CODE_LENGTH, CodeInput } from '../components/CodeInput';
+import { CODE_LENGTH } from '../email-code';
 import { useSession } from '../session';
 
 /** The code sent to the e-mail. A new e-mail is a new account, which then goes through the sign-up steps. */
@@ -56,7 +56,7 @@ export function VerifyScreen() {
       {late && (
         <AppText>O envio está demorando mais que o normal. Se o código não chegar, ou não funcionar, toque em “Reenviar código”.</AppText>
       )}
-      <CodeInput source="email" value={code} onChange={setCode} onComplete={submit} />
+      <CodeInput length={CODE_LENGTH} source="email" value={code} onChange={setCode} onComplete={submit} />
       {error && <AppText color={colors.danger}>{error}</AppText>}
       <Button label={resent ? 'Código reenviado' : 'Reenviar código'} variant="ghost" onPress={resend} disabled={resent} />
     </Screen>

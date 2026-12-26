@@ -51,7 +51,7 @@ describe('Access control: orders and quotes', () => {
       expect(res.body.map((o: { id: string }) => o.id)).not.toContain(orderId);
     });
 
-    it.each(['cancel', 'open-to-all', 'renew', 'demand-alert'])('another client cannot %s the order', async (action) => {
+    it.each(['cancel', 'reopen', 'demand-alert'])('another client cannot %s the order', async (action) => {
       expectDenied(await (await t.as(c.stranger)).post(`/orders/${orderId}/${action}`));
     });
 

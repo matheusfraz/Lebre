@@ -3,8 +3,8 @@ import { router } from 'expo-router';
 import { BadgeCheck, MessageSquareText, Phone } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { AppText, Button, Header, Loading, Screen, Sticker, TextField } from '@/components';
-import { CODE_LENGTH, CodeInput } from '@/features/auth/components/CodeInput';
+import { AppText, Button, CodeInput, Header, Loading, Screen, Sticker, TextField } from '@/components';
+import { CODE_LENGTH } from '@/features/auth/email-code';
 import { useSession } from '@/features/auth/session';
 import { sendPhoneCode, useConfirmPhone, useUpdateMe } from '@/features/profile/api';
 import { DEMO_CODE } from '@/lib/demo';
@@ -129,7 +129,7 @@ function ConfirmForm({ savedPhone }: { savedPhone: string | null }) {
         Mandamos um SMS para <AppText style={{ fontWeight: '800' }}>{maskPhoneBR(sentTo)}</AppText>.
         {env.demo ? ` No modo demonstração, use ${DEMO_CODE}.` : ''}
       </AppText>
-      <CodeInput source="sms" value={code} onChange={setCode} onComplete={submit} />
+      <CodeInput length={CODE_LENGTH} source="sms" value={code} onChange={setCode} onComplete={submit} />
       {error && <AppText color={colors.danger}>{error}</AppText>}
       <Button label="Trocar o número" variant="ghost" onPress={() => setSentTo(undefined)} />
     </Screen>

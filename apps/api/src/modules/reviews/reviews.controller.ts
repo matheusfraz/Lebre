@@ -15,7 +15,7 @@ export class ReviewsController {
   constructor(private readonly reviews: ReviewsService) {}
 
   @Post('bookings/:bookingId/reviews')
-  @RateLimit(BusinessRules.RATE_LIMITS.REVIEW_OR_INCIDENT)
+  @RateLimit(BusinessRules.RATE_LIMITS.REVIEW)
   create(@CurrentUser() user: AuthUser, @Param('bookingId', ParseUUIDPipe) bookingId: string, @Body() dto: CreateReviewDto) {
     return this.reviews.create(user, bookingId, dto);
   }

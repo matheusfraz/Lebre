@@ -155,8 +155,9 @@ export function ProfessionalProfileScreen() {
             average: pro.metrics?.averageRating ?? null,
             count: pro.metrics?.ratingCount ?? 0,
             newHint: 'ainda sem notas',
+            kept: pro.keptPercent,
           },
-          { as: 'CLIENT', ...pro.asClient, newHint: clientNewHint(pro.asClient.count) },
+          { as: 'CLIENT', ...pro.asClient, newHint: clientNewHint(pro.asClient.count), kept: pro.clientKeptPercent },
         ]}
         facts={[`${pro.completedBookings} ${pro.completedBookings === 1 ? 'serviço feito' : 'serviços feitos'}`, `no Lebre desde ${since}`]}
       />

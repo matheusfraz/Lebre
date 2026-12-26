@@ -106,7 +106,7 @@ export function NewOrderScreen() {
           </View>
           <AppText variant="small" color={colors.muted}>
             {direct
-              ? `O profissional tem ${directDeadline} para responder. Se não responder a tempo, você escolhe: abrir para todos os profissionais ou cancelar.`
+              ? `O profissional tem ${directDeadline} para responder. Se não responder a tempo, você pode reabrir o pedido para todos os profissionais.`
               : 'Os profissionais mais bem avaliados da região recebem primeiro.'}
           </AppText>
         </Sticker>

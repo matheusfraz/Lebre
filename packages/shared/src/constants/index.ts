@@ -4,6 +4,8 @@ export const BOOKING_CAP = { STANDARD: 3, PLUS: 6 } as const;
 export const DIRECT_ORDER_DEADLINE_HOURS = 4;
 /** Days a client can choose from for the service to start, besides "o mais cedo possível". */
 export const START_WITHIN_DAYS = [3, 7, 30] as const;
+/** This late without the client's code, the client can cancel and it weighs on the professional. Same as LATE_TOLERANCE_MS in the API. */
+export const LATE_TOLERANCE_MINUTES = 30;
 export const MAX_ORDER_PHOTOS = 6;
 export const MAX_CATEGORIES_PER_PROFESSIONAL = 3;
 export const SUBSCRIPTION_PRICE_STANDARD = 25;
@@ -14,7 +16,7 @@ export const SUBSCRIPTION_PRICE_STANDARD = 25;
 export const FREE_UNTIL = '2027-03-31';
 /** FREE_UNTIL as people read it ("31/03/2027"). */
 export const FREE_UNTIL_LABEL = FREE_UNTIL.split('-').reverse().join('/');
-/** Days to review the other side after a job; reviews stay hidden until both review or this ends. */
+/** Days to review the other side after a service is completed. */
 export const REVIEW_WINDOW_DAYS = 7;
 /** A client's average shows only from this many ratings; before that, "Novo no Lebre". */
 export const CLIENT_RATING_MIN_REVIEWS = 3;

@@ -6,7 +6,7 @@ import { AppText, GridBackground, PAGE_MARGIN, Sticker } from '@/components';
 import { colors, pageStyles, spacing } from '@/theme';
 
 interface Slide {
-  /** Steps of how it works get "Passo N de 3"; the categories slide has none. */
+  /** Steps of how it works get "Passo N de 4"; the categories slide has none. */
   step?: number;
   title: string;
   text: string;
@@ -28,7 +28,13 @@ const SLIDES: Slide[] = [
   },
   {
     step: 3,
-    title: 'Combine direto, sem taxa',
+    title: 'Passe o código na chegada',
+    text: 'São 4 números que aparecem no seu pedido. Só com eles o serviço começa.',
+    image: require('../../../../assets/images/hare-pointing.png'),
+  },
+  {
+    step: 4,
+    title: 'Pague direto, sem taxa',
     text: 'Você paga o profissional e o Lebre não cobra nada. No fim, um avalia o outro.',
     image: require('../../../../assets/images/hare-gardener-green.png'),
   },

@@ -31,8 +31,9 @@ O Lebre não guarda número de cartão de crédito. Esses dados ficam com a Asaa
 - Seu primeiro nome, sua foto, sua cidade e suas avaliações. Sua rua e seu número nunca aparecem no perfil.
 - O endereço do serviço é usado no pedido para o profissional entender onde o serviço será feito.
 - A média de estrelas do cliente aparece apenas para profissionais.
+- A porcentagem de serviços cumpridos aparece no perfil, a partir de 5 serviços.
 - O documento, a selfie e o CPF do profissional não são mostrados a ninguém. Apenas a equipe do Lebre acessa esses dados para a verificação.
-- Suas conversas são vistas só por você e pela outra pessoa. A equipe do Lebre só pode ler a conversa de um serviço quando o cliente avisa que o profissional não veio e o profissional contesta, para decidir o caso. Cada consulta fica registrada.
+- Suas conversas são vistas só por você e pela outra pessoa.
 
 ## 4. Com quem compartilhamos
 

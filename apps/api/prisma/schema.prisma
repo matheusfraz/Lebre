@@ -52,8 +52,10 @@ enum QuoteStatus {
 }
 
 enum BookingStatus {
+  /// Booked, and then under way once `startedAt` is set.
   SCHEDULED
   COMPLETED
+  /// The booked day ended without the code. Shown as "Não realizado".
   NO_SHOW
   CANCELLED
 }
@@ -72,23 +74,6 @@ enum MessageEvent {
   ORDER_DECLINED
   ORDER_CANCELLED
   BOOKING_CANCELLED
-}
-
-enum IncidentType {
-  NO_SHOW
-  LATE
-}
-
-/// Where a no-show stands. The client's word alone never counts against the professional.
-enum IncidentStatus {
-  /// The professional has 24 h to say they went.
-  OPEN
-  /// They said so: waits for the admin panel, and does not count meanwhile.
-  CONTESTED
-  /// Not answered in time, or the admin decided so: it counts. A LATE report is only a record and is born like this.
-  CONFIRMED
-  /// The admin decided the professional went.
-  DISMISSED
 }
 
 enum VerificationStatus {
@@ -216,8 +201,8 @@ model Address {
   isDefault    Boolean                                @default(false) @map("is_default")
   createdAt    DateTime                               @default(now()) @map("created_at")
 
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  cityRecord City     @relation(fields: [cityId], references: [id])
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cityRecord City    @relation(fields: [cityId], references: [id])
   orders     Order[]
 
   @@index([userId])
@@ -298,7 +283,6 @@ model ProfessionalProfile {
   state           String             @db.Char(2)
   plan            Plan               @default(STANDARD)
   status          ProfessionalStatus @default(AVAILABLE)
-  suspendedUntil  DateTime?          @map("suspended_until")
   onLeave         Boolean            @default(false) @map("on_leave")
   verifiedAt      DateTime?          @map("verified_at")
   /// Encrypted by EncryptionService. Never returned by the API (omitted in PrismaService).
@@ -316,7 +300,6 @@ model ProfessionalProfile {
   verifications Verification[]
   quotes        Quote[]
   bookings      Booking[]
-  incidents     Incident[]
   subscription  Subscription?
   visibility    OrderVisibility[]
   directOrders  Order[]                @relation("OrderTarget")
@@ -405,15 +388,13 @@ model Order {
   addressId            String      @map("address_id") @db.Uuid
   status               OrderStatus @default(OPEN)
   currentWave          Int         @default(1) @map("current_wave")
-  /// When the current first wave was released: at creation, and again when the order is renewed, opened to
-  /// everyone or reopened after a cancelled or missed service. The second wave counts from here.
+  /// When the current first wave was released: at creation, and again whenever the client reopens the order. The second wave counts from here.
   waveStartedAt        DateTime    @default(now()) @map("wave_started_at")
   /// Direct order: deadline for the professional to answer (4 h).
   expiresAt            DateTime?   @map("expires_at")
   /// No-quote escalation: stage 0 to 3 and when the next stage runs.
   noQuoteStage         Int         @default(0) @map("no_quote_stage")
   nextStageAt          DateTime?   @map("next_stage_at")
-  renewed              Boolean     @default(false)
   /// Until when the client wants the service: 3, 7 or 30 days, or null for "as soon as possible" (no last day).
   startWithinDays      Int?        @map("start_within_days")
   /// End of the last day a quote can propose (Brasília). Counted again whenever the order starts over.
@@ -507,17 +488,21 @@ model Booking {
   clientId            String        @map("client_id") @db.Uuid
   scheduledStart      DateTime      @map("scheduled_start")
   status              BookingStatus @default(SCHEDULED)
+  /// The professional typed the client's code: the service is under way. Without it by the end of the booked day it is a NO_SHOW.
+  startedAt           DateTime?     @map("started_at")
   /// The professional said it is finished: the slot is free and the client has 3 days to disagree.
   completedByProAt    DateTime?     @map("completed_by_pro_at")
-  /// The client answered "Ainda não terminou" (once per service): `completedByProAt` is empty again, the slot stays free.
+  /// The last time the client answered "Ainda não terminou": `completedByProAt` is empty again, the slot stays free.
   notDoneAt           DateTime?     @map("not_done_at")
   confirmedByClientAt DateTime?     @map("confirmed_by_client_at")
   /// When the job was completed (confirmed by the client or automatically). Reviews are open for 7 days after it.
   completedAt         DateTime?     @map("completed_at")
-  /// Who cancelled and why. A client cancelling a booked service counts in their history.
+  /// Who cancelled and why.
   cancelledById       String?       @map("cancelled_by_id") @db.Uuid
   cancelReason        String?       @map("cancel_reason")
   cancelledAt         DateTime?     @map("cancelled_at")
+  /// Whose percentage of kept services this one lowers: who cancelled, or the professional when it did not start in time.
+  blamedId            String?       @map("blamed_id") @db.Uuid
   createdAt           DateTime      @default(now()) @map("created_at")
   updatedAt           DateTime      @updatedAt @map("updated_at")
 
@@ -526,8 +511,8 @@ model Booking {
   professional ProfessionalProfile @relation(fields: [professionalId], references: [userId])
   client       User                @relation("BookingClient", fields: [clientId], references: [id])
   reviews      Review[]
-  incidents    Incident[]
   messages     Message[]
+  code         BookingCode?
 
   @@index([professionalId, status])
   @@index([clientId])
@@ -536,27 +521,18 @@ model Booking {
   @@map("bookings")
 }
 
-model Incident {
-  id             String       @id @default(uuid()) @db.Uuid
-  professionalId String       @map("professional_id") @db.Uuid
-  bookingId      String       @map("booking_id") @db.Uuid
-  type           IncidentType
-  status         IncidentStatus
-  createdAt      DateTime       @default(now()) @map("created_at")
-  contestedAt    DateTime?      @map("contested_at")
-  /// Set by the admin site when a contested no-show is decided.
-  reviewerId     String?        @map("reviewer_id") @db.Uuid
-  reviewedAt     DateTime?      @map("reviewed_at")
-  /// What the admin wrote when deciding. Never shown to the people involved.
-  resolutionNote String?        @map("resolution_note")
+/// The 4 digits the client gives the professional on arrival: typed in, the service starts. Apart from the booking so no
+/// answer about a service carries it by accident: only the client reads it.
+model BookingCode {
+  bookingId   String    @id @map("booking_id") @db.Uuid
+  code        String    @db.Char(4)
+  /// Wrong ones typed since the last pause.
+  tries       Int       @default(0)
+  lockedUntil DateTime? @map("locked_until")
 
-  professional ProfessionalProfile @relation(fields: [professionalId], references: [userId])
-  booking      Booking             @relation(fields: [bookingId], references: [id])
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
-  @@unique([bookingId, type])
-  @@index([professionalId, createdAt])
-  @@index([type, status])
-  @@map("incidents")
+  @@map("booking_codes")
 }
 
 // ---------------------------------------------------------------------------
@@ -625,8 +601,9 @@ model Review {
   comment   String?
   /// Whether the review is about the professional or about the client of the booking.
   about     ReviewAbout
-  /// Blind reviews: hidden from everyone but the author until both sides reviewed or the 7-day window ended.
-  revealAt  DateTime    @map("reveal_at")
+  /// Since when everyone sees it: at once, or when the service is completed if the professional reviewed before the client
+  /// answered (null until then).
+  revealAt  DateTime?   @map("reveal_at")
   createdAt DateTime    @default(now()) @map("created_at")
 
   booking Booking @relation(fields: [bookingId], references: [id])
@@ -715,18 +692,18 @@ model Subscription {
 
 /// Mirror of what Asaas reports through webhooks.
 model Payment {
-  id             String        @id @default(uuid()) @db.Uuid
-  subscriptionId String        @map("subscription_id") @db.Uuid
-  asaasPaymentId String        @unique @map("asaas_payment_id")
+  id                  String        @id @default(uuid()) @db.Uuid
+  subscriptionId      String        @map("subscription_id") @db.Uuid
+  asaasPaymentId      String        @unique @map("asaas_payment_id")
   /// Asaas subscription the charge belongs to. Changing between card and Pix starts another one, whose status
   /// must not come from the charges of the one before.
-  asaasSubscriptionId String?  @map("asaas_subscription_id")
-  amountCents    Int           @map("amount_cents")
-  status         PaymentStatus
-  dueDate        DateTime?     @map("due_date")
-  paidAt         DateTime?     @map("paid_at")
-  createdAt      DateTime      @default(now()) @map("created_at")
-  updatedAt      DateTime      @updatedAt @map("updated_at")
+  asaasSubscriptionId String?       @map("asaas_subscription_id")
+  amountCents         Int           @map("amount_cents")
+  status              PaymentStatus
+  dueDate             DateTime?     @map("due_date")
+  paidAt              DateTime?     @map("paid_at")
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @updatedAt @map("updated_at")
 
   subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
 
@@ -802,15 +779,15 @@ model DemandAlert {
 /// The cities of Brazil (IBGE), where professionals choose to work and addresses belong. Filled by the
 /// migration that created it; the id is the IBGE code, which ViaCEP also returns for a CEP.
 model City {
-  id          Int    @id
-  name        String
+  id        Int    @id
+  name      String
   /// State abbreviation ("MG").
-  state       String @db.Char(2)
+  state     String @db.Char(2)
   /// Center of the city: where an address goes when the phone did not find its point.
-  latitude    Float
-  longitude   Float
+  latitude  Float
+  longitude Float
   /// Lowercase name without accents or punctuation ("santa barbara d oeste"), for the search and to match a CEP's city.
-  searchKey   String @map("search_key")
+  searchKey String @map("search_key")
 
   addresses     Address[]
   professionals ProfessionalProfile[]
@@ -844,10 +821,9 @@ model AdminQueueItem {
 model AdminAction {
   id         String   @id @default(uuid()) @db.Uuid
   adminId    String   @map("admin_id") @db.Uuid
-  /// verification.files_opened | verification.approved | verification.rejected | report.reviewed | report.dismissed |
-  /// no_show.chat_opened | no_show.confirmed | no_show.dismissed
+  /// verification.files_opened | verification.approved | verification.rejected | report.reviewed | report.dismissed
   action     String
-  /// verification | report | incident
+  /// verification | report
   targetType String   @map("target_type")
   targetId   String   @map("target_id") @db.Uuid
   /// The user the action is about (the professional, the reported person), to find everything about someone.

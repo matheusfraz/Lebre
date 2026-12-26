@@ -8,7 +8,8 @@ import { SupabaseStorageService } from '../../integrations/supabase/supabase-sto
 import { isUniqueViolation } from '../../database/prisma-errors';
 import { RowLocks } from '../../database/row-locks';
 import { CitiesService } from '../cities/cities.service';
-import { clientRatingOf, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
+import { keptPercentOf } from '../bookings/kept-services';
+import { clientRatingOf, reviewAuthor, reviewAuthorSelect } from '../reviews/ratings';
 import { ageOn, parseBirthDate } from './birth-date';
 import { CPF_HASH_PURPOSE, cpfContext, isValidCpf } from './cpf';
 import { shownMetrics, shownRating } from '../ranking/shown-rating';
@@ -87,7 +88,8 @@ export class ProfessionalsService {
       }),
       this.prisma.booking.count({ where: { professionalId: userId, status: 'COMPLETED' } }),
     ]);
-    return { ...profile, metrics: shownMetrics(profile.metrics), completedBookings };
+    const keptPercent = await keptPercentOf(this.prisma, 'professional', userId);
+    return { ...profile, metrics: shownMetrics(profile.metrics), completedBookings, keptPercent };
   }
 
   async updateMine(userId: string, { cityId, ...dto }: UpdateProfessionalDto) {
@@ -272,6 +274,8 @@ export class ProfessionalsService {
       metrics: shownMetrics(rest.metrics),
       // A professional hires services too: their rating as a client shows next to the one for their work.
       asClient: await clientRatingOf(this.prisma, id),
+      keptPercent: await keptPercentOf(this.prisma, 'professional', id),
+      clientKeptPercent: await keptPercentOf(this.prisma, 'client', id),
       name: user.name,
       photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
       reviews: user.reviewsReceived.map((r) => ({ ...r, author: reviewAuthor(this.storage, r.author) })),

@@ -414,7 +414,6 @@ async function removeAll() {
       ['reviews', `DELETE FROM reviews WHERE booking_id IN ${bookings} OR author_id IN ${testUsers} OR target_id IN ${testUsers}`],
       ['messages', `DELETE FROM messages WHERE conversation_id IN ${conversations} OR author_id IN ${testUsers}`],
       ['conversations', `DELETE FROM conversations WHERE id IN ${conversations}`],
-      ['incidents', `DELETE FROM incidents WHERE booking_id IN ${bookings} OR professional_id IN ${testUsers}`],
       ['bookings', `DELETE FROM bookings WHERE id IN ${bookings} OR order_id IN ${orders}`],
       ['quotes', `DELETE FROM quotes WHERE professional_id IN ${testUsers} OR order_id IN ${orders}`],
       ['orders', `DELETE FROM orders WHERE id IN ${orders}`],
@@ -603,24 +602,23 @@ async function create() {
             );
           }
 
-          // Reviews: blind until both reviewed or 7 days passed, all long revealed by now.
+          // Reviews of a completed service show at once.
           const stars = Math.max(1, Math.min(5, Math.round(quality + (rand() - 0.5) * 1.2)));
           const comments =
             stars >= 5 ? [...GOOD, ...SPECIFIC[jobSlug]] : stars === 4 ? [...GOOD, ...OK] : stars === 3 ? [...OK, ...BAD] : BAD;
           const clientReviewAt = completedAt + int(1, 72 * 60) * MIN;
           const proReviews = chance(0.85);
           const proReviewAt = completedAt + int(1, 48 * 60) * MIN;
-          const revealAt = proReviews ? Math.max(clientReviewAt, proReviewAt) : completedAt + 7 * DAY;
           await q(
             `INSERT INTO reviews (id, booking_id, author_id, target_id, stars, comment, about, reveal_at, created_at)
              VALUES ($1, $2, $3, $4, $5, $6, 'PROFESSIONAL', $7, $8)`,
-            [randomUUID(), bookingId, c.id, id, stars, chance(0.75) ? pick(comments) : null, at(revealAt), at(clientReviewAt)],
+            [randomUUID(), bookingId, c.id, id, stars, chance(0.75) ? pick(comments) : null, at(clientReviewAt), at(clientReviewAt)],
           );
           if (proReviews) {
             await q(
               `INSERT INTO reviews (id, booking_id, author_id, target_id, stars, comment, about, reveal_at, created_at)
                VALUES ($1, $2, $3, $4, $5, NULL, 'CLIENT', $6, $7)`,
-              [randomUUID(), bookingId, id, c.id, chance(0.75) ? 5 : chance(0.7) ? 4 : 3, at(revealAt), at(proReviewAt)],
+              [randomUUID(), bookingId, id, c.id, chance(0.75) ? 5 : chance(0.7) ? 4 : 3, at(proReviewAt), at(proReviewAt)],
             );
             clientReviews++;
           }

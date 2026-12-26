@@ -6,10 +6,10 @@ const DAY = 24 * 3600_000;
 
 /**
  * Both sides review a finished job: the client rates the professional (stars and a comment), the
- * professional rates the client with stars only. Reviews are blind until both review or 7 days pass,
- * and a client's average shows to professionals only from 3 ratings ("Novo no Lebre" before that).
+ * professional rates the client with stars only. Reviews show at once, except the
+ * professional's while the client has not answered that the service is finished. A client's average shows to professionals only from 3 ratings ("Novo no Lebre" before that).
  */
-describe('Blind reviews and client ratings', () => {
+describe('Reviews and client ratings', () => {
   let t: TestApp;
   let fx: Fixtures;
   let flow: Flow;
@@ -35,64 +35,92 @@ describe('Blind reviews and client ratings', () => {
   const review = async (userId: string, bookingId: string, body: object) =>
     (await t.as(userId)).post(`/bookings/${bookingId}/reviews`).send(body);
 
-  it('a review stays hidden from the other side until both review', async () => {
+  it('each review shows at once, and the professional rates the client with stars only', async () => {
     const { client, pro, booking } = await completedJob();
-
     expect((await review(client, booking.id, { stars: 5, comment: 'Caprichou muito' })).status).toBe(201);
-
-    // The professional knows a review is waiting, but not its stars.
-    const proReviews = await (await t.as(pro)).get('/users/me/reviews');
-    expect(proReviews.body).toMatchObject({ count: 0, reviews: [], waiting: 1 });
-    const proBooking = await (await t.as(pro)).get(`/bookings/${booking.id}`);
-    expect(proBooking.body.reviews).toEqual([]);
-    expect(proBooking.body.otherReviewed).toBe(true);
-    expect((await (await t.as(client)).get(`/professionals/${pro}`)).body.reviews).toEqual([]);
-    // The author sees their own.
-    expect((await (await t.as(client)).get(`/bookings/${booking.id}`)).body.reviews).toEqual([{ authorId: client, stars: 5 }]);
-
-    // A client is rated with stars only.
-    expect((await review(pro, booking.id, { stars: 4, comment: 'Ótimo cliente' })).status).toBe(400);
-    expect((await review(pro, booking.id, { stars: 4 })).status).toBe(201);
-
-    // Both show now.
     expect((await (await t.as(pro)).get('/users/me/reviews')).body).toMatchObject({
       count: 1,
       waiting: 0,
       reviews: [{ stars: 5, comment: 'Caprichou muito', about: 'PROFESSIONAL' }],
     });
+    expect((await (await t.as(client)).get(`/professionals/${pro}`)).body.reviews).toHaveLength(1);
+    expect((await (await t.as(pro)).get(`/bookings/${booking.id}`)).body.reviews).toEqual([{ authorId: client, stars: 5 }]);
+
+    expect((await review(pro, booking.id, { stars: 4, comment: 'Ótimo cliente' })).status).toBe(400);
+    expect((await review(pro, booking.id, { stars: 4 })).status).toBe(201);
+    expect((await review(pro, booking.id, { stars: 1 })).status).toBe(409);
     expect((await (await t.as(client)).get('/users/me/reviews')).body).toMatchObject({
-      count: 0,
-      average: null,
       asClient: { average: null, count: 1 },
       reviews: [{ stars: 4, comment: null, about: 'CLIENT' }],
     });
-    expect((await (await t.as(client)).get(`/professionals/${pro}`)).body.reviews).toHaveLength(1);
   });
 
-  it('after 7 days a lone review shows, and nobody can review any more', async () => {
-    const { client, pro, booking } = await completedJob();
-    expect((await review(client, booking.id, { stars: 2 })).status).toBe(201);
+  describe('while the professional waits for the client', () => {
+    async function finishedByPro() {
+      const category = await fx.category();
+      const client = await fx.user('Cliente');
+      const pro = await fx.professional(category, 'Profissional');
+      const { booking } = await flow.booking(client, pro, category, await fx.address(client));
+      expect((await review(client, booking.id, { stars: 5 })).status).toBe(400);
+      await flow.start(pro, booking.id);
+      expect((await review(pro, booking.id, { stars: 5 })).status).toBe(400);
+      expect((await (await t.as(pro)).post(`/bookings/${booking.id}/done`)).status).toBe(201);
+      return { client, pro, id: booking.id };
+    }
+    const seen = async (userId: string, id: string) => (await (await t.as(userId)).get(`/bookings/${id}`)).body;
 
-    // The window ended: the review shows and the professional can no longer answer it.
+    it("the professional's review is kept from the client, whose own review completes the service and shows both", async () => {
+      const { client, pro, id } = await finishedByPro();
+      expect((await review(pro, id, { stars: 2 })).status).toBe(201);
+      expect((await seen(client, id)).reviews).toEqual([]);
+      expect((await (await t.as(client)).get('/users/me/reviews')).body).toMatchObject({ waiting: 1, reviews: [], asClient: { count: 0 } });
+      expect((await seen(pro, id)).reviews).toEqual([{ authorId: pro, stars: 2 }]);
+
+      expect((await review(client, id, { stars: 5 })).status).toBe(201);
+      const after = await seen(client, id);
+      expect(after).toMatchObject({ status: 'COMPLETED', confirmedByClientAt: expect.any(String) });
+      expect(after.reviews).toHaveLength(2);
+      expect((await (await t.as(client)).get('/users/me/reviews')).body).toMatchObject({ waiting: 0, asClient: { count: 1 } });
+    });
+
+    it('the client completes it without reviewing, and still can for 7 days', async () => {
+      const { client, pro, id } = await finishedByPro();
+      await review(pro, id, { stars: 4 });
+      expect((await (await t.as(client)).post(`/bookings/${id}/confirm`)).status).toBe(201);
+      expect((await seen(client, id)).reviews).toEqual([{ authorId: pro, stars: 4 }]);
+      expect((await review(client, id, { stars: 5 })).status).toBe(201);
+    });
+
+    it('"Ainda não terminou" erases it, and it is asked again at the end', async () => {
+      const { client, pro, id } = await finishedByPro();
+      await review(pro, id, { stars: 1 });
+      expect((await (await t.as(client)).post(`/bookings/${id}/not-done`)).status).toBe(201);
+      expect((await seen(pro, id)).reviews).toEqual([]);
+      expect((await review(pro, id, { stars: 1 })).status).toBe(400);
+      await (await t.as(pro)).post(`/bookings/${id}/done`);
+      expect((await review(pro, id, { stars: 5 })).status).toBe(201);
+    });
+
+    it('two reviews by the client at the same moment: only one stays', async () => {
+      const { client, id } = await finishedByPro();
+      const both = await Promise.all([review(client, id, { stars: 5 }), review(client, id, { stars: 1 })]);
+      expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    });
+  });
+
+  it('7 days after the service nobody can review any more', async () => {
+    const { client, pro, booking } = await completedJob();
     const ended = new Date(Date.now() - 8 * DAY);
     await t.prisma.booking.update({ where: { id: booking.id }, data: { completedAt: ended } });
-    await t.prisma.review.updateMany({ where: { bookingId: booking.id }, data: { revealAt: new Date(ended.getTime() + 7 * DAY) } });
-
-    expect((await (await t.as(pro)).get('/users/me/reviews')).body).toMatchObject({ count: 1, waiting: 0 });
-    const late = await review(pro, booking.id, { stars: 1 });
-    expect(late.status).toBe(400);
+    for (const user of [client, pro]) expect((await review(user, booking.id, { stars: 1 })).status).toBe(400);
     expect((await (await t.as(pro)).get(`/bookings/${booking.id}`)).body.reviewUntil).toBe(
       new Date(ended.getTime() + 7 * DAY).toISOString(),
     );
   });
 
-  it('the ranking counts only revealed reviews of the professional work', async () => {
+  it('the ranking counts only reviews of the professional work', async () => {
     const { client, pro, booking } = await completedJob();
     expect((await review(client, booking.id, { stars: 1 })).status).toBe(201);
-    await t.app.get(RankingService).refreshMetrics();
-    // Hidden: the professional still has no ratings.
-    expect((await t.prisma.professionalMetrics.findUniqueOrThrow({ where: { professionalId: pro } })).ratingCount).toBe(0);
-
     expect((await review(pro, booking.id, { stars: 5 })).status).toBe(201);
     await t.app.get(RankingService).refreshMetrics();
     const metrics = await t.prisma.professionalMetrics.findUniqueOrThrow({ where: { professionalId: pro } });

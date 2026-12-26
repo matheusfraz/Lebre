@@ -46,14 +46,15 @@ export function useCreateOrder() {
   });
 }
 
-function orderAction(action: 'renew' | 'demand-alert' | 'open-to-all') {
+function orderAction(action: 'reopen' | 'demand-alert') {
   return () =>
     useMutation({
       mutationFn: (id: string) => api<OrderDetail>(`/orders/${id}/${action}`, { method: 'POST' }),
       onSuccess: (_data, id) => {
-        void queryClient.invalidateQueries({ queryKey: keys.order(id) });
         void queryClient.invalidateQueries({ queryKey: keys.myOrders });
         void queryClient.invalidateQueries({ queryKey: keys.conversations });
+        // The button stays loading until the screen has the order as it is now.
+        return queryClient.invalidateQueries({ queryKey: keys.order(id) });
       },
     });
 }
@@ -84,7 +85,6 @@ export function useDeclineOrder() {
     },
   });
 }
-export const useRenewOrder = orderAction('renew');
+/** An order that ended without a service: the same one goes to every professional of the category in the city. */
+export const useReopenOrder = orderAction('reopen');
 export const useDemandAlert = orderAction('demand-alert');
-/** Direct order not answered in time: send it to every professional. */
-export const useOpenToAll = orderAction('open-to-all');

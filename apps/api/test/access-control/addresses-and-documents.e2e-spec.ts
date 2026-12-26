@@ -226,7 +226,14 @@ describe('Access control: addresses, profile photo and verification documents', 
 
     it('someone with no reviews gets an empty list', async () => {
       const res = await (await t.as(c.rivalPro)).get('/users/me/reviews');
-      expect(res.body).toEqual({ average: null, count: 0, reviews: [], asClient: { average: null, count: 0 }, waiting: 0 });
+      expect(res.body).toEqual({
+        average: null,
+        count: 0,
+        reviews: [],
+        asClient: { average: null, count: 0 },
+        clientKeptPercent: null,
+        waiting: 0,
+      });
     });
   });
 

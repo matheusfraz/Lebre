@@ -23,7 +23,7 @@ import type {
   PixDue,
   Subscription,
 } from '@lebre/shared';
-import { CLIENT_RATING_MIN_REVIEWS, FREE_UNTIL, REVIEW_WINDOW_DAYS } from '@lebre/shared';
+import { CLIENT_RATING_MIN_REVIEWS, FREE_UNTIL, LATE_TOLERANCE_MINUTES, REVIEW_WINDOW_DAYS } from '@lebre/shared';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiError } from './api-error';
 
@@ -384,7 +384,6 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
     expiresAt: hours(67),
     startWithinDays: 7,
     startBy: dayEnd(7),
-    renewed: false,
     description: 'Trocar 4 tomadas da sala e instalar um ventilador de teto no quarto.',
     category: cat('eletrica'),
     targetProfessional: null,
@@ -402,7 +401,6 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
     expiresAt: null,
     startWithinDays: null,
     startBy: null,
-    renewed: false,
     description: 'Vazamento embaixo da pia da cozinha.',
     category: cat('hidraulica'),
     targetProfessional: target('pro-3'),
@@ -421,7 +419,6 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
     startWithinDays: null,
     startBy: null,
     deadlineMissedAt: hours(-2),
-    renewed: false,
     description: 'Pintar a parede da sala (uns 12 m²) de branco gelo.',
     category: cat('pintura'),
     targetProfessional: target('pro-2'),
@@ -440,7 +437,6 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
     expiresAt: null,
     startWithinDays: null,
     startBy: null,
-    renewed: false,
     declinedAt: hours(-2.8),
     declineReason: 'Estou sem horário esta semana, só consigo daqui a 15 dias.',
     description: 'Montar um guarda-roupa de 6 portas e uma cômoda.',
@@ -456,6 +452,9 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
 /** The message of the quote the demo user accepted: long enough to show how it reads on the service screen. */
 const JOAO_MESSAGE =
   'Olá! Pelo que você descreveu, deve ser a vedação da válvula ou o sifão. Já levo as peças e troco na hora. Se for preciso trocar o flexível também, são mais R$\u00a030. Chego em até 1 hora.';
+
+/** As in the API: only from 5 services on. */
+const keptPercent = (p: { done: number }) => (p.done >= 5 ? 96 : null);
 
 const quoteFor = (
   id: string,
@@ -479,6 +478,7 @@ const quoteFor = (
     professional: {
       userId: proId,
       verifiedAt: p.verified ? hours(-500) : null,
+      keptPercent: keptPercent(p),
       user: { name: p.name, photoUrl: null },
       metrics: p.rating ? { averageRating: p.rating, ratingCount: p.count } : null,
     },
@@ -491,8 +491,11 @@ const quotes: Quote[] = [
   quoteFor('quote-3', 'order-2', 'pro-3', 18000, JOAO_MESSAGE, -2, 'ACCEPTED'),
 ];
 
-/** As stored: the API works out the dates that follow from the others (`answerUntil`). */
-type DemoBooking = Omit<BookingDetail, 'answerUntil'>;
+/** As stored: the API works out the dates that follow from the others. `proStars`: what the professional gave, still kept. */
+type DemoBooking = Omit<BookingDetail, 'answerUntil' | 'reviewUntil' | 'startCode'> & { proStars?: number };
+
+/** The code of every demo service: the one to type as a professional too. */
+const DEMO_START_CODE = '4827';
 
 const bookings: DemoBooking[] = [
   {
@@ -503,9 +506,11 @@ const bookings: DemoBooking[] = [
     // João finished it a moment ago: the demo user answers.
     status: 'SCHEDULED',
     scheduledStart: hours(-2),
+    startedAt: hours(-1.9),
     completedByProAt: hours(-0.5),
+    proStars: 5,
     notDoneAt: null,
-    noShow: null,
+    blamedId: null,
     confirmedByClientAt: null,
     completedAt: null,
     createdAt: hours(-2.5),
@@ -524,9 +529,10 @@ const bookings: DemoBooking[] = [
     professionalId: ME_ID,
     status: 'SCHEDULED',
     scheduledStart: hours(26),
+    startedAt: null,
     completedByProAt: null,
     notDoneAt: null,
-    noShow: null,
+    blamedId: null,
     confirmedByClientAt: null,
     completedAt: null,
     order: {
@@ -555,9 +561,10 @@ const bookings: DemoBooking[] = [
     professionalId: ME_ID,
     status: 'COMPLETED',
     scheduledStart: hours(-24 * 6),
+    startedAt: hours(-24 * 6),
     completedByProAt: hours(-24 * 6 + 3),
     notDoneAt: null,
-    noShow: null,
+    blamedId: null,
     confirmedByClientAt: hours(-24 * 5),
     completedAt: hours(-24 * 5),
     createdAt: hours(-24 * 8),
@@ -571,7 +578,6 @@ const bookings: DemoBooking[] = [
     client: { id: 'client-3', name: 'Roberto Lima', phone: '+5511955554444' },
     professional: { userId: ME_ID, user: { name: 'Matheus', phone: '+5511999990000' } },
     reviews: [],
-    otherReviewed: true,
     conversationId: null,
   },
   {
@@ -581,9 +587,10 @@ const bookings: DemoBooking[] = [
     professionalId: ME_ID,
     status: 'CANCELLED',
     scheduledStart: hours(-24 * 2),
+    startedAt: null,
     completedByProAt: null,
     notDoneAt: null,
-    noShow: null,
+    blamedId: 'client-4',
     confirmedByClientAt: null,
     completedAt: null,
     cancelledById: 'client-4',
@@ -605,17 +612,17 @@ const bookings: DemoBooking[] = [
 ];
 
 bookings.push({
-  // Fernando says the demo user did not come: "Eu fui" is still open.
+  // The day ended and the demo user did not type the code of Fernando.
   ...bookings.find((b) => b.id === 'booking-pro-3')!,
   id: 'booking-pro-4',
   orderId: 'work-4',
   clientId: 'client-5',
   status: 'NO_SHOW',
-  scheduledStart: hours(-5),
+  scheduledStart: hours(-24 * 5),
   cancelledById: null,
   cancelReason: null,
   cancelledAt: null,
-  noShow: { status: 'OPEN', contestUntil: hours(21) },
+  blamedId: ME_ID,
   client: { id: 'client-5', name: 'Fernando Dias', phone: null },
 });
 
@@ -631,7 +638,7 @@ const available: AvailableOrder[] = [
     category: 'Elétrica',
     neighborhood: 'Pinheiros',
     quote_count: 3,
-    client_cancellations: 0,
+    clientKeptPercent: 100,
     clientRating: { average: 4.7, count: 6 },
     client: { firstName: 'Fernanda', photoUrl: null },
   },
@@ -646,7 +653,7 @@ const available: AvailableOrder[] = [
     category: 'Elétrica',
     neighborhood: 'Vila Madalena',
     quote_count: 0,
-    client_cancellations: 0,
+    clientKeptPercent: null,
     clientRating: { average: null, count: 1 },
     client: { firstName: 'Paulo', photoUrl: null },
   },
@@ -661,7 +668,7 @@ const available: AvailableOrder[] = [
     category: 'Reformas',
     neighborhood: 'Perdizes',
     quote_count: 1,
-    client_cancellations: 2,
+    clientKeptPercent: 71,
     clientRating: { average: 3.8, count: 4 },
     client: { firstName: 'Cláudia', photoUrl: null },
   },
@@ -977,6 +984,8 @@ const bookingSummary = (b: DemoBooking): BookingSummary => ({
   clientId: b.clientId,
   status: b.status,
   scheduledStart: b.scheduledStart,
+  startedAt: b.startedAt,
+  createdAt: b.createdAt,
   completedByProAt: b.completedByProAt,
   notDoneAt: b.notDoneAt,
   completedAt: b.completedAt,
@@ -1002,6 +1011,7 @@ const myProfessional = () => ({
   categories: myCategories.map((s) => ({ category: cat(s) })),
   metrics: { averageRating: 4.8, ratingCount: 2 },
   completedBookings: 14,
+  keptPercent: 93,
 });
 const myReviews = [
   {
@@ -1021,19 +1031,27 @@ const myReviews = [
 ];
 /** Stars professionals gave the demo user as a client: below 3 the app shows "Novo no Lebre". */
 const myClientStars: number[] = [5];
-/** Blind reviews about the demo user that wait for their own review (Roberto's, on booking-pro-2). */
-const hiddenAboutMe = () =>
-  bookings.filter((b) => b.otherReviewed && !b.reviews.some((r) => r.authorId === ME_ID) && reviewWindowOpen(b)).length;
+/** Stars professionals gave the demo user, kept until they answer that the service is finished. */
+const keptAboutMe = () => bookings.filter((b) => b.clientId === ME_ID && b.status === 'SCHEDULED' && b.proStars).length;
 
-/** As in the API: 7 days after the job is confirmed (or the client cancelled) to review; null while not open. */
-function reviewUntil(b: DemoBooking): string | null {
-  const from = b.status === 'COMPLETED' ? (b.confirmedByClientAt ?? b.completedByProAt) : b.status === 'CANCELLED' ? b.cancelledAt : null;
-  return from ? new Date(new Date(from).getTime() + REVIEW_WINDOW_DAYS * 86_400_000).toISOString() : null;
-}
+const daysAfter = (iso: string, days: number) => new Date(new Date(iso).getTime() + days * 86_400_000).toISOString();
+/** As in the API: 3 days for the client to answer a finished service, 7 days to review once it is completed. */
+const answerUntil = (b: DemoBooking) => (b.status === 'SCHEDULED' && b.completedByProAt ? daysAfter(b.completedByProAt, 3) : null);
+const reviewUntil = (b: DemoBooking) =>
+  b.status === 'COMPLETED' && b.completedAt ? daysAfter(b.completedAt, REVIEW_WINDOW_DAYS) : answerUntil(b);
 const reviewWindowOpen = (b: DemoBooking) => {
   const until = reviewUntil(b);
   return !!until && Date.now() < new Date(until).getTime();
 };
+
+/** The client's word ends the service, and shows the stars the professional gave. */
+function completeDemo(b: DemoBooking) {
+  const t = new Date().toISOString();
+  Object.assign(b, { status: 'COMPLETED', confirmedByClientAt: t, completedAt: t });
+  if (b.proStars) b.reviews.push({ authorId: b.professionalId, stars: b.proStars });
+  const order = orders.find((o) => o.id === b.orderId);
+  if (order) order.status = 'COMPLETED';
+}
 
 /** Demo professionals as clients: the same few ratings for all of them. */
 const proAsClient = { stars: [5, 4, 5], done: 3 };
@@ -1063,6 +1081,7 @@ function publicProfile(id: string): PublicUserProfile {
     createdAt: hours(-24 * 200),
     asClient: ratingOf(c.stars),
     completedAsClient: c.done,
+    clientKeptPercent: c.done >= 5 ? 100 : null,
     isProfessional: !!pro,
     blockedByMe: blocked.has(id),
   };
@@ -1119,6 +1138,8 @@ function profile(id: string): ProfessionalProfile {
         ]
       : [],
     completedBookings: p.done,
+    keptPercent: keptPercent(p),
+    clientKeptPercent: null,
     asClient: ratingOf(proAsClient.stars),
     blockedByMe: blocked.has(p.id),
   };
@@ -1316,7 +1337,7 @@ const routes: [string, RegExp, Handler][] = [
         count: myClientStars.length,
       };
       return me.professional
-        ? { average: 4.8, count: myReviews.length, reviews: myReviews, asClient, waiting: hiddenAboutMe() }
+        ? { average: 4.8, count: myReviews.length, reviews: myReviews, asClient, clientKeptPercent: 100, waiting: keptAboutMe() }
         : {
             average: null,
             count: 0,
@@ -1328,7 +1349,8 @@ const routes: [string, RegExp, Handler][] = [
               author: { id: 'pro-3', name: 'João Batista', photoUrl: null, isProfessional: true },
             })),
             asClient,
-            waiting: 0,
+            clientKeptPercent: null,
+            waiting: keptAboutMe(),
           };
     },
   ],
@@ -1523,7 +1545,6 @@ const routes: [string, RegExp, Handler][] = [
         expiresAt: hours(b.type === 'DIRECT' ? 4 : 72),
         startWithinDays: b.startWithinDays ?? null,
         startBy: b.startWithinDays ? dayEnd(b.startWithinDays) : null,
-        renewed: false,
         description: b.description,
         category,
         targetProfessional: pro ? target(pro.id) : null,
@@ -1563,13 +1584,12 @@ const routes: [string, RegExp, Handler][] = [
         expiresAt: declined ? null : a.expires_at,
         startWithinDays: null,
         startBy: a.start_by,
-        renewed: false,
         description: a.description,
         category: categories.find((c) => c.name === a.category)!,
         targetProfessional: a.type === 'DIRECT' ? { userId: ME_ID, user: { name: me.name } } : null,
         photoUrls: [],
         myQuote: quotedByMe.has(a.id) ? { id: `quote-${a.id}`, status: 'SENT' } : null,
-        clientCancellations: a.client_cancellations,
+        clientKeptPercent: a.clientKeptPercent,
         clientRating: a.clientRating,
         client: a.client,
         address: { neighborhood: a.neighborhood, city: 'São Paulo' },
@@ -1608,28 +1628,20 @@ const routes: [string, RegExp, Handler][] = [
   ],
   [
     'POST',
-    /^\/orders\/([^/]+)\/open-to-all$/,
+    /^\/orders\/([^/]+)\/reopen$/,
     (m) => {
       const o = orders.find((x) => x.id === m[1])!;
-      if (o.type !== 'DIRECT' || o.status !== 'EXPIRED') throw new Error('Este pedido não pode ser aberto para todos.');
+      if (o.status !== 'EXPIRED' && o.status !== 'CANCELLED') throw new Error('Este pedido não pode ser reaberto agora.');
       Object.assign(o, {
         type: 'OPEN',
         status: 'OPEN',
-        expiresAt: hours(72),
+        expiresAt: null,
+        cancelReason: null,
+        cancelledAt: null,
+        noQuoteStage: 0,
+        waveStartedAt: new Date().toISOString(),
         startBy: o.startWithinDays ? dayEnd(o.startWithinDays) : null,
       });
-      return o;
-    },
-  ],
-  [
-    'POST',
-    /^\/orders\/([^/]+)\/renew$/,
-    (m) => {
-      const o = orders.find((x) => x.id === m[1])!;
-      o.status = 'OPEN';
-      o.renewed = true;
-      o.expiresAt = hours(72);
-      o.startBy = o.startWithinDays ? dayEnd(o.startWithinDays) : null;
       return o;
     },
   ],
@@ -1685,9 +1697,10 @@ const routes: [string, RegExp, Handler][] = [
         professionalId: p.id,
         status: 'SCHEDULED',
         scheduledStart: q.proposedStartDate,
+        startedAt: null,
         completedByProAt: null,
         notDoneAt: null,
-        noShow: null,
+        blamedId: null,
         confirmedByClientAt: null,
         completedAt: null,
         order: { type: o.type, description: o.description, category: o.category, address: SAMPLE_ADDRESS },
@@ -1745,30 +1758,25 @@ const routes: [string, RegExp, Handler][] = [
     (m) => {
       const b = bookings.find((x) => x.id === m[1]);
       if (!b) return b;
-      const answerUntil =
-        b.status === 'SCHEDULED' && b.completedByProAt
-          ? new Date(new Date(b.completedByProAt).getTime() + 3 * 86_400_000).toISOString()
-          : null;
-      return {
-        ...b,
-        answerUntil,
-        reviewUntil: reviewUntil(b),
-        otherReviewed: !!b.otherReviewed,
-      };
+      const startCode = b.clientId === ME_ID && b.status === 'SCHEDULED' && !b.startedAt ? DEMO_START_CODE : null;
+      return { ...b, startCode, answerUntil: answerUntil(b), reviewUntil: reviewUntil(b) };
     },
   ],
   [
     'POST',
-    /^\/bookings\/([^/]+)\/(done|confirm|not-done|contest|cancel|incidents)$/,
+    /^\/bookings\/([^/]+)\/(start|done|confirm|not-done|cancel)$/,
     (m, b) => {
       const booking = bookings.find((x) => x.id === m[1])!;
       const t = new Date().toISOString();
+      if (m[2] === 'start' && b.code !== DEMO_START_CODE) throw new Error('Código errado. Confira os 4 números com o cliente.');
+      if (m[2] === 'start') Object.assign(booking, { startedAt: t });
       if (m[2] === 'done') Object.assign(booking, { completedByProAt: t });
-      if (m[2] === 'not-done') Object.assign(booking, { completedByProAt: null, notDoneAt: t });
-      if (m[2] === 'contest' && booking.noShow) booking.noShow = { ...booking.noShow, status: 'CONTESTED' };
-      if (m[2] === 'confirm') Object.assign(booking, { status: 'COMPLETED', confirmedByClientAt: t, completedAt: t });
+      if (m[2] === 'not-done') Object.assign(booking, { completedByProAt: null, notDoneAt: t, reviews: [], proStars: undefined });
+      if (m[2] === 'confirm') completeDemo(booking);
       if (m[2] === 'cancel') {
         Object.assign(booking, { status: 'CANCELLED', cancelledById: ME_ID, cancelReason: b?.reason ?? null, cancelledAt: t });
+        const late = !booking.startedAt && Date.now() - new Date(booking.scheduledStart).getTime() >= LATE_TOLERANCE_MINUTES * 60_000;
+        booking.blamedId = late ? booking.professionalId : ME_ID;
         // Who cancelled and why stay in the chat (the demo chats are the ones where the demo user is the client).
         if (booking.clientId === ME_ID) {
           pushMessage(conversationFor(booking.professionalId), {
@@ -1780,10 +1788,8 @@ const routes: [string, RegExp, Handler][] = [
           });
         }
       }
-      if (m[2] === 'incidents' && b?.type === 'NO_SHOW')
-        Object.assign(booking, { status: 'NO_SHOW', noShow: { status: 'OPEN', contestUntil: hours(24) } });
       const order = orders.find((o) => o.id === booking.orderId);
-      const orderStatus = { COMPLETED: 'COMPLETED', CANCELLED: 'CANCELLED', NO_SHOW: 'OPEN' } as const;
+      const orderStatus = { COMPLETED: 'COMPLETED', CANCELLED: 'CANCELLED', NO_SHOW: 'EXPIRED' } as const;
       if (order && booking.status in orderStatus) order.status = orderStatus[booking.status as keyof typeof orderStatus];
       // Only the booking itself, like the API: the people, order and quote come from GET /bookings/:id.
       const { client: _client, professional: _professional, order: _order, quote: _quote, reviews: _reviews, ...row } = booking;
@@ -1797,9 +1803,8 @@ const routes: [string, RegExp, Handler][] = [
       const booking = bookings.find((x) => x.id === m[1])!;
       if (!reviewWindowOpen(booking)) throw new Error('O prazo para avaliar este serviço acabou.');
       booking.reviews.push({ authorId: ME_ID, stars: b.stars });
-      // Blind: once both sides reviewed, each one sees the other's stars.
-      if (booking.otherReviewed)
-        booking.reviews.push({ authorId: booking.clientId === ME_ID ? booking.professionalId : booking.clientId, stars: 5 });
+      // As in the API: the client's review completes the service.
+      if (booking.clientId === ME_ID && booking.status === 'SCHEDULED') completeDemo(booking);
       return {};
     },
   ],

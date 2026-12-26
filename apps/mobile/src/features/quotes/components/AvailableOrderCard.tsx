@@ -1,8 +1,8 @@
 import { MAX_QUOTES_PER_ORDER, type AvailableOrder, type ClientCard, type ClientRating as Rating } from '@lebre/shared';
 import { router } from 'expo-router';
-import { CalendarClock, CircleX, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star } from 'lucide-react-native';
+import { CalendarClock, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star } from 'lucide-react-native';
 import { View } from 'react-native';
-import { AppText, Avatar, Badge, Button, CategoryIcon, FittedText, SlotsBar, Sticker } from '@/components';
+import { AppText, Avatar, Button, CategoryIcon, FittedText, KeptBadge, SlotsBar, Sticker } from '@/components';
 import { DELETED_ACCOUNT, isDeleted, timeAgo, timeLeft, wantedBy } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
@@ -24,6 +24,7 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
           </View>
           <CategoryIcon slug={order.categorySlug} size={42} />
         </View>
+        <KeptBadge percent={order.clientKeptPercent} />
         <View style={{ gap: 4 }}>
           <AppText variant="small" color={colors.muted}>
             <AppText variant="small" style={{ fontWeight: '800' }}>
@@ -85,17 +86,6 @@ function Meta({ icon: Icon, text }: { icon: LucideIcon; text: string }) {
         {text}
       </AppText>
     </View>
-  );
-}
-
-/** How many booked services this client cancelled before, so the professional can decide. */
-export function ClientCancellations({ count }: { count: number }) {
-  return (
-    <Badge
-      label={`Cliente já cancelou ${count} ${count === 1 ? 'serviço agendado' : 'serviços agendados'}`}
-      color={colors.category.coral}
-      icon={CircleX}
-    />
   );
 }
 

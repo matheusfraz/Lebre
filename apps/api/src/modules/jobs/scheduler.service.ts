@@ -3,7 +3,6 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from '../../database/prisma.service';
 import { AdminService } from '../admin/admin.service';
 import { BookingsService } from '../bookings/bookings.service';
-import { NoShowsService } from '../bookings/no-shows.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { OrdersService } from '../orders/orders.service';
 import { RankingService } from '../ranking/ranking.service';
@@ -27,7 +26,6 @@ export class SchedulerService {
     private readonly prisma: PrismaService,
     private readonly orders: OrdersService,
     private readonly bookings: BookingsService,
-    private readonly noShows: NoShowsService,
     private readonly ranking: RankingService,
     private readonly subscriptions: SubscriptionsService,
     private readonly pix: PixService,
@@ -44,6 +42,7 @@ export class SchedulerService {
       () => this.orders.processDirectDeadlines(),
       () => this.orders.processSecondWave(),
       () => this.orders.processNoQuoteStages(),
+      () => this.bookings.processNotStarted(),
       () => this.notifications.processQueue(),
       () => this.asaasWebhook.processPending(),
     ]);
@@ -51,7 +50,7 @@ export class SchedulerService {
 
   @Cron('*/15 * * * *')
   everyQuarterHour() {
-    return this.run('quarter', [() => this.ranking.refreshMetrics(), () => this.noShows.processUnanswered()]);
+    return this.run('quarter', [() => this.ranking.refreshMetrics(), () => this.bookings.processDayReminders()]);
   }
 
   @Cron(CronExpression.EVERY_HOUR)

@@ -1,3 +1,4 @@
+import { BookingsService } from '../../src/modules/bookings/bookings.service';
 import { BusinessRules } from '../../src/config/business-rules';
 import { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { OrdersService } from '../../src/modules/orders/orders.service';
@@ -54,11 +55,12 @@ describe('Scheduled steps', () => {
     expect(await orderOf(order.id)).toMatchObject({ status: 'OPEN', noQuoteStage: 0, nextStageAt: expect.any(Date) });
   });
 
-  it('an order open again after a missed service goes on through the stages', async () => {
+  it('an order reopened after a service that did not start goes on through the stages', async () => {
     const { client, pro, order } = await openOrder();
     const booking = await flow.accept(client, (await flow.quote(pro, order.id)).id);
-    await t.prisma.booking.update({ where: { id: booking.id }, data: { scheduledStart: new Date(Date.now() - 3600_000) } });
-    expect((await (await t.as(client)).post(`/bookings/${booking.id}/incidents`).send({ type: 'NO_SHOW' })).status).toBe(201);
+    await t.prisma.booking.update({ where: { id: booking.id }, data: { scheduledStart: new Date(Date.now() - 24 * 3600_000) } });
+    await t.app.get(BookingsService).processNotStarted();
+    expect((await (await t.as(client)).post(`/orders/${order.id}/reopen`)).status).toBe(201);
     await makeDue(order.id);
     await orders().processNoQuoteStages();
     expect((await orderOf(order.id)).noQuoteStage).toBe(1);
@@ -141,7 +143,17 @@ describe('Scheduled steps', () => {
     const webhook = { processPending: jest.fn().mockResolvedValue(0) };
     const none = undefined as never;
     const queueOwner = t.app.get(NotificationsService);
-    await new SchedulerService(t.prisma, orders(), none, none, none, none, none, webhook as never, queueOwner, none).everyMinute();
+    await new SchedulerService(
+      t.prisma,
+      orders(),
+      t.app.get(BookingsService),
+      none,
+      none,
+      none,
+      webhook as never,
+      queueOwner,
+      none,
+    ).everyMinute();
     expect(webhook.processPending).toHaveBeenCalled();
     expect((await orderOf(first.order.id)).noQuoteStage).toBe(0);
     expect((await orderOf(second.order.id)).noQuoteStage).toBe(1);

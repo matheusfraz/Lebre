@@ -3,7 +3,8 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { PrismaService } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
 import { CitiesService } from '../cities/cities.service';
-import { clientRating, clientRatingOf, isActiveProfessional, reviewAuthor, reviewAuthorSelect } from '../reviews/reviews.service';
+import { keptPercentOf } from '../bookings/kept-services';
+import { clientRating, clientRatingOf, isActiveProfessional, reviewAuthor, reviewAuthorSelect } from '../reviews/ratings';
 import { CepService } from '../../integrations/cep/cep.service';
 import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
@@ -137,13 +138,13 @@ export class UsersService {
   }
 
   /**
-   * Reviews other people left about me (as a client or as a professional), newest first. Blind
-   * reviews still waiting for my own review (or the end of the window) only count in `waiting`.
-   * `asClient` is my rating as a client, as professionals see it.
+   * Reviews other people left about me (as a client or as a professional), newest first. The ones
+   * professionals left while they wait for me only count in `waiting`. `asClient` is my rating as a client and
+   * `clientKeptPercent` my services kept, as professionals see them.
    */
   async myReviews(userId: string) {
     const visible = { targetId: userId, revealAt: { lte: new Date() } };
-    const [reviews, totals, asClient, waiting] = await Promise.all([
+    const [reviews, totals, asClient, waiting, clientKeptPercent] = await Promise.all([
       this.prisma.review.findMany({
         where: visible,
         orderBy: { createdAt: 'desc' },
@@ -153,13 +154,15 @@ export class UsersService {
       // The work rating counts only reviews about my work; my rating as a client is apart (stars only).
       this.prisma.review.aggregate({ where: { ...visible, about: 'PROFESSIONAL' }, _avg: { stars: true }, _count: true }),
       this.prisma.review.aggregate({ where: { ...visible, about: 'CLIENT' }, _avg: { stars: true }, _count: true }),
-      this.prisma.review.count({ where: { targetId: userId, revealAt: { gt: new Date() } } }),
+      this.prisma.review.count({ where: { targetId: userId, revealAt: null } }),
+      keptPercentOf(this.prisma, 'client', userId),
     ]);
     return {
       average: totals._avg.stars,
       count: totals._count,
       reviews: reviews.map((r) => ({ ...r, author: reviewAuthor(this.storage, r.author) })),
       asClient: clientRating({ avg: asClient._avg.stars, count: asClient._count }),
+      clientKeptPercent,
       waiting,
     };
   }
@@ -185,8 +188,9 @@ export class UsersService {
       },
     });
     if (!user) throw new NotFoundException('User not found');
-    const [asClient, completedAsClient] = await Promise.all([
+    const [asClient, clientKeptPercent, completedAsClient] = await Promise.all([
       clientRatingOf(this.prisma, id),
+      keptPercentOf(this.prisma, 'client', id),
       this.prisma.booking.count({ where: { clientId: id, status: 'COMPLETED' } }),
     ]);
     const home = user.addresses[0];
@@ -198,6 +202,7 @@ export class UsersService {
       state: home?.state ?? null,
       createdAt: user.createdAt,
       asClient,
+      clientKeptPercent,
       completedAsClient,
       // The app shows the professional profile instead (GET /professionals/:id), which has both ratings.
       isProfessional: isActiveProfessional(user.professional),

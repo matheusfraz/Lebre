@@ -50,12 +50,14 @@ No início, o Lebre funciona apenas nas cidades indicadas no aplicativo, começa
 
 - Antes de o serviço ser agendado, cliente e profissional podem cancelar livremente.
 - Depois de agendado, quem cancelar precisa informar o motivo. O cancelamento e o motivo ficam registrados no histórico da conversa e podem ser considerados pelo Lebre ao avaliar condutas.
+- No dia do serviço, o cliente passa um código de 4 números ao profissional, que o digita no aplicativo para começar. Se o código não for digitado até 23h59, o serviço é encerrado como não realizado.
+- Cada perfil mostra a porcentagem de serviços cumpridos, a partir de 5 serviços. Um serviço cancelado conta contra quem cancelou. Contam contra o profissional o serviço não realizado e o que o cliente cancelar depois de 30 minutos de atraso.
 - Como o pagamento do serviço é feito fora do aplicativo, devoluções, sinais e multas combinados entre as partes são resolvidos entre elas.
 
 ## 8. Avaliações
 
 - Depois de um serviço, o cliente pode avaliar o profissional de 1 a 5 estrelas. O comentário escrito só é liberado para quem fechou negócio.
-- O profissional avalia o cliente só com estrelas. As notas são "às cegas": ficam visíveis depois que os dois avaliarem ou depois de 7 dias.
+- O profissional avalia o cliente só com estrelas. As notas aparecem na hora. Se o profissional avaliar antes de o cliente confirmar que o serviço terminou, a nota dele aparece quando o serviço for concluído.
 - A média do cliente aparece apenas para profissionais. Quem tem menos de 3 avaliações aparece como "Novo no Lebre".
 - As avaliações devem ser honestas e sobre o serviço. O Lebre pode remover avaliações falsas, ofensivas, combinadas ou que violem estes Termos.
 

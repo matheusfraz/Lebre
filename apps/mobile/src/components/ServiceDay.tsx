@@ -8,19 +8,22 @@ const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', '
 
 interface ServiceDayProps {
   start: string;
+  /** Under the day, instead of its hour: "começou às 13h05". */
+  detail?: string;
   label?: string;
   /** The top of the leaf in purple, over a background that is already yellow or lilac. */
   onColor?: boolean;
 }
 
 /** The day and hour of a service, as a leaf of a calendar with the same day written beside it. */
-export function ServiceDay({ start, label, onColor }: ServiceDayProps) {
+export function ServiceDay({ start, detail, label, onColor }: ServiceDayProps) {
   const date = new Date(start);
+  const hour = detail ?? `às ${formatClock(start)}`;
   const weekday = WEEKDAYS[date.getDay()];
   return (
     <View
       accessible
-      accessibilityLabel={`${label ?? 'Dia do serviço'}: ${weekday}, ${formatDay(start)}, às ${formatClock(start)}`}
+      accessibilityLabel={`${label ?? 'Dia do serviço'}: ${weekday}, ${formatDay(start)}, ${hour}`}
       style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
     >
       <View style={styles.leaf}>
@@ -45,7 +48,7 @@ export function ServiceDay({ start, label, onColor }: ServiceDayProps) {
         <AppText variant="h2">
           {weekday}, {formatDay(start)}
         </AppText>
-        <AppText variant="h3">às {formatClock(start)}</AppText>
+        <AppText variant="h3">{hour}</AppText>
       </View>
     </View>
   );

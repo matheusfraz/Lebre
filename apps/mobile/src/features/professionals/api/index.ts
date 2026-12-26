@@ -72,6 +72,8 @@ export interface MyProfessional {
   categories: { category: Category }[];
   metrics: { averageRating: number | null; ratingCount: number } | null;
   completedBookings: number;
+  /** Services kept, out of 100. Null below 5 services. */
+  keptPercent: number | null;
 }
 
 export type ProfessionalChanges = Partial<Pick<MyProfessional, 'description' | 'cityId'>>;

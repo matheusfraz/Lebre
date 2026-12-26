@@ -1,6 +1,6 @@
 import { MAX_QUOTES_PER_ORDER, type OrderDetail } from '@lebre/shared';
 import { Redirect, router } from 'expo-router';
-import { Bell, CalendarCheck, Handshake, Hourglass, type LucideIcon, RefreshCw, UserRound, X } from 'lucide-react-native';
+import { Bell, CalendarCheck, Handshake, Hourglass, type LucideIcon, UserRound, X } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { AppText, Button, ConfirmModal, Loading, PersonRow, StepsPage, Sticker } from '@/components';
@@ -9,10 +9,11 @@ import { useAcceptQuote, useDismissQuotes, useQuotes, useRejectQuote } from '@/f
 import { isActiveQuote, QuoteCard } from '@/features/quotes/components/QuoteCard';
 import { firstName, formatClock, isDeleted, personName, timeAgo, timeLeft, wantedBy } from '@/lib/format';
 import { border, colors, spacing } from '@/theme';
-import { useDemandAlert, useOpenToAll, useRenewOrder } from '../api';
+import { useDemandAlert, useReopenOrder } from '../api';
 import { serviceOf, stepsOf } from '../service';
 import { CancelOrderBox } from './CancelOrderBox';
 import { OrderBrief } from './OrderBrief';
+import { ReopenButton } from './ReopenButton';
 
 interface ClientOrderProps {
   order: OrderDetail;
@@ -22,7 +23,8 @@ interface ClientOrderProps {
 
 /**
  * An order as its client sees it, on the second step of the path: choosing among the quotes, or waiting for the answer
- * of the one professional it was sent to. From the accepted quote on, the screen of its service takes over.
+ * of the one professional it was sent to. From the accepted quote on, the screen of its service takes over. One that ended
+ * can be reopened, for every professional of the category in the city.
  */
 export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps) {
   const quotes = useQuotes(o.id, true);
@@ -31,11 +33,11 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
   const reject = useRejectQuote(o.id);
   const dismiss = useDismissQuotes(o.id);
   const [dismissing, setDismissing] = useState(false);
-  const openToAll = useOpenToAll();
+  const reopen = useReopenOrder();
 
   const direct = o.type === 'DIRECT';
   const looking = o.status === 'OPEN' || o.status === 'NEGOTIATING';
-  const service = looking ? undefined : serviceOf(o.id, bookings.data ?? []);
+  const service = looking ? undefined : serviceOf(o, bookings.data ?? []);
   // Right after accepting, `onAccept` is already on its way there.
   if (service && !accept.isSuccess) return <Redirect href={`/bookings/${service.id}`} />;
 
@@ -75,6 +77,8 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
     />
   );
 
+  const reopenButton = <ReopenButton order={o} loading={reopen.isPending} onPress={() => reopen.mutate(o.id, { onError })} />;
+
   /** Where the order stands: the title, what goes beside it, and the main card. */
   function now(): { title: string; aside?: string; icon: LucideIcon; stopped?: boolean; card?: ReactNode } {
     if (o.status === 'CANCELLED')
@@ -82,9 +86,10 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
         title: 'Você cancelou este pedido',
         icon: X,
         stopped: true,
-        card: o.cancelReason && (
+        card: (
           <Card>
-            <AppText>Motivo: {o.cancelReason}</AppText>
+            {o.cancelReason && <AppText>Motivo: {o.cancelReason}</AppText>}
+            {reopenButton}
           </Card>
         ),
       };
@@ -104,17 +109,7 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
           <Card>
             {person}
             {o.declineReason && <AppText>“{o.declineReason}”</AppText>}
-            <Button
-              label="Abrir para todos"
-              variant="secondary"
-              flat
-              compact
-              loading={openToAll.isPending}
-              onPress={() => openToAll.mutate(o.id, { onError })}
-            />
-            <AppText variant="small" color={colors.muted}>
-              O mesmo pedido vai para os profissionais da região, sem você escrever de novo.
-            </AppText>
+            {reopenButton}
           </Card>
         ),
       };
@@ -128,14 +123,14 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
             {o.status === 'OPEN' && o.expiresAt && <Deadline from={o.waveStartedAt ?? o.createdAt} until={o.expiresAt} />}
             <AppText variant="small" color={colors.muted}>
               {o.status === 'OPEN'
-                ? `Só ${name} vê este pedido. Sem resposta até lá, você pode abrir para todos.`
+                ? `Só ${name} vê este pedido. Sem resposta até lá, você pode abrir o pedido para todos.`
                 : `Só ${name} vê este pedido.`}
             </AppText>
           </Card>
         ),
       };
     if (direct) return { title: `${name} respondeu`, aside: timeAgo(active[0].createdAt), icon: Handshake };
-    if (o.status === 'EXPIRED') return { title: 'Pedido expirado', icon: X, stopped: true, card: <Ideas order={o} onError={onError} /> };
+    if (o.status === 'EXPIRED') return { title: 'Pedido expirado', icon: X, stopped: true, card: <Card>{reopenButton}</Card> };
     const count = `${active.length} de ${MAX_QUOTES_PER_ORDER}`;
     if (active.length) return { title: 'Escolha um orçamento', aside: count, icon: Handshake };
     return {
@@ -294,27 +289,12 @@ function Deadline({ from, until }: { from: string; until: string }) {
   );
 }
 
-/** No quotes for a while, or the order expired: what the client can do. */
+/** No quotes for a while: what the client can do. */
 function Ideas({ order: o, onError }: { order: OrderDetail; onError: (e: Error) => void }) {
-  const renew = useRenewOrder();
   const alert = useDemandAlert();
   return (
-    <Sticker shadow={o.status === 'EXPIRED'} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
-      <AppText variant="h3">{o.status === 'EXPIRED' ? 'O que você quer fazer?' : 'Está demorando?'}</AppText>
-      {o.status === 'EXPIRED' && !o.renewed && !!o.startWithinDays && (
-        <AppText>Ao renovar, o prazo conta de novo: em até {o.startWithinDays} dias.</AppText>
-      )}
-      {o.status === 'EXPIRED' && !o.renewed && (
-        <Button
-          label="Renovar pedido"
-          icon={RefreshCw}
-          variant="secondary"
-          flat
-          compact
-          loading={renew.isPending}
-          onPress={() => renew.mutate(o.id, { onError })}
-        />
-      )}
+    <Sticker shadow={false} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+      <AppText variant="h3">Está demorando?</AppText>
       <Button
         label="Refazer com outra descrição"
         variant="outline"

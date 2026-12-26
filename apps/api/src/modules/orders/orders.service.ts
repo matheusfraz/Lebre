@@ -16,7 +16,8 @@ import { Prisma, type Order } from '../../generated/prisma/client.js';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
 import { directDeadlineAt, nextNoQuoteStageAt, startByFor } from './deadlines';
-import { clientRating, visibleReview } from '../reviews/reviews.service';
+import { keptCountsSql, keptPercent, keptPercentOf } from '../bookings/kept-services';
+import { clientRating, clientRatingOf } from '../reviews/ratings';
 import { isBlockedBetween, notBlockedSql } from '../safety/blocks';
 import { reopenIfNoQuotes } from '../quotes/reopen-order';
 import { hasCurrentQuoteSql, isStaleQuote } from '../quotes/stale-quote';
@@ -149,7 +150,8 @@ export class OrdersService {
         category_slug: string;
         neighborhood: string;
         quote_count: number;
-        client_cancellations: number;
+        kept: number;
+        broken: number;
         client_rating_avg: number | null;
         client_rating_count: number;
         expires_at: Date | null;
@@ -160,7 +162,7 @@ export class OrdersService {
     >`
       SELECT o.id, o.type, o.description, o.created_at, o.expires_at, o.start_by, c.name AS category, c.slug AS category_slug, a.neighborhood,
              (SELECT COUNT(*)::int FROM quotes q WHERE q.order_id = o.id AND q.status IN ('SENT', 'PAUSED')) AS quote_count,
-             (SELECT COUNT(*)::int FROM bookings b WHERE b.client_id = o.client_id AND b.cancelled_by_id = o.client_id) AS client_cancellations,
+             ks.kept, ks.broken,
              cr.avg AS client_rating_avg, cr.count AS client_rating_count,
              cu.name AS client_name, cu.photo_path AS client_photo_path
       FROM order_visibility v
@@ -172,6 +174,7 @@ export class OrdersService {
         SELECT AVG(r.stars)::float AS avg, COUNT(*)::int AS count FROM reviews r
         WHERE r.target_id = o.client_id AND r.about = 'CLIENT' AND r.reveal_at <= (now() AT TIME ZONE 'UTC')
       ) cr
+      CROSS JOIN LATERAL (${keptCountsSql('client', Prisma.sql`o.client_id`)}) ks
       WHERE v.professional_id = ${pro.id}::uuid
         AND o.status IN ('OPEN', 'NEGOTIATING')
         AND (o.type = 'DIRECT' OR ${pro.suspended} = false)
@@ -182,12 +185,13 @@ export class OrdersService {
       ORDER BY (o.type = 'DIRECT') DESC, v.released_at DESC
       LIMIT ${query.pageSize} OFFSET ${query.skip}
     `;
-    return rows.map(({ category_slug, client_rating_avg, client_rating_count, client_name, client_photo_path, ...r }) => ({
+    return rows.map(({ category_slug, client_rating_avg, client_rating_count, client_name, client_photo_path, kept, broken, ...r }) => ({
       ...r,
       categorySlug: category_slug,
       // Like ride apps: the professional sees who asked (first name and photo) before quoting, never the full name.
       client: this.clientCard(client_name, client_photo_path, null),
       clientRating: clientRating({ avg: client_rating_avg, count: client_rating_count }),
+      clientKeptPercent: keptPercent({ kept, broken }),
     }));
   }
 
@@ -245,18 +249,10 @@ export class OrdersService {
     const photos = await Promise.all(order.photos.map((p) => this.storage.createDownloadUrl(p.path)));
     const fullAddress = isClient || order.bookings.length > 0;
     const { visibility, bookings, quotes, address, client, ...rest } = order;
-    // Professionals see how many booked services this client cancelled before.
-    const clientCancellations = isClient
-      ? null
-      : await this.prisma.booking.count({ where: { clientId: order.clientId, cancelledById: order.clientId } });
-    // ...and the stars professionals gave this client ("Novo no Lebre" below the minimum).
-    const ratingTotals = isClient
-      ? null
-      : await this.prisma.review.aggregate({
-          where: { targetId: order.clientId, about: 'CLIENT', ...visibleReview() },
-          _avg: { stars: true },
-          _count: true,
-        });
+    // Professionals see how many of their services this client kept, and the stars other professionals gave them.
+    const [clientKeptPercent, rating] = isClient
+      ? [null, null]
+      : await Promise.all([keptPercentOf(this.prisma, 'client', order.clientId), clientRatingOf(this.prisma, order.clientId)]);
     return {
       ...rest,
       targetProfessional: this.targetCard(rest.targetProfessional),
@@ -264,9 +260,9 @@ export class OrdersService {
       ...(!isClient && rest.targetProfessionalId !== user.id
         ? { targetProfessional: null, targetProfessionalId: null, declinedAt: null, declineReason: null, deadlineMissedAt: null }
         : {}),
-      clientCancellations,
+      clientKeptPercent,
       client: isClient ? null : this.clientCard(client.name, client.photoPath, client.deletedAt),
-      clientRating: ratingTotals ? clientRating({ avg: ratingTotals._avg.stars, count: ratingTotals._count }) : null,
+      clientRating: rating,
       photoUrls: photos,
       // A quote from before the order was reopened no longer counts: the professional can quote again.
       myQuote:
@@ -365,21 +361,23 @@ export class OrdersService {
   }
 
   /**
-   * A direct order whose professional did not answer in time waits for the client to choose:
-   * send it to every professional (it becomes an open order) or cancel it.
+   * The client starts a stopped order over, as many times as needed: a direct one refused or not answered, one that
+   * expired, or one whose service was cancelled or not started. It goes to every professional of the category in the city,
+   * and the days to start count again. What weighed on someone's percentage stays.
    */
-  async openToAll(client: AuthUser, id: string) {
+  async reopen(client: AuthUser, id: string) {
     const result = await this.prisma.$transaction(async (tx) => {
       const order = await this.lockOwn(client.id, id, tx);
-      if (order.type !== 'DIRECT' || order.status !== 'EXPIRED') {
-        throw new BadRequestException('Este pedido não pode ser aberto para todos agora.');
-      }
-      const opened = await tx.order.update({
+      if (order.status !== 'EXPIRED' && order.status !== 'CANCELLED')
+        throw new BadRequestException('Este pedido não pode ser reaberto agora.');
+      const reopened = await tx.order.update({
         where: { id },
         data: {
           type: 'OPEN',
           status: 'OPEN',
           expiresAt: null,
+          cancelReason: null,
+          cancelledAt: null,
           startBy: startByFor(order.startWithinDays),
           noQuoteStage: 0,
           currentWave: 1,
@@ -387,38 +385,11 @@ export class OrdersService {
           nextStageAt: nextNoQuoteStageAt(0),
         },
       });
-      return { opened, released: await this.ranking.releaseFirstWave(id, tx) };
+      return { reopened, released: await this.ranking.releaseFirstWave(id, tx) };
     });
     this.notifications.sendSoon();
     this.ranking.announce(id, result.released);
-    return result.opened;
-  }
-
-  /** An expired open order can be renewed once: it goes back to stage 0. */
-  async renew(client: AuthUser, id: string) {
-    const result = await this.prisma.$transaction(async (tx) => {
-      const order = await this.lockOwn(client.id, id, tx);
-      if (order.type !== 'OPEN' || order.status !== 'EXPIRED' || order.renewed)
-        throw new BadRequestException('Este pedido não pode ser renovado.');
-      const renewed = await tx.order.update({
-        where: { id },
-        data: {
-          status: 'OPEN',
-          type: 'OPEN',
-          renewed: true,
-          startBy: startByFor(order.startWithinDays),
-          noQuoteStage: 0,
-          currentWave: 1,
-          waveStartedAt: new Date(),
-          expiresAt: null,
-          nextStageAt: nextNoQuoteStageAt(0),
-        },
-      });
-      return { renewed, released: await this.ranking.releaseFirstWave(id, tx) };
-    });
-    this.notifications.sendSoon();
-    this.ranking.announce(id, result.released);
-    return result.renewed;
+    return result.reopened;
   }
 
   /** "Tell me when a professional is available nearby", stored as a demand alert. Asking again keeps the one still waiting. */
@@ -465,7 +436,7 @@ export class OrdersService {
 
   /**
    * Open orders whose first wave went out 2 h ago with fewer than 5 quotes become visible to every eligible
-   * professional. Counted from the current first wave (`waveStartedAt`), so a renewed or reopened order gets its 2 h again.
+   * professional. Counted from the current first wave (`waveStartedAt`), so a reopened order gets its 2 h again.
    */
   async processSecondWave(): Promise<number> {
     const waves: { orderId: string; released: string[] }[] = [];
@@ -488,7 +459,7 @@ export class OrdersService {
 
   /**
    * Direct orders without an answer in time (4 h) expire. The client then chooses in the app:
-   * open to every professional (openToAll) or cancel.
+   * open to every professional (`reopen`) or cancel.
    */
   async processDirectDeadlines(): Promise<number> {
     // A direct order waiting always has a deadline. Without one, its only quote was rejected before that ended the wait
@@ -579,7 +550,7 @@ export class OrdersService {
           {
             type: 'order.no_quotes',
             title: 'Seu pedido expirou',
-            body: order.renewed ? 'Faça um pedido novo quando quiser tentar de novo' : 'Você pode renovar o pedido uma vez',
+            body: 'Reabra o pedido quando quiser tentar de novo',
             data: { orderId: order.id },
           },
           tx,
@@ -593,7 +564,7 @@ export class OrdersService {
 
   /**
    * Orders whose last day went by without a chosen quote expire, with the quotes still waiting (their start is gone
-   * too). The client can renew it, or open a direct one to everyone, and the days count again from there.
+   * too). The client can reopen it, and the days count again from there.
    */
   async processPassedDeadlines(): Promise<number> {
     const updated: { users: string[]; orderId: string }[] = [];
@@ -610,9 +581,7 @@ export class OrdersService {
           body:
             order.type === 'DIRECT'
               ? 'Abra o pedido para todos os profissionais ou cancele'
-              : order.renewed
-                ? 'Faça um pedido novo quando quiser tentar de novo'
-                : 'Você pode renovar o pedido uma vez',
+              : 'Reabra o pedido quando quiser tentar de novo',
           data: { orderId: order.id },
         },
         tx,

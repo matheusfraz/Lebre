@@ -8,6 +8,8 @@ import { SupabaseStorageService } from '../../integrations/supabase/supabase-sto
 import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { keptPercentOf } from '../bookings/kept-services';
+import { newStartCode } from '../bookings/start-code';
 import { CapacityService } from '../professionals/capacity.service';
 import { assertTakesNewWork, isDirectTo } from '../professionals/takes-work';
 import { RankingService } from '../ranking/ranking.service';
@@ -169,10 +171,12 @@ export class QuotesService {
         booking: { select: { status: true } },
       },
     });
-    return quotes.map((q) => ({
+    const kept = await Promise.all(quotes.map((q) => keptPercentOf(this.prisma, 'professional', q.professionalId)));
+    return quotes.map((q, i) => ({
       ...q,
       professional: {
         ...q.professional,
+        keptPercent: kept[i],
         user: withPhotoUrl(this.storage, q.professional.user),
         metrics: shownMetrics(q.professional.metrics),
       },
@@ -221,6 +225,7 @@ export class QuotesService {
           professionalId: quote.professionalId,
           clientId: client.id,
           scheduledStart: quote.proposedStartDate,
+          code: { create: { code: newStartCode() } },
         },
       });
       await this.capacity.recompute(quote.professionalId, tx);
@@ -238,7 +243,7 @@ export class QuotesService {
         {
           type: 'quote.accepted',
           title: 'Seu orçamento foi aceito',
-          body: 'Veja o endereço e combine os detalhes',
+          body: 'Veja o endereço. No dia, peça o código ao cliente para começar',
           data: { orderId: order.id, bookingId: booking.id },
         },
         tx,

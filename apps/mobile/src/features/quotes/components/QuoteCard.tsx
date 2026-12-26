@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { CalendarClock } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
-import { AppText, Badge, Button, ConfirmModal, PersonRow, Sticker } from '@/components';
+import { AppText, Badge, Button, ConfirmModal, KeptBadge, PersonRow, Sticker } from '@/components';
 import { bookingStatusStyle, firstName, formatSchedule, isDeleted, personName, serviceFell } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { QuoteDay } from './QuoteDay';
@@ -47,6 +47,7 @@ export function QuoteCard({ quote, direct, shadow = false, onAccept, onReject, a
         value={formatBRL(quote.amountCents)}
         onPress={deleted ? undefined : () => router.push(`/professionals/${p.userId}`)}
       />
+      <KeptBadge percent={p.keptPercent} />
       {quote.message && <AppText>“{quote.message}”</AppText>}
 
       {active ? (
@@ -100,7 +101,7 @@ export function QuoteCard({ quote, direct, shadow = false, onAccept, onReject, a
       <ConfirmModal
         visible={refusing}
         title={`Recusar o orçamento${firstName(p.user.name) && !deleted ? ` de ${firstName(p.user.name)}` : ''}?`}
-        message="Depois você pode abrir o pedido para todos os profissionais."
+        message="Depois você pode reabrir o pedido para todos os profissionais."
         confirmLabel="Recusar"
         cancelLabel="Voltar"
         onCancel={() => setRefusing(false)}

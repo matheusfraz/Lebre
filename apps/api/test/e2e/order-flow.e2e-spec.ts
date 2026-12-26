@@ -68,10 +68,10 @@ describe('Order flow', () => {
     expect(details.body.conversationId).toEqual(expect.any(String));
     expect(await db().message.count({ where: { bookingId: booking.id } })).toBe(1);
 
-    // 7. Service: booked until the day comes, then finished by the professional and by the client.
+    // 7. Service: booked until the day comes, then started with the client's code, and finished by both.
     const proAgent = await t.as(pro);
     expect((await proAgent.post(`/bookings/${booking.id}/done`)).status).toBe(400);
-    await flow.arrive(booking.id);
+    await flow.start(pro, booking.id);
     expect((await proAgent.post(`/bookings/${booking.id}/done`)).body).toMatchObject({
       status: 'SCHEDULED',
       completedByProAt: expect.any(String),
@@ -118,7 +118,7 @@ describe('Order flow', () => {
     const first = await direct(pro);
     expect((await as.post(`/quotes/${(await flow.quote(pro, first)).id}/reject`)).status).toBe(201);
     expect(await status(first)).toBe('EXPIRED');
-    expect((await as.post(`/orders/${first}/open-to-all`)).status).toBe(201);
+    expect((await as.post(`/orders/${first}/reopen`)).status).toBe(201);
     expect(await status(first)).toBe('OPEN');
 
     // It no longer blocks another order to the same professional.
@@ -207,7 +207,7 @@ describe('Order flow', () => {
       expect((await (await t.as(client)).post(`/orders/${order.id}/cancel`)).status).toBe(400);
     });
 
-    it('the client cancels a booked service: order cancelled, counted in their history, only the professional reviews', async () => {
+    it('the client cancels a booked service: order cancelled, it weighs on them and nobody reviews', async () => {
       const category = await fx.category();
       const client = await fx.user();
       const pro = await fx.professional(category);
@@ -216,7 +216,7 @@ describe('Order flow', () => {
 
       const res = await (await t.as(client)).post(`/bookings/${booking.id}/cancel`).send({ reason: 'Precisei viajar' });
       expect(res.status).toBe(201);
-      expect(res.body).toMatchObject({ status: 'CANCELLED', cancelledById: client, cancelReason: 'Precisei viajar' });
+      expect(res.body).toMatchObject({ status: 'CANCELLED', cancelledById: client, cancelReason: 'Precisei viajar', blamedId: client });
       expect((await db().order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('CANCELLED');
       expect(await db().notification.count({ where: { userId: pro, data: { path: ['type'], equals: 'booking.cancelled' } } })).toBe(1);
 
@@ -228,27 +228,16 @@ describe('Order flow', () => {
       // The slot is free again and the professional can be booked once more.
       expect((await db().professionalProfile.findUniqueOrThrow({ where: { userId: pro } })).status).toBe('AVAILABLE');
 
-      // Reviews: the professional may review the client; the client may not review.
-      expect((await (await t.as(client)).post(`/bookings/${booking.id}/reviews`).send({ stars: 1 })).status).toBe(400);
-      // A client is rated with stars only.
-      expect(
-        (await (await t.as(pro)).post(`/bookings/${booking.id}/reviews`).send({ stars: 2, comment: 'Cancelou em cima da hora' })).status,
-      ).toBe(400);
-      const proReview = await (await t.as(pro)).post(`/bookings/${booking.id}/reviews`).send({ stars: 2 });
-      expect(proReview.status).toBe(201);
-      expect(proReview.body).toMatchObject({ targetId: client, about: 'CLIENT', comment: null });
-
-      // Professionals see the cancellation with the client's next order.
-      const next = await flow.openOrder(client, category, address);
-      const seen = await (await t.as(pro)).get(`/orders/${next.id}`);
-      expect(seen.body.clientCancellations).toBe(1);
+      // Only a completed service has reviews.
+      for (const user of [client, pro])
+        expect((await (await t.as(user)).post(`/bookings/${booking.id}/reviews`).send({ stars: 1 })).status).toBe(400);
 
       // A cancelled booking cannot move on.
       expect((await (await t.as(pro)).post(`/bookings/${booking.id}/done`)).status).toBe(409);
       expect((await (await t.as(client)).post(`/bookings/${booking.id}/confirm`)).status).toBe(409);
     });
 
-    it('the professional cancels a booked service: the order opens again and nobody reviews', async () => {
+    it('the professional cancels a booked service: it weighs on them, and the client reopens the order when they want', async () => {
       const category = await fx.category();
       const client = await fx.user();
       const pro = await fx.professional(category);
@@ -257,20 +246,19 @@ describe('Order flow', () => {
 
       const res = await (await t.as(pro)).post(`/bookings/${booking.id}/cancel`).send({ reason: 'Fiquei doente' });
       expect(res.status).toBe(201);
-      expect(res.body.cancelledById).toBe(pro);
-      const reopened = await db().order.findUniqueOrThrow({ where: { id: order.id } });
-      expect(reopened).toMatchObject({ status: 'OPEN', type: 'OPEN' });
-      // The order is open again: the professional who cancelled is back to the neighborhood only.
-      const afterCancel = await (await t.as(pro)).get(`/orders/${order.id}`);
-      expect(afterCancel.body.address).toEqual({ neighborhood: 'Centro', city: 'Leopoldina' });
+      expect(res.body).toMatchObject({ cancelledById: pro, blamedId: pro });
+      expect((await db().order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe('CANCELLED');
       expect(await db().notification.count({ where: { userId: client, data: { path: ['type'], equals: 'booking.cancelled' } } })).toBe(1);
 
+      expect((await (await t.as(client)).post(`/orders/${order.id}/reopen`)).body).toMatchObject({ status: 'OPEN', type: 'OPEN' });
+      expect((await (await t.as(client)).post(`/orders/${order.id}/reopen`)).status).toBe(400);
+      // The professional who cancelled is back to the neighborhood only.
+      const afterCancel = await (await t.as(pro)).get(`/orders/${order.id}`);
+      expect(afterCancel.body.address).toEqual({ neighborhood: 'Centro', city: 'Leopoldina' });
+      expect((await (await t.as(other)).get(`/orders/${order.id}`)).status).toBe(200);
       for (const user of [client, pro]) {
         expect((await (await t.as(user)).post(`/bookings/${booking.id}/reviews`).send({ stars: 3 })).status).toBe(400);
       }
-      // A client cancellation history is not affected.
-      const seen = await (await t.as(other)).get(`/orders/${order.id}`);
-      expect(seen.body.clientCancellations).toBe(0);
     });
 
     it('a service the professional already finished cannot be cancelled', async () => {
@@ -278,7 +266,7 @@ describe('Order flow', () => {
       const client = await fx.user();
       const pro = await fx.professional(category);
       const { booking } = await flow.booking(client, pro, category, await fx.address(client));
-      await flow.arrive(booking.id);
+      await flow.start(pro, booking.id);
       expect((await (await t.as(pro)).post(`/bookings/${booking.id}/done`)).status).toBe(201);
 
       for (const user of [client, pro]) {
@@ -335,7 +323,7 @@ describe('Order flow', () => {
         .post(`/orders/${orderId}/quotes`)
         .send({ amountCents: 30_000, message: 'Posso ir amanhã.', proposedStartDate: inDays(3).toISOString() });
 
-    it('a renewed order gets its first wave again: the second wave waits 2 h from the renewal', async () => {
+    it('a reopened order gets its first wave again: the second wave waits 2 h from then', async () => {
       const category = await fx.category();
       const client = await fx.user();
       await fx.professional(category);
@@ -346,7 +334,7 @@ describe('Order flow', () => {
         data: { status: 'EXPIRED', noQuoteStage: 3, nextStageAt: null, createdAt: ago(80), waveStartedAt: ago(80) },
       });
 
-      expect((await (await t.as(client)).post(`/orders/${order.id}/renew`)).status).toBe(201);
+      expect((await (await t.as(client)).post(`/orders/${order.id}/reopen`)).status).toBe(201);
       await t.app.get(OrdersService).processSecondWave();
       expect((await db().order.findUniqueOrThrow({ where: { id: order.id } })).currentWave).toBe(1);
 
@@ -355,7 +343,7 @@ describe('Order flow', () => {
       expect((await db().order.findUniqueOrThrow({ where: { id: order.id } })).currentWave).toBe(2);
     });
 
-    it('after the professional cancels, the order starts over: the others can quote again, the one who cancelled cannot', async () => {
+    it('reopened after the professional cancelled, the order starts over: the others can quote again, the one who cancelled cannot', async () => {
       const category = await fx.category();
       const client = await fx.user();
       const pro = await fx.professional(category, 'Escolhido');
@@ -367,6 +355,7 @@ describe('Order flow', () => {
       await db().order.update({ where: { id: order.id }, data: { createdAt: ago(5), waveStartedAt: ago(5), currentWave: 2 } });
 
       expect((await (await t.as(pro)).post(`/bookings/${booking.id}/cancel`).send({ reason: 'Fiquei doente' })).status).toBe(201);
+      expect((await (await t.as(client)).post(`/orders/${order.id}/reopen`)).status).toBe(201);
       const reopened = await db().order.findUniqueOrThrow({ where: { id: order.id } });
       expect(reopened).toMatchObject({ status: 'OPEN', currentWave: 1 });
       expect(reopened.waveStartedAt.getTime()).toBeGreaterThan(Date.now() - 60_000);

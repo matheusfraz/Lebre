@@ -2,7 +2,7 @@ import { useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Check, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { border, colors, pageStyles, spacing } from '@/theme';
 import { FittedText } from './FittedText';
 import { GridBackground } from './GridBackground';
@@ -72,6 +72,8 @@ const DOT = 30;
 const LINE = 5;
 
 function StepTrack({ labels, current, icon: Icon, stopped }: Steps) {
+  // On the narrowest phones five names side by side would touch.
+  const small = useWindowDimensions().width < 350;
   /** From the middle of the first step to the middle of the last. */
   const half = 50 / labels.length;
   const line = { position: 'absolute', top: (DOT - LINE) / 2, height: LINE, left: `${half}%` } as const;
@@ -110,7 +112,7 @@ function StepTrack({ labels, current, icon: Icon, stopped }: Steps) {
               variant="small"
               color={done || now ? colors.white : colors.purpleLight}
               maxFontSizeMultiplier={1.1}
-              style={{ fontSize: 13, lineHeight: 17, fontWeight: now ? '800' : '600' }}
+              style={{ fontSize: small ? 11.5 : 13, lineHeight: 17, fontWeight: now ? '800' : '600' }}
             >
               {label}
             </FittedText>

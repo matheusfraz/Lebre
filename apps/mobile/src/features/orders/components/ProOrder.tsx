@@ -2,9 +2,9 @@ import type { OrderDetail } from '@lebre/shared';
 import { router } from 'expo-router';
 import { Send } from 'lucide-react-native';
 import { View } from 'react-native';
-import { AppText, Button, SectionHeader, StepsPage, Sticker } from '@/components';
+import { AppText, Button, KeptBadge, SectionHeader, StepsPage, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
-import { ClientCancellations, ClientHeader } from '@/features/quotes/components/AvailableOrderCard';
+import { ClientHeader } from '@/features/quotes/components/AvailableOrderCard';
 import { RenewSubscriptionCard } from '@/features/subscription/components/RenewSubscriptionCard';
 import { formatWhen, orderStatusForPro, timeAgo } from '@/lib/format';
 import { colors, spacing } from '@/theme';
@@ -38,8 +38,9 @@ export function ProOrder({ order: o, refetch, refreshing }: ProOrderProps) {
       </Sticker>
 
       {o.client && (
-        <Sticker contentStyle={{ padding: spacing.lg }}>
+        <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
           <ClientHeader client={o.client} rating={o.clientRating} />
+          <KeptBadge percent={o.clientKeptPercent} />
         </Sticker>
       )}
 
@@ -52,7 +53,6 @@ export function ProOrder({ order: o, refetch, refreshing }: ProOrderProps) {
         {o.photoUrls.length > 0 ? 'Toque numa foto para ampliar.' : 'O cliente não enviou fotos.'}
       </AppText>
 
-      {!!o.clientCancellations && <ClientCancellations count={o.clientCancellations} />}
       {/* Without a subscription only a direct order that came before can still be answered. */}
       {!o.myQuote &&
         !o.declinedAt &&

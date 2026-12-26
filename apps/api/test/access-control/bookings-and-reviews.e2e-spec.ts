@@ -55,11 +55,11 @@ describe('Access control: bookings (services) and reviews', () => {
       }
     });
 
-    it.each(['done', 'contest'])('a rival professional cannot %s the booking', async (action) => {
-      expectDenied(await (await t.as(c.rivalPro)).post(`/bookings/${bookingId}/${action}`));
+    it.each(['start', 'done'])('a rival professional cannot %s the booking', async (action) => {
+      expectDenied(await (await t.as(c.rivalPro)).post(`/bookings/${bookingId}/${action}`).send({ code: '0000' }));
     });
 
-    it.each(['done', 'contest'])('a client cannot %s the booking (professional only)', async (action) => {
+    it.each(['start', 'done'])('a client cannot %s the booking (professional only)', async (action) => {
       expect((await (await t.as(c.stranger)).post(`/bookings/${bookingId}/${action}`)).status).toBe(403);
       expect((await (await t.as(c.owner)).post(`/bookings/${bookingId}/${action}`)).status).toBe(403);
     });
@@ -74,9 +74,15 @@ describe('Access control: bookings (services) and reviews', () => {
       expectDenied(await (await t.as(c.pro)).post(`/bookings/${bookingId}/not-done`));
     });
 
-    it('only the client can report a problem', async () => {
-      expectDenied(await (await t.as(c.stranger)).post(`/bookings/${bookingId}/incidents`).send({ type: 'LATE' }));
-      expectDenied(await (await t.as(c.pro)).post(`/bookings/${bookingId}/incidents`).send({ type: 'LATE' }));
+    it('only the client reads the code: no answer to the professional carries it', async () => {
+      const { code } = await t.prisma.bookingCode.findUniqueOrThrow({ where: { bookingId } });
+      expect((await (await t.as(c.owner)).get(`/bookings/${bookingId}`)).body.startCode).toBe(code);
+      const asPro = await t.as(c.pro);
+      const seen = await asPro.get(`/bookings/${bookingId}`);
+      expect(seen.body.startCode).toBeNull();
+      for (const path of ['/bookings?as=professional', '/conversations', '/quotes/mine'])
+        expect(JSON.stringify((await asPro.get(path)).body)).not.toContain('"code"');
+      expect(seen.body.code).toBeUndefined();
     });
 
     it('someone outside the booking cannot cancel it', async () => {
@@ -90,7 +96,7 @@ describe('Access control: bookings (services) and reviews', () => {
       expect(b.completedByProAt).toBeNull();
       expect(b.notDoneAt).toBeNull();
       expect(b.cancelledById).toBeNull();
-      expect(await t.prisma.incident.count({ where: { bookingId } })).toBe(0);
+      expect(b.startedAt).toBeNull();
     });
   });
 

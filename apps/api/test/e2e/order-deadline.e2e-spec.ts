@@ -91,7 +91,7 @@ describe('Deadline of an order', () => {
     // Nothing to send again: the order is over for the professional.
     expect(await notified(pro, 'quote.start_passed')).toBe(0);
 
-    expect((await as.post(`/orders/${id}/renew`)).status).toBe(201);
+    expect((await as.post(`/orders/${id}/reopen`)).status).toBe(201);
     expect(await orderOf(id)).toMatchObject({ status: 'OPEN', startBy: lastMoment(7) });
     expect((await quote(id, inDays(6))).status).toBe(201);
   });
@@ -103,16 +103,17 @@ describe('Deadline of an order', () => {
     await passDeadline(id);
     await orders().processPassedDeadlines();
     expect(await orderOf(id)).toMatchObject({ status: 'EXPIRED', deadlineMissedAt: null });
-    expect((await as.post(`/orders/${id}/open-to-all`)).status).toBe(201);
+    expect((await as.post(`/orders/${id}/reopen`)).status).toBe(201);
     expect(await orderOf(id)).toMatchObject({ type: 'OPEN', status: 'OPEN', startBy: lastMoment(3) });
   });
 
-  it('counts the days again when the professional cancels the service', async () => {
+  it('counts the days again when it is reopened after the professional cancelled', async () => {
     const { client, pro, create, quote } = await setup();
     const { id } = (await create({ startWithinDays: 3 })).body;
     const booking = await flow.accept(client, (await quote(id, inDays(1))).body.id);
     await t.prisma.order.update({ where: { id }, data: { startBy: inDays(-1) } });
     expect((await (await t.as(pro)).post(`/bookings/${booking.id}/cancel`).send({ reason: 'Tive um imprevisto' })).status).toBe(201);
+    expect((await (await t.as(client)).post(`/orders/${id}/reopen`)).status).toBe(201);
     expect(await orderOf(id)).toMatchObject({ status: 'OPEN', startBy: lastMoment(3) });
   });
 });

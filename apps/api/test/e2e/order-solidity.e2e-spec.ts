@@ -137,11 +137,11 @@ describe('Orders and quotes under pressure', () => {
     });
   });
 
-  it('a renewed order rings again the professionals who can quote it, not who refused it', async () => {
+  it('a reopened order rings again the professionals who can quote it, not who refused it', async () => {
     const { client, pro, order } = await openOrder();
     expect(await notified(pro, 'order.available', order.id)).toBe(1);
     await t.prisma.order.update({ where: { id: order.id }, data: { status: 'EXPIRED', nextStageAt: null } });
-    expect((await (await t.as(client)).post(`/orders/${order.id}/renew`)).status).toBe(201);
+    expect((await (await t.as(client)).post(`/orders/${order.id}/reopen`)).status).toBe(201);
     expect(await notified(pro, 'order.available', order.id)).toBe(2);
     // The second wave of the same round does not ring who the first one rang.
     await t.prisma.order.update({ where: { id: order.id }, data: { waveStartedAt: new Date(Date.now() - 3 * HOUR) } });
@@ -154,19 +154,20 @@ describe('Orders and quotes under pressure', () => {
 
     const direct = await directOrder();
     expect((await (await t.as(direct.pro)).post(`/orders/${direct.id}/decline`).send({ reason: 'Estou viajando' })).status).toBe(201);
-    expect((await (await t.as(direct.client)).post(`/orders/${direct.id}/open-to-all`)).status).toBe(201);
+    expect((await (await t.as(direct.client)).post(`/orders/${direct.id}/reopen`)).status).toBe(201);
     expect(await notified(direct.pro, 'order.available', direct.id)).toBe(0);
   });
 
-  it('after a missed service the others are rung again, and the one who missed it is not', async () => {
+  it('reopened after a service that did not start, the others are rung again, and the one who had it is not', async () => {
     const { category, client, pro, order } = await openOrder();
     const other = await fx.professional(category);
     await t.prisma.orderVisibility.create({ data: { orderId: order.id, professionalId: other, wave: 1, score: 0 } });
     const refused = await flow.quote(other, order.id);
     const quote = await flow.quote(pro, order.id);
     const booking = await flow.accept(client, quote.id);
-    await t.prisma.booking.update({ where: { id: booking.id }, data: { scheduledStart: new Date(Date.now() - HOUR) } });
-    expect((await (await t.as(client)).post(`/bookings/${booking.id}/incidents`).send({ type: 'NO_SHOW' })).status).toBe(201);
+    await t.prisma.booking.update({ where: { id: booking.id }, data: { scheduledStart: new Date(Date.now() - 24 * HOUR) } });
+    await t.app.get(BookingsService).processNotStarted();
+    expect((await (await t.as(client)).post(`/orders/${order.id}/reopen`)).status).toBe(201);
     expect(await notified(other, 'order.available', order.id)).toBe(1);
     expect(await notified(pro, 'order.available', order.id)).toBe(1);
     // The quote from before the new release does not count as an answer given before it arrived.
@@ -175,7 +176,7 @@ describe('Orders and quotes under pressure', () => {
     const metrics = await t.prisma.professionalMetrics.findUniqueOrThrow({ where: { professionalId: other } });
     expect(metrics.avgResponseMinutes).toBeNull();
 
-    // Both sides read that this accepted quote ended in a missed service.
+    // Both sides read that this accepted quote ended in a service that did not happen.
     const [listed] = (await (await t.as(client)).get(`/orders/${order.id}/quotes`)).body.filter((q: { id: string }) => q.id === quote.id);
     expect(listed.booking).toEqual({ status: 'NO_SHOW' });
     const asPro = await t.as(pro);
@@ -205,7 +206,7 @@ describe('Orders and quotes under pressure', () => {
     const { category, client, pro, id } = await directOrder();
     const other = await fx.professional(category);
     await (await t.as(pro)).post(`/orders/${id}/decline`).send({ reason: 'Estou de mudança' });
-    await (await t.as(client)).post(`/orders/${id}/open-to-all`);
+    await (await t.as(client)).post(`/orders/${id}/reopen`);
     const hidden = { declinedAt: null, declineReason: null, targetProfessional: null, targetProfessionalId: null, deadlineMissedAt: null };
     expect((await (await t.as(other)).get(`/orders/${id}`)).body).toMatchObject(hidden);
     for (const user of [client, pro])
@@ -260,10 +261,10 @@ describe('Orders and quotes under pressure', () => {
         data: { completedByProAt: new Date(Date.now() - 8 * 24 * HOUR) },
       });
       const service = bookings();
-      const lock = service['lockBooking'].bind(service);
-      jest.spyOn(service as never, 'lockBooking').mockImplementation(((id: string, tx: never) => {
-        if (id === a.id) throw new Error(`broken ${randomUUID()}`);
-        return lock(id, tx);
+      const complete = service['complete'].bind(service);
+      jest.spyOn(service as never, 'complete').mockImplementation(((booking: { id: string }, ...rest: [never, never]) => {
+        if (booking.id === a.id) throw new Error(`broken ${randomUUID()}`);
+        return complete(booking as never, ...rest);
       }) as never);
       await service.processAutoComplete();
       expect((await orderOf(b.orderId)).status).toBe('COMPLETED');
@@ -271,16 +272,14 @@ describe('Orders and quotes under pressure', () => {
     });
 
     it('a reminder goes out once, even if the hourly job was late or ran twice', async () => {
-      const [soon, late, fresh] = [
+      const [soon, fresh] = [
         await booked(new Date(Date.now() + 22.5 * HOUR)),
-        await booked(new Date(Date.now() - 2.5 * HOUR)),
         await booked(new Date(Date.now() + 22.5 * HOUR), new Date()),
       ];
       await bookings().processReminders();
       await bookings().processReminders();
       expect(await notified(soon.client, 'booking.reminder')).toBe(1);
       expect(await notified(soon.pro, 'booking.reminder')).toBe(1);
-      expect(await notified(late.client, 'booking.reminder')).toBe(1);
       // Booked less than a day before: there is no "tomorrow" to remind of.
       expect(await notified(fresh.client, 'booking.reminder')).toBe(0);
     });

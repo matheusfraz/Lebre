@@ -32,10 +32,6 @@ export const BookingStatus = {
 } as const;
 export type BookingStatus = (typeof BookingStatus)[keyof typeof BookingStatus];
 
-/** Where a no-show stands: OPEN (the professional can still contest it), CONTESTED (the Lebre team decides), CONFIRMED (it counts) or DISMISSED. */
-export const IncidentStatus = { OPEN: 'OPEN', CONTESTED: 'CONTESTED', CONFIRMED: 'CONFIRMED', DISMISSED: 'DISMISSED' } as const;
-export type IncidentStatus = (typeof IncidentStatus)[keyof typeof IncidentStatus];
-
 export const ProfessionalStatus = { AVAILABLE: 'AVAILABLE', BUSY: 'BUSY', SUSPENDED: 'SUSPENDED' } as const;
 export type ProfessionalStatus = (typeof ProfessionalStatus)[keyof typeof ProfessionalStatus];
 

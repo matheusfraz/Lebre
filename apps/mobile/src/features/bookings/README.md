@@ -1,5 +1,11 @@
 # bookings
 
-A booking is created when the client accepts a quote. `BookingScreen` continues the path of the order (`StepsPage`) for both sides, with the last two steps (booked, completed). `ServiceTicket` is its one card, like a receipt: the day on top (yellow while booked, lilac once it ended), where, then the other person, the agreed amount and the buttons to call and talk. `ServiceProgress` holds what each side can do to end it: the same "Concluir serviço" for both from the booked time on, the client's answers to a service the professional finished ("Concluir e avaliar", "Ainda não terminou" once, "Não veio") and the professional's answer to a no-show ("Eu fui"). Then the review.
+A booking is created when the client accepts a quote. `BookingScreen` continues the path of the order (`StepsPage`) for both sides, with the last three steps:
 
-There is no live location tracking. In lists and notices a service is always shown with the day of the month: "Agendado para 27/12 às 9h" (`formatSchedule`), then "Concluído em 27/12", the day the professional said so.
+- Booked ("Agendado"): the client sees a code of 4 digits (`ShowCode`) and gives it to the professional on arrival, who types it (`TypeCode`), only on the booked day. The code is the only thing that starts the service, on both screens. Until then either side can cancel. When the professional is 30 minutes late the client is told that cancelling does not weigh on them. A day that ends without the code is "Serviço não realizado".
+- Under way ("Iniciado"): the same "Concluir serviço" for both (`UnderWay`), and still "Cancelar serviço". The client's ends it at once. The professional's asks the client (`ClientAnswer`): their stars complete it, or "Ainda não terminou" puts it back under way. Meanwhile the professional rates the client, and those stars are kept until the service is completed.
+- Completed ("Concluído"): whoever did not review yet has 7 days (`MyReview`).
+
+`ServiceTicket` is the one card of the screen, like a receipt: the day on top (yellow while it runs, lilac once it ended), where, then its parts split by dashed lines. `CancelService` takes the place of the page: the reason, and on whom it weighs, before confirming. A service that was cancelled or did not start says who ended it and why, and the client can reopen the order from there.
+
+There is no live location tracking. In lists and notices a service is always shown with the day of the month: "Agendado para 27/12 às 9h" (`formatSchedule`), then "Em andamento" and "Concluído em 27/12", the day the professional said so.

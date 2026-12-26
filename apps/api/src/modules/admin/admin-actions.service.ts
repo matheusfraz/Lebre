@@ -3,19 +3,12 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 
 export type AdminActionType =
-  | 'verification.files_opened'
-  | 'verification.approved'
-  | 'verification.rejected'
-  | 'report.reviewed'
-  | 'report.dismissed'
-  | 'no_show.chat_opened'
-  | 'no_show.confirmed'
-  | 'no_show.dismissed';
+  'verification.files_opened' | 'verification.approved' | 'verification.rejected' | 'report.reviewed' | 'report.dismissed';
 
 export interface AdminActionInput {
   admin: AuthUser;
   action: AdminActionType;
-  targetType: 'verification' | 'report' | 'incident';
+  targetType: 'verification' | 'report';
   targetId: string;
   /** The user the action is about. */
   subjectId?: string;

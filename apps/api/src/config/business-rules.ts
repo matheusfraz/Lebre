@@ -21,18 +21,24 @@ export const BusinessRules = {
   NO_QUOTE_SUGGESTIONS: 3,
   /** The professional finished a service: time the client has to disagree before it is completed by itself. */
   CLIENT_ANSWER_MS: 3 * 24 * 3600_000,
-  /** Nobody said a service is finished: it is completed by itself this long after the booked time. */
-  CLOSE_SERVICE_AFTER_MS: 7 * 24 * 3600_000,
-  /** Days after the job (or the client's cancellation) to review the other side. Reviews stay blind until both review or it ends. */
+  /** Nobody says a service under way is finished: it is completed by itself this long after it started. */
+  CLOSE_SERVICE_AFTER_MS: 30 * 24 * 3600_000,
+  /**
+   * The professional did not type the code this long after the booked time: from then on the client cancels without it
+   * weighing on them. Keep in step with LATE_TOLERANCE_MINUTES in packages/shared.
+   */
+  LATE_TOLERANCE_MS: 30 * 60_000,
+  /** Wrong codes in a row before a pause, and how long it lasts. */
+  START_CODE_TRIES: 5,
+  START_CODE_PAUSE_MS: 15 * 60_000,
+  /** Hour (Brasília) of the last reminder on a booked day without the code. */
+  LAST_CODE_REMINDER_HOUR: 20,
+  /** "96% dos serviços cumpridos" shows only from this many services. */
+  KEPT_PERCENT_MIN_SERVICES: 5,
+  /** Days to review the other side after a service is completed. */
   REVIEW_WINDOW_MS: 7 * 24 * 3600_000,
   /** A client's average shows to professionals only from this many ratings; before that, "Novo no Lebre". */
   CLIENT_RATING_MIN_REVIEWS: 3,
-  /** Time a professional has to contest a no-show ("Eu fui"). Without an answer it counts. */
-  NO_SHOW_CONTEST_MS: 24 * 3600_000,
-  /** No-shows that count, with this many different clients in the window, suspend the professional from open orders. */
-  NO_SHOW_WINDOW_MS: 30 * 24 * 3600_000,
-  NO_SHOWS_TO_SUSPEND: 2,
-  SUSPENSION_MS: 7 * 24 * 3600_000,
   /** Days a subscription can be overdue before the profile leaves search and open orders. */
   OVERDUE_GRACE_DAYS: 5,
   /** Days before the due date when the month's Pix code shows up in the app, with a push. */
@@ -108,7 +114,8 @@ export const BusinessRules = {
     VERIFICATION: { limit: 5, windowMs: 3_600_000 },
     // The verification screen checks the CPF as soon as it is typed; a guesser still gets few tries.
     CPF_CHECK: { limit: 20, windowMs: 3_600_000 },
-    REVIEW_OR_INCIDENT: { limit: 20, windowMs: 3_600_000 },
+    REVIEW: { limit: 20, windowMs: 3_600_000 },
+    START_CODE: { limit: 30, windowMs: 3_600_000 },
     BILLING: { limit: 10, windowMs: 3_600_000 },
     // The screen of the month's Pix code, opened again after going to the bank app and back.
     PIX_CODE: { limit: 30, windowMs: 600_000 },

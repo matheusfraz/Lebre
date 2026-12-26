@@ -27,7 +27,7 @@ const VERIFICATION_FILES_RETENTION_DAYS = 30;
  * "Active professional" on the dashboard: verified, subscription in good standing (free period, paid, or overdue
  * within the grace days) and not suspended in any way. Expects professional_profiles as `p`, subscriptions as `s`.
  */
-const activeProfessional = Prisma.sql`(${listedProfessional} AND p.status <> 'SUSPENDED')`;
+const activeProfessional = Prisma.sql`(${listedProfessional})`;
 
 /**
  * The Brasília calendar day of a timestamp column. The columns hold UTC without a time zone (Prisma's TIMESTAMP(3)),
@@ -113,7 +113,7 @@ export class AdminService {
       SELECT COUNT(*) FILTER (WHERE ${activeProfessional})::int AS active,
              COUNT(*) FILTER (WHERE p.verified_at IS NOT NULL)::int AS verified,
              COUNT(*) FILTER (WHERE ${activeProfessional} AND p.status = 'AVAILABLE' AND p.on_leave = false)::int AS available_now,
-             COUNT(*) FILTER (WHERE p.status = 'SUSPENDED' OR p.suspended_until > now())::int AS suspended,
+             COUNT(*) FILTER (WHERE p.status = 'SUSPENDED')::int AS suspended,
              COUNT(*) FILTER (WHERE p.verified_at IS NULL)::int AS never_verified
       FROM professional_profiles p
       JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
@@ -154,10 +154,9 @@ export class AdminService {
       WHERE o.created_at > now() - interval '30 days'
       GROUP BY o.status
     `;
-    const [pendingVerifications, openReports, contestedNoShows] = await Promise.all([
+    const [pendingVerifications, openReports] = await Promise.all([
       this.prisma.verification.count({ where: { status: 'PENDING' } }),
       this.prisma.report.count({ where: { status: 'OPEN' } }),
-      this.prisma.incident.count({ where: { type: 'NO_SHOW', status: 'CONTESTED' } }),
     ]);
 
     return {
@@ -183,7 +182,7 @@ export class AdminService {
         professionals: r.professionals,
         activeProfessionals: r.active_professionals,
       })),
-      pending: { verifications: pendingVerifications, reports: openReports, noShows: contestedNoShows },
+      pending: { verifications: pendingVerifications, reports: openReports },
       generatedAt: new Date().toISOString(),
     };
   }

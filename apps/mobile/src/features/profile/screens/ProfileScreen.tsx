@@ -1,11 +1,4 @@
-import {
-  cityLabel,
-  CLIENT_RATING_MIN_REVIEWS,
-  FREE_UNTIL_LABEL,
-  PHONE_SMS_VERIFICATION,
-  REVIEW_WINDOW_DAYS,
-  type MeProfessional,
-} from '@lebre/shared';
+import { cityLabel, CLIENT_RATING_MIN_REVIEWS, FREE_UNTIL_LABEL, PHONE_SMS_VERIFICATION, type MeProfessional } from '@lebre/shared';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -111,12 +104,14 @@ export function ProfileScreen() {
     average: asClient?.average ?? null,
     count: asClient?.count ?? 0,
     newHint: clientNewHint(asClient?.count ?? 0),
+    kept: reviews.data?.clientKeptPercent ?? null,
   };
   const workRating: ProfileRating = {
     as: 'PROFESSIONAL',
     average: ratingCount && ratingValue != null ? ratingValue : null,
     count: ratingCount,
     newHint: 'ainda sem notas',
+    kept: myPro.data?.keptPercent ?? null,
   };
   const done = myPro.data?.completedBookings ?? 0;
   const joined = pro ? myPro.data?.createdAt : me?.createdAt;
@@ -221,8 +216,8 @@ export function ProfileScreen() {
         >
           <EyeOff size={22} color={colors.ink} strokeWidth={2.5} />
           <AppText variant="small" style={{ flex: 1 }}>
-            {waiting === 1 ? 'Uma avaliação sobre você aparece' : `${waiting} avaliações sobre você aparecem`} quando você avaliar também,
-            ou em até {REVIEW_WINDOW_DAYS} dias.
+            {waiting === 1 ? 'Uma avaliação sobre você aparece' : `${waiting} avaliações sobre você aparecem`} quando você concluir o
+            serviço, em Agendados.
           </AppText>
         </Sticker>
       )}

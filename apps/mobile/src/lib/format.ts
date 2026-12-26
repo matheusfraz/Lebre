@@ -45,7 +45,7 @@ export function orderStatusFor(order: {
 export const bookingStatusStyle: Record<BookingStatus, StatusStyle> = {
   SCHEDULED: { label: 'Serviço agendado', color: colors.successSoft, icon: CircleCheck },
   COMPLETED: { label: 'Serviço concluído', color: colors.category.mint, icon: CircleCheck },
-  NO_SHOW: { label: 'Profissional não compareceu', color: colors.category.coral, icon: CircleX },
+  NO_SHOW: { label: 'Serviço não realizado', color: colors.category.coral, icon: CircleX },
   CANCELLED: { label: 'Serviço cancelado', color: colors.category.coral, icon: CircleX },
 };
 
@@ -53,17 +53,24 @@ export const bookingStatusStyle: Record<BookingStatus, StatusStyle> = {
 export const finishedAt = (b: { completedByProAt?: string | null; completedAt?: string | null }) => b.completedByProAt ?? b.completedAt;
 
 /**
- * Same, with its day: "Agendado para 27/12 às 9h", then "Concluído em 27/12". In between, when the professional finished
- * and the client (`isClient`: who is reading) still has to answer.
+ * Same, with its day: "Agendado para 27/12 às 9h", "Em andamento" after the code, then "Concluído em 27/12". In between,
+ * when the professional finished and the client (`isClient`: who is reading) still has to answer.
  */
 export function bookingStatusFor(
-  b: { status: BookingStatus; scheduledStart: string; completedByProAt?: string | null; completedAt?: string | null },
+  b: {
+    status: BookingStatus;
+    scheduledStart: string;
+    startedAt?: string | null;
+    completedByProAt?: string | null;
+    completedAt?: string | null;
+  },
   isClient: boolean,
 ): StatusStyle {
   const finished = finishedAt(b);
   if (b.status === 'COMPLETED' && finished) return { ...bookingStatusStyle.COMPLETED, label: `Concluído em ${formatDay(finished)}` };
   if (b.status !== 'SCHEDULED') return bookingStatusStyle[b.status];
   if (b.completedByProAt) return { label: isClient ? 'Confirme se terminou' : 'Falta o cliente confirmar', color: colors.yellow };
+  if (b.startedAt) return { label: 'Em andamento', color: colors.yellow };
   return { ...bookingStatusStyle.SCHEDULED, label: `Agendado para ${formatSchedule(b.scheduledStart)}` };
 }
 

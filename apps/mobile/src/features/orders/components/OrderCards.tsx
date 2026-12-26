@@ -106,7 +106,7 @@ const ENDED: Partial<Record<OrderSummary['status'], { label: string; color: stri
 export function PastOrders({ orders, bookings }: { orders: OrderSummary[]; bookings: BookingSummary[] }) {
   const past = orders
     .map((order) => {
-      const service = serviceOf(order.id, bookings);
+      const service = serviceOf(order, bookings);
       return { order, service, end: (service && (finishedAt(service) ?? service.cancelledAt)) ?? order.createdAt };
     })
     .sort((a, b) => b.end.localeCompare(a.end));
@@ -124,7 +124,7 @@ export function PastOrders({ orders, bookings }: { orders: OrderSummary[]; booki
             value={service && formatBRL(service.quote.amountCents)}
             detail={`${to}${order.description}`}
             tag={tag}
-            status={tag ? undefined : orderStatusFor(order)}
+            status={tag ? undefined : service ? bookingStatusFor(service, true) : orderStatusFor(order)}
             onPress={() => router.push(service ? `/bookings/${service.id}` : `/orders/${order.id}`)}
           />
         );

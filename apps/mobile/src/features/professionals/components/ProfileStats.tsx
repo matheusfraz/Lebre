@@ -1,7 +1,7 @@
 import { CLIENT_RATING_MIN_REVIEWS } from '@lebre/shared';
 import { Briefcase, User, type LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
-import { AppText, Badge, FittedText, Sticker } from '@/components';
+import { AppText, Badge, FittedText, KeptBadge, Sticker } from '@/components';
 import { formatRating } from '@/lib/format';
 import { border, colors, radius, spacing } from '@/theme';
 
@@ -13,6 +13,8 @@ export interface ProfileRating {
   count: number;
   /** Why there is no average yet, under the label. */
   newHint: string;
+  /** Services kept, out of 100. Null below 5 services. */
+  kept: number | null;
 }
 
 const KINDS: Record<ProfileRating['as'], { label: string; icon: LucideIcon; tint: string }> = {
@@ -34,8 +36,6 @@ function RatingRow({ rating, first }: { rating: ProfileRating; first: boolean })
   return (
     <View
       style={{
-        flexDirection: 'row',
-        alignItems: 'center',
         gap: spacing.md,
         paddingVertical: spacing.md,
         paddingHorizontal: spacing.lg,
@@ -43,38 +43,41 @@ function RatingRow({ rating, first }: { rating: ProfileRating; first: boolean })
         borderColor: border.color,
       }}
     >
-      <View
-        style={{
-          width: 44,
-          height: 44,
-          borderRadius: radius.sm,
-          borderWidth: 2,
-          borderColor: colors.ink,
-          backgroundColor: tint,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <Icon size={22} color={colors.ink} strokeWidth={2.5} />
-      </View>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+        <View
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: radius.sm,
+            borderWidth: 2,
+            borderColor: colors.ink,
+            backgroundColor: tint,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon size={22} color={colors.ink} strokeWidth={2.5} />
+        </View>
 
-      <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="h3">{label}</AppText>
-        <AppText variant="small" color={colors.muted}>
-          {isNew ? rating.newHint : `${rating.count} ${rating.count === 1 ? 'nota' : 'notas'}`}
-        </AppText>
-      </View>
-
-      {isNew ? (
-        <Badge label="Novo" color={colors.purpleSoft} />
-      ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 2 }}>
-          <AppText variant="h1">{formatRating(rating.average!)}</AppText>
-          <AppText variant="small" color={colors.muted} style={{ fontWeight: '700' }}>
-            /5
+        <View style={{ flex: 1, gap: 2 }}>
+          <AppText variant="h3">{label}</AppText>
+          <AppText variant="small" color={colors.muted}>
+            {isNew ? rating.newHint : `${rating.count} ${rating.count === 1 ? 'nota' : 'notas'}`}
           </AppText>
         </View>
-      )}
+
+        {isNew ? (
+          <Badge label="Novo" color={colors.purpleSoft} />
+        ) : (
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 2 }}>
+            <AppText variant="h1">{formatRating(rating.average!)}</AppText>
+            <AppText variant="small" color={colors.muted} style={{ fontWeight: '700' }}>
+              /5
+            </AppText>
+          </View>
+        )}
+      </View>
+      <KeptBadge percent={rating.kept} />
     </View>
   );
 }

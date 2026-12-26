@@ -80,7 +80,7 @@ export function PublicProfileScreen() {
       <ProfileHero name={user.name} photoUrl={user.photoUrl} city={city || null} badges={<Badge label="Cliente" color={colors.white} />} />
 
       <ProfileStats
-        ratings={[{ as: 'CLIENT', ...user.asClient, newHint: clientNewHint(user.asClient.count) }]}
+        ratings={[{ as: 'CLIENT', ...user.asClient, newHint: clientNewHint(user.asClient.count), kept: user.clientKeptPercent }]}
         facts={[
           `${user.completedAsClient} ${user.completedAsClient === 1 ? 'serviço contratado' : 'serviços contratados'}`,
           `no Lebre desde ${since}`,

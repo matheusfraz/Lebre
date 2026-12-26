@@ -77,7 +77,7 @@ export class AuthService {
 
     let user = await this.prisma.user.findUnique({
       where: { id: claims.sub },
-      include: { professional: { select: { status: true, suspendedUntil: true } } },
+      include: { professional: { select: { status: true } } },
     });
     if (!user) {
       // Right after a sign-in the app can send two requests at once (Apple: the token and `me`): the second
@@ -85,12 +85,12 @@ export class AuthService {
       user = await this.prisma.user
         .create({
           data: { id: claims.sub, email, name: providerName(claims) },
-          include: { professional: { select: { status: true, suspendedUntil: true } } },
+          include: { professional: { select: { status: true } } },
         })
         .catch(async (error: unknown) => {
           const again = await this.prisma.user.findUnique({
             where: { id: claims.sub },
-            include: { professional: { select: { status: true, suspendedUntil: true } } },
+            include: { professional: { select: { status: true } } },
           });
           if (!again) throw error;
           return again;
@@ -104,8 +104,7 @@ export class AuthService {
     // Supabase Auth confirmed), so a database change alone, or a leaked .env alone, makes nobody admin.
     if (user.isAdmin && !!email && this.adminEmails.includes(email)) roles.push('admin');
 
-    const suspended =
-      user.professional?.status === 'SUSPENDED' || (!!user.professional?.suspendedUntil && user.professional.suspendedUntil > new Date());
+    const suspended = user.professional?.status === 'SUSPENDED';
 
     return { id: user.id, phone: user.phone, email: user.email, confirmedPhone, roles, suspended, mfa: claims.aal === 'aal2' };
   }

@@ -8,17 +8,13 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { BookingsService } from './bookings.service';
 import { ListBookingsDto } from './dto/list-bookings.dto';
 import { CancelBookingDto } from './dto/cancel-booking.dto';
-import { NoShowsService } from './no-shows.service';
-import { ReportIncidentDto } from './dto/report-incident.dto';
+import { StartBookingDto } from './dto/start-booking.dto';
 
 @ApiTags('bookings')
 @ApiBearerAuth()
 @Controller('bookings')
 export class BookingsController {
-  constructor(
-    private readonly bookings: BookingsService,
-    private readonly noShows: NoShowsService,
-  ) {}
+  constructor(private readonly bookings: BookingsService) {}
 
   @Get()
   list(@CurrentUser() user: AuthUser, @Query() query: ListBookingsDto) {
@@ -28,6 +24,14 @@ export class BookingsController {
   @Get(':id')
   getById(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.bookings.getById(user, id);
+  }
+
+  /** The professional arrived and typed the 4 digits the client gave them. */
+  @Post(':id/start')
+  @Roles('professional')
+  @RateLimit(BusinessRules.RATE_LIMITS.START_CODE)
+  start(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: StartBookingDto) {
+    return this.bookings.start(user, id, dto.code);
   }
 
   /** The professional finished the service. The client has 3 days to disagree. */
@@ -43,26 +47,13 @@ export class BookingsController {
     return this.bookings.confirm(user, id);
   }
 
-  /** "Ainda não terminou", the client's answer to a finished service. Once per service. */
+  /** "Ainda não terminou", the client's answer to a service the professional finished. */
   @Post(':id/not-done')
   notDone(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.bookings.notDone(user, id);
   }
 
-  /** "Eu fui", the professional's answer to a no-show, within 24 h. */
-  @Post(':id/contest')
-  @Roles('professional')
-  contest(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.noShows.contest(user, id);
-  }
-
-  @Post(':id/incidents')
-  @RateLimit(BusinessRules.RATE_LIMITS.REVIEW_OR_INCIDENT)
-  reportIncident(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReportIncidentDto) {
-    return this.bookings.reportIncident(user, id, dto);
-  }
-
-  /** Cancels a booked service. A reason is required; a client cancellation stays in their history. */
+  /** Cancels a service, booked or under way. A reason is required. */
   @Post(':id/cancel')
   cancel(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelBookingDto) {
     return this.bookings.cancel(user, id, dto.reason);

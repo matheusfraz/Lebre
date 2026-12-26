@@ -66,15 +66,10 @@ export class OrdersController {
     return this.orders.decline(user, id, dto.reason);
   }
 
-  @Post(':id/open-to-all')
-  @ApiOperation({ summary: 'Direct order without an answer in time: send it to every professional (becomes an open order)' })
-  openToAll(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.orders.openToAll(user, id);
-  }
-
-  @Post(':id/renew')
-  renew(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.orders.renew(user, id);
+  @Post(':id/reopen')
+  @ApiOperation({ summary: 'Starts an expired or cancelled order over, open to every professional of the category in the city' })
+  reopen(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.reopen(user, id);
   }
 
   @Post(':id/demand-alert')

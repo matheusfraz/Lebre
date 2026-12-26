@@ -1,5 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+/** Digits of the codes sent by e-mail and by SMS. */
+export const CODE_LENGTH = 6;
+
 /**
  * How asking for the code went:
  * - `sent`: Supabase answered that the e-mail is on its way;

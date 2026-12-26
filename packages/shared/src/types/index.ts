@@ -1,6 +1,5 @@
 import type {
   BookingStatus,
-  IncidentStatus,
   OrderStatus,
   OrderType,
   Plan,
@@ -189,6 +188,8 @@ export interface PublicUserProfile {
   asClient: ClientRating;
   /** Services hired through Lebre and completed. */
   completedAsClient: number;
+  /** Services kept, out of 100: only cancellations and misses that weigh on them lower it. Null below 5 services. */
+  clientKeptPercent: number | null;
   /** They work on Lebre: the app opens their professional profile instead. */
   isProfessional: boolean;
   /** I blocked this person: the "⋯" menu offers to unblock. Someone who blocked me answers 404 instead. */
@@ -202,7 +203,9 @@ export interface MyReviews {
   reviews: ReviewItem[];
   /** My rating as a client, as professionals see it. */
   asClient: ClientRating;
-  /** Blind reviews about me still hidden: they show when I review too, or when the 7 days end. */
+  /** My services kept as a client, out of 100. Null below 5 services. */
+  clientKeptPercent: number | null;
+  /** Reviews professionals left while they wait for me: they show when I answer that the service is finished. */
   waiting: number;
 }
 
@@ -221,6 +224,10 @@ export interface ProfessionalProfile {
   metrics: { averageRating: number | null; ratingCount: number } | null;
   reviews: ReviewItem[];
   completedBookings: number;
+  /** Services kept, out of 100: only cancellations and misses that weigh on them lower it. Null below 5 services. */
+  keptPercent: number | null;
+  /** The same, for the services they hired. */
+  clientKeptPercent: number | null;
   /** Their rating as a client (stars professionals gave them), shown next to the rating for their work. */
   asClient: ClientRating;
   /** I blocked this professional: no order, message or favorite until I unblock. */
@@ -242,6 +249,8 @@ export interface OrderSummary {
   expiresAt: string | null;
   /** Direct order the professional did not answer in time. */
   deadlineMissedAt?: string | null;
+  /** When it last went out to the professionals: at creation, and again when it is reopened. */
+  waveStartedAt?: string;
   /** Direct order the professional refused. */
   declinedAt?: string | null;
   category: { name: string; slug: string };
@@ -260,8 +269,8 @@ export interface AvailableOrder {
   category: string;
   neighborhood: string;
   quote_count: number;
-  /** Booked services this client cancelled before. */
-  client_cancellations: number;
+  /** Services kept, out of 100: only cancellations and misses that weigh on them lower it. Null below 5 services. */
+  clientKeptPercent: number | null;
   /** For the category icon and color. */
   categorySlug: string;
   clientRating: ClientRating;
@@ -281,11 +290,10 @@ export interface OrderDetail {
   description: string;
   createdAt: string;
   expiresAt: string | null;
-  /** When the professionals were last told about it: at creation, and again when it is renewed or comes back. */
+  /** When it last went out to the professionals: at creation, and again when it is reopened. */
   waveStartedAt?: string;
   /** How long an open order has waited without quotes: 0 at first, 1 after 2 h, 2 after 24 h, 3 when it expired. */
   noQuoteStage?: number;
-  renewed: boolean;
   /** Until when the client wants the service: the choice (3, 7 or 30 days) and the end of its last day. Null: as soon as possible. */
   startWithinDays: number | null;
   startBy: string | null;
@@ -302,8 +310,8 @@ export interface OrderDetail {
   photoUrls: string[];
   /** My quote as a professional. `booking`: the service it became, when it was accepted. */
   myQuote: { id: string; status: QuoteStatus; booking?: { status: BookingStatus } | null } | null;
-  /** For professionals: booked services this client cancelled before. Null for the client. */
-  clientCancellations?: number | null;
+  /** For professionals: how many of the client's services were kept, out of 100. Null for the client, and below 5 services. */
+  clientKeptPercent?: number | null;
   /** For professionals: who asked (first name and photo). Null for the client. */
   client?: ClientCard | null;
   /** For professionals: the client's rating. Null for the client. */
@@ -323,6 +331,8 @@ export interface Quote {
   professional: {
     userId: string;
     verifiedAt: string | null;
+    /** Services kept, out of 100: only cancellations and misses that weigh on them lower it. Null below 5 services. */
+    keptPercent: number | null;
     user: { name: string | null; photoUrl?: string | null; deletedAt?: string | null };
     metrics: { averageRating: number | null; ratingCount: number } | null;
   };
@@ -358,11 +368,15 @@ export interface BookingSummary {
   clientId: string;
   status: BookingStatus;
   scheduledStart: string;
+  /** When the professional typed the client's code. Null: not started yet. */
+  startedAt: string | null;
   completedByProAt: string | null;
   notDoneAt: string | null;
   completedAt: string | null;
   cancelledById: string | null;
   cancelledAt: string | null;
+  /** When the client accepted the quote. */
+  createdAt: string;
   order: { description: string; category: { name: string; slug: string } };
   quote: { amountCents: number };
 }
@@ -374,19 +388,23 @@ export interface BookingDetail {
   professionalId: string;
   status: BookingStatus;
   scheduledStart: string;
+  /** When the professional typed the client's code. Null: not started yet. */
+  startedAt: string | null;
+  /** What the client gives the professional on arrival. Only for the client, until it starts. */
+  startCode: string | null;
   /** The professional finished it; empty again when the client answers that it is not finished. */
   completedByProAt: string | null;
-  /** The client answered "Ainda não terminou", which they can do once. */
+  /** When the client last answered "Ainda não terminou". */
   notDoneAt: string | null;
   /** While the professional waits for the client: when it is completed by itself. */
   answerUntil: string | null;
-  /** The client said the professional did not come. */
-  noShow: { status: IncidentStatus; contestUntil: string } | null;
   confirmedByClientAt: string | null;
   completedAt: string | null;
   cancelledById?: string | null;
   cancelReason?: string | null;
   cancelledAt?: string | null;
+  /** Cancelled or not started: whose percentage of kept services it lowers. */
+  blamedId: string | null;
   /** When the client accepted the quote. */
   createdAt: string;
   /** Only the neighborhood and city for the professional once the service is cancelled or missed. */
@@ -398,12 +416,10 @@ export interface BookingDetail {
     userId: string;
     user: { name: string | null; phone: string | null; photoUrl?: string | null; deletedAt?: string | null };
   };
-  /** My review, and the other side's once revealed (blind until both review or the window ends). */
+  /** My review, and the other side's. The professional's shows to the client once the service is completed. */
   reviews: { authorId: string; stars: number }[];
-  /** Last moment to review (7 days after the job or the client's cancellation); null while it is not open. */
+  /** Last moment to review (7 days after it was completed); null while it is not. */
   reviewUntil?: string | null;
-  /** The other side already reviewed (its stars stay hidden until I review too). */
-  otherReviewed?: boolean;
   /** Chat between client and professional for this order. */
   conversationId: string | null;
 }

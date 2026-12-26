@@ -164,7 +164,7 @@ describe('Chat history of orders', () => {
     });
 
     // The client opens it to everyone right away; the professional who refused does not get it back.
-    expect((await (await t.as(client)).post(`/orders/${order.id}/open-to-all`)).status).toBe(201);
+    expect((await (await t.as(client)).post(`/orders/${order.id}/reopen`)).status).toBe(201);
     const available = await (await t.as(pro)).get('/orders/available');
     expect(available.body.map((o: { id: string }) => o.id)).not.toContain(order.id);
     const quote = await (
