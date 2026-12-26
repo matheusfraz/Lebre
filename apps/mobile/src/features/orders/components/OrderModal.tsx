@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { type Href, router } from 'expo-router';
 import { ExternalLink, Send, X } from 'lucide-react-native';
 import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText, Badge, Button, ErrorState, Loading } from '@/components';
@@ -50,11 +50,9 @@ function Content({ orderId, onClose }: { orderId: string; onClose: () => void })
   const { me } = useSession();
   const order = useOrder(orderId);
 
-  function go(path: string) {
+  function go(path: Href) {
     onClose();
-    // `as never`: with Expo's typed routes (generated in .expo on a dev machine) a plain string is refused.
-
-    router.push(path as never);
+    router.push(path);
   }
 
   const o = order.data;
