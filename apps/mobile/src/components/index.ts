@@ -14,6 +14,7 @@ export { CategoryCircle, CategoryIcon, IconTile } from './IconTile';
 export { KeptBadge } from './KeptBadge';
 export { KeyboardFit, useAndroidKeyboardOpen } from './KeyboardFit';
 export { ListCard, ListRow } from './ListCard';
+export { orderCard, OrderCardSize } from './OrderCardSize';
 export { PersonRow } from './PersonRow';
 export { Screen, useKeepAtTop, type ViewHandle } from './Screen';
 export { SectionHeader } from './SectionHeader';

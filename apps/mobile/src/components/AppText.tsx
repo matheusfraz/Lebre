@@ -1,7 +1,11 @@
+import { createContext, useContext } from 'react';
 import { StyleSheet, Text, type TextProps, type TextStyle } from 'react-native';
 import { colors, fontFamily, text } from '@/theme';
 
 type Variant = keyof typeof text;
+
+/** How much the letters may grow with the size set on the phone, for the texts inside (see `OrderCardSize`). Without a value, all of it. */
+export const TextGrowth = createContext<number | undefined>(undefined);
 
 interface AppTextProps extends TextProps {
   variant?: Variant;
@@ -18,8 +22,10 @@ function titleFont(weight: TextStyle['fontWeight']): TextStyle | undefined {
 
 export function AppText({ variant = 'body', color = colors.text, center, style, ...rest }: AppTextProps) {
   const base: TextStyle = text[variant];
+  const growth = useContext(TextGrowth);
   return (
     <Text
+      maxFontSizeMultiplier={growth}
       {...rest}
       style={[
         base,

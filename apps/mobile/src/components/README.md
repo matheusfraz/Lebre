@@ -10,6 +10,8 @@ Reusable UI components shared by features (button, card, input, avatar, category
 
 **One strong thing per page.** The solid shadow says "this is what matters here": give it to the first card and to what waits for an answer. Everything else is a `Sticker` with `shadow={false}`, and things of the same kind go together in a `ListCard`, one `ListRow` each, not in a card each. A category in a list is a `CategoryCircle`, the lilac circle of the home screen.
 
+`OrderCardSize` goes around the cards and lists of orders and services, so that on Android they are the size they have on an iPhone: many Android phones come set to bigger letters, which made these cards much bigger. Space and icon come from `orderCard`.
+
 `ConfirmModal` asks before an action the user may have tapped by mistake, such as signing out.
 
 A text in a box as wide as itself (a label in a button, a pill, a link in a row) uses `FittedText`, not `AppText`: some Android phones draw bold text wider than it was measured, and the last word would disappear.

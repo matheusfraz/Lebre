@@ -2,7 +2,7 @@ import { MAX_QUOTES_PER_ORDER, type AvailableOrder, type ClientCard, type Client
 import { router } from 'expo-router';
 import { CalendarClock, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star } from 'lucide-react-native';
 import { View } from 'react-native';
-import { AppText, Avatar, Button, CategoryIcon, FittedText, KeptBadge, SlotsBar, Sticker } from '@/components';
+import { AppText, Avatar, Button, CategoryIcon, FittedText, KeptBadge, orderCard, OrderCardSize, SlotsBar, Sticker } from '@/components';
 import { DELETED_ACCOUNT, isDeleted, timeAgo, timeLeft, wantedBy } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
@@ -16,47 +16,49 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
   const filled = Math.min(order.quote_count, MAX_QUOTES_PER_ORDER);
   const full = filled >= MAX_QUOTES_PER_ORDER;
   return (
-    <Sticker shadow={direct} top={direct ? { color: colors.purple, content: <DirectLine expiresAt={order.expires_at} /> } : undefined}>
-      <View style={{ padding: spacing.lg, gap: spacing.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <View style={{ flex: 1 }}>
-            <ClientHeader client={order.client} rating={order.clientRating} />
+    <OrderCardSize>
+      <Sticker shadow={direct} top={direct ? { color: colors.purple, content: <DirectLine expiresAt={order.expires_at} /> } : undefined}>
+        <View style={{ padding: orderCard.padding, gap: orderCard.gap }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <View style={{ flex: 1 }}>
+              <ClientHeader client={order.client} rating={order.clientRating} />
+            </View>
+            <CategoryIcon slug={order.categorySlug} size={42} />
           </View>
-          <CategoryIcon slug={order.categorySlug} size={42} />
-        </View>
-        <KeptBadge percent={order.clientKeptPercent} />
-        <View style={{ gap: 4 }}>
-          <AppText variant="small" color={colors.muted}>
-            <AppText variant="small" style={{ fontWeight: '800' }}>
-              {order.category}
-            </AppText>{' '}
-            · {timeAgo(order.created_at)}
-          </AppText>
-          <AppText>{order.description}</AppText>
-        </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: 4 }}>
-          <Meta icon={CalendarClock} text={wantedBy(order.start_by)} />
-          <Meta icon={MapPin} text={order.neighborhood} />
-        </View>
-        {!direct && (
-          <View style={{ gap: 6 }}>
-            <SlotsBar filled={filled} total={MAX_QUOTES_PER_ORDER} />
-            <AppText variant="small" style={{ fontWeight: '700' }}>
-              {filled} de {MAX_QUOTES_PER_ORDER} vagas preenchidas
+          <KeptBadge percent={order.clientKeptPercent} />
+          <View style={{ gap: 4 }}>
+            <AppText variant="small" color={colors.muted}>
+              <AppText variant="small" style={{ fontWeight: '800' }}>
+                {order.category}
+              </AppText>{' '}
+              · {timeAgo(order.created_at)}
             </AppText>
+            <AppText>{order.description}</AppText>
           </View>
-        )}
-        <Button
-          label={full ? 'Vagas esgotadas' : 'Enviar orçamento'}
-          icon={full ? undefined : Send}
-          compact
-          flat
-          variant="secondary"
-          disabled={full}
-          onPress={() => router.push(`/pro/quote/${order.id}`)}
-        />
-      </View>
-    </Sticker>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: 4 }}>
+            <Meta icon={CalendarClock} text={wantedBy(order.start_by)} />
+            <Meta icon={MapPin} text={order.neighborhood} />
+          </View>
+          {!direct && (
+            <View style={{ gap: 6 }}>
+              <SlotsBar filled={filled} total={MAX_QUOTES_PER_ORDER} />
+              <AppText variant="small" style={{ fontWeight: '700' }}>
+                {filled} de {MAX_QUOTES_PER_ORDER} vagas preenchidas
+              </AppText>
+            </View>
+          )}
+          <Button
+            label={full ? 'Vagas esgotadas' : 'Enviar orçamento'}
+            icon={full ? undefined : Send}
+            compact
+            flat
+            variant="secondary"
+            disabled={full}
+            onPress={() => router.push(`/pro/quote/${order.id}`)}
+          />
+        </View>
+      </Sticker>
+    </OrderCardSize>
   );
 }
 
