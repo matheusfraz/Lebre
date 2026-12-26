@@ -4,7 +4,7 @@ import { CircleX, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star } fro
 import { View } from 'react-native';
 import { AppText, Avatar, Badge, Button, CategoryIcon, FittedText, SlotsBar, Sticker } from '@/components';
 import { DELETED_ACCOUNT, isDeleted, timeAgo, timeLeft } from '@/lib/format';
-import { border, colors, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 /**
  * An order released to the professional. It opens with who asked, as in ride apps (first name, photo and stars),
@@ -16,8 +16,7 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
   const filled = Math.min(order.quote_count, MAX_QUOTES_PER_ORDER);
   const full = filled >= MAX_QUOTES_PER_ORDER;
   return (
-    <Sticker shadow={direct}>
-      {direct && <DirectLine expiresAt={order.expires_at} />}
+    <Sticker shadow={direct} top={direct ? { color: colors.purple, content: <DirectLine expiresAt={order.expires_at} /> } : undefined}>
       <View style={{ padding: spacing.lg, gap: spacing.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <View style={{ flex: 1 }}>
@@ -59,18 +58,7 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
 
 function DirectLine({ expiresAt }: { expiresAt: string | null }) {
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.sm,
-        paddingVertical: spacing.sm,
-        paddingHorizontal: spacing.lg,
-        backgroundColor: colors.purple,
-        borderBottomWidth: border.width,
-        borderColor: border.color,
-      }}
-    >
+    <>
       <AppText variant="label" color={colors.white} style={{ flex: 1 }}>
         Direto para você
       </AppText>
@@ -82,7 +70,7 @@ function DirectLine({ expiresAt }: { expiresAt: string | null }) {
           </FittedText>
         </>
       )}
-    </View>
+    </>
   );
 }
 

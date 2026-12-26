@@ -4,7 +4,7 @@ import { ChevronRight, CircleCheck, Clock, FileText, type LucideIcon } from 'luc
 import { Pressable, View } from 'react-native';
 import { AppText, Avatar, Button, CategoryCircle, FittedText, ListCard, ListRow, SlotsBar, Sticker } from '@/components';
 import { isDeleted, orderStatusFor, personName, timeAgo, timeLeft } from '@/lib/format';
-import { border, colors, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 /** Quotes came in and the client has not chosen yet: these orders come first, each in its own card. */
 export function hasQuotesToSee(order: OrderSummary): boolean {
@@ -39,18 +39,7 @@ function StatusLine({ order }: { order: OrderSummary }) {
   const Icon: LucideIcon = quoted ? FileText : Clock;
   const color = quoted ? colors.ink : colors.white;
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.sm,
-        paddingVertical: spacing.sm,
-        paddingHorizontal: spacing.lg,
-        backgroundColor: quoted ? colors.yellow : colors.purple,
-        borderBottomWidth: border.width,
-        borderColor: border.color,
-      }}
-    >
+    <>
       <Icon size={17} color={color} strokeWidth={2.5} />
       <AppText variant="label" color={color} style={{ flex: 1 }}>
         {quoted && order.type === 'OPEN' ? 'Escolha um orçamento' : orderStatusFor(order).label}
@@ -58,7 +47,7 @@ function StatusLine({ order }: { order: OrderSummary }) {
       <FittedText variant="small" color={color} style={{ fontWeight: '700' }}>
         {order.type === 'DIRECT' && order.status === 'OPEN' && order.expiresAt ? timeLeft(order.expiresAt) : timeAgo(order.createdAt)}
       </FittedText>
-    </View>
+    </>
   );
 }
 
@@ -68,8 +57,7 @@ export function OpenOrderCard({ order }: { order: OrderSummary }) {
   const received = Math.min(order._count.quotes, MAX_QUOTES_PER_ORDER);
   const open = () => router.push(`/orders/${order.id}`);
   return (
-    <Sticker>
-      <StatusLine order={order} />
+    <Sticker top={{ color: hasQuotesToSee(order) ? colors.yellow : colors.purple, content: <StatusLine order={order} /> }}>
       <Pressable
         onPress={open}
         accessibilityRole="button"

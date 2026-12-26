@@ -127,24 +127,25 @@ function NewOrderButton() {
       <View
         style={{ position: 'absolute', top: 3, left: 3, right: -3, bottom: -3, borderRadius: radius.pill, backgroundColor: colors.ink }}
       />
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 5,
-          height: 38,
-          paddingLeft: 11,
-          paddingRight: 14,
-          borderRadius: radius.pill,
-          borderWidth: border.width,
-          borderColor: border.color,
-          backgroundColor: colors.yellow,
-        }}
-      >
-        <Plus size={18} color={colors.ink} strokeWidth={3} />
-        <FittedText variant="label" color={colors.ink} style={{ fontSize: 15 }}>
-          {small ? 'Novo' : 'Novo pedido'}
-        </FittedText>
+      {/* The outline is a black shape behind, not a border, which would show a thin yellow line over the shadow. */}
+      <View style={{ borderRadius: radius.pill, padding: border.width, backgroundColor: border.color }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 5,
+            height: 33,
+            paddingLeft: 11,
+            paddingRight: 14,
+            borderRadius: radius.pill,
+            backgroundColor: colors.yellow,
+          }}
+        >
+          <Plus size={18} color={colors.ink} strokeWidth={3} />
+          <FittedText variant="label" color={colors.ink} style={{ fontSize: 15 }}>
+            {small ? 'Novo' : 'Novo pedido'}
+          </FittedText>
+        </View>
       </View>
     </Pressable>
   );
