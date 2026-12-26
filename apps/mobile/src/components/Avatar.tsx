@@ -1,7 +1,7 @@
 import { initials } from '@lebre/shared';
 import { Image } from 'expo-image';
 import { UserX } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { colors, radius } from '@/theme';
 import { AppText } from './AppText';
@@ -34,9 +34,35 @@ interface AvatarProps {
   deleted?: boolean;
 }
 
+/** Waits before each new try at a photo that did not load. */
+const RETRY_MS = [1_000, 4_000, 15_000, 60_000];
+
+/**
+ * A photo can fail once and be fine a moment later: on Android, two avatars that ask for a new photo at the same time
+ * (home and profile, right after it is changed) can get in each other's way in the image cache. The tabs stay open,
+ * so without another try the initials would stay until the app is closed.
+ */
+function useRetriedPhoto(url?: string | null) {
+  const [failure, setFailure] = useState<{ url: string; times: number; waiting: boolean } | null>(null);
+  const current = failure && failure.url === url ? failure : null;
+  const waitMs = current?.waiting ? RETRY_MS[current.times - 1] : undefined;
+  useEffect(() => {
+    if (waitMs === undefined) return;
+    const timer = setTimeout(() => setFailure((f) => f && { ...f, waiting: false }), waitMs);
+    return () => clearTimeout(timer);
+  }, [url, waitMs]);
+  const times = current?.times ?? 0;
+  return {
+    show: !!url && !current?.waiting,
+    /** A new key for each try: the image starts over. */
+    key: `${url}#${times}`,
+    onError: () => url && setFailure({ url, times: times + 1, waiting: true }),
+  };
+}
+
 /** Photo, or initials on a soft color square (as in the concept cards). */
 export function Avatar({ name, photoUrl, size = 64, round, tint, deleted }: AvatarProps) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const photo = useRetriedPhoto(photoUrl);
   const shape = {
     width: size,
     height: size,
@@ -52,8 +78,8 @@ export function Avatar({ name, photoUrl, size = 64, round, tint, deleted }: Avat
     );
   }
   // A photo that does not load (broken file, no internet) falls back to the initials: the square is never empty.
-  if (photoUrl && failedUrl !== photoUrl) {
-    return <Image source={{ uri: photoUrl }} style={shape} contentFit="cover" onError={() => setFailedUrl(photoUrl)} />;
+  if (photoUrl && photo.show) {
+    return <Image key={photo.key} source={{ uri: photoUrl }} style={shape} contentFit="cover" onError={photo.onError} />;
   }
   return (
     <View style={[shape, { backgroundColor: tint ?? avatarTint(name), alignItems: 'center', justifyContent: 'center' }]}>
