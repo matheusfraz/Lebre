@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
@@ -31,6 +31,12 @@ export class QuotesController {
   @Get('orders/:orderId/quotes')
   list(@CurrentUser() user: AuthUser, @Param('orderId', ParseUUIDPipe) orderId: string) {
     return this.quotes.listForOrder(user, orderId);
+  }
+
+  @Post('orders/:orderId/quotes/dismiss')
+  @ApiOperation({ summary: 'Open order with every place taken: refuse all the quotes at once and ask other professionals' })
+  dismissAll(@CurrentUser() user: AuthUser, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    return this.quotes.dismissAll(user, orderId);
   }
 
   @Post('quotes/:id/accept')

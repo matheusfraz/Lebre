@@ -13,6 +13,7 @@ interface QuoteCardProps {
   direct?: boolean;
   shadow?: boolean;
   onAccept?: () => void;
+  /** Only for a direct order. */
   onReject?: () => void;
   accepting?: boolean;
   actionsDisabled?: boolean;
@@ -59,12 +60,9 @@ export function QuoteCard({ quote, direct, shadow = false, onAccept, onReject, a
       {canAnswer && !direct ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
           {day}
-          <View style={{ flexGrow: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' }}>
-            {onReject && <Button label="Recusar" variant="danger" compact onPress={() => setRefusing(true)} disabled={actionsDisabled} />}
-            {onAccept && (
-              <Button label="Escolher" variant="secondary" flat compact onPress={onAccept} loading={accepting} disabled={actionsDisabled} />
-            )}
-          </View>
+          {onAccept && (
+            <Button label="Escolher" variant="secondary" flat compact onPress={onAccept} loading={accepting} disabled={actionsDisabled} />
+          )}
         </View>
       ) : (
         day
@@ -107,11 +105,7 @@ export function QuoteCard({ quote, direct, shadow = false, onAccept, onReject, a
       <ConfirmModal
         visible={refusing}
         title={`Recusar o orçamento${firstName(p.user.name) && !deleted ? ` de ${firstName(p.user.name)}` : ''}?`}
-        message={
-          direct
-            ? 'Depois você pode abrir o pedido para todos os profissionais.'
-            : 'O lugar fica livre para outro profissional mandar o dele.'
-        }
+        message="Depois você pode abrir o pedido para todos os profissionais."
         confirmLabel="Recusar"
         cancelLabel="Voltar"
         onCancel={() => setRefusing(false)}

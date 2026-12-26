@@ -81,6 +81,62 @@ describe('Orders and quotes under pressure', () => {
     }
   });
 
+  describe('with the 5 places taken and none that will do', () => {
+    async function fullOrder() {
+      const category = await fx.category();
+      const client = await fx.user();
+      const quoted: string[] = [];
+      for (let i = 0; i < 5; i++) quoted.push(await fx.professional(category));
+      const late = await fx.professional(category);
+      const order = await flow.openOrder(client, category, await fx.address(client));
+      const quotes: string[] = [];
+      for (const pro of quoted) quotes.push((await flow.quote(pro, order.id)).id);
+      return { category, client, quoted, late, order, quotes };
+    }
+
+    it('the client refuses them all at once and the order goes to the others', async () => {
+      const { category, client, quoted, late, order, quotes } = await fullOrder();
+      const newcomer = await fx.professional(category);
+      expect(await notified(late, 'order.available', order.id)).toBe(1);
+      expect((await (await t.as(client)).post(`/orders/${order.id}/quotes/dismiss`)).body).toEqual({ dismissed: 5 });
+
+      expect(await t.prisma.quote.count({ where: { id: { in: quotes }, status: 'REJECTED' } })).toBe(5);
+      const after = await orderOf(order.id);
+      expect(after).toMatchObject({ status: 'OPEN', noQuoteStage: 0, currentWave: 2 });
+      expect(after.nextStageAt!.getTime()).toBeGreaterThan(Date.now() + HOUR);
+
+      // Who found it full is told again and can quote; who was refused is not told and cannot.
+      expect(await notified(late, 'order.available', order.id)).toBe(2);
+      expect(await notified(newcomer, 'order.available', order.id)).toBe(1);
+      for (const pro of quoted) {
+        expect(await notified(pro, 'order.available', order.id)).toBe(1);
+        expect((await (await t.as(pro)).get('/orders/available')).body.map((o: { id: string }) => o.id)).not.toContain(order.id);
+      }
+      await flow.quote(late, order.id);
+      expect((await orderOf(order.id)).status).toBe('NEGOTIATING');
+      expect(await t.prisma.message.count({ where: { orderId: order.id, event: 'QUOTE_REJECTED' } })).toBe(5);
+    });
+
+    it('is only for the client, on an open order with every place taken', async () => {
+      const { client, quoted, order, quotes } = await fullOrder();
+      expect((await (await t.as(quoted[0])).post(`/orders/${order.id}/quotes/dismiss`)).status).toBe(403);
+      await (await t.as(quoted[0])).post(`/quotes/${quotes[0]}/withdraw`);
+      expect((await (await t.as(client)).post(`/orders/${order.id}/quotes/dismiss`)).status).toBe(400);
+      expect(await t.prisma.quote.count({ where: { orderId: order.id, status: 'SENT' } })).toBe(4);
+    });
+
+    it('does not undo a quote accepted a moment before', async () => {
+      const { client, order, quotes } = await fullOrder();
+      const asClient = await t.as(client);
+      const [accepted, dismissed] = await inLine(order.id, [
+        async () => asClient.post(`/quotes/${quotes[0]}/accept`),
+        async () => asClient.post(`/orders/${order.id}/quotes/dismiss`),
+      ]);
+      expect([accepted.status, dismissed.status]).toEqual([201, 400]);
+      expect((await orderOf(order.id)).status).toBe('CLOSED');
+    });
+  });
+
   it('a renewed order rings again the professionals who can quote it, not who refused it', async () => {
     const { client, pro, order } = await openOrder();
     expect(await notified(pro, 'order.available', order.id)).toBe(1);

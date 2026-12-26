@@ -77,6 +77,19 @@ export class RankingService {
     return released;
   }
 
+  /**
+   * The client refused every quote of a full order: it goes at once to every eligible professional without a quote on it.
+   * Who saw it earlier in this round is told again, since it had no place left for them.
+   */
+  async releaseToOthers(orderId: string, tx: Tx): Promise<string[]> {
+    const { waveStartedAt } = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { waveStartedAt: true } });
+    await tx.orderVisibility.updateMany({
+      where: { orderId, releasedAt: { gte: waveStartedAt }, professional: { quotes: { none: { orderId } } } },
+      data: { releasedAt: new Date(waveStartedAt.getTime() - 1) },
+    });
+    return this.releaseSecondWave(orderId, tx);
+  }
+
   /** Refreshes the lists of the professionals an order was released to. Only after the commit: before it they would not find the order. */
   announce(orderId: string, professionalIds: string[]): void {
     this.realtime.emitToUsers(professionalIds, 'order.available', { orderId });

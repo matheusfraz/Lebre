@@ -49,6 +49,21 @@ export function useAcceptQuote(orderId: string) {
   });
 }
 
+/** "Não gostei de nenhum": refuses every quote of a full order, which looks for others. */
+export function useDismissQuotes(orderId: string) {
+  return useMutation({
+    mutationFn: () => api<{ dismissed: number }>(`/orders/${orderId}/quotes/dismiss`, { method: 'POST' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.quotes(orderId) });
+      void queryClient.invalidateQueries({ queryKey: keys.order(orderId) });
+      void queryClient.invalidateQueries({ queryKey: keys.myOrders });
+      void queryClient.invalidateQueries({ queryKey: keys.conversations });
+      void queryClient.invalidateQueries({ queryKey: ['messages'] });
+    },
+  });
+}
+
+/** The no to the quote of a direct order. */
 export function useRejectQuote(orderId: string) {
   return useMutation({
     mutationFn: (quoteId: string) => api<Quote>(`/quotes/${quoteId}/reject`, { method: 'POST' }),

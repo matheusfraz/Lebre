@@ -281,6 +281,8 @@ export interface OrderDetail {
   expiresAt: string | null;
   /** When the professionals were last told about it: at creation, and again when it is renewed or comes back. */
   waveStartedAt?: string;
+  /** How long an open order has waited without quotes: 0 at first, 1 after 2 h, 2 after 24 h, 3 when it expired. */
+  noQuoteStage?: number;
   renewed: boolean;
   /** Why the client cancelled the order, when they said. */
   cancelReason?: string | null;

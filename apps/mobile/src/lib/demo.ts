@@ -1683,6 +1683,18 @@ const routes: [string, RegExp, Handler][] = [
   ['GET', /^\/quotes\/mine$/, () => myQuotes],
   [
     'POST',
+    /^\/orders\/([^/]+)\/quotes\/dismiss$/,
+    (m) => {
+      const refused = quotes.filter((q) => q.orderId === m[1] && (q.status === 'SENT' || q.status === 'PAUSED'));
+      for (const q of refused) q.status = 'REJECTED';
+      const o = orders.find((x) => x.id === m[1])!;
+      o.status = 'OPEN';
+      o._count.quotes = 0;
+      return { dismissed: refused.length };
+    },
+  ],
+  [
+    'POST',
     /^\/quotes\/([^/]+)\/reject$/,
     (m) => {
       const q = quotes.find((x) => x.id === m[1])!;

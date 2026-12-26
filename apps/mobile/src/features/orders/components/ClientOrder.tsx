@@ -1,11 +1,11 @@
 import { MAX_QUOTES_PER_ORDER, type OrderDetail } from '@lebre/shared';
 import { Redirect, router } from 'expo-router';
 import { Bell, CalendarCheck, Handshake, Hourglass, type LucideIcon, RefreshCw, UserRound, X } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { AppText, Button, Loading, PersonRow, StepsPage, Sticker } from '@/components';
+import { AppText, Button, ConfirmModal, Loading, PersonRow, StepsPage, Sticker } from '@/components';
 import { useBookings } from '@/features/bookings/api';
-import { useAcceptQuote, useQuotes, useRejectQuote } from '@/features/quotes/api';
+import { useAcceptQuote, useDismissQuotes, useQuotes, useRejectQuote } from '@/features/quotes/api';
 import { isActiveQuote, QuoteCard } from '@/features/quotes/components/QuoteCard';
 import { firstName, formatClock, isDeleted, personName, timeAgo, timeLeft } from '@/lib/format';
 import { border, colors, spacing } from '@/theme';
@@ -20,9 +20,6 @@ interface ClientOrderProps {
   refreshing: boolean;
 }
 
-/** Without a quote for this long, the client gets ideas of what to do. */
-const STALE_MS = 2 * 3_600_000;
-
 /**
  * An order as its client sees it, on the second step of the path: choosing among the quotes, or waiting for the answer
  * of the one professional it was sent to. From the accepted quote on, the screen of its service takes over.
@@ -32,6 +29,8 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
   const bookings = useBookings('client');
   const accept = useAcceptQuote(o.id);
   const reject = useRejectQuote(o.id);
+  const dismiss = useDismissQuotes(o.id);
+  const [dismissing, setDismissing] = useState(false);
   const openToAll = useOpenToAll();
 
   const direct = o.type === 'DIRECT';
@@ -42,7 +41,9 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
 
   const list = quotes.data ?? [];
   const active = list.filter(isActiveQuote);
-  const others = list.filter((q) => !isActiveQuote(q));
+  // The refused ones of an open order are gone for good: only the answer to a direct order stays on the screen.
+  const others = list.filter((q) => !isActiveQuote(q) && (direct || q.status !== 'REJECTED'));
+  const full = !direct && looking && active.length >= MAX_QUOTES_PER_ORDER;
   const target = o.targetProfessional;
   const targetGone = isDeleted(target?.user);
   // First name of the professional a direct order went to; a deleted account has none.
@@ -133,7 +134,6 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
     if (o.status === 'EXPIRED') return { title: 'Pedido expirado', icon: X, stopped: true, card: <Ideas order={o} onError={onError} /> };
     const count = `${active.length} de ${MAX_QUOTES_PER_ORDER}`;
     if (active.length) return { title: 'Escolha um orçamento', aside: count, icon: Handshake };
-    const stale = Date.now() - new Date(o.waveStartedAt ?? o.createdAt).getTime() > STALE_MS;
     return {
       title: 'Esperando orçamentos',
       aside: count,
@@ -144,7 +144,7 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
             <EmptyPlaces />
             <AppText>Já avisamos os profissionais da região. Quando chegar o primeiro orçamento, você já pode escolher.</AppText>
           </Card>
-          {stale && <Ideas order={o} onError={onError} />}
+          {!!o.noQuoteStage && <Ideas order={o} onError={onError} />}
         </>
       ),
     };
@@ -158,9 +158,9 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
       direct={direct}
       shadow={shadow}
       accepting={accept.isPending && accept.variables === q.id}
-      actionsDisabled={accept.isPending || reject.isPending || !looking}
+      actionsDisabled={accept.isPending || reject.isPending || dismiss.isPending || !looking}
       onAccept={looking ? () => onAccept(q.id) : undefined}
-      onReject={looking ? () => reject.mutate(q.id, { onError }) : undefined}
+      onReject={direct && looking ? () => reject.mutate(q.id, { onError }) : undefined}
     />
   );
 
@@ -183,6 +183,16 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
           </View>
           {card}
           {active.map((q, i) => quoteCard(q, i === 0))}
+          {full && (
+            <Button
+              label="Não gostei de nenhum"
+              variant="ghost"
+              compact
+              loading={dismiss.isPending}
+              disabled={accept.isPending}
+              onPress={() => setDismissing(true)}
+            />
+          )}
           {looking && active.length > 0 && (
             <AppText variant="small" color={colors.muted}>
               O pagamento é combinado direto com o profissional. O Lebre não cobra nada de você.
@@ -200,6 +210,18 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
         photoUrl={o.photoUrls[0]}
       />
       {(looking || (direct && o.status === 'EXPIRED')) && <CancelOrderBox orderId={o.id} />}
+      <ConfirmModal
+        visible={dismissing}
+        title={`Dispensar os ${MAX_QUOTES_PER_ORDER} orçamentos?`}
+        message="Eles saem da lista e não voltam. O pedido vai para os outros profissionais da cidade."
+        confirmLabel="Dispensar todos"
+        cancelLabel="Voltar"
+        onCancel={() => setDismissing(false)}
+        onConfirm={() => {
+          setDismissing(false);
+          dismiss.mutate(undefined, { onError });
+        }}
+      />
     </StepsPage>
   );
 }

@@ -10,9 +10,11 @@ import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CapacityService } from '../professionals/capacity.service';
 import { assertTakesNewWork, isDirectTo } from '../professionals/takes-work';
+import { RankingService } from '../ranking/ranking.service';
 import { shownMetrics } from '../ranking/shown-rating';
 import { isBlockedBetween, notBlockedBy } from '../safety/blocks';
 import { CreateQuoteDto } from './dto/create-quote.dto';
+import { nextNoQuoteStageAt } from '../orders/deadlines';
 import { reopenIfNoQuotes } from './reopen-order';
 import { isStaleQuote } from './stale-quote';
 import { isUniqueViolation } from '../../database/prisma-errors';
@@ -31,6 +33,7 @@ export class QuotesService {
     private readonly realtime: RealtimeService,
     private readonly conversations: ConversationsService,
     private readonly storage: SupabaseStorageService,
+    private readonly ranking: RankingService,
   ) {}
 
   /** Max 5 active quotes per order, checked with a row lock so two professionals can't take the 5th slot. */
@@ -260,6 +263,49 @@ export class QuotesService {
     const updated = await this.closeQuote(quoteId, quote, 'REJECTED', client.id);
     this.realtime.emitToUsers([quote.professionalId], 'quote.updated', { quoteId });
     return updated;
+  }
+
+  /**
+   * "Não gostei de nenhum": with the 5 places of an open order taken, the client refuses every quote at once and the
+   * order looks for others. Below 5 there is nothing to do: more quotes can still come. Who was refused is not told
+   * about the order again; the other professionals of the city are, also the ones who had seen it with no place left.
+   */
+  async dismissAll(client: AuthUser, orderId: string) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      const order = await this.lockOrder(orderId, tx);
+      if (order.clientId !== client.id) throw new ForbiddenException('Not your order');
+      if (order.type !== 'OPEN' || !['OPEN', 'NEGOTIATING'].includes(order.status))
+        throw new BadRequestException('Este pedido não pode mais trocar os orçamentos.');
+      const quotes = await tx.quote.findMany({
+        where: { orderId, status: { in: [...ACTIVE_QUOTE] } },
+        select: { id: true, professionalId: true },
+      });
+      if (quotes.length < BusinessRules.MAX_QUOTES_PER_ORDER)
+        throw new BadRequestException('Este pedido já tem lugar para novos orçamentos.');
+
+      await tx.quote.updateMany({ where: { id: { in: quotes.map((q) => q.id) } }, data: { status: 'REJECTED' } });
+      await tx.order.update({ where: { id: orderId }, data: { status: 'OPEN', noQuoteStage: 0, nextStageAt: nextNoQuoteStageAt(0) } });
+      const text = `${await this.conversations.firstName(tx, client.id)} recusou o orçamento.`;
+      const notes = [];
+      for (const { professionalId } of quotes) {
+        notes.push(
+          await this.conversations.postEvent(tx, {
+            clientId: client.id,
+            professionalId,
+            authorId: client.id,
+            event: 'QUOTE_REJECTED',
+            text,
+            orderId,
+          }),
+        );
+      }
+      return { notes, refused: quotes.map((q) => q.professionalId), released: await this.ranking.releaseToOthers(orderId, tx) };
+    });
+    this.notifications.sendSoon();
+    this.conversations.emitMessages(result.notes);
+    this.realtime.emitToUsers(result.refused, 'quote.updated', { orderId });
+    this.ranking.announce(orderId, result.released);
+    return { dismissed: result.refused.length };
   }
 
   async withdraw(pro: AuthUser, quoteId: string) {
