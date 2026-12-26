@@ -1,8 +1,9 @@
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { Children, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
-import { colors, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 import { AppText } from './AppText';
+import { FittedText } from './FittedText';
 import { Sticker } from './Sticker';
 
 /** Rows that belong together in one card, split by thin rules, instead of one card for each. */
@@ -22,19 +23,20 @@ interface ListRowProps {
   /** Icon tile or photo at the start. */
   left: ReactNode;
   title: string;
-  detail?: string;
+  detail: string;
   /** Where it stands, in bold: a dot in the color of the status, or its icon. */
   status?: { label: string; color: string; icon?: LucideIcon };
-  /** Under the status, such as the time left to answer. */
-  note?: string;
+  /** At the end of the detail, which then takes one line: a status of one word. */
+  tag?: { label: string; color: string; icon?: LucideIcon };
   /** Beside the title, e.g. a price. */
   value?: string;
   onPress: () => void;
 }
 
 /** A line of a `ListCard`: tile, title with up to two lines of detail, and the status. */
-export function ListRow({ left, title, detail, status, note, value, onPress }: ListRowProps) {
+export function ListRow({ left, title, detail, status, tag, value, onPress }: ListRowProps) {
   const StatusIcon = status?.icon;
+  const TagIcon = tag?.icon;
   return (
     <Pressable
       onPress={onPress}
@@ -56,11 +58,31 @@ export function ListRow({ left, title, detail, status, note, value, onPress }: L
           </AppText>
           {value && <AppText variant="h3">{value}</AppText>}
         </View>
-        {detail && (
-          <AppText variant="small" color={colors.muted} numberOfLines={2}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+          <AppText variant="small" color={colors.muted} numberOfLines={tag ? 1 : 2} style={{ flex: 1 }}>
             {detail}
           </AppText>
-        )}
+          {tag && (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 9,
+                paddingVertical: 3,
+                borderRadius: radius.pill,
+                borderWidth: 2,
+                borderColor: colors.ink,
+                backgroundColor: tag.color,
+              }}
+            >
+              {TagIcon && <TagIcon size={13} color={colors.ink} strokeWidth={2.75} />}
+              <FittedText variant="small" color={colors.ink} style={{ fontSize: 12.5, lineHeight: 17, fontWeight: '700' }}>
+                {tag.label}
+              </FittedText>
+            </View>
+          )}
+        </View>
         {status && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             {StatusIcon ? (
@@ -75,13 +97,8 @@ export function ListRow({ left, title, detail, status, note, value, onPress }: L
             </AppText>
           </View>
         )}
-        {note && (
-          <AppText variant="small" color={colors.muted}>
-            {note}
-          </AppText>
-        )}
       </View>
-      <ChevronRight size={20} color={colors.subtle} strokeWidth={2.5} />
+      <ChevronRight size={20} color={colors.ink} strokeWidth={2.5} />
     </Pressable>
   );
 }

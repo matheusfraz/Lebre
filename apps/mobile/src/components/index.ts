@@ -9,7 +9,7 @@ export { GridBackground } from './GridBackground';
 export { Header } from './Header';
 export { Hint } from './Hint';
 export { IconButton } from './IconButton';
-export { CategoryIcon, IconTile } from './IconTile';
+export { CategoryCircle, CategoryIcon, IconTile } from './IconTile';
 export { KeyboardFit, useAndroidKeyboardOpen } from './KeyboardFit';
 export { ListCard, ListRow } from './ListCard';
 export { Screen, useKeepAtTop, type ViewHandle } from './Screen';

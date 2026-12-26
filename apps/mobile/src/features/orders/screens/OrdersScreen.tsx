@@ -2,15 +2,17 @@ import type { OrderSummary } from '@lebre/shared';
 import { router, useFocusEffect } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { EmptyState, ErrorState, Loading, SectionHeader, SectionTabs, TabPage } from '@/components';
+import { Pressable, useWindowDimensions, View } from 'react-native';
+import { AppText, EmptyState, ErrorState, FittedText, Loading, SectionHeader, SectionTabs, TabPage } from '@/components';
 import { useBookings } from '@/features/bookings/api';
 import { BookingList } from '@/features/bookings/components/BookingList';
 import { useSession } from '@/features/auth/session';
 import { useAvailableOrders } from '@/features/quotes/api';
 import { AvailableOrderCard } from '@/features/quotes/components/AvailableOrderCard';
 import { useMyOrders } from '../api';
-import { hasQuotesToSee, OrderList, QuotedOrderCard } from '../components/OrderCards';
+import { hasQuotesToSee, isLooking, OpenOrderCard, OrderList } from '../components/OrderCards';
 import { OrdersSummary } from '../components/OrdersSummary';
+import { border, colors, radius, spacing } from '@/theme';
 
 const newOrder = () => router.push('/orders/new');
 
@@ -60,7 +62,6 @@ export function OrdersScreen() {
           {received.map((o) => (
             <AvailableOrderCard key={o.id} order={o} />
           ))}
-          <SectionHeader title="O que você pediu" />
         </>
       )}
       {active.isLoading ? (
@@ -79,7 +80,7 @@ export function OrdersScreen() {
           />
         )
       ) : bookings.data?.length ? (
-        <BookingList bookings={bookings.data} />
+        <BookingList bookings={bookings.data} isClient />
       ) : (
         <EmptyState title="Nada agendado" message="Quando você aceitar um orçamento, o serviço aparece aqui." />
       )}
@@ -87,17 +88,64 @@ export function OrdersScreen() {
   );
 }
 
-/** The orders with quotes to choose from first, then the others together. */
+/** The orders looking for a professional first, those with quotes to choose from on top, then the others together. */
 function MyOrders({ orders }: { orders: OrderSummary[] }) {
-  const quoted = orders.filter(hasQuotesToSee);
-  const others = orders.filter((o) => !hasQuotesToSee(o));
+  const looking = orders.filter(isLooking).sort((a, b) => Number(hasQuotesToSee(b)) - Number(hasQuotesToSee(a)));
+  const booked = orders.filter((o) => o.status === 'CLOSED');
+  const others = orders.filter((o) => !isLooking(o) && o.status !== 'CLOSED');
+  const active = looking.length + booked.length > 0;
   return (
     <>
-      {quoted.map((o) => (
-        <QuotedOrderCard key={o.id} order={o} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm }}>
+        <AppText variant="h2" style={{ flex: 1 }}>
+          {active ? 'Em andamento' : 'Seus pedidos'}
+        </AppText>
+        <NewOrderButton />
+      </View>
+      {looking.map((o) => (
+        <OpenOrderCard key={o.id} order={o} />
       ))}
-      <SectionHeader title={quoted.length ? 'Outros pedidos' : 'Seus pedidos'} action="Novo pedido" actionIcon={Plus} onAction={newOrder} />
+      {booked.length > 0 && <OrderList orders={booked} />}
+      {active && others.length > 0 && <SectionHeader title="Anteriores" />}
       {others.length > 0 && <OrderList orders={others} />}
     </>
+  );
+}
+
+/** The yellow of "Fazer um pedido" on the home screen, in a small button. */
+function NewOrderButton() {
+  // On small phones the whole name would push the title of the section to a second line.
+  const small = useWindowDimensions().width < 360;
+  return (
+    <Pressable
+      onPress={newOrder}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel="Fazer um novo pedido"
+      style={({ pressed }) => ({ marginRight: 3, transform: pressed ? [{ translateX: 2 }, { translateY: 2 }] : [] })}
+    >
+      <View
+        style={{ position: 'absolute', top: 3, left: 3, right: -3, bottom: -3, borderRadius: radius.pill, backgroundColor: colors.ink }}
+      />
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 5,
+          height: 38,
+          paddingLeft: 11,
+          paddingRight: 14,
+          borderRadius: radius.pill,
+          borderWidth: border.width,
+          borderColor: border.color,
+          backgroundColor: colors.yellow,
+        }}
+      >
+        <Plus size={18} color={colors.ink} strokeWidth={3} />
+        <FittedText variant="label" color={colors.ink} style={{ fontSize: 15 }}>
+          {small ? 'Novo' : 'Novo pedido'}
+        </FittedText>
+      </View>
+    </Pressable>
   );
 }

@@ -65,10 +65,13 @@ const scheduledFor = (start: string): StatusStyle => ({
   icon: CircleCheck,
 });
 
-/** Same, with the day it is booked for, or noting when the professional finished and the client still has to answer. */
-export function bookingStatusFor(b: { status: BookingStatus; scheduledStart: string; completedByProAt?: string | null }): StatusStyle {
+/** Same, with the day it is booked for, or noting when the professional finished and the client (`isClient`: who is reading) still has to answer. */
+export function bookingStatusFor(
+  b: { status: BookingStatus; scheduledStart: string; completedByProAt?: string | null },
+  isClient: boolean,
+): StatusStyle {
   if (b.status !== 'SCHEDULED') return bookingStatusStyle[b.status];
-  if (b.completedByProAt) return { label: 'Falta o cliente confirmar', color: colors.yellow };
+  if (b.completedByProAt) return { label: isClient ? 'Confirme se terminou' : 'Falta o cliente confirmar', color: colors.yellow };
   return scheduledFor(b.scheduledStart);
 }
 

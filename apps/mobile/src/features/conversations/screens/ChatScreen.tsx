@@ -433,8 +433,9 @@ function OrderBubble({ message: m, mine, onPress }: { message: Message; mine: bo
 
 /** The quote the client accepted. Its status follows the service, up to "Serviço concluído". Tap to open it. */
 function BookingBubble({ message: m, bookingId }: { message: Message; bookingId: string }) {
+  const { me } = useSession();
   const booking = useBooking(bookingId);
-  const status = booking.data ? bookingStatusFor(booking.data) : null;
+  const status = booking.data ? bookingStatusFor(booking.data, booking.data.clientId === me?.id) : null;
   return (
     <Pressable
       onPress={() => router.push(`/bookings/${bookingId}`)}

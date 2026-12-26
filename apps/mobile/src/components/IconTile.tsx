@@ -32,3 +32,24 @@ export function IconTile({ icon: Icon, color = colors.yellow, size = 46 }: IconT
 export function CategoryIcon({ slug, size }: { slug: string; size?: number }) {
   return <IconTile {...categoryStyle(slug)} size={size} />;
 }
+
+/** A category in a list of orders: the black icon in a lilac circle of the home screen. */
+export function CategoryCircle({ slug, size = 48 }: { slug: string; size?: number }) {
+  const { icon: Icon } = categoryStyle(slug);
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        borderWidth: 2,
+        borderColor: colors.ink,
+        backgroundColor: colors.purpleLight,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Icon size={Math.round(size * 0.46)} color={colors.ink} strokeWidth={2.3} />
+    </View>
+  );
+}

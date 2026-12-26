@@ -17,7 +17,7 @@ interface Hare {
 /** The hare of each page. The profile has the person's photo instead. */
 const HARES: Partial<Record<PageName, Hare>> = {
   home: { source: require('../../assets/images/hare-hello.png'), size: 172, show: 0.79, crop: 1, right: 4 },
-  orders: { source: require('../../assets/images/hare-urgent.png'), size: 158, show: 0.82, crop: 1, right: 14 },
+  orders: { source: require('../../assets/images/hare-pointing.png'), size: 158, show: 0.82, crop: 1, right: 14 },
   work: { source: require('../../assets/images/hare-electrician.png'), size: 176, show: 0.73, crop: 0.72, right: 30 },
   chats: { source: require('../../assets/images/hare-gardener.png'), size: 196, show: 0.63, crop: 0.76, right: 14 },
 };

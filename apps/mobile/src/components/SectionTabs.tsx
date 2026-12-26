@@ -50,7 +50,7 @@ export function SectionTabs<T extends string>({ tabs, value, onChange, look = 'c
           justifyContent: 'center',
           gap: 6,
           ...(card
-            ? { flex: 1, height: 44, borderRadius: radius.md - 2, backgroundColor: selected ? colors.ink : 'transparent' }
+            ? { flex: 1, height: 44, borderRadius: radius.md - 2, backgroundColor: selected ? colors.purple : 'transparent' }
             : { height: 40, marginBottom: -2, borderBottomWidth: 4, borderColor: selected ? colors.purple : 'transparent' }),
         }}
       >

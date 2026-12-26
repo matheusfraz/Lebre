@@ -6,4 +6,4 @@ The original logo lives in `assets/brand/` at the repository root; this folder h
 
 Fonts: Bricolage Grotesque (titles, names and buttons), under the SIL Open Font License (`fonts/OFL.txt`).
 
-Hares: `hare-electrician`, `hare-gardener` and `hare-urgent` have the soft colors of the top of the tabs. The ones with a color in the name, and `hare-plumber`, are the stronger ones of the home carousel (`HowItWorksCarousel`).
+Hares: `hare-hello` (Início) and `hare-pointing` (Pedidos) are purple, like the top of their tabs; `hare-electrician` and `hare-gardener` have the soft colors of theirs. The ones with a color in the name, and `hare-plumber`, are the stronger ones of the home carousel (`HowItWorksCarousel`).
