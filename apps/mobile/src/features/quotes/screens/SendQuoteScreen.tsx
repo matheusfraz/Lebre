@@ -18,11 +18,12 @@ import {
   TextField,
 } from '@/components';
 import { useOrder } from '@/features/orders/api';
-import { formatWhen } from '@/lib/format';
+import { formatDay, formatSchedule } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
 import { colors, spacing } from '@/theme';
 import { useSendQuote } from '../api';
 import { ClientHeader } from '../components/AvailableOrderCard';
+import { daysUntil, type Start, StartPicker, startOf } from '../components/StartPicker';
 
 type Format = 'fixed' | 'range' | 'visit';
 const FORMATS: { key: Format; label: string; hint: string }[] = [
@@ -30,24 +31,6 @@ const FORMATS: { key: Format; label: string; hint: string }[] = [
   { key: 'range', label: 'Faixa de preço', hint: 'O valor final depende do que encontrar no local.' },
   { key: 'visit', label: 'Visita técnica', hint: 'Você precisa ver antes. Informe o valor da visita.' },
 ];
-const DAYS = [
-  { label: 'Hoje', offset: 0 },
-  { label: 'Amanhã', offset: 1 },
-  { label: 'Em 2 dias', offset: 2 },
-  { label: 'Próxima semana', offset: 7 },
-];
-const TIMES = [
-  { label: 'Manhã (8h)', hour: 8 },
-  { label: 'Tarde (14h)', hour: 14 },
-  { label: 'Noite (18h)', hour: 18 },
-];
-
-function startDate(offset: number, hour: number): Date {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  d.setHours(hour, 0, 0, 0);
-  return d;
-}
 
 export function SendQuoteScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
@@ -57,18 +40,16 @@ export function SendQuoteScreen() {
   const [amount, setAmount] = useState('');
   const [maxAmount, setMaxAmount] = useState('');
   const [message, setMessage] = useState('');
-  const [day, setDay] = useState(1);
-  const [hour, setHour] = useState(8);
+  const [picked, setPicked] = useState<Start>({});
   const [error, setError] = useState<string>();
 
   const cents = parseBRL(amount);
   const maxCents = parseBRL(maxAmount);
-  const start = startDate(day, hour);
-  const startInPast = start.getTime() <= Date.now();
-  const valid = !!cents && cents >= 100 && (format !== 'range' || (!!maxCents && maxCents > cents)) && !startInPast;
+  const start = startOf(picked);
+  const valid = !!cents && cents >= 100 && (format !== 'range' || (!!maxCents && maxCents > cents)) && !!start;
 
   async function submit() {
-    if (!cents) return;
+    if (!cents || !start) return;
     setError(undefined);
     const prefix =
       format === 'range' && maxCents
@@ -103,6 +84,7 @@ export function SendQuoteScreen() {
       </Screen>
     );
   const o = order.data;
+  const days = daysUntil(o.startBy);
   if (o.myQuote) {
     return (
       <Screen>
@@ -158,20 +140,26 @@ export function SendQuoteScreen() {
         )}
       </View>
 
-      <SectionHeader title="Quando pode começar?" />
-      <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-        {DAYS.map((d) => (
-          <Chip key={d.label} label={d.label} selected={day === d.offset} onPress={() => setDay(d.offset)} />
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-        {TIMES.map((t) => (
-          <Chip key={t.label} label={t.label} selected={hour === t.hour} onPress={() => setHour(t.hour)} />
-        ))}
-      </View>
-      <AppText variant="small" color={startInPast ? colors.danger : colors.muted}>
-        {startInPast ? 'Esse horário já passou. Escolha outro.' : `Início: ${formatWhen(start.toISOString())}`}
+      <SectionHeader title="Que dia você pode ir?" />
+      <AppText>
+        {o.startBy ? (
+          <>
+            O cliente quer o serviço <AppText style={{ fontWeight: '800' }}>até {formatDay(o.startBy)}</AppText>. Escolha um dia e uma hora.
+          </>
+        ) : (
+          'O cliente quer o serviço o mais cedo possível. Escolha um dia e uma hora.'
+        )}
       </AppText>
+      {days.length > 0 ? (
+        <StartPicker days={days} value={picked} onChange={setPicked} />
+      ) : (
+        <AppText color={colors.danger}>O prazo do cliente termina hoje e não sobrou horário.</AppText>
+      )}
+      {start && (
+        <AppText variant="small" color={colors.muted}>
+          Se o cliente escolher você, o serviço fica agendado para {formatSchedule(start.toISOString())}.
+        </AppText>
+      )}
 
       <TextField
         label="Mensagem para o cliente"

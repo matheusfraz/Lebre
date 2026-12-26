@@ -35,6 +35,13 @@ import { ApiError } from './api-error';
 const ME_ID = 'demo-user';
 const now = Date.now();
 const hours = (h: number) => new Date(now + h * 3_600_000).toISOString();
+/** The end of the day, `days` from today. */
+const dayEnd = (days: number) => {
+  const d = new Date(now);
+  d.setDate(d.getDate() + days);
+  d.setHours(23, 59, 59, 0);
+  return d.toISOString();
+};
 
 const categories: Category[] = [
   ['Elétrica', 'eletrica'],
@@ -375,6 +382,8 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
     status: 'NEGOTIATING',
     createdAt: hours(-5),
     expiresAt: hours(67),
+    startWithinDays: 7,
+    startBy: dayEnd(7),
     renewed: false,
     description: 'Trocar 4 tomadas da sala e instalar um ventilador de teto no quarto.',
     category: cat('eletrica'),
@@ -391,6 +400,8 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
     status: 'CLOSED',
     createdAt: hours(-4),
     expiresAt: null,
+    startWithinDays: null,
+    startBy: null,
     renewed: false,
     description: 'Vazamento embaixo da pia da cozinha.',
     category: cat('hidraulica'),
@@ -407,6 +418,8 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
     status: 'EXPIRED',
     createdAt: hours(-6),
     expiresAt: hours(-2),
+    startWithinDays: null,
+    startBy: null,
     deadlineMissedAt: hours(-2),
     renewed: false,
     description: 'Pintar a parede da sala (uns 12 m²) de branco gelo.',
@@ -425,6 +438,8 @@ const orders: (OrderDetail & { _count: { quotes: number } })[] = [
     status: 'EXPIRED',
     createdAt: hours(-3),
     expiresAt: null,
+    startWithinDays: null,
+    startBy: null,
     renewed: false,
     declinedAt: hours(-2.8),
     declineReason: 'Estou sem horário esta semana, só consigo daqui a 15 dias.',
@@ -611,6 +626,7 @@ const available: AvailableOrder[] = [
     description: 'Instalar chuveiro elétrico novo e trocar o disjuntor.',
     created_at: hours(-1),
     expires_at: hours(71),
+    start_by: dayEnd(3),
     categorySlug: 'eletrica',
     category: 'Elétrica',
     neighborhood: 'Pinheiros',
@@ -625,6 +641,7 @@ const available: AvailableOrder[] = [
     description: 'Revisão da fiação de um apartamento de 2 quartos.',
     created_at: hours(-0.5),
     expires_at: hours(3.5),
+    start_by: null,
     categorySlug: 'eletrica',
     category: 'Elétrica',
     neighborhood: 'Vila Madalena',
@@ -639,6 +656,7 @@ const available: AvailableOrder[] = [
     description: 'Trocar luminárias do escritório (6 pontos).',
     created_at: hours(-8),
     expires_at: hours(64),
+    start_by: dayEnd(7),
     categorySlug: 'reformas',
     category: 'Reformas',
     neighborhood: 'Perdizes',
@@ -1503,6 +1521,8 @@ const routes: [string, RegExp, Handler][] = [
         status: 'OPEN' as const,
         createdAt: new Date().toISOString(),
         expiresAt: hours(b.type === 'DIRECT' ? 4 : 72),
+        startWithinDays: b.startWithinDays ?? null,
+        startBy: b.startWithinDays ? dayEnd(b.startWithinDays) : null,
         renewed: false,
         description: b.description,
         category,
@@ -1541,6 +1561,8 @@ const routes: [string, RegExp, Handler][] = [
         declineReason: declined?.reason ?? null,
         createdAt: a.created_at,
         expiresAt: declined ? null : a.expires_at,
+        startWithinDays: null,
+        startBy: a.start_by,
         renewed: false,
         description: a.description,
         category: categories.find((c) => c.name === a.category)!,
@@ -1590,7 +1612,12 @@ const routes: [string, RegExp, Handler][] = [
     (m) => {
       const o = orders.find((x) => x.id === m[1])!;
       if (o.type !== 'DIRECT' || o.status !== 'EXPIRED') throw new Error('Este pedido não pode ser aberto para todos.');
-      Object.assign(o, { type: 'OPEN', status: 'OPEN', expiresAt: hours(72) });
+      Object.assign(o, {
+        type: 'OPEN',
+        status: 'OPEN',
+        expiresAt: hours(72),
+        startBy: o.startWithinDays ? dayEnd(o.startWithinDays) : null,
+      });
       return o;
     },
   ],
@@ -1602,6 +1629,7 @@ const routes: [string, RegExp, Handler][] = [
       o.status = 'OPEN';
       o.renewed = true;
       o.expiresAt = hours(72);
+      o.startBy = o.startWithinDays ? dayEnd(o.startWithinDays) : null;
       return o;
     },
   ],

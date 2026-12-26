@@ -24,6 +24,9 @@ const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
 const formatBRL = (cents: number) =>
   (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: cents % 100 ? 2 : 0 });
 
+/** "29/12", in Brasília. */
+const formatDay = (date: Date) => date.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
+
 @Injectable()
 export class QuotesService {
   constructor(
@@ -50,6 +53,8 @@ export class QuotesService {
         throw new ForbiddenException('Este pedido não está disponível para você.');
       // Who refused a direct order does not quote it after the client opens it to everyone.
       if (order.declinedAt && order.targetProfessionalId === pro.id) throw new ForbiddenException('Você recusou este pedido.');
+      if (order.startBy && dto.proposedStartDate > order.startBy)
+        throw new BadRequestException(`O cliente quer o serviço até ${formatDay(order.startBy)}. Escolha um dia dentro do prazo.`);
       if (order.type === 'OPEN' && pro.suspended) throw new ForbiddenException('Você está suspenso dos pedidos abertos.');
 
       if (!isDirectTo(order, pro.id)) await assertTakesNewWork(tx, pro.id);

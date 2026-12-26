@@ -19,6 +19,8 @@ export interface NewOrder {
   categoryId: string;
   addressId: string;
   description: string;
+  /** Until when the client wants it, in days from today. Undefined: as soon as possible. */
+  startWithinDays?: number;
   photoUris: string[];
 }
 

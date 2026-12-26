@@ -10,7 +10,7 @@ import { SupabaseStorageService } from '../../integrations/supabase/supabase-sto
 import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { nextNoQuoteStageAt } from '../orders/deadlines';
+import { nextNoQuoteStageAt, startByFor } from '../orders/deadlines';
 import { CapacityService, TAKES_SLOT } from '../professionals/capacity.service';
 import { RankingService } from '../ranking/ranking.service';
 import { ListBookingsDto } from './dto/list-bookings.dto';
@@ -377,6 +377,7 @@ export class BookingsService {
    * who had this service. Answers who was told, to `announce` after the commit.
    */
   private async reopenOrder(orderId: string, tx: Tx): Promise<string[]> {
+    const { startWithinDays } = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { startWithinDays: true } });
     await tx.order.update({
       where: { id: orderId },
       data: {
@@ -385,6 +386,7 @@ export class BookingsService {
         noQuoteStage: 0,
         currentWave: 1,
         waveStartedAt: new Date(),
+        startBy: startByFor(startWithinDays),
         nextStageAt: nextNoQuoteStageAt(0),
       },
     });

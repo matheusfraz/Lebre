@@ -414,6 +414,10 @@ model Order {
   noQuoteStage         Int         @default(0) @map("no_quote_stage")
   nextStageAt          DateTime?   @map("next_stage_at")
   renewed              Boolean     @default(false)
+  /// Until when the client wants the service: 3, 7 or 30 days, or null for "as soon as possible" (no last day).
+  startWithinDays      Int?        @map("start_within_days")
+  /// End of the last day a quote can propose (Brasília). Counted again whenever the order starts over.
+  startBy              DateTime?   @map("start_by")
   /// The client cancelled the order (before any booking), and why.
   cancelReason         String?     @map("cancel_reason")
   cancelledAt          DateTime?   @map("cancelled_at")
@@ -439,6 +443,7 @@ model Order {
 
   @@index([status, nextStageAt])
   @@index([type, status, expiresAt])
+  @@index([status, startBy])
   @@index([clientId])
   @@index([categoryId, status])
   @@map("orders")

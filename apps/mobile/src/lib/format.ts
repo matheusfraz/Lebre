@@ -126,7 +126,7 @@ export function formatWhen(iso: string): string {
 }
 
 /** "27/12". */
-const formatDay = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+export const formatDay = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 
 /** "9h", "14h30". */
 export function formatClock(iso: string): string {
@@ -138,6 +138,9 @@ export function formatClock(iso: string): string {
 export function formatSchedule(iso: string): string {
   return `${formatDay(iso)} às ${formatClock(iso)}`;
 }
+
+/** Until when the client wants the service: "Até 29/12", or "O mais cedo possível" when they set no last day. */
+export const wantedBy = (startBy: string | null) => (startBy ? `Até ${formatDay(startBy)}` : 'O mais cedo possível');
 
 /** "há 5 min", "há 2 h", "há 3 dias". */
 export function timeAgo(iso: string): string {

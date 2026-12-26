@@ -14,6 +14,7 @@ import { PHOTO_PICKER_OPTIONS } from '@/lib/photo-picker';
 import { colors, radius, spacing } from '@/theme';
 import { useCategories, useCreateOrder } from '../api';
 import { CategoryTile, TileGrid } from '../components/CategoryTile';
+import { DeadlineOptions } from '../components/DeadlineOptions';
 
 export function NewOrderScreen() {
   const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; name?: string; from?: string }>();
@@ -26,6 +27,7 @@ export function NewOrderScreen() {
 
   const [pickedCategory, setCategoryId] = useState(params.categoryId);
   const [description, setDescription] = useState('');
+  const [startWithinDays, setStartWithinDays] = useState<number>();
   const [addressId, setAddressId] = useState<string>();
   const [photos, setPhotos] = useState<string[]>([]);
   const [direct, setDirect] = useState(!!params.professionalId);
@@ -57,6 +59,7 @@ export function NewOrderScreen() {
         categoryId: categoryId!,
         addressId: selectedAddress!,
         description: description.trim(),
+        startWithinDays,
         photoUris: photos,
       });
       if (fromChat) goBack();
@@ -134,6 +137,14 @@ export function NewOrderScreen() {
         maxLength={1000}
         hint="Quanto mais detalhes, melhores os orçamentos."
       />
+
+      <SectionHeader title="Para quando?" />
+      <DeadlineOptions value={startWithinDays} onChange={setStartWithinDays} />
+      <AppText variant="small" color={colors.muted}>
+        {startWithinDays
+          ? 'Cada orçamento já vem com um dia e uma hora dentro desse prazo.'
+          : 'Cada orçamento já vem com um dia e uma hora. Você escolhe o que for melhor.'}
+      </AppText>
 
       <SectionHeader title="Fotos (opcional)" />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>

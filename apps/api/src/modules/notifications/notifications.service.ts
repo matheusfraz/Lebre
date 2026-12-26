@@ -11,6 +11,7 @@ export type NotificationType =
   | 'order.direct_expiring'
   | 'order.direct_declined'
   | 'order.no_quotes'
+  | 'order.deadline_passed'
   | 'quote.created'
   | 'quote.accepted'
   | 'quote.rejected'

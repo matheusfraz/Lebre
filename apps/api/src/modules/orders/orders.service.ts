@@ -15,7 +15,7 @@ import { takesNewWork } from '../professionals/takes-work';
 import { Prisma, type Order } from '../../generated/prisma/client.js';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
-import { directDeadlineAt, nextNoQuoteStageAt } from './deadlines';
+import { directDeadlineAt, nextNoQuoteStageAt, startByFor } from './deadlines';
 import { clientRating, visibleReview } from '../reviews/reviews.service';
 import { isBlockedBetween, notBlockedSql } from '../safety/blocks';
 import { reopenIfNoQuotes } from '../quotes/reopen-order';
@@ -71,6 +71,8 @@ export class OrdersService {
           type: dto.type,
           targetProfessionalId: dto.type === 'DIRECT' ? dto.targetProfessionalId : null,
           description: dto.description,
+          startWithinDays: dto.startWithinDays ?? null,
+          startBy: startByFor(dto.startWithinDays),
           waveStartedAt: new Date(),
           expiresAt: dto.type === 'DIRECT' ? directDeadlineAt() : null,
           nextStageAt: dto.type === 'OPEN' ? nextNoQuoteStageAt(0) : null,
@@ -151,11 +153,12 @@ export class OrdersService {
         client_rating_avg: number | null;
         client_rating_count: number;
         expires_at: Date | null;
+        start_by: Date | null;
         client_name: string | null;
         client_photo_path: string | null;
       }[]
     >`
-      SELECT o.id, o.type, o.description, o.created_at, o.expires_at, c.name AS category, c.slug AS category_slug, a.neighborhood,
+      SELECT o.id, o.type, o.description, o.created_at, o.expires_at, o.start_by, c.name AS category, c.slug AS category_slug, a.neighborhood,
              (SELECT COUNT(*)::int FROM quotes q WHERE q.order_id = o.id AND q.status IN ('SENT', 'PAUSED')) AS quote_count,
              (SELECT COUNT(*)::int FROM bookings b WHERE b.client_id = o.client_id AND b.cancelled_by_id = o.client_id) AS client_cancellations,
              cr.avg AS client_rating_avg, cr.count AS client_rating_count,
@@ -377,6 +380,7 @@ export class OrdersService {
           type: 'OPEN',
           status: 'OPEN',
           expiresAt: null,
+          startBy: startByFor(order.startWithinDays),
           noQuoteStage: 0,
           currentWave: 1,
           waveStartedAt: new Date(),
@@ -402,6 +406,7 @@ export class OrdersService {
           status: 'OPEN',
           type: 'OPEN',
           renewed: true,
+          startBy: startByFor(order.startWithinDays),
           noQuoteStage: 0,
           currentWave: 1,
           waveStartedAt: new Date(),
@@ -584,6 +589,38 @@ export class OrdersService {
     });
     for (const { orderId, released } of waves) this.ranking.announce(orderId, released);
     return done;
+  }
+
+  /**
+   * Orders whose last day went by without a chosen quote expire, with the quotes still waiting (their start is gone
+   * too). The client can renew it, or open a direct one to everyone, and the days count again from there.
+   */
+  async processPassedDeadlines(): Promise<number> {
+    const updated: { users: string[]; orderId: string }[] = [];
+    await this.eachDue({ status: { in: [...ACTIVE_ORDER] }, startBy: { lte: new Date() } }, async (order, tx) => {
+      const where = { orderId: order.id, status: { in: [...ACTIVE_QUOTE] } };
+      const quotes = await tx.quote.findMany({ where, select: { professionalId: true } });
+      await tx.quote.updateMany({ where, data: { status: 'EXPIRED' } });
+      await tx.order.update({ where: { id: order.id }, data: { status: 'EXPIRED', nextStageAt: null, expiresAt: null } });
+      await this.notifications.enqueue(
+        [order.clientId],
+        {
+          type: 'order.deadline_passed',
+          title: 'O prazo do seu pedido acabou',
+          body:
+            order.type === 'DIRECT'
+              ? 'Abra o pedido para todos os profissionais ou cancele'
+              : order.renewed
+                ? 'Faça um pedido novo quando quiser tentar de novo'
+                : 'Você pode renovar o pedido uma vez',
+          data: { orderId: order.id },
+        },
+        tx,
+      );
+      updated.push({ users: [order.clientId, ...quotes.map((q) => q.professionalId)], orderId: order.id });
+    });
+    for (const { users, orderId } of updated) this.realtime.emitToUsers(users, 'quote.updated', { orderId });
+    return updated.length;
   }
 
   /**

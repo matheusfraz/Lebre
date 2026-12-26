@@ -13,6 +13,8 @@ export const BusinessRules = {
   SECOND_WAVE_AFTER_MS: 2 * 60 * 60 * 1000,
   /** Time a professional has to answer a direct order before it becomes an open order. */
   DIRECT_ORDER_DEADLINE_MS: 4 * 60 * 60 * 1000,
+  /** Days a client can choose from for the service to start, besides "as soon as possible". Same in packages/shared. */
+  START_WITHIN_DAYS: [3, 7, 30] as readonly number[],
   /** No-quote escalation: delay before each stage (stage 1, 2 and 3). */
   NO_QUOTE_STAGE_DELAYS_MS: [2 * 3600_000, 22 * 3600_000, 48 * 3600_000] as const,
   /** Suggestions created for the admin queue in no-quote stage 2. */

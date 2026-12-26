@@ -13,10 +13,12 @@ interface OrderBriefProps {
   categorySlug: string;
   address: { text?: string; neighborhood: string };
   photoUrl?: string;
+  /** Until when the client wants it, while someone still has to be chosen. */
+  wanted?: string;
 }
 
 /** What was asked, in one line. Tap to see all of it: the whole text, the photos and the address. */
-export function OrderBrief({ title, orderId, description, categorySlug, address, photoUrl }: OrderBriefProps) {
+export function OrderBrief({ title, orderId, description, categorySlug, address, photoUrl, wanted }: OrderBriefProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -54,6 +56,11 @@ export function OrderBrief({ title, orderId, description, categorySlug, address,
             <AppText numberOfLines={1} style={{ fontWeight: '700' }}>
               {description}
             </AppText>
+            {wanted && (
+              <AppText variant="small" numberOfLines={1}>
+                {wanted}
+              </AppText>
+            )}
             <AppText variant="small" color={colors.muted} numberOfLines={1}>
               {address.text ?? address.neighborhood}
             </AppText>

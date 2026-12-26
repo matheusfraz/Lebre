@@ -255,6 +255,8 @@ export interface AvailableOrder {
   description: string;
   created_at: string;
   expires_at: string | null;
+  /** Last moment the client accepts for the start. Null: as soon as possible. */
+  start_by: string | null;
   category: string;
   neighborhood: string;
   quote_count: number;
@@ -284,6 +286,9 @@ export interface OrderDetail {
   /** How long an open order has waited without quotes: 0 at first, 1 after 2 h, 2 after 24 h, 3 when it expired. */
   noQuoteStage?: number;
   renewed: boolean;
+  /** Until when the client wants the service: the choice (3, 7 or 30 days) and the end of its last day. Null: as soon as possible. */
+  startWithinDays: number | null;
+  startBy: string | null;
   /** Why the client cancelled the order, when they said. */
   cancelReason?: string | null;
   cancelledAt?: string | null;

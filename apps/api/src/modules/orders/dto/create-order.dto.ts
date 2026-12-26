@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ArrayMaxSize, IsArray, IsEnum, IsOptional, IsString, IsUUID, Length, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsEnum, IsIn, IsOptional, IsString, IsUUID, Length, ValidateIf } from 'class-validator';
 import { BusinessRules } from '../../../config/business-rules';
 import { OrderType } from '../../../generated/prisma/enums.js';
 
@@ -25,6 +25,14 @@ export class CreateOrderDto {
   @IsString()
   @Length(10, 2000)
   description: string;
+
+  @ApiPropertyOptional({
+    enum: BusinessRules.START_WITHIN_DAYS,
+    description: 'Days until the service has to start. Empty: as soon as possible',
+  })
+  @IsOptional()
+  @IsIn(BusinessRules.START_WITHIN_DAYS)
+  startWithinDays?: number;
 
   @ApiPropertyOptional({ type: [String], description: 'Paths returned by POST /orders/photos/upload-url' })
   @IsOptional()

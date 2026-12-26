@@ -7,7 +7,7 @@ import { AppText, Button, ConfirmModal, Loading, PersonRow, StepsPage, Sticker }
 import { useBookings } from '@/features/bookings/api';
 import { useAcceptQuote, useDismissQuotes, useQuotes, useRejectQuote } from '@/features/quotes/api';
 import { isActiveQuote, QuoteCard } from '@/features/quotes/components/QuoteCard';
-import { firstName, formatClock, isDeleted, personName, timeAgo, timeLeft } from '@/lib/format';
+import { firstName, formatClock, isDeleted, personName, timeAgo, timeLeft, wantedBy } from '@/lib/format';
 import { border, colors, spacing } from '@/theme';
 import { useDemandAlert, useOpenToAll, useRenewOrder } from '../api';
 import { serviceOf, stepsOf } from '../service';
@@ -44,6 +44,8 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
   // The refused ones of an open order are gone for good: only the answer to a direct order stays on the screen.
   const others = list.filter((q) => !isActiveQuote(q) && (direct || q.status !== 'REJECTED'));
   const full = !direct && looking && active.length >= MAX_QUOTES_PER_ORDER;
+  // Its last day went by with nobody chosen.
+  const pastDeadline = !!o.startBy && new Date(o.startBy).getTime() <= Date.now();
   const target = o.targetProfessional;
   const targetGone = isDeleted(target?.user);
   // First name of the professional a direct order went to; a deleted account has none.
@@ -93,7 +95,9 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
           ? `${name} não pode atender`
           : o.deadlineMissedAt
             ? `${name} não respondeu a tempo`
-            : `Você recusou o orçamento de ${name}`,
+            : pastDeadline && !list.some((q) => q.status === 'REJECTED')
+              ? 'O prazo do pedido acabou'
+              : `Você recusou o orçamento de ${name}`,
         icon: X,
         stopped: true,
         card: (
@@ -208,6 +212,7 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
         categorySlug={o.category.slug}
         address={o.address}
         photoUrl={o.photoUrls[0]}
+        wanted={looking ? wantedBy(o.startBy) : undefined}
       />
       {(looking || (direct && o.status === 'EXPIRED')) && <CancelOrderBox orderId={o.id} />}
       <ConfirmModal
@@ -296,9 +301,12 @@ function Ideas({ order: o, onError }: { order: OrderDetail; onError: (e: Error) 
   return (
     <Sticker shadow={o.status === 'EXPIRED'} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
       <AppText variant="h3">{o.status === 'EXPIRED' ? 'O que você quer fazer?' : 'Está demorando?'}</AppText>
+      {o.status === 'EXPIRED' && !o.renewed && !!o.startWithinDays && (
+        <AppText>Ao renovar, o prazo conta de novo: em até {o.startWithinDays} dias.</AppText>
+      )}
       {o.status === 'EXPIRED' && !o.renewed && (
         <Button
-          label="Renovar por mais 3 dias"
+          label="Renovar pedido"
           icon={RefreshCw}
           variant="secondary"
           flat

@@ -1,9 +1,9 @@
 import { MAX_QUOTES_PER_ORDER, type AvailableOrder, type ClientCard, type ClientRating as Rating } from '@lebre/shared';
 import { router } from 'expo-router';
-import { CircleX, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star } from 'lucide-react-native';
+import { CalendarClock, CircleX, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Avatar, Badge, Button, CategoryIcon, FittedText, SlotsBar, Sticker } from '@/components';
-import { DELETED_ACCOUNT, isDeleted, timeAgo, timeLeft } from '@/lib/format';
+import { DELETED_ACCOUNT, isDeleted, timeAgo, timeLeft, wantedBy } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
 /**
@@ -33,7 +33,10 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
           </AppText>
           <AppText>{order.description}</AppText>
         </View>
-        <Meta icon={MapPin} text={order.neighborhood} />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: 4 }}>
+          <Meta icon={CalendarClock} text={wantedBy(order.start_by)} />
+          <Meta icon={MapPin} text={order.neighborhood} />
+        </View>
         {!direct && (
           <View style={{ gap: 6 }}>
             <SlotsBar filled={filled} total={MAX_QUOTES_PER_ORDER} />

@@ -1,9 +1,9 @@
 import { MAX_QUOTES_PER_ORDER, type OrderDetail } from '@lebre/shared';
-import { CalendarPlus, Hourglass, MapPin, MessageSquareText, Send, Users, type LucideIcon } from 'lucide-react-native';
+import { CalendarClock, CalendarPlus, Hourglass, MapPin, MessageSquareText, Send, Users, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { AppText, Sticker } from '@/components';
-import { firstName, formatWhen, timeLeft } from '@/lib/format';
+import { firstName, formatWhen, timeLeft, wantedBy } from '@/lib/format';
 import { categoryStyle, colors, radius, spacing } from '@/theme';
 
 interface OrderInfoProps {
@@ -62,6 +62,9 @@ export function OrderInfo({ order: o, quoteCount, viewer = 'client' }: OrderInfo
 
       <Row icon={CalendarPlus} label="Pedido feito">
         {formatWhen(o.createdAt)}
+      </Row>
+      <Row icon={CalendarClock} label="Para quando">
+        {wantedBy(o.startBy)}
       </Row>
       {deadline && (
         <Row icon={Hourglass} label={deadline.label} highlight={deadline.highlight}>
