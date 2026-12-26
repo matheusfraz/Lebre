@@ -6,18 +6,21 @@ import { FittedText } from './FittedText';
 
 interface SectionHeaderProps {
   title: string;
+  /** What is under it, in gray at the end of the line ("3 pedidos"). */
+  count?: string;
   /** Link at the end of the line ("Ver todos"), with an icon before it if there is one. */
   action?: string;
   actionIcon?: LucideIcon;
   onAction?: () => void;
 }
 
-export function SectionHeader({ title, action, actionIcon: Icon, onAction }: SectionHeaderProps) {
+export function SectionHeader({ title, count, action, actionIcon: Icon, onAction }: SectionHeaderProps) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm }}>
       <AppText variant="h2" style={{ flex: 1 }}>
         {title}
       </AppText>
+      {count && <AppText color={colors.muted}>{count}</AppText>}
       {action && (
         <Pressable
           onPress={onAction}

@@ -1186,7 +1186,7 @@ const myQuotes: MyQuote[] = [
       status: 'OPEN',
       description: available[0].description,
       category: { name: 'Elétrica', slug: 'eletrica' },
-      client: { name: 'Paula Lima' },
+      client: { name: available[0].client.firstName },
     },
   },
 ];
@@ -1610,7 +1610,7 @@ const routes: [string, RegExp, Handler][] = [
         category: categories.find((c) => c.name === a.category)!,
         targetProfessional: a.type === 'DIRECT' ? { userId: ME_ID, user: { name: me.name } } : null,
         photoUrls: [],
-        myQuote: quotedByMe.has(a.id) ? { id: `quote-${a.id}`, status: 'SENT' } : null,
+        myQuote: myQuotes.find((q) => q.orderId === a.id) ?? null,
         clientKeptPercent: a.clientKeptPercent,
         clientRating: a.clientRating,
         client: a.client,
@@ -1695,7 +1695,7 @@ const routes: [string, RegExp, Handler][] = [
             status: 'OPEN',
             description: a.description,
             category: { name: a.category, slug: categories.find((c) => c.name === a.category)!.slug },
-            client: { name: 'Cliente do Lebre' },
+            client: { name: a.client.firstName },
           },
         });
       return quote;

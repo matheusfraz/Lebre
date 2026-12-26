@@ -1,7 +1,7 @@
 import type { OrderSummary } from '@lebre/shared';
 import { View } from 'react-native';
-import { FittedText } from '@/components';
-import { colors, radius } from '@/theme';
+import { SummaryPill } from '@/components';
+import { colors } from '@/theme';
 import { hasQuotesToSee } from './OrderCards';
 
 /** Lines that fit beside the hare. */
@@ -33,26 +33,7 @@ export function OrdersSummary({ orders }: { orders: OrderSummary[] }) {
       {countsOf(orders)
         .slice(0, SHOWN)
         .map((c) => (
-          <View
-            key={c.label}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 7,
-              minHeight: 28,
-              paddingLeft: 8,
-              paddingRight: 11,
-              borderRadius: radius.pill,
-              borderWidth: 2,
-              borderColor: colors.ink,
-              backgroundColor: colors.white,
-            }}
-          >
-            <View style={{ width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: colors.ink, backgroundColor: c.color }} />
-            <FittedText variant="small" color={colors.ink} maxFontSizeMultiplier={1.15} style={{ fontWeight: '700' }}>
-              {c.label}
-            </FittedText>
-          </View>
+          <SummaryPill key={c.label} label={c.label} color={c.color} />
         ))}
     </View>
   );

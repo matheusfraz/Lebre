@@ -24,6 +24,8 @@ interface ListRowProps {
   left: ReactNode;
   title: string;
   detail: string;
+  /** A line in bold under the detail, which then takes one line: for whom, where, when. */
+  note?: string;
   /** Where it stands, in bold: a dot in the color of the status, or its icon. */
   status?: { label: string; color: string; icon?: LucideIcon };
   /** The ending of something that is over, in a pill under the detail, which then takes one line. */
@@ -34,7 +36,7 @@ interface ListRowProps {
 }
 
 /** A line of a `ListCard`: tile, title with up to two lines of detail, and the status. */
-export function ListRow({ left, title, detail, status, tag, value, onPress }: ListRowProps) {
+export function ListRow({ left, title, detail, note, status, tag, value, onPress }: ListRowProps) {
   const StatusIcon = status?.icon;
   const TagIcon = tag?.icon;
   return (
@@ -58,9 +60,14 @@ export function ListRow({ left, title, detail, status, tag, value, onPress }: Li
           </AppText>
           {value && <AppText variant="h3">{value}</AppText>}
         </View>
-        <AppText variant="small" color={colors.muted} numberOfLines={tag ? 1 : 2}>
+        <AppText variant="small" color={colors.muted} numberOfLines={tag || note ? 1 : 2}>
           {detail}
         </AppText>
+        {note && (
+          <AppText variant="small" numberOfLines={1} style={{ fontWeight: '700' }}>
+            {note}
+          </AppText>
+        )}
         {tag && (
           <View
             style={{
@@ -92,7 +99,7 @@ export function ListRow({ left, title, detail, status, tag, value, onPress }: Li
                 style={{ width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: colors.ink, backgroundColor: status.color }}
               />
             )}
-            <AppText variant="small" numberOfLines={2} style={{ flex: 1, fontWeight: '700' }}>
+            <AppText variant="small" numberOfLines={2} style={{ flex: 1, fontWeight: note ? undefined : '700' }}>
               {status.label}
             </AppText>
           </View>

@@ -1,10 +1,12 @@
-import type { OrderDetail } from '@lebre/shared';
+import { MAX_QUOTES_PER_ORDER, type OrderDetail } from '@lebre/shared';
 import { router } from 'expo-router';
 import { Send } from 'lucide-react-native';
 import { View } from 'react-native';
-import { AppText, Button, KeptBadge, SectionHeader, StepsPage, Sticker } from '@/components';
+import { AppText, Button, KeptBadge, SectionHeader, SlotsBar, StepsPage, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
-import { ClientHeader } from '@/features/quotes/components/AvailableOrderCard';
+import { useAvailableOrders, useMyQuotes } from '@/features/quotes/api';
+import { ClientHeader } from '@/features/quotes/components/ClientHeader';
+import { MyQuoteCard } from '@/features/quotes/components/MyQuoteCard';
 import { RenewSubscriptionCard } from '@/features/subscription/components/RenewSubscriptionCard';
 import { formatWhen, orderStatusForPro, timeAgo } from '@/lib/format';
 import { colors, spacing } from '@/theme';
@@ -24,6 +26,12 @@ export function ProOrder({ order: o, refetch, refreshing }: ProOrderProps) {
   const status = orderStatusForPro(o);
   const direct = o.type === 'DIRECT';
   const openish = o.status === 'OPEN' || o.status === 'NEGOTIATING';
+  const myQuotes = useMyQuotes(!!o.myQuote);
+  const myQuote = myQuotes.data?.find((q) => q.id === o.myQuote?.id);
+  // How many quotes an open order has comes with the list of new orders.
+  const available = useAvailableOrders(openish && !direct && !o.myQuote);
+  const taken = available.data?.find((a) => a.id === o.id)?.quote_count;
+  const full = taken !== undefined && taken >= MAX_QUOTES_PER_ORDER;
 
   return (
     <StepsPage title={o.category.name} onRefresh={refetch} refreshing={refreshing}>
@@ -37,10 +45,20 @@ export function ProOrder({ order: o, refetch, refreshing }: ProOrderProps) {
         </View>
       </Sticker>
 
+      {myQuote && <MyQuoteCard quote={myQuote} />}
+
       {o.client && (
         <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
           <ClientHeader client={o.client} rating={o.clientRating} />
           <KeptBadge percent={o.clientKeptPercent} />
+          {taken !== undefined && (
+            <View style={{ gap: 6 }}>
+              <SlotsBar filled={Math.min(taken, MAX_QUOTES_PER_ORDER)} total={MAX_QUOTES_PER_ORDER} />
+              <AppText variant="small" style={{ fontWeight: '700' }}>
+                {Math.min(taken, MAX_QUOTES_PER_ORDER)} de {MAX_QUOTES_PER_ORDER} vagas preenchidas
+              </AppText>
+            </View>
+          )}
         </Sticker>
       )}
 
@@ -60,7 +78,13 @@ export function ProOrder({ order: o, refetch, refreshing }: ProOrderProps) {
         (me?.professional?.verifiedAt && !me.professional.working && !direct ? (
           <RenewSubscriptionCard professional={me.professional} />
         ) : (
-          <Button label="Enviar orçamento" icon={Send} variant="secondary" onPress={() => router.push(`/pro/quote/${o.id}`)} />
+          <Button
+            label={full ? 'Vagas esgotadas' : 'Enviar orçamento'}
+            icon={full ? undefined : Send}
+            variant="secondary"
+            disabled={full}
+            onPress={() => router.push(`/pro/quote/${o.id}`)}
+          />
         ))}
       {/* A direct order can also be refused, with a reason, so the client does not wait for the deadline. */}
       {direct && o.status === 'OPEN' && !o.myQuote && o.targetProfessional?.userId === me?.id && <DeclineOrderBox orderId={o.id} />}

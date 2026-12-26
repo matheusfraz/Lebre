@@ -8,17 +8,14 @@ import { useBookings } from '@/features/bookings/api';
 import { BookingList } from '@/features/bookings/components/BookingList';
 import { useSession } from '@/features/auth/session';
 import { useAvailableOrders } from '@/features/quotes/api';
-import { AvailableOrderCard } from '@/features/quotes/components/AvailableOrderCard';
+import { DirectOrderCard } from '@/features/quotes/components/ReceivedOrders';
+import { countWords } from '@/lib/format';
 import { useMyOrders } from '../api';
 import { hasQuotesToSee, isLooking, OpenOrderCard, PastOrders } from '../components/OrderCards';
 import { OrdersSummary } from '../components/OrdersSummary';
 import { border, colors, radius, spacing } from '@/theme';
 
 const newOrder = () => router.push('/orders/new');
-
-/** "3 em andamento", "nenhum"; nothing while the list loads. */
-const countOf = (n: number | undefined, one: string, many: string) =>
-  n === undefined ? undefined : n === 0 ? 'nenhum' : `${n} ${n === 1 ? one : many}`;
 
 /**
  * What I ordered as a client, each order in one place at a time: "Pedidos" while it looks for a professional,
@@ -64,13 +61,13 @@ export function OrdersScreen() {
             value: 'orders',
             label: 'Pedidos',
             icon: ClipboardList,
-            detail: countOf(underWay, 'em andamento', 'em andamento'),
+            detail: underWay === undefined ? undefined : countWords(underWay, 'em andamento', 'em andamento'),
           },
           {
             value: 'bookings',
             label: 'Agendados',
             icon: CalendarCheck,
-            detail: countOf(booked?.length, 'marcado', 'marcados'),
+            detail: booked && countWords(booked.length, 'marcado', 'marcados'),
           },
         ]}
       />
@@ -78,7 +75,7 @@ export function OrdersScreen() {
         <>
           <SectionHeader title="Enviados direto para você" />
           {received.map((o) => (
-            <AvailableOrderCard key={o.id} order={o} />
+            <DirectOrderCard key={o.id} order={o} />
           ))}
         </>
       )}

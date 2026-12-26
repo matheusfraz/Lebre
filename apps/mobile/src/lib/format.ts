@@ -76,7 +76,7 @@ export function bookingStatusFor(
 
 /** Status of a quote the professional sent, as listed in "Trabalho". */
 export const quoteStatusStyle: Record<QuoteStatus, StatusStyle> = {
-  SENT: { label: 'Aguardando resposta do cliente', color: colors.yellow },
+  SENT: { label: 'Aguardando resposta', color: colors.yellow },
   PAUSED: { label: 'Pausado (agenda cheia)', color: colors.lavender },
   ACCEPTED: { label: 'Orçamento aceito', color: colors.successSoft, icon: CircleCheck },
   REJECTED: { label: 'Orçamento recusado', color: colors.category.coral, icon: CircleX },
@@ -104,7 +104,7 @@ export function quoteStatusFor(q: {
 }
 
 /**
- * An order as the professional sees it: about their own quote ("Aguardando resposta do cliente", "Orçamento aceito"...),
+ * An order as the professional sees it: about their own quote ("Aguardando resposta", "Orçamento aceito"...),
  * never the client's "Aguardando orçamentos".
  */
 export function orderStatusForPro(o: {
@@ -163,6 +163,9 @@ export function byDay(starts: string[]): { day: string; starts: string[] }[] {
   }
   return days;
 }
+
+/** "1 pedido", "4 pedidos", "nenhum". */
+export const countWords = (n: number, one: string, many: string) => (n === 0 ? 'nenhum' : `${n} ${n === 1 ? one : many}`);
 
 /** "9h", "9h e 14h", "9h, 14h e 16h". */
 export const joinWords = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} e ${words.at(-1)}`);

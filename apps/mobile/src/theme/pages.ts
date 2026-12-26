@@ -20,7 +20,7 @@ const onPurple = { color: colors.purple, onColor: colors.white, gridLine: '#7F5F
 export const pageStyles: Record<PageName, PageStyle> = {
   home: onPurple,
   orders: onPurple,
-  work: { color: colors.yellow, onColor: colors.ink, gridLine: '#F2C636', emblem: '#F7B500', statusBar: 'dark' },
+  work: { color: colors.yellow, onColor: colors.ink, gridLine: '#F2C636', statusBar: 'dark' },
   chats: { color: colors.category.mint, onColor: colors.ink, gridLine: '#ACE6C4', emblem: '#83DDAA', statusBar: 'dark' },
   profile: onPurple,
 };

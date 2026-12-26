@@ -106,14 +106,7 @@ export function StartPicker({ days, value, onChange, booked }: StartPickerProps)
       </Sticker>
       {value.length > 0 && (
         <>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <View style={{ flex: 1 }}>
-              <SectionHeader title="Seus horários" />
-            </View>
-            <AppText color={colors.muted}>
-              {value.length} de {MAX_STARTS_PER_QUOTE}
-            </AppText>
-          </View>
+          <SectionHeader title="Seus horários" count={`${value.length} de ${MAX_STARTS_PER_QUOTE}`} />
           <Sticker shadow={false}>
             {value.map((start, i) => (
               <PickedStart key={start.getTime()} start={start.toISOString()} first={i === 0} onRemove={() => remove(start)} />

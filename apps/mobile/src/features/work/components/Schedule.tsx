@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Check, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { AppText, CalendarGrid, DayMark, FittedText, ListCard, OrderCardSize, SectionHeader, Sticker } from '@/components';
+import { AppText, CalendarGrid, DayMark, FittedText, ListCard, ListRow, OrderCardSize, SectionHeader, Sticker } from '@/components';
 import { bookingStatusFor, daysUntilService, formatClock, formatDay, personFirstName, sameDay, weekdayOf } from '@/lib/format';
 import { border, colors, radius, spacing } from '@/theme';
 import { daysOf, firstDay, markOf, monthOf, monthRange, nextService, servicesOf } from '../schedule';
@@ -217,12 +217,10 @@ function DayServices({ day, services }: { day: Date; services: BookingSummary[] 
   const past = day < new Date() && !today;
   return (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <View style={{ flex: 1 }}>
-          <SectionHeader title={`${today ? 'Hoje' : weekdayOf(iso)}, ${formatDay(iso)}`} />
-        </View>
-        {services.length > 0 && <AppText color={colors.muted}>{countOf(services.length)}</AppText>}
-      </View>
+      <SectionHeader
+        title={`${today ? 'Hoje' : weekdayOf(iso)}, ${formatDay(iso)}`}
+        count={services.length > 0 ? countOf(services.length) : undefined}
+      />
       {services.length ? (
         <ListCard>
           {services.map((b) => (
@@ -244,62 +242,38 @@ function DayServices({ day, services }: { day: Date; services: BookingSummary[] 
 /** A service of the day: its hour, what it is, for whom and where. How it stands only shows once there is something new to say. */
 function ServiceRow({ booking: b }: { booking: BookingSummary }) {
   const waiting = b.status === 'SCHEDULED' && !b.startedAt;
-  const status = bookingStatusFor(b, false);
   return (
-    <Pressable
+    <ListRow
+      left={<HourBox start={b.scheduledStart} waiting={waiting} />}
+      title={b.order.category.name}
+      value={formatBRL(b.quote.amountCents)}
+      detail={b.order.description}
+      note={`${personFirstName(b.client, 'Cliente do Lebre')}, ${b.order.address.neighborhood}`}
+      status={waiting ? undefined : bookingStatusFor(b, false)}
       onPress={() => router.push(`/bookings/${b.id}`)}
-      accessibilityRole="button"
-      style={({ pressed }) => ({
-        flexDirection: 'row',
+    />
+  );
+}
+
+/** Yellow while the service is still to come. */
+function HourBox({ start, waiting }: { start: string; waiting: boolean }) {
+  return (
+    <View
+      style={{
+        minWidth: 58,
+        height: 46,
+        paddingHorizontal: 6,
+        borderRadius: 13,
+        borderWidth: border.width,
+        borderColor: border.color,
+        backgroundColor: waiting ? colors.yellow : colors.lavender,
         alignItems: 'center',
-        gap: spacing.md,
-        paddingVertical: 14,
-        paddingHorizontal: 14,
-        backgroundColor: pressed ? colors.lavender : 'transparent',
-      })}
+        justifyContent: 'center',
+      }}
     >
-      <View
-        style={{
-          minWidth: 58,
-          height: 46,
-          paddingHorizontal: 6,
-          borderRadius: 13,
-          borderWidth: border.width,
-          borderColor: border.color,
-          backgroundColor: waiting ? colors.yellow : colors.lavender,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <FittedText variant="h3" maxFontSizeMultiplier={1.1}>
-          {formatClock(b.scheduledStart)}
-        </FittedText>
-      </View>
-      <View style={{ flex: 1, gap: 1 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="h3" numberOfLines={1} style={{ flex: 1 }}>
-            {b.order.category.name}
-          </AppText>
-          <AppText variant="h3">{formatBRL(b.quote.amountCents)}</AppText>
-        </View>
-        <AppText variant="small" color={colors.muted} numberOfLines={1}>
-          {b.order.description}
-        </AppText>
-        <AppText variant="small" numberOfLines={1} style={{ fontWeight: '700' }}>
-          {personFirstName(b.client, 'Cliente do Lebre')}, {b.order.address.neighborhood}
-        </AppText>
-        {!waiting && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View
-              style={{ width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: colors.ink, backgroundColor: status.color }}
-            />
-            <AppText variant="small" numberOfLines={1} style={{ flex: 1 }}>
-              {status.label}
-            </AppText>
-          </View>
-        )}
-      </View>
-      <ChevronRight size={20} color={colors.ink} strokeWidth={2.5} />
-    </Pressable>
+      <FittedText variant="h3" maxFontSizeMultiplier={1.1}>
+        {formatClock(start)}
+      </FittedText>
+    </View>
   );
 }

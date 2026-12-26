@@ -23,7 +23,7 @@ import { formatDay } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
 import { colors, spacing } from '@/theme';
 import { useSendQuote } from '../api';
-import { ClientHeader } from '../components/AvailableOrderCard';
+import { ClientHeader } from '../components/ClientHeader';
 import { daysUntil, StartPicker } from '../components/StartPicker';
 
 type Format = 'fixed' | 'range' | 'visit';

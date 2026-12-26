@@ -1,32 +1,31 @@
-import { BOOKING_CAP, formatBRL, type MeProfessional, type MyQuote } from '@lebre/shared';
+import { BOOKING_CAP, type MeProfessional } from '@lebre/shared';
 import { router, useFocusEffect } from 'expo-router';
-import { Clock, CreditCard, IdCard, XCircle } from 'lucide-react-native';
+import { CalendarCheck, Clock, IdCard, Inbox, Send, XCircle } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import {
   AppText,
-  Avatar,
-  Badge,
   Button,
-  CategoryIcon,
   EmptyState,
   ErrorState,
-  FittedText,
+  Hint,
   Loading,
   SectionHeader,
-  SectionTabs,
-  SlotsBar,
   Sticker,
+  SummaryPill,
+  TabCards,
   TabPage,
 } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useBookings } from '@/features/bookings/api';
 import { useAvailableOrders, useMyQuotes, useNearbyOrdersCount } from '@/features/quotes/api';
-import { AvailableOrderCard } from '@/features/quotes/components/AvailableOrderCard';
+import { DirectOrderCard, OpenOrders } from '@/features/quotes/components/ReceivedOrders';
+import { isInPlay, SentQuotes } from '@/features/quotes/components/SentQuotes';
 import { RenewSubscriptionCard } from '@/features/subscription/components/RenewSubscriptionCard';
-import { formatStarts, isDeleted, personFirstName, quoteStatusFor, timeAgo } from '@/lib/format';
-import { colors, radius, spacing } from '@/theme';
+import { countWords } from '@/lib/format';
+import { colors, spacing } from '@/theme';
 import { Schedule } from '../components/Schedule';
+import { isOpen } from '../schedule';
 
 type Section = 'received' | 'quotes' | 'schedule';
 
@@ -150,27 +149,45 @@ function Work({ pro }: { pro: MeProfessional }) {
       title="Trabalho"
       overlap={44}
       below={
-        <Badge
-          label={paused ? 'Pausado' : busy ? 'Ocupado' : 'Disponível'}
-          color={colors.white}
-          dotColor={paused ? colors.subtle : busy ? colors.danger : colors.success}
-        />
+        <View style={{ gap: 6 }}>
+          <SummaryPill
+            label={paused ? 'Pausado' : busy ? 'Ocupado' : 'Disponível'}
+            color={paused ? colors.subtle : busy ? colors.danger : colors.success}
+          />
+          <SummaryPill label={`${active} de ${cap} serviços`} color={colors.purple} />
+        </View>
       }
       onRefresh={refresh}
       refreshing={current.isRefetching}
     >
-      <CapacityCard active={active} cap={cap} busy={busy} paused={paused} />
-      <SectionTabs
+      <TabCards
         value={section}
         onChange={setSection}
         tabs={[
-          { value: 'received', label: 'Novos', count: received.length },
-          { value: 'quotes', label: 'Orçamentos' },
-          { value: 'schedule', label: 'Agenda' },
+          { value: 'received', label: 'Novos', icon: Inbox, detail: orders.data && countWords(received.length, 'pedido', 'pedidos') },
+          {
+            value: 'quotes',
+            label: 'Orçamentos',
+            icon: Send,
+            detail: quotes.data && countWords(quotes.data.filter(isInPlay).length, 'em aberto', 'em aberto'),
+          },
+          {
+            value: 'schedule',
+            label: 'Agenda',
+            icon: CalendarCheck,
+            detail: bookings.data && countWords(bookings.data.filter(isOpen).length, 'marcado', 'marcados'),
+          },
         ]}
       />
 
       {paused && section === 'received' && <RenewSubscriptionCard professional={pro} nearby={nearby.data} />}
+      {busy && !paused && section !== 'schedule' && (
+        <Hint
+          icon={Clock}
+          color={colors.ink}
+          text="Você chegou ao limite do seu plano. Seus orçamentos ficam pausados até você concluir um serviço."
+        />
+      )}
 
       {current.isLoading ? (
         <Loading />
@@ -181,19 +198,21 @@ function Work({ pro }: { pro: MeProfessional }) {
           <>
             {direct.length > 0 && paused && <SectionHeader title="Chegaram antes e esperam sua resposta" />}
             {direct.map((o) => (
-              <AvailableOrderCard key={o.id} order={o} />
+              <DirectOrderCard key={o.id} order={o} />
             ))}
-            {open.length > 0 && <SectionHeader title="Abertos na sua região" />}
-            {open.map((o) => (
-              <AvailableOrderCard key={o.id} order={o} />
-            ))}
+            {open.length > 0 && (
+              <>
+                <SectionHeader title="Abertos na sua região" count={countWords(open.length, 'pedido', 'pedidos')} />
+                <OpenOrders orders={open} />
+              </>
+            )}
           </>
         ) : paused ? null : (
           <EmptyState title="Nenhum pedido agora" message="Avisamos você assim que aparecer um pedido na sua região." />
         )
       ) : section === 'quotes' ? (
         quotes.data?.length ? (
-          quotes.data.map((q) => <SentQuoteCard key={q.id} quote={q} />)
+          <SentQuotes quotes={quotes.data} />
         ) : (
           <EmptyState title="Nenhum orçamento enviado" message="Os orçamentos que você mandar aparecem aqui, com a resposta do cliente." />
         )
@@ -201,90 +220,5 @@ function Work({ pro }: { pro: MeProfessional }) {
         <Schedule bookings={bookings.data ?? []} />
       )}
     </TabPage>
-  );
-}
-
-/** The booked services against the limit of the plan, and the way to the subscription. */
-function CapacityCard({ active, cap, busy, paused }: { active: number; cap: number; busy: boolean; paused: boolean }) {
-  return (
-    <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-        <AppText variant="h3" style={{ flex: 1 }}>
-          Serviços agendados
-        </AppText>
-        <AppText variant="h3">
-          {active} de {cap}
-        </AppText>
-      </View>
-      <SlotsBar filled={active} total={cap} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <AppText variant="small" color={colors.muted} style={{ flex: 1 }}>
-          {paused
-            ? 'Pedidos novos estão pausados.'
-            : busy
-              ? 'Você chegou ao limite do seu plano. Seus orçamentos ficam pausados até liberar uma vaga.'
-              : 'Quem tem nota maior recebe antes.'}
-        </AppText>
-        <Pressable
-          onPress={() => router.push('/pro/subscription')}
-          accessibilityRole="button"
-          hitSlop={12}
-          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 5, opacity: pressed ? 0.6 : 1 })}
-        >
-          <CreditCard size={17} color={colors.purpleDark} strokeWidth={2.5} />
-          <FittedText variant="label" color={colors.purpleDark}>
-            Assinatura
-          </FittedText>
-        </Pressable>
-      </View>
-    </Sticker>
-  );
-}
-
-/** A quote sent, with the client's answer. */
-function SentQuoteCard({ quote: q }: { quote: MyQuote }) {
-  const status = quoteStatusFor(q);
-  const { client, category } = q.order;
-  return (
-    <Pressable
-      onPress={() => router.push(`/orders/${q.orderId}`)}
-      accessibilityRole="button"
-      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
-    >
-      <Sticker shadow={false} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-          <CategoryIcon slug={category.slug} />
-          <View style={{ flex: 1 }}>
-            <AppText variant="h3" numberOfLines={1}>
-              {category.name}
-            </AppText>
-            <AppText variant="small" color={colors.muted}>
-              Enviado {timeAgo(q.createdAt)}
-            </AppText>
-          </View>
-          <AppText variant="h2">{formatBRL(q.amountCents)}</AppText>
-        </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <Avatar name={client.name} photoUrl={client.photoUrl} size={32} round deleted={isDeleted(client)} />
-          <AppText variant="h3" numberOfLines={1} style={{ flex: 1 }} color={isDeleted(client) ? colors.muted : undefined}>
-            {personFirstName(client, 'Cliente do Lebre')}
-          </AppText>
-        </View>
-        <AppText numberOfLines={2}>{q.order.description}</AppText>
-        <View style={{ gap: spacing.xs, padding: spacing.md, borderRadius: radius.sm, backgroundColor: colors.lavender }}>
-          {q.starts.length > 0 && (
-            <AppText variant="small" style={{ fontWeight: '700' }}>
-              {q.status === 'ACCEPTED' ? 'Dia do serviço' : q.starts.length > 1 ? 'Seus horários' : 'Seu horário'}: {formatStarts(q.starts)}
-            </AppText>
-          )}
-          {q.message ? (
-            <AppText variant="small" numberOfLines={3}>
-              “{q.message}”
-            </AppText>
-          ) : null}
-        </View>
-        <Badge label={status.label} color={status.color} icon={status.icon} />
-      </Sticker>
-    </Pressable>
   );
 }
