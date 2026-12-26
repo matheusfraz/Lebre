@@ -1,13 +1,13 @@
 import { formatBRL, type BookingSummary } from '@lebre/shared';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Check, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, CalendarGrid, DayMark, FittedText, ListCard, ListRow, OrderCardSize, SectionHeader, Sticker } from '@/components';
-import { bookingStatusFor, daysUntilService, formatClock, formatDay, personFirstName, sameDay, weekdayOf } from '@/lib/format';
+import { bookingStatusFor, formatClock, formatDay, personFirstName, sameDay, weekdayOf } from '@/lib/format';
 import { border, colors, radius, spacing } from '@/theme';
 import { daysOf, firstDay, markOf, monthOf, monthRange, nextService, servicesOf } from '../schedule';
+import { NextService } from './NextService';
 
 const countOf = (n: number) => `${n} ${n === 1 ? 'serviço' : 'serviços'}`;
 
@@ -30,64 +30,10 @@ export function Schedule({ bookings }: { bookings: BookingSummary[] }) {
 
   return (
     <OrderCardSize>
-      <NextServiceCard booking={nextService(bookings)} />
+      <NextService booking={nextService(bookings)} />
       <MonthCard bookings={bookings} month={month} day={day} onDay={setPicked} onMonth={turnTo} />
       <DayServices day={day} services={servicesOf(bookings, day)} />
     </OrderCardSize>
-  );
-}
-
-const HARE = 150;
-
-/** The service to get ready for, or where the services will come from while there is none. */
-function NextServiceCard({ booking }: { booking?: BookingSummary }) {
-  const start = booking?.scheduledStart;
-  const left = booking && (booking.startedAt ? 'Em andamento' : daysUntilService(booking.scheduledStart));
-  return (
-    <Pressable
-      onPress={() => router.push(`/bookings/${booking!.id}`)}
-      disabled={!booking}
-      accessibilityRole={booking ? 'button' : undefined}
-      style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
-    >
-      <Sticker color={colors.yellow} contentStyle={{ minHeight: 142, justifyContent: 'center' }}>
-        <Image
-          source={require('../../../../assets/images/hare-calendar.png')}
-          accessible={false}
-          style={{ position: 'absolute', right: -14, bottom: -4, width: HARE, height: HARE }}
-          contentFit="contain"
-        />
-        <View style={{ paddingVertical: 14, paddingLeft: spacing.lg, paddingRight: 118, gap: 2 }}>
-          <AppText variant="small" style={{ fontWeight: '700' }}>
-            {booking?.startedAt ? 'Seu serviço de agora' : 'Seu próximo serviço'}
-          </AppText>
-          <AppText variant="h2">{start ? `${weekdayOf(start)}, às ${formatClock(start)}` : 'Nenhum marcado'}</AppText>
-          <AppText variant="small">
-            {booking
-              ? `${booking.order.category.name} para ${personFirstName(booking.client, 'cliente do Lebre')}`
-              : 'Ele aparece aqui quando um cliente escolher seu orçamento.'}
-          </AppText>
-          {left && (
-            <View
-              style={{
-                alignSelf: 'flex-start',
-                marginTop: 5,
-                paddingHorizontal: 11,
-                paddingVertical: 3,
-                borderRadius: radius.pill,
-                borderWidth: 2,
-                borderColor: border.color,
-                backgroundColor: colors.white,
-              }}
-            >
-              <FittedText variant="small" style={{ fontWeight: '700' }}>
-                {left}
-              </FittedText>
-            </View>
-          )}
-        </View>
-      </Sticker>
-    </Pressable>
   );
 }
 
