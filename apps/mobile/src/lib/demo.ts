@@ -994,7 +994,12 @@ const bookingSummary = (b: DemoBooking): BookingSummary => ({
   completedAt: b.completedAt,
   cancelledById: b.cancelledById ?? null,
   cancelledAt: b.cancelledAt ?? null,
-  order: { description: b.order.description, category: { name: b.order.category.name, slug: b.order.category.slug } },
+  client: { name: b.client.name, deletedAt: b.client.deletedAt ?? null },
+  order: {
+    description: b.order.description,
+    category: { name: b.order.category.name, slug: b.order.category.slug },
+    address: { neighborhood: b.order.address.neighborhood },
+  },
   quote: { amountCents: b.quote.amountCents },
 });
 

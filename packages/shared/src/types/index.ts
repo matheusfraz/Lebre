@@ -379,7 +379,8 @@ export interface BookingSummary {
   cancelledAt: string | null;
   /** When the client accepted the quote. */
   createdAt: string;
-  order: { description: string; category: { name: string; slug: string } };
+  client: { name: string | null; deletedAt: string | null };
+  order: { description: string; category: { name: string; slug: string }; address: Pick<Address, 'neighborhood'> };
   quote: { amountCents: number };
 }
 

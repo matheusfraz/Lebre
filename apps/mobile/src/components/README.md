@@ -12,6 +12,8 @@ Reusable UI components shared by features (button, card, input, avatar, category
 
 `OrderCardSize` goes around the cards and lists of orders and services, so that on Android they are the size they have on an iPhone: many Android phones come set to bigger letters, which made these cards much bigger. Space and icon come from `orderCard`.
 
+`CalendarGrid` lays days out in weeks, each drawn by whoever uses it, and `DayMark` is the small round mark on the corner of one (the hours of a quote, the schedule of the professional).
+
 `ConfirmModal` asks before an action the user may have tapped by mistake, such as signing out.
 
 A text in a box as wide as itself (a label in a button, a pill, a link in a row) uses `FittedText`, not `AppText`: some Android phones draw bold text wider than it was measured, and the last word would disappear.

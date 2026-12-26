@@ -98,7 +98,7 @@ export function OrdersScreen() {
           />
         )
       ) : booked?.length ? (
-        <BookingList bookings={booked} isClient />
+        <BookingList bookings={booked} />
       ) : (
         <EmptyState title="Nada agendado" message="Quando você aceitar um orçamento, o serviço aparece aqui." />
       )}

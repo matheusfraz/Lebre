@@ -146,6 +146,8 @@ export function formatSchedule(iso: string): string {
   return `${formatDay(iso)} às ${formatClock(iso)}`;
 }
 
+export const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+
 const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 
 /** "Segunda". */

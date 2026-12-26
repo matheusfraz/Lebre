@@ -2,14 +2,13 @@ import { MAX_STARTS_PER_QUOTE } from '@lebre/shared';
 import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { AppText, SectionHeader, Sticker } from '@/components';
-import { formatClock, formatDay, joinWords, weekdayOf } from '@/lib/format';
-import { border, colors, radius, spacing } from '@/theme';
+import { AppText, CalendarGrid, DayMark, SectionHeader, Sticker } from '@/components';
+import { formatClock, formatDay, joinWords, sameDay, weekdayOf } from '@/lib/format';
+import { colors, radius, spacing } from '@/theme';
 
 /** Days to choose from when the client set no last day. */
 const DAYS_AHEAD = 30;
 const HOURS = Array.from({ length: 16 }, (_, i) => i + 6);
-const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 const at = (day: Date, hour: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour);
 const isFree = (day: Date, hour: number) => at(day, hour).getTime() > Date.now();
@@ -20,8 +19,6 @@ export function daysUntil(startBy: string | null): Date[] {
   const days = Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
   return days.filter((day) => isFree(day, HOURS[HOURS.length - 1]) && (!startBy || day.getTime() <= new Date(startBy).getTime()));
 }
-
-const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
 interface StartPickerProps {
   days: Date[];
@@ -39,10 +36,6 @@ interface StartPickerProps {
  */
 export function StartPicker({ days, value, onChange, booked }: StartPickerProps) {
   const [day, setDay] = useState<Date>();
-  // Empty places so that each day falls under its weekday.
-  const cells: (Date | null)[] = [...Array.from({ length: days[0]?.getDay() ?? 0 }, () => null), ...days];
-  while (cells.length % 7) cells.push(null);
-  const weeks = Array.from({ length: cells.length / 7 }, (_, i) => cells.slice(i * 7, i * 7 + 7));
   const months = [...new Set(days.map((d) => d.toLocaleDateString('pt-BR', { month: 'long' })))].join(' e ');
 
   const full = value.length >= MAX_STARTS_PER_QUOTE;
@@ -57,36 +50,23 @@ export function StartPicker({ days, value, onChange, booked }: StartPickerProps)
     <>
       <Sticker shadow={false} contentStyle={{ padding: spacing.md, gap: spacing.md }}>
         <AppText variant="h3">{months.charAt(0).toUpperCase() + months.slice(1)}</AppText>
-        <View style={{ gap: 4 }}>
-          <View style={{ flexDirection: 'row' }}>
-            {WEEKDAYS.map((name) => (
-              <AppText key={name} variant="small" center color={colors.muted} maxFontSizeMultiplier={1.1} style={{ flex: 1 }}>
-                {name}
-              </AppText>
-            ))}
-          </View>
-          {weeks.map((week, i) => (
-            <View key={i} style={{ flexDirection: 'row' }}>
-              {week.map((d, j) => {
-                const count = d ? value.filter((s) => sameDay(s, d)).length : 0;
-                const spoken = d?.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
-                return (
-                  <View key={j} style={{ flex: 1, paddingHorizontal: 2 }}>
-                    {d && (
-                      <Choice
-                        label={String(d.getDate())}
-                        spoken={count ? `${spoken}, ${count} ${count === 1 ? 'horário marcado' : 'horários marcados'}` : spoken!}
-                        look={!!day && sameDay(d, day) ? 'on' : count ? 'some' : undefined}
-                        onPress={() => setDay(d)}
-                      />
-                    )}
-                    {count > 0 && <DayCount count={count} />}
-                  </View>
-                );
-              })}
-            </View>
-          ))}
-        </View>
+        <CalendarGrid days={days}>
+          {(d) => {
+            const count = value.filter((s) => sameDay(s, d)).length;
+            const spoken = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+            return (
+              <>
+                <Choice
+                  label={String(d.getDate())}
+                  spoken={count ? `${spoken}, ${count} ${count === 1 ? 'horário marcado' : 'horários marcados'}` : spoken}
+                  look={!!day && sameDay(d, day) ? 'on' : count ? 'some' : undefined}
+                  onPress={() => setDay(d)}
+                />
+                {count > 0 && <DayMark>{count}</DayMark>}
+              </>
+            );
+          }}
+        </CalendarGrid>
         {day && (
           <>
             <View style={{ height: 2, backgroundColor: colors.gridLine }} />
@@ -169,32 +149,6 @@ function PickedStart({ start, first, onRemove }: { start: string; first: boolean
       >
         <X size={18} color={colors.ink} strokeWidth={2.75} />
       </Pressable>
-    </View>
-  );
-}
-
-/** How many hours of a day were picked, on its corner. */
-function DayCount({ count }: { count: number }) {
-  return (
-    <View
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        top: -6,
-        right: -3,
-        minWidth: 20,
-        height: 20,
-        borderRadius: 10,
-        borderWidth: 2,
-        borderColor: border.color,
-        backgroundColor: colors.yellow,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <AppText maxFontSizeMultiplier={1} style={{ fontSize: 12, lineHeight: 15, fontWeight: '800' }}>
-        {count}
-      </AppText>
     </View>
   );
 }

@@ -20,6 +20,7 @@ export const colors = {
   danger: '#C8312B',
   success: '#1E9E5A',
   successSoft: '#C9F3DA',
+  successFaint: '#E9FAF0',
   category: {
     yellow: '#FFD23F',
     lilac: '#C7B8FF',

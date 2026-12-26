@@ -84,6 +84,20 @@ describe('Access control: bookings (services) and reviews', () => {
       expect(seen.body.code).toBeUndefined();
     });
 
+    it('the schedule says for whom and in which neighborhood, not the street nor the phone', async () => {
+      const list = (await (await t.as(c.pro)).get('/bookings?as=professional')).body as { id: string }[];
+      const mine = list.find((b) => b.id === bookingId);
+      expect(mine).toMatchObject({
+        client: { name: expect.any(String), deletedAt: null },
+        order: { address: { neighborhood: expect.any(String) } },
+      });
+      expect(Object.keys((mine as unknown as { order: { address: object } }).order.address)).toEqual(['neighborhood']);
+      expect(Object.keys((mine as unknown as { client: object }).client).sort()).toEqual(['deletedAt', 'name']);
+      expect((await (await t.as(c.stranger)).get('/bookings?as=professional')).body).not.toContainEqual(
+        expect.objectContaining({ id: bookingId }),
+      );
+    });
+
     it('someone outside the booking cannot cancel it', async () => {
       expectDenied(await (await t.as(c.stranger)).post(`/bookings/${bookingId}/cancel`).send({ reason: 'Não é meu serviço' }));
       expectDenied(await (await t.as(c.rivalPro)).post(`/bookings/${bookingId}/cancel`).send({ reason: 'Não é meu serviço' }));

@@ -21,12 +21,12 @@ import {
 } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useBookings } from '@/features/bookings/api';
-import { BookingList } from '@/features/bookings/components/BookingList';
 import { useAvailableOrders, useMyQuotes, useNearbyOrdersCount } from '@/features/quotes/api';
 import { AvailableOrderCard } from '@/features/quotes/components/AvailableOrderCard';
 import { RenewSubscriptionCard } from '@/features/subscription/components/RenewSubscriptionCard';
 import { formatStarts, isDeleted, personFirstName, quoteStatusFor, timeAgo } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
+import { Schedule } from '../components/Schedule';
 
 type Section = 'received' | 'quotes' | 'schedule';
 
@@ -118,9 +118,16 @@ function Work({ pro }: { pro: MeProfessional }) {
   const quotes = useMyQuotes();
   const bookings = useBookings('professional');
   const nearby = useNearbyOrdersCount(paused);
-  // The tabs stay mounted, so coming back to this one would show the list as it was: an order may have come in meanwhile.
+  // The tabs stay mounted, so coming back to this one would show the list as it was: an order may have come in
+  // meanwhile, or a client may have accepted a quote.
   const refetchOrders = orders.refetch;
-  useFocusEffect(useCallback(() => void refetchOrders(), [refetchOrders]));
+  const refetchBookings = bookings.refetch;
+  useFocusEffect(
+    useCallback(() => {
+      void refetchOrders();
+      void refetchBookings();
+    }, [refetchOrders, refetchBookings]),
+  );
   // The list read while the subscription was active may still have open orders: they no longer count.
   const received = orders.data?.filter((o) => !paused || o.type === 'DIRECT') ?? [];
   const direct = received.filter((o) => o.type === 'DIRECT');
@@ -130,10 +137,6 @@ function Work({ pro }: { pro: MeProfessional }) {
   // Same rule as the API: the slot is free as soon as the professional finishes, even while the client does not answer.
   const active = bookings.data?.filter((b) => b.status === 'SCHEDULED' && !b.completedByProAt && !b.notDoneAt).length ?? 0;
   const cap = BOOKING_CAP[pro.plan];
-  // Every service a client confirmed: the next ones first (soonest on top), then the past ones (latest on top).
-  const all = bookings.data ?? [];
-  const upcoming = all.filter((b) => b.status === 'SCHEDULED').sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart));
-  const past = all.filter((b) => b.status !== 'SCHEDULED').sort((a, b) => b.scheduledStart.localeCompare(a.scheduledStart));
   const current = section === 'received' ? orders : section === 'quotes' ? quotes : bookings;
 
   const refresh = () => {
@@ -194,19 +197,8 @@ function Work({ pro }: { pro: MeProfessional }) {
         ) : (
           <EmptyState title="Nenhum orçamento enviado" message="Os orçamentos que você mandar aparecem aqui, com a resposta do cliente." />
         )
-      ) : all.length ? (
-        <>
-          <SectionHeader title={`Próximos (${upcoming.length})`} />
-          {upcoming.length ? <BookingList bookings={upcoming} /> : <AppText color={colors.muted}>Nenhum serviço agendado agora.</AppText>}
-          {past.length > 0 && (
-            <>
-              <SectionHeader title={`Anteriores (${past.length})`} />
-              <BookingList bookings={past} />
-            </>
-          )}
-        </>
       ) : (
-        <EmptyState title="Agenda vazia" message="Quando um cliente aceitar seu orçamento, o serviço aparece aqui." />
+        <Schedule bookings={bookings.data ?? []} />
       )}
     </TabPage>
   );

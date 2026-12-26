@@ -6,8 +6,8 @@ import { bookingStatusFor, formatSchedule } from '@/lib/format';
 /** "Agendado para..." and "Concluído em..." already say the day. */
 const dayInStatus = (b: BookingSummary) => b.status === 'COMPLETED' || (b.status === 'SCHEDULED' && !b.startedAt);
 
-/** Booked services in one card: category, price and status, which says when. Each opens its service. */
-export function BookingList({ bookings, isClient = false }: { bookings: BookingSummary[]; isClient?: boolean }) {
+/** The services a client booked, in one card: category, price and status, which says when. Each opens its service. */
+export function BookingList({ bookings }: { bookings: BookingSummary[] }) {
   return (
     <OrderCardSize>
       <ListCard>
@@ -18,7 +18,7 @@ export function BookingList({ bookings, isClient = false }: { bookings: BookingS
             title={b.order.category.name}
             value={formatBRL(b.quote.amountCents)}
             detail={dayInStatus(b) ? b.order.description : `${formatSchedule(b.scheduledStart)} · ${b.order.description}`}
-            status={bookingStatusFor(b, isClient)}
+            status={bookingStatusFor(b, true)}
             onPress={() => router.push(`/bookings/${b.id}`)}
           />
         ))}

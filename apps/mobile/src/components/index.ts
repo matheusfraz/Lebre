@@ -2,6 +2,7 @@ export { AppText } from './AppText';
 export { Avatar } from './Avatar';
 export { Badge } from './Badge';
 export { Button } from './Button';
+export { CalendarGrid, DayMark } from './CalendarGrid';
 export { Chip } from './Chip';
 export { CodeBoxes, CodeInput } from './CodeInput';
 export { ConfirmModal } from './ConfirmModal';
