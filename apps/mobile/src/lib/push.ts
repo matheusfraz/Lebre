@@ -108,12 +108,17 @@ export function useNotificationTaps(): void {
   }, []);
 }
 
-/** The ids the API puts in each notification (`data` in the API's `notifications.enqueue`). */
-function screenOf(data: Record<string, unknown>): Href | null {
+/** What a notification opens, by the ids the API puts in it (`data` in the API's `notifications.enqueue`) or else by its type. */
+export function screenOf(data: Record<string, unknown>): Href | null {
   const id = (key: string) => (typeof data[key] === 'string' ? data[key] : null);
   const [conversation, booking, order] = [id('conversationId'), id('bookingId'), id('orderId')];
   if (conversation) return { pathname: '/chats/[id]', params: { id: conversation } };
   if (booking) return { pathname: '/bookings/[id]', params: { id: booking } };
   if (order) return { pathname: '/orders/[id]', params: { id: order } };
+  const type = id('type') ?? '';
+  if (type.startsWith('subscription.')) return '/pro/subscription';
+  if (type === 'verification.rejected') return '/pro/verification';
+  if (type === 'verification.approved') return '/work';
+  if (type === 'demand.professional_available') return '/orders/new';
   return null;
 }

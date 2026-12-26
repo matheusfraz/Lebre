@@ -424,6 +424,17 @@ export interface BookingDetail {
   conversationId: string | null;
 }
 
+/** One line of the list behind the bell. `data` has the ids of what it is about (`orderId`, `bookingId`...). */
+export interface AppNotification {
+  id: string;
+  title: string;
+  body: string;
+  data: { type: string } & Record<string, unknown>;
+  createdAt: string;
+  /** Arrived after the person last looked at the list. */
+  unread: boolean;
+}
+
 /** One per (client, professional). `order` is the latest order between them, if any. */
 export interface ConversationSummary {
   id: string;

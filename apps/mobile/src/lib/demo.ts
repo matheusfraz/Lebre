@@ -1,6 +1,7 @@
 import type {
   City,
   Address,
+  AppNotification,
   AvailableOrder,
   BookingDetail,
   BookingSummary,
@@ -1097,6 +1098,20 @@ function block(userId: string) {
   return { blocked: true, bookedServices: 0 };
 }
 
+const notifications: AppNotification[] = [
+  ['booking.started', 'Serviço em andamento', 'Guilherme digitou o código e começou', -2, { bookingId: 'booking-1' }],
+  ['quote.created', 'Novo orçamento', 'Ana Ribeiro enviou um orçamento de R$ 120', -3, { orderId: orders[0].id }],
+  ['booking.reminder', 'Serviço amanhã', 'Lembrete: o serviço combinado é amanhã', -26, { bookingId: 'booking-1' }],
+  ['review.received', 'Você recebeu uma avaliação', 'Paula te deu 5 estrelas', -50, { bookingId: 'booking-pro-1' }],
+].map(([type, title, body, age, ids], i) => ({
+  id: `notification-${i}`,
+  title: title as string,
+  body: body as string,
+  data: { type: type as string, ...(ids as object) },
+  createdAt: hours(age as number),
+  unread: i < 2,
+}));
+
 /** Professionals saved with the heart, oldest first. */
 const favorites = new Set<string>();
 
@@ -1805,6 +1820,15 @@ const routes: [string, RegExp, Handler][] = [
       booking.reviews.push({ authorId: ME_ID, stars: b.stars, comment: b.comment ?? null });
       // As in the API: the client's review completes the service.
       if (booking.clientId === ME_ID && booking.status === 'SCHEDULED') completeDemo(booking);
+      return {};
+    },
+  ],
+  ['GET', /^\/notifications$/, () => notifications],
+  [
+    'POST',
+    /^\/notifications\/seen$/,
+    () => {
+      for (const n of notifications) n.unread = false;
       return {};
     },
   ],

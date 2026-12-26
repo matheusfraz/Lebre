@@ -3,7 +3,7 @@ import { BusinessRules } from '../../config/business-rules';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { ExpoPushService } from '../../integrations/expo-push/expo-push.service';
-import { PaginationQueryDto } from '../../common/dto/pagination.dto';
+import { RealtimeService } from '../../realtime/realtime.service';
 
 export type NotificationType =
   | 'order.available'
@@ -24,6 +24,7 @@ export type NotificationType =
   | 'booking.not_started'
   | 'booking.cancelled'
   | 'review.available'
+  | 'review.received'
   | 'subscription.trial_ending'
   | 'subscription.first_charge_soon'
   | 'subscription.access_ending'
@@ -42,6 +43,8 @@ export interface NotificationInput {
   data?: Record<string, unknown>;
 }
 
+/** What a chat message sends: rings the phone and is not in the list. */
+const MESSAGE: NotificationType = 'message.created';
 const MAX_ATTEMPTS = 5;
 const BATCH_SIZE = 500;
 /** Android channel, created by the app with sound and high importance (apps/mobile/src/lib/push.ts). */
@@ -64,6 +67,7 @@ export class NotificationsService implements OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly push: ExpoPushService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   async onModuleDestroy(): Promise<void> {
@@ -107,13 +111,31 @@ export class NotificationsService implements OnModuleDestroy {
     );
   }
 
-  listMine(userId: string, query: PaginationQueryDto) {
-    return this.prisma.notification.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-      skip: query.skip,
-      take: query.pageSize,
+  /** The list behind the bell, newest first. Chat messages stay out: "Conversas" has its own count. */
+  async listMine(userId: string) {
+    const { notificationsSeenAt } = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { notificationsSeenAt: true },
+    });
+    const rows = await this.prisma.notification.findMany({
+      where: {
+        userId,
+        createdAt: { gte: new Date(Date.now() - BusinessRules.NOTIFICATIONS_WINDOW_DAYS * 24 * 3600_000) },
+        NOT: { data: { path: ['type'], equals: MESSAGE } },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: BusinessRules.NOTIFICATIONS_LISTED,
       select: { id: true, title: true, body: true, data: true, createdAt: true },
+    });
+    return rows.map((n) => ({ ...n, unread: !notificationsSeenAt || n.createdAt > notificationsSeenAt }));
+  }
+
+  /** Never moves back: the list can be open on two phones. */
+  async markSeen(userId: string, until: Date): Promise<void> {
+    const seenAt = new Date(Math.min(until.getTime(), Date.now()));
+    await this.prisma.user.updateMany({
+      where: { id: userId, OR: [{ notificationsSeenAt: null }, { notificationsSeenAt: { lt: seenAt } }] },
+      data: { notificationsSeenAt: seenAt },
     });
   }
 
@@ -161,6 +183,9 @@ export class NotificationsService implements OnModuleDestroy {
       include: { user: { select: { devices: { select: { pushToken: true } } } } },
     });
     if (pending.length === 0) return 0;
+    // The bell of whoever has the app open, before the phones ring and even without one registered.
+    const inList = pending.filter((n) => n.attempts === 0 && (n.data as { type?: string } | null)?.type !== MESSAGE);
+    if (inList.length > 0) this.realtime.emitToUsers([...new Set(inList.map((n) => n.userId))], 'notification.created', {});
 
     const messages = pending.flatMap((n) =>
       n.user.devices.map((d) => ({

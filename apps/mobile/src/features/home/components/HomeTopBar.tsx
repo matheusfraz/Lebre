@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
-import { Bell, ChevronDown, MapPin } from 'lucide-react-native';
+import { ChevronDown, MapPin } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AppText, Avatar } from '@/components';
 import { useSession } from '@/features/auth/session';
+import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
 import { firstName } from '@/lib/format';
 import { colors, spacing } from '@/theme';
@@ -34,15 +35,7 @@ export function HomeTopBar() {
           <ChevronDown size={18} color={colors.white} strokeWidth={2.75} />
         </Pressable>
       </View>
-      <Pressable
-        onPress={() => router.push('/orders')}
-        accessibilityRole="button"
-        accessibilityLabel="Notificações"
-        hitSlop={8}
-        style={({ pressed }) => ({ padding: 6, opacity: pressed ? 0.6 : 1 })}
-      >
-        <Bell size={25} color={colors.white} strokeWidth={2.5} />
-      </Pressable>
+      <NotificationBell />
     </View>
   );
 }

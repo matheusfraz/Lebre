@@ -39,6 +39,7 @@ export const keys = {
   booking: (id: string) => ['booking', id] as const,
   conversations: ['conversations'] as const,
   messages: (id: string) => ['messages', id] as const,
+  notifications: ['notifications'] as const,
   subscription: ['subscription'] as const,
   pixCode: ['subscription', 'pix'] as const,
   blockedUsers: ['users', 'me', 'blocks'] as const,

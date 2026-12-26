@@ -59,6 +59,9 @@ export const BusinessRules = {
   ACCESS_END_WARNING_DAYS: 3,
   /** Days counted in "pedidos novos na sua cidade", shown to a professional without a subscription. */
   MISSED_ORDERS_WINDOW_DAYS: 7,
+  /** The list of notifications in the app goes back this far, up to this many. */
+  NOTIFICATIONS_WINDOW_DAYS: 30,
+  NOTIFICATIONS_LISTED: 50,
   /** A professional must be this old (birth date typed on the verification). */
   MIN_PROFESSIONAL_AGE: 18,
   /**

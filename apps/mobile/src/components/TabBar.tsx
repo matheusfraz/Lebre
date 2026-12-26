@@ -4,7 +4,7 @@ import { Briefcase, ClipboardList, House, MessageCircle, User, type LucideIcon }
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing } from '@/theme';
-import { AppText } from './AppText';
+import { CountBadge } from './CountBadge';
 import { FittedText } from './FittedText';
 import { useAndroidKeyboardOpen } from './KeyboardFit';
 
@@ -75,26 +75,7 @@ export function TabBar({ state, descriptors, navigateToTab }: BottomTabBarProps)
             >
               <View>
                 <Icon size={22} color={focused ? colors.ink : colors.white} strokeWidth={2.5} />
-                {!!badge && !focused && (
-                  <View
-                    style={{
-                      position: 'absolute',
-                      top: -8,
-                      right: -10,
-                      minWidth: 19,
-                      height: 19,
-                      paddingHorizontal: 4,
-                      borderRadius: 10,
-                      borderWidth: 2,
-                      borderColor: colors.ink,
-                      backgroundColor: colors.category.coral,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <AppText style={{ fontSize: 10, lineHeight: 13, fontWeight: '900' }}>{badge}</AppText>
-                  </View>
-                )}
+                {!!badge && !focused && <CountBadge count={badge} />}
               </View>
               {focused && (
                 <FittedText variant="label" style={{ fontWeight: '800', fontSize: 15 }}>

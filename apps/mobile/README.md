@@ -40,7 +40,7 @@ pnpm --filter @lebre/mobile typecheck
 | Route | Screen |
 | --- | --- |
 | `/welcome`, `/sign-in`, `/verify` | Welcome and sign-in with a 6-digit code sent to the e-mail |
-| `/home` | Home: search, categories, favorites and professionals nearby (the same for everyone) |
+| `/home` | Home: search, categories, favorites and professionals nearby (the same for everyone), and the bell with the notifications |
 | `/orders` | What I ordered as a client: my orders and the services booked from them |
 | `/work` | "Trabalho" tab, only for professionals with the subscription active (or in the free trial): orders of the region, quotes sent and schedule |
 | `/chats`, `/chats/[id]` | Conversations with professionals or clients |

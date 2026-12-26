@@ -51,6 +51,7 @@ const PROTECTED: [method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: str
   ['get', `/professionals/${id}`],
   ['get', `/admin/verifications/${id}/files`],
   ['get', '/notifications'],
+  ['post', '/notifications/seen'],
 ];
 
 describe('Authentication', () => {

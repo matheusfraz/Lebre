@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { RealtimeGateway, userRoom } from './realtime.gateway';
 
-export type RealtimeEvent = 'order.updated' | 'order.available' | 'quote.created' | 'quote.updated' | 'booking.updated' | 'message.created';
+export type RealtimeEvent =
+  'order.updated' | 'order.available' | 'quote.created' | 'quote.updated' | 'booking.updated' | 'message.created' | 'notification.created';
 
 @Injectable()
 export class RealtimeService {

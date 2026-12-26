@@ -1,9 +1,9 @@
-import { Body, Controller, Get, Patch, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
-import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import type { AuthUser } from '../../common/types/auth-user';
+import { SeenNotificationsDto } from './dto/seen-notifications.dto';
 import { UpdateNotificationPreferencesDto } from './dto/update-notification-preferences.dto';
 import { NotificationsService } from './notifications.service';
 
@@ -14,8 +14,14 @@ export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
 
   @Get()
-  list(@CurrentUser() user: AuthUser, @Query() query: PaginationQueryDto) {
-    return this.notifications.listMine(user.id, query);
+  list(@CurrentUser() user: AuthUser) {
+    return this.notifications.listMine(user.id);
+  }
+
+  @Post('seen')
+  @HttpCode(204)
+  async seen(@CurrentUser() user: AuthUser, @Body() dto: SeenNotificationsDto): Promise<void> {
+    await this.notifications.markSeen(user.id, dto.until);
   }
 
   @Patch('preferences')

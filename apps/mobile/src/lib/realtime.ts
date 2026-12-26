@@ -5,7 +5,7 @@ import { keys, queryClient } from './query';
 import { getAccessToken } from './supabase';
 
 /** Everything the events below keep up to date. */
-const LIVE = [['orders'], ['order'], ['quotes'], ['bookings'], ['booking'], keys.conversations, ['messages']];
+const LIVE = [['orders'], ['order'], ['quotes'], ['bookings'], ['booking'], keys.conversations, ['messages'], keys.notifications];
 
 /**
  * Connects to the API Socket.IO gateway while signed in and refreshes the affected
@@ -59,6 +59,7 @@ export function useRealtime(enabled: boolean) {
         for (const queryKey of [['bookings'], ['order'], ['orders'], ['quotes'], keys.conversations])
           void queryClient.invalidateQueries({ queryKey });
       });
+      socket.on('notification.created', () => queryClient.invalidateQueries({ queryKey: keys.notifications }));
       socket.on('order.available', () => queryClient.invalidateQueries({ queryKey: keys.availableOrders }));
       socket.on('message.created', ({ conversationId, orderId }: { conversationId: string; orderId?: string | null }) => {
         // Every step of an order (quote sent or rejected, refused, cancelled, accepted) is posted in the chat with its order:

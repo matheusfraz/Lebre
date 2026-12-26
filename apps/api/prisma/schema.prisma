@@ -140,20 +140,22 @@ enum ReportStatus {
 
 /// One account per person. The id is the Supabase Auth user id.
 model User {
-  id                String    @id @db.Uuid
-  name              String?
+  id                  String    @id @db.Uuid
+  name                String?
   /// Typed at sign-up, not unique: only a professional confirms it by SMS (`phoneVerifiedAt`), and Supabase Auth keeps confirmed numbers unique.
-  phone             String?
-  phoneVerifiedAt   DateTime? @map("phone_verified_at")
+  phone               String?
+  phoneVerifiedAt     DateTime? @map("phone_verified_at")
   /// The sign-in e-mail (Supabase Auth): typed for the e-mail code, or the one Google or Apple gave (an Apple relay address when the person hid theirs).
-  email             String?   @unique
+  email               String?   @unique
   /// Sign in with Apple only: Apple's refresh token for the app, encrypted (`apple:<user id>`), revoked when the account is deleted.
-  appleRefreshToken String?   @map("apple_refresh_token")
-  photoPath         String?   @map("photo_path")
-  isAdmin           Boolean   @default(false) @map("is_admin")
-  deletedAt         DateTime? @map("deleted_at")
-  createdAt         DateTime  @default(now()) @map("created_at")
-  updatedAt         DateTime  @updatedAt @map("updated_at")
+  appleRefreshToken   String?   @map("apple_refresh_token")
+  photoPath           String?   @map("photo_path")
+  isAdmin             Boolean   @default(false) @map("is_admin")
+  /// Up to when they read the list of notifications: the ones created after it are new.
+  notificationsSeenAt DateTime? @map("notifications_seen_at")
+  deletedAt           DateTime? @map("deleted_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
 
   professional     ProfessionalProfile?
   addresses        Address[]

@@ -186,9 +186,20 @@ export class BookingsService {
   }
 
   /** The client's word completes a service under way. Also what their review does (see `ReviewsService`), under the same locks. */
-  finish(booking: Booking, tx: Tx) {
+  finish(booking: Booking, tx: Tx, stars?: number) {
     this.assertStarted(booking);
-    return this.complete(booking, tx);
+    return this.complete(booking, tx, true, stars);
+  }
+
+  /** Tells who was rated. */
+  async notifyReview(booking: Booking, authorId: string, stars: number, tx: Tx): Promise<void> {
+    const target = authorId === booking.clientId ? booking.professionalId : booking.clientId;
+    const body = `${await this.conversations.firstName(tx, authorId)} te deu ${stars} ${stars === 1 ? 'estrela' : 'estrelas'}`;
+    await this.notifications.enqueue(
+      [target],
+      { type: 'review.received', title: 'Você recebeu uma avaliação', body, data: { bookingId: booking.id } },
+      tx,
+    );
   }
 
   /**
@@ -406,7 +417,8 @@ export class BookingsService {
     if (sent === 0) await this.notifications.enqueue(userIds, { type: 'booking.reminder', title, body, data: { bookingId } });
   }
 
-  private async complete(booking: Booking, tx: Tx, byClient = true) {
+  /** `stars`: the client completed it by reviewing, so the professional hears of the review, once, instead of the end. */
+  private async complete(booking: Booking, tx: Tx, byClient = true, stars?: number) {
     const updated = await tx.booking.update({
       where: { id: booking.id },
       data: { status: 'COMPLETED', confirmedByClientAt: byClient ? new Date() : null, completedAt: new Date() },
@@ -421,7 +433,8 @@ export class BookingsService {
     const title = byClient ? 'O cliente concluiu o serviço' : 'Serviço concluído';
     const notice = (body: string) => ({ type: 'review.available' as const, title, body, data: { bookingId: booking.id } });
     const invite = 'Deixe sua avaliação';
-    await this.notifications.enqueue([booking.professionalId], notice(proReviewed ? 'Veja como ficou' : invite), tx);
+    if (stars) await this.notifyReview(booking, booking.clientId, stars, tx);
+    else await this.notifications.enqueue([booking.professionalId], notice(proReviewed ? 'Veja como ficou' : invite), tx);
     // The client who finished it is already on the review screen.
     if (!byClient) await this.notifications.enqueue([booking.clientId], notice(invite), tx);
     return updated;

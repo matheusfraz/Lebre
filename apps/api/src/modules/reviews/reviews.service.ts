@@ -38,7 +38,9 @@ export class ReviewsService {
       if (await tx.user.count({ where: { id: target, deletedAt: { not: null } } })) throw new ConflictException('Esta conta foi excluída.');
       if (await tx.review.count({ where: { bookingId, authorId: user.id } })) throw new ConflictException('Você já avaliou este serviço.');
 
-      if (byClient && booking.status === 'SCHEDULED') await this.bookings.finish(booking, tx);
+      if (byClient && booking.status === 'SCHEDULED') await this.bookings.finish(booking, tx, dto.stars);
+      // One kept until the service is completed is told then, with the end of the service.
+      else if (booking.status === 'COMPLETED') await this.bookings.notifyReview(booking, user.id, dto.stars, tx);
       return tx.review.create({
         data: {
           bookingId,
