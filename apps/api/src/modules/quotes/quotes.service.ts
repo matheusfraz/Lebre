@@ -50,6 +50,8 @@ export class QuotesService {
       if (order.type === 'OPEN' && pro.suspended) throw new ForbiddenException('Você está suspenso dos pedidos abertos.');
 
       if (!isDirectTo(order, pro.id)) await assertTakesNewWork(tx, pro.id);
+      // Locked, so a client taking the last slot at this moment either pauses this quote too or stops it here.
+      await this.capacity.lock(pro.id, tx);
       const profile = await tx.professionalProfile.findUniqueOrThrow({ where: { userId: pro.id } });
       if (profile.status !== 'AVAILABLE')
         throw new BadRequestException('Sua agenda está cheia. Conclua um serviço para mandar novos orçamentos.');
@@ -129,6 +131,8 @@ export class QuotesService {
             client: { select: { name: true, photoPath: true, deletedAt: true } },
           },
         },
+        // An accepted quote whose service was cancelled or missed is no longer good news.
+        booking: { select: { status: true } },
       },
     });
     return quotes.map((q) => ({ ...q, order: { ...q.order, client: withPhotoUrl(this.storage, q.order.client) } }));
@@ -154,6 +158,7 @@ export class QuotesService {
             metrics: { select: { adjustedRating: true, ratingCount: true } },
           },
         },
+        booking: { select: { status: true } },
       },
     });
     return quotes.map((q) => ({
@@ -172,8 +177,10 @@ export class QuotesService {
    */
   async accept(client: AuthUser, quoteId: string) {
     const result = await this.prisma.$transaction(async (tx) => {
+      const { orderId } = await this.findQuote(quoteId, tx);
+      const order = await this.lockOrder(orderId, tx);
+      // Read again with the order locked: while this waited, the quote may have been withdrawn, rejected or sent anew.
       const quote = await this.findQuote(quoteId, tx);
-      const order = await this.lockOrder(quote.orderId, tx);
       if (order.clientId !== client.id) throw new ForbiddenException('Not your order');
       if (!['OPEN', 'NEGOTIATING'].includes(order.status)) throw new BadRequestException('Este pedido já foi encerrado.');
       // Same answer in the minute before the job marks it.

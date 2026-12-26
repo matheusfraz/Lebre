@@ -51,13 +51,13 @@ export function useRealtime(enabled: boolean) {
         void queryClient.invalidateQueries({ queryKey: keys.myOrders });
       });
       socket.on('quote.updated', () => {
-        void queryClient.invalidateQueries({ queryKey: ['quotes'] });
-        void queryClient.invalidateQueries({ queryKey: ['orders'] });
-        void queryClient.invalidateQueries({ queryKey: ['bookings'] });
+        for (const queryKey of [['quotes'], ['order'], ['orders'], ['bookings']]) void queryClient.invalidateQueries({ queryKey });
       });
       socket.on('booking.updated', ({ bookingId }: { bookingId: string }) => {
         void queryClient.invalidateQueries({ queryKey: keys.booking(bookingId) });
-        void queryClient.invalidateQueries({ queryKey: ['bookings'] });
+        // Its order moves with it: in progress, completed, cancelled or open again.
+        for (const queryKey of [['bookings'], ['order'], ['orders'], ['quotes'], keys.conversations])
+          void queryClient.invalidateQueries({ queryKey });
       });
       socket.on('order.available', () => queryClient.invalidateQueries({ queryKey: keys.availableOrders }));
       socket.on('message.created', ({ conversationId, orderId }: { conversationId: string; orderId?: string | null }) => {

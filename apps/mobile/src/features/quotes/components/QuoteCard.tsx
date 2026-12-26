@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { BadgeCheck, CalendarClock, Star } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Avatar, Badge, Button, Sticker } from '@/components';
-import { formatRating, formatWhen, isDeleted, personName } from '@/lib/format';
+import { bookingStatusStyle, formatRating, formatWhen, isDeleted, personName, serviceFell } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
 interface QuoteCardProps {
@@ -16,10 +16,12 @@ interface QuoteCardProps {
 
 export function QuoteCard({ quote, onAccept, onReject, accepting, actionsDisabled }: QuoteCardProps) {
   const { professional: p } = quote;
-  const accepted = quote.status === 'ACCEPTED';
+  // The service was cancelled or missed: the order may be open again, and this quote is only history.
+  const fell = serviceFell(quote);
+  const accepted = quote.status === 'ACCEPTED' && !fell;
   // Marked by the API every minute; checked here too, on a screen left open.
   const passed = quote.status === 'EXPIRED' || (quote.status === 'SENT' && new Date(quote.proposedStartDate).getTime() <= Date.now());
-  const closed = quote.status === 'REJECTED' || quote.status === 'WITHDRAWN' || passed;
+  const closed = quote.status === 'REJECTED' || quote.status === 'WITHDRAWN' || passed || fell;
   return (
     <Sticker
       color={accepted ? colors.successSoft : colors.white}
@@ -63,6 +65,7 @@ export function QuoteCard({ quote, onAccept, onReject, accepting, actionsDisable
       {quote.message && <AppText>“{quote.message}”</AppText>}
 
       {accepted && <Badge label="Orçamento aceito" color={colors.category.mint} />}
+      {fell && quote.booking && <Badge {...bookingStatusStyle[quote.booking.status]} />}
       {quote.status === 'PAUSED' && <Badge label="Pausado: profissional com agenda cheia" color={colors.category.coral} />}
       {passed && onAccept && (
         <AppText variant="small" style={{ fontWeight: '700' }}>

@@ -14,7 +14,7 @@ import {
   TriangleAlert,
 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Alert, Linking, View } from 'react-native';
 import {
   AppText,
   Avatar,
@@ -84,6 +84,11 @@ export function BookingScreen() {
   const canReview = (b.status === 'COMPLETED' || (isPro && clientCancelled)) && reviewOpen && !gone;
   const theirReview = b.reviews.find((r) => r.authorId !== me?.id);
   const phoneDigits = other.phone?.replace(/\D/g, '');
+  // The service may have changed meanwhile (cancelled by the other side): say why, and read it again.
+  const onError = (e: Error) => {
+    Alert.alert('Não deu certo', e.message);
+    void booking.refetch();
+  };
 
   return (
     <Screen onRefresh={() => booking.refetch()} refreshing={booking.isRefetching}>
@@ -192,15 +197,31 @@ export function BookingScreen() {
       )}
 
       {isPro && b.status === 'SCHEDULED' && (
-        <Button label="Iniciar serviço" icon={Play} variant="secondary" loading={action.isPending} onPress={() => action.mutate('start')} />
+        <Button
+          label="Iniciar serviço"
+          icon={Play}
+          variant="secondary"
+          loading={action.isPending}
+          onPress={() => action.mutate('start', { onError })}
+        />
       )}
       {isPro && b.status === 'IN_PROGRESS' && !b.completedByProAt && (
-        <Button label="Marcar como concluído" icon={CheckCircle2} loading={action.isPending} onPress={() => action.mutate('done')} />
+        <Button
+          label="Marcar como concluído"
+          icon={CheckCircle2}
+          loading={action.isPending}
+          onPress={() => action.mutate('done', { onError })}
+        />
       )}
       {isPro && b.completedByProAt && b.status !== 'COMPLETED' && <Badge label="Aguardando confirmação do cliente" color={colors.yellow} />}
 
       {!isPro && b.completedByProAt && b.status !== 'COMPLETED' && (
-        <Button label="Confirmar que terminou" icon={CheckCircle2} loading={action.isPending} onPress={() => action.mutate('confirm')} />
+        <Button
+          label="Confirmar que terminou"
+          icon={CheckCircle2}
+          loading={action.isPending}
+          onPress={() => action.mutate('confirm', { onError })}
+        />
       )}
       {!isPro && late && (
         <>
@@ -211,8 +232,8 @@ export function BookingScreen() {
               compact
               variant="outline"
               style={{ flex: 1 }}
-              disabled={incident.isSuccess}
-              onPress={() => incident.mutate('LATE')}
+              disabled={incident.isPending || incident.isSuccess}
+              onPress={() => incident.mutate('LATE', { onError })}
             />
             <Button
               label="Não veio"
@@ -220,8 +241,9 @@ export function BookingScreen() {
               compact
               variant="outline"
               style={{ flex: 1 }}
-              disabled={incident.isSuccess}
-              onPress={() => incident.mutate('NO_SHOW')}
+              // Reported late first: they may still not show up at all.
+              disabled={incident.isPending || (incident.isSuccess && incident.variables === 'NO_SHOW')}
+              onPress={() => incident.mutate('NO_SHOW', { onError })}
             />
           </View>
           {incident.isSuccess && (

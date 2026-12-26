@@ -19,7 +19,7 @@ import { directDeadlineAt, nextNoQuoteStageAt } from './deadlines';
 import { clientRating, visibleReview } from '../reviews/reviews.service';
 import { isBlockedBetween, notBlockedSql } from '../safety/blocks';
 import { reopenIfNoQuotes } from '../quotes/reopen-order';
-import { isStaleQuote } from '../quotes/stale-quote';
+import { hasCurrentQuoteSql, isStaleQuote } from '../quotes/stale-quote';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
@@ -52,6 +52,7 @@ export class OrdersService {
     }
 
     let chat = null as { users: string[]; message: unknown } | null;
+    let released: string[] = [];
     const order = await this.prisma.$transaction(async (tx) => {
       if (dto.type === 'DIRECT') {
         await this.assertDirectTarget(dto, client.id, tx);
@@ -70,6 +71,7 @@ export class OrdersService {
           type: dto.type,
           targetProfessionalId: dto.type === 'DIRECT' ? dto.targetProfessionalId : null,
           description: dto.description,
+          waveStartedAt: new Date(),
           expiresAt: dto.type === 'DIRECT' ? directDeadlineAt() : null,
           nextStageAt: dto.type === 'OPEN' ? nextNoQuoteStageAt(0) : null,
           photos: dto.photoPaths ? { create: dto.photoPaths.map((path, position) => ({ path, position })) } : undefined,
@@ -98,12 +100,13 @@ export class OrdersService {
           categoryName: category.name,
         });
       } else {
-        await this.ranking.releaseFirstWave(created.id, tx);
+        released = await this.ranking.releaseFirstWave(created.id, tx);
       }
       return created;
     });
 
     this.notifications.sendSoon();
+    this.ranking.announce(order.id, released);
     if (dto.type === 'DIRECT') this.realtime.emitToUsers([dto.targetProfessionalId!], 'order.available', { orderId: order.id });
     if (chat) this.conversations.emitMessage(chat.users, chat.message);
     return order;
@@ -170,10 +173,7 @@ export class OrdersService {
         AND o.status IN ('OPEN', 'NEGOTIATING')
         AND (o.type = 'DIRECT' OR ${pro.suspended} = false)
         AND (${directOnly} = false OR (o.type = 'DIRECT' AND o.target_professional_id = ${pro.id}::uuid))
-        AND NOT EXISTS (
-          SELECT 1 FROM quotes q WHERE q.order_id = o.id AND q.professional_id = ${pro.id}::uuid
-            AND (q.status IN ('SENT', 'PAUSED', 'ACCEPTED') OR (q.status <> 'EXPIRED' AND q.created_at >= o.wave_started_at))
-        )
+        AND NOT ${hasCurrentQuoteSql(Prisma.sql`${pro.id}::uuid`)}
         AND NOT (o.declined_at IS NOT NULL AND o.target_professional_id = ${pro.id}::uuid)
         AND ${notBlockedSql(Prisma.sql`${pro.id}::uuid`, Prisma.sql`o.client_id`)}
       ORDER BY (o.type = 'DIRECT') DESC, v.released_at DESC
@@ -224,7 +224,10 @@ export class OrdersService {
         targetProfessional: { select: { userId: true, user: { select: { name: true, photoPath: true, deletedAt: true } } } },
         address: { select: { text: true, complement: true, neighborhood: true, city: true, latitude: true, longitude: true } },
         photos: { orderBy: { position: 'asc' } },
-        quotes: { where: { professionalId: user.id }, select: { id: true, status: true, createdAt: true } },
+        quotes: {
+          where: { professionalId: user.id },
+          select: { id: true, status: true, createdAt: true, booking: { select: { status: true } } },
+        },
         visibility: { where: { professionalId: user.id }, select: { wave: true } },
         // A cancelled or no-show booking no longer gives the professional the full address.
         bookings: { where: { professionalId: user.id, status: { in: ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED'] } }, select: { id: true } },
@@ -254,12 +257,17 @@ export class OrdersService {
     return {
       ...rest,
       targetProfessional: this.targetCard(rest.targetProfessional),
+      // Once it is open to everyone, who it was sent to first and how they answered stay between the two of them.
+      ...(!isClient && rest.targetProfessionalId !== user.id
+        ? { targetProfessional: null, targetProfessionalId: null, declinedAt: null, declineReason: null, deadlineMissedAt: null }
+        : {}),
       clientCancellations,
       client: isClient ? null : this.clientCard(client.name, client.photoPath, client.deletedAt),
       clientRating: ratingTotals ? clientRating({ avg: ratingTotals._avg.stars, count: ratingTotals._count }) : null,
       photoUrls: photos,
       // A quote from before the order was reopened no longer counts: the professional can quote again.
-      myQuote: quotes[0] && !isStaleQuote(quotes[0], order) ? { id: quotes[0].id, status: quotes[0].status } : null,
+      myQuote:
+        quotes[0] && !isStaleQuote(quotes[0], order) ? { id: quotes[0].id, status: quotes[0].status, booking: quotes[0].booking } : null,
       address: fullAddress ? address : { neighborhood: address.neighborhood, city: address.city },
     };
   }
@@ -375,11 +383,11 @@ export class OrdersService {
           nextStageAt: nextNoQuoteStageAt(0),
         },
       });
-      await this.ranking.releaseFirstWave(id, tx);
-      return opened;
+      return { opened, released: await this.ranking.releaseFirstWave(id, tx) };
     });
     this.notifications.sendSoon();
-    return result;
+    this.ranking.announce(id, result.released);
+    return result.opened;
   }
 
   /** An expired open order can be renewed once: it goes back to stage 0. */
@@ -401,17 +409,21 @@ export class OrdersService {
           nextStageAt: nextNoQuoteStageAt(0),
         },
       });
-      await this.ranking.releaseFirstWave(id, tx);
-      return renewed;
+      return { renewed, released: await this.ranking.releaseFirstWave(id, tx) };
     });
     this.notifications.sendSoon();
-    return result;
+    this.ranking.announce(id, result.released);
+    return result.renewed;
   }
 
-  /** "Tell me when a professional is available nearby", stored as a demand alert. */
+  /** "Tell me when a professional is available nearby", stored as a demand alert. Asking again keeps the one still waiting. */
   async createDemandAlert(client: AuthUser, id: string) {
     const order = await this.findOwn(client.id, id);
     const address = await this.prisma.address.findUniqueOrThrow({ where: { id: order.addressId } });
+    const waiting = await this.prisma.demandAlert.findFirst({
+      where: { clientId: client.id, categoryId: order.categoryId, cityId: address.cityId, notifiedAt: null },
+    });
+    if (waiting) return waiting;
     return this.prisma.demandAlert.create({
       data: {
         clientId: client.id,
@@ -451,7 +463,7 @@ export class OrdersService {
    * professional. Counted from the current first wave (`waveStartedAt`), so a renewed or reopened order gets its 2 h again.
    */
   async processSecondWave(): Promise<number> {
-    let released = 0;
+    const waves: { orderId: string; released: string[] }[] = [];
     await this.eachDue(
       {
         type: 'OPEN',
@@ -462,10 +474,11 @@ export class OrdersService {
       async ({ id }, tx) => {
         const quotes = await tx.quote.count({ where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } } });
         if (quotes >= BusinessRules.MAX_QUOTES_PER_ORDER) await tx.order.update({ where: { id }, data: { currentWave: 2 } });
-        else released += await this.ranking.releaseSecondWave(id, tx);
+        else waves.push({ orderId: id, released: await this.ranking.releaseSecondWave(id, tx) });
       },
     );
-    return released;
+    for (const { orderId, released } of waves) this.ranking.announce(orderId, released);
+    return waves.reduce((total, { released }) => total + released.length, 0);
   }
 
   /**
@@ -527,6 +540,7 @@ export class OrdersService {
       });
     }
     let done = 0;
+    const waves: { orderId: string; released: string[] }[] = [];
     await this.eachDue({ type: 'OPEN', status: 'OPEN', nextStageAt: { lte: new Date() }, quotes: NO_ACTIVE_QUOTE }, async (order, tx) => {
       const stage = order.noQuoteStage + 1;
       await tx.order.update({
@@ -540,7 +554,7 @@ export class OrdersService {
       });
 
       if (stage === 1) {
-        await this.ranking.releaseSecondWave(order.id, tx);
+        waves.push({ orderId: order.id, released: await this.ranking.releaseSecondWave(order.id, tx) });
         await this.notifications.enqueue(
           [order.clientId],
           {
@@ -568,6 +582,7 @@ export class OrdersService {
       }
       done++;
     });
+    for (const { orderId, released } of waves) this.ranking.announce(orderId, released);
     return done;
   }
 

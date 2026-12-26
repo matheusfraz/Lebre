@@ -16,7 +16,8 @@ type Action = 'start' | 'done' | 'confirm';
  */
 function refreshBooking(id: string) {
   void queryClient.invalidateQueries({ queryKey: ['bookings'] });
-  void queryClient.invalidateQueries({ queryKey: ['orders'] });
+  // The order follows its service: a cancelled or missed one may open it again.
+  for (const queryKey of [['orders'], ['order'], ['quotes']]) void queryClient.invalidateQueries({ queryKey });
   // The service card in the chat and the "Fazer pedido" lock follow the booking.
   void queryClient.invalidateQueries({ queryKey: keys.conversations });
   return queryClient.invalidateQueries({ queryKey: keys.booking(id) });
@@ -40,11 +41,7 @@ export function useCancelBooking(id: string) {
 export function useReportIncident(id: string) {
   return useMutation({
     mutationFn: (type: 'NO_SHOW' | 'LATE') => api(`/bookings/${id}/incidents`, { method: 'POST', body: { type } }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.booking(id) });
-      // A no-show ends the service, which frees "Fazer pedido" in the chat.
-      void queryClient.invalidateQueries({ queryKey: keys.conversations });
-    },
+    onSuccess: () => refreshBooking(id),
   });
 }
 

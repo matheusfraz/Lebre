@@ -76,8 +76,17 @@ export const quoteStatusStyle: Record<QuoteStatus, StatusStyle> = {
   EXPIRED: { label: 'O horário passou. Mande um novo', color: colors.category.coral },
 };
 
-/** Same, noting when the order closed before the client chose. */
-export function quoteStatusFor(q: { status: QuoteStatus; order: { status: OrderStatus } }): StatusStyle {
+/** An accepted quote whose service was cancelled or missed: it no longer holds the order. */
+export const serviceFell = (q: { booking?: { status: BookingStatus } | null }) =>
+  q.booking?.status === 'CANCELLED' || q.booking?.status === 'NO_SHOW';
+
+/** Same, noting when the order closed before the client chose, or when the service of an accepted quote did not happen. */
+export function quoteStatusFor(q: {
+  status: QuoteStatus;
+  order: { status: OrderStatus };
+  booking?: { status: BookingStatus } | null;
+}): StatusStyle {
+  if (q.booking && serviceFell(q)) return bookingStatusStyle[q.booking.status];
   if (q.status === 'EXPIRED' && q.order.status !== 'OPEN' && q.order.status !== 'NEGOTIATING')
     return { label: 'O horário passou', color: colors.lavender };
   const waiting = q.status === 'SENT' || q.status === 'PAUSED';
@@ -92,11 +101,11 @@ export function quoteStatusFor(q: { status: QuoteStatus; order: { status: OrderS
  */
 export function orderStatusForPro(o: {
   status: OrderStatus;
-  myQuote: { status: QuoteStatus } | null;
+  myQuote: { status: QuoteStatus; booking?: { status: BookingStatus } | null } | null;
   declinedAt?: string | null;
 }): StatusStyle {
   if (o.declinedAt) return { label: 'Você recusou este pedido', color: colors.category.coral, icon: CircleX };
-  if (o.myQuote) return quoteStatusFor({ status: o.myQuote.status, order: { status: o.status } });
+  if (o.myQuote) return quoteStatusFor({ ...o.myQuote, order: { status: o.status } });
   if (o.status === 'OPEN' || o.status === 'NEGOTIATING') return { label: 'Aberto para orçamentos', color: colors.yellow };
   if (o.status === 'EXPIRED') return { label: 'Pedido expirado', color: colors.category.coral, icon: CircleX };
   if (o.status === 'CANCELLED') return orderStatus.CANCELLED;

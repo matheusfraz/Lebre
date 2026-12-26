@@ -15,6 +15,7 @@ import {
   orderStatusFor,
   orderStatusForPro,
   personName,
+  serviceFell,
   timeAgo,
   timeLeft,
 } from '@/lib/format';
@@ -64,14 +65,21 @@ export function OrderDetailScreen() {
   const targetFirst = (!targetGone && firstName(o.targetProfessional?.user.name)) || 'O profissional';
   const openish = o.status === 'OPEN' || o.status === 'NEGOTIATING';
   const quoteList = quotes.data ?? [];
-  // Refused, withdrawn or with a time that passed: still listed, but the order waits for others.
-  const activeQuotes = quoteList.filter((q) => q.status !== 'REJECTED' && q.status !== 'WITHDRAWN' && q.status !== 'EXPIRED').length;
+  // Refused, withdrawn, with a time that passed or whose service did not happen: still listed, but the order waits for others.
+  const activeQuotes = quoteList.filter((q) => ['SENT', 'PAUSED', 'ACCEPTED'].includes(q.status) && !serviceFell(q)).length;
   const noQuotes = isOwner && openish && !quotes.isLoading && activeQuotes === 0;
-  const stale = noQuotes && Date.now() - new Date(o.createdAt).getTime() > 2 * 3_600_000;
+  const stale = noQuotes && Date.now() - new Date(o.waveStartedAt ?? o.createdAt).getTime() > 2 * 3_600_000;
+
+  // The order may have changed meanwhile (quote withdrawn, order expired): say why, and read it again.
+  const onError = (e: Error) => {
+    Alert.alert('Não deu certo', e.message);
+    void order.refetch();
+    void quotes.refetch();
+  };
 
   async function onAccept(quoteId: string) {
     const booking = await accept.mutateAsync(quoteId).catch((e: Error) => {
-      Alert.alert('Não deu certo', e.message);
+      onError(e);
       return null;
     });
     if (booking) router.replace(`/bookings/${booking.id}`);
@@ -149,6 +157,7 @@ export function OrderDetailScreen() {
         <>
           {/* Without a subscription only a direct order that came before can still be answered. */}
           {!o.myQuote &&
+            !o.declinedAt &&
             openish &&
             (me?.professional?.verifiedAt && !me.professional.working && !direct ? (
               <RenewSubscriptionCard professional={me.professional} />
@@ -168,9 +177,9 @@ export function OrderDetailScreen() {
               key={q.id}
               quote={q}
               accepting={accept.isPending && accept.variables === q.id}
-              actionsDisabled={accept.isPending || !openish}
+              actionsDisabled={accept.isPending || reject.isPending || !openish}
               onAccept={openish ? () => onAccept(q.id) : undefined}
-              onReject={openish ? () => reject.mutate(q.id) : undefined}
+              onReject={openish ? () => reject.mutate(q.id, { onError }) : undefined}
             />
           ))}
           <AppText variant="small" color={colors.muted}>
@@ -217,7 +226,7 @@ export function OrderDetailScreen() {
             icon={Users}
             variant="secondary"
             loading={openToAll.isPending}
-            onPress={() => openToAll.mutate(o.id)}
+            onPress={() => openToAll.mutate(o.id, { onError })}
           />
           <CancelOrderBox orderId={o.id} variant="outline" />
         </>
@@ -233,7 +242,7 @@ export function OrderDetailScreen() {
               icon={RefreshCw}
               variant="secondary"
               loading={renew.isPending}
-              onPress={() => renew.mutate(o.id)}
+              onPress={() => renew.mutate(o.id, { onError })}
             />
           )}
           <Button
@@ -247,7 +256,7 @@ export function OrderDetailScreen() {
             variant="outline"
             disabled={alert.isSuccess}
             loading={alert.isPending}
-            onPress={() => alert.mutate(o.id)}
+            onPress={() => alert.mutate(o.id, { onError })}
           />
         </>
       )}

@@ -7,7 +7,8 @@ import { keys, queryClient } from '@/lib/query';
 export const useCategories = () =>
   useQuery({ queryKey: keys.categories, queryFn: () => api<Category[]>('/categories'), staleTime: 60 * 60_000 });
 
-export const useMyOrders = () => useQuery({ queryKey: keys.myOrders, queryFn: () => api<OrderSummary[]>('/orders') });
+export const useMyOrders = () =>
+  useQuery({ queryKey: keys.myOrders, queryFn: () => api<OrderSummary[]>('/orders', { query: { pageSize: 100 } }) });
 
 export const useOrder = (id: string) => useQuery({ queryKey: keys.order(id), queryFn: () => api<OrderDetail>(`/orders/${id}`) });
 

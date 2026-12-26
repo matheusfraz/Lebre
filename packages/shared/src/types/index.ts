@@ -278,6 +278,8 @@ export interface OrderDetail {
   description: string;
   createdAt: string;
   expiresAt: string | null;
+  /** When the professionals were last told about it: at creation, and again when it is renewed or comes back. */
+  waveStartedAt?: string;
   renewed: boolean;
   /** Why the client cancelled the order, when they said. */
   cancelReason?: string | null;
@@ -290,7 +292,8 @@ export interface OrderDetail {
   category: Category;
   targetProfessional: OrderTarget | null;
   photoUrls: string[];
-  myQuote: { id: string; status: QuoteStatus } | null;
+  /** My quote as a professional. `booking`: the service it became, when it was accepted. */
+  myQuote: { id: string; status: QuoteStatus; booking?: { status: BookingStatus } | null } | null;
   /** For professionals: booked services this client cancelled before. Null for the client. */
   clientCancellations?: number | null;
   /** For professionals: who asked (first name and photo). Null for the client. */
@@ -315,6 +318,8 @@ export interface Quote {
     user: { name: string | null; photoUrl?: string | null; deletedAt?: string | null };
     metrics: { averageRating: number | null; ratingCount: number } | null;
   };
+  /** The service it became, when it was accepted. */
+  booking?: { status: BookingStatus } | null;
 }
 
 /** A quote I sent as a professional, with the order it answers. */
@@ -335,6 +340,8 @@ export interface MyQuote {
     /** Only the name and photo: no phone or full address before a booking. */
     client: { name: string | null; photoUrl?: string | null; deletedAt?: string | null };
   };
+  /** The service it became, when it was accepted. */
+  booking?: { status: BookingStatus } | null;
 }
 
 export interface BookingSummary {

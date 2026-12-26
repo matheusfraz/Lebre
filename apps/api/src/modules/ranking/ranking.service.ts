@@ -5,6 +5,7 @@ import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { notBlockedSql } from '../safety/blocks';
+import { hasCurrentQuoteSql } from '../quotes/stale-quote';
 import { eligibleProfessional, inCity, score } from './ranking.sql';
 
 interface Candidate {
@@ -29,7 +30,11 @@ export class RankingService {
     private readonly realtime: RealtimeService,
   ) {}
 
-  /** Eligible professionals for an order, best first, excluding those who already see it. */
+  /**
+   * Eligible professionals for an order, best first, excluding who was told in this round (since `waveStartedAt`) and who
+   * cannot quote it: a quote that still counts, or a refusal while it was direct. An order that comes back (renewed,
+   * opened to everyone, or after a cancelled or missed service) starts a round, so who saw it before is told again.
+   */
   async candidates(orderId: string, tx: Tx, limit?: number): Promise<Candidate[]> {
     return tx.$queryRaw<Candidate[]>`
       SELECT p.user_id AS professional_id, ${score} AS score
@@ -45,33 +50,45 @@ export class RankingService {
         AND ${eligibleProfessional}
         AND ${inCity(Prisma.sql`a.city_id`)}
         AND NOT EXISTS (
-          SELECT 1 FROM order_visibility v WHERE v.order_id = o.id AND v.professional_id = p.user_id
+          SELECT 1 FROM order_visibility v
+          WHERE v.order_id = o.id AND v.professional_id = p.user_id AND v.released_at >= o.wave_started_at
         )
+        AND NOT (o.declined_at IS NOT NULL AND o.target_professional_id = p.user_id)
+        AND NOT ${hasCurrentQuoteSql(Prisma.sql`p.user_id`)}
       ORDER BY score DESC
       ${limit ? Prisma.sql`LIMIT ${limit}` : Prisma.empty}
     `;
   }
 
-  /** Runs when an open order is created. */
-  async releaseFirstWave(orderId: string, tx: Tx): Promise<number> {
+  /**
+   * Runs when an open order is created or comes back. Answers who was released: pass them to `announce` once the
+   * transaction commits.
+   */
+  async releaseFirstWave(orderId: string, tx: Tx): Promise<string[]> {
     const top = await this.candidates(orderId, tx, BusinessRules.FIRST_WAVE_SIZE);
-    await this.release(orderId, 1, top, tx);
-    return top.length;
+    return this.release(orderId, 1, top, tx);
   }
 
   /** Runs from the scheduler 2 h after creation if the order still has fewer than 5 quotes. */
-  async releaseSecondWave(orderId: string, tx: Tx): Promise<number> {
+  async releaseSecondWave(orderId: string, tx: Tx): Promise<string[]> {
     const everyone = await this.candidates(orderId, tx);
-    await this.release(orderId, 2, everyone, tx);
+    const released = await this.release(orderId, 2, everyone, tx);
     await tx.order.update({ where: { id: orderId }, data: { currentWave: 2 } });
-    return everyone.length;
+    return released;
   }
 
-  private async release(orderId: string, wave: number, candidates: Candidate[], tx: Tx): Promise<void> {
-    if (candidates.length === 0) return;
+  /** Refreshes the lists of the professionals an order was released to. Only after the commit: before it they would not find the order. */
+  announce(orderId: string, professionalIds: string[]): void {
+    this.realtime.emitToUsers(professionalIds, 'order.available', { orderId });
+  }
+
+  private async release(orderId: string, wave: number, candidates: Candidate[], tx: Tx): Promise<string[]> {
+    if (candidates.length === 0) return [];
+    const releasedAt = new Date();
+    // Who saw it in an earlier round gets a new release: it goes to the top of their list and their answer counts from now.
+    await tx.orderVisibility.deleteMany({ where: { orderId, professionalId: { in: candidates.map((c) => c.professional_id) } } });
     await tx.orderVisibility.createMany({
-      data: candidates.map((c) => ({ orderId, professionalId: c.professional_id, wave, score: c.score })),
-      skipDuplicates: true,
+      data: candidates.map((c) => ({ orderId, professionalId: c.professional_id, wave, score: c.score, releasedAt })),
     });
     const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { category: true } });
     const ids = candidates.map((c) => c.professional_id);
@@ -85,7 +102,7 @@ export class RankingService {
       },
       tx,
     );
-    this.realtime.emitToUsers(ids, 'order.available', { orderId });
+    return ids;
   }
 
   /** Recomputes the numbers behind the score. Runs every 15 minutes. */
@@ -114,6 +131,8 @@ export class RankingService {
           FROM quotes q
           JOIN order_visibility v ON v.order_id = q.order_id AND v.professional_id = q.professional_id
           WHERE q.professional_id = p.user_id AND q.created_at > now() - interval '90 days'
+            -- A quote from before the order came back and was released to them again.
+            AND q.created_at >= v.released_at
           UNION ALL
           SELECT EXTRACT(EPOCH FROM (o.declined_at - v.released_at)) / 60.0
           FROM orders o

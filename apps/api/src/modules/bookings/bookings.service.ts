@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
 import { reviewWindowEnd, visibleReview } from '../reviews/reviews.service';
@@ -17,8 +17,12 @@ import { ReportIncidentDto } from './dto/report-incident.dto';
 import type { Booking } from '../../generated/prisma/client.js';
 import type { BookingStatus } from '../../generated/prisma/enums.js';
 
+const HOUR_MS = 3600_000;
+
 @Injectable()
 export class BookingsService {
+  private readonly logger = new Logger(BookingsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly capacity: CapacityService,
@@ -136,15 +140,16 @@ export class BookingsService {
     }
 
     const allowed: BookingStatus[] = dto.type === 'NO_SHOW' ? ['SCHEDULED'] : ['SCHEDULED', 'IN_PROGRESS'];
-    return this.update(booking, allowed, async (tx) => {
+    let released: string[] = [];
+    const reported = await this.update(booking, allowed, async (tx) => {
       // One report of each type per booking (also a unique index).
-      const reported = await tx.incident.count({ where: { bookingId: id, type: dto.type } });
-      if (reported) throw new ConflictException('Você já avisou sobre este problema.');
+      const before = await tx.incident.count({ where: { bookingId: id, type: dto.type } });
+      if (before) throw new ConflictException('Você já avisou sobre este problema.');
       await tx.incident.create({ data: { professionalId: booking.professionalId, bookingId: id, type: dto.type } });
       if (dto.type === 'LATE') return tx.booking.findUniqueOrThrow({ where: { id } });
 
       const updated = await tx.booking.update({ where: { id }, data: { status: 'NO_SHOW' } });
-      await this.reopenOrder(booking.orderId, tx);
+      released = await this.reopenOrder(booking.orderId, tx);
 
       const recent = await tx.incident.count({
         where: {
@@ -171,6 +176,8 @@ export class BookingsService {
       }
       return updated;
     });
+    this.ranking.announce(booking.orderId, released);
+    return reported;
   }
 
   /**
@@ -182,6 +189,7 @@ export class BookingsService {
     const booking = await this.find(id);
     this.assertParticipant(user, booking);
     let note: { users: string[]; message: unknown } | undefined;
+    let released: string[] = [];
     const cancelled = await this.update(booking, ['SCHEDULED'], async (tx) => {
       const updated = await tx.booking.update({
         where: { id },
@@ -196,7 +204,7 @@ export class BookingsService {
       if (user.id === booking.clientId) {
         await tx.order.update({ where: { id: booking.orderId }, data: { status: 'CANCELLED' } });
       } else {
-        await this.reopenOrder(booking.orderId, tx);
+        released = await this.reopenOrder(booking.orderId, tx);
       }
       // Who cancelled and why stay in the chat between both sides.
       note = await this.conversations.postEvent(tx, {
@@ -210,6 +218,7 @@ export class BookingsService {
       });
       return updated;
     });
+    this.ranking.announce(booking.orderId, released);
     if (note) this.conversations.emitMessage(note.users, note.message);
     return cancelled;
   }
@@ -218,7 +227,7 @@ export class BookingsService {
   // Scheduled steps
   // ---------------------------------------------------------------------------
 
-  /** Daily: bookings marked done by the professional and not answered in 7 days are completed. */
+  /** Daily: bookings marked done by the professional and not answered in 7 days are completed. One that fails is logged and does not hold the others. */
   async processAutoConfirm(): Promise<number> {
     const due = await this.prisma.booking.findMany({
       where: {
@@ -228,44 +237,56 @@ export class BookingsService {
       },
       take: 500,
     });
+    let completed = 0;
     for (const booking of due) {
-      await this.prisma.$transaction(async (tx) => {
-        // The client may have confirmed or reported a problem since the query above.
-        // Same lock order as update(): professional first, then booking.
-        await this.capacity.lock(booking.professionalId, tx);
-        const current = await this.lockBooking(booking.id, tx);
-        if (current.status !== 'IN_PROGRESS' || current.confirmedByClientAt) return;
-        await this.complete(current, tx, false);
-      });
+      try {
+        const done = await this.prisma.$transaction(async (tx) => {
+          // The client may have confirmed or reported a problem since the query above.
+          // Same lock order as update(): professional first, then booking.
+          await this.capacity.lock(booking.professionalId, tx);
+          const current = await this.lockBooking(booking.id, tx);
+          if (current.status !== 'IN_PROGRESS' || current.confirmedByClientAt) return false;
+          await this.complete(current, tx, false);
+          return true;
+        });
+        if (!done) continue;
+        completed++;
+        this.realtime.emitToUsers([booking.clientId, booking.professionalId], 'booking.updated', { bookingId: booking.id });
+      } catch (error) {
+        this.logger.error(`Automatic confirmation failed for service ${booking.id}`, error instanceof Error ? error.stack : String(error));
+      }
     }
-    return due.length;
+    return completed;
   }
 
-  /** Hourly: reminder the day before, and a check-in when the start time has passed without a start. */
+  /**
+   * Hourly: reminder the day before, and a check-in when the start time has passed without a start. Each looks a few hours
+   * back, so an hour missed (the API restarting) is made up by the next one, and each goes out once per service.
+   */
   async processReminders(): Promise<void> {
     const now = Date.now();
+    const at = (hours: number) => new Date(now + hours * HOUR_MS);
     const tomorrow = await this.prisma.booking.findMany({
-      where: { status: 'SCHEDULED', scheduledStart: { gt: new Date(now + 23 * 3600_000), lte: new Date(now + 24 * 3600_000) } },
+      where: { status: 'SCHEDULED', scheduledStart: { gt: at(21), lte: at(24) } },
     });
     for (const b of tomorrow) {
-      await this.notifications.enqueue([b.clientId, b.professionalId], {
-        type: 'booking.reminder',
-        title: 'Serviço amanhã',
-        body: 'Lembrete: o serviço combinado é amanhã',
-        data: { bookingId: b.id },
-      });
+      // Booked less than a day before: the accept itself was the notice.
+      if (b.scheduledStart.getTime() - b.createdAt.getTime() < 24 * HOUR_MS) continue;
+      await this.remindOnce(b.id, [b.clientId, b.professionalId], 'Serviço amanhã', 'Lembrete: o serviço combinado é amanhã');
     }
     const late = await this.prisma.booking.findMany({
-      where: { status: 'SCHEDULED', scheduledStart: { gt: new Date(now - 2 * 3600_000), lte: new Date(now - 3600_000) } },
+      where: { status: 'SCHEDULED', scheduledStart: { gt: at(-4), lte: at(-1) } },
     });
     for (const b of late) {
-      await this.notifications.enqueue([b.clientId], {
-        type: 'booking.reminder',
-        title: 'O profissional chegou?',
-        body: 'Se ele não apareceu, avise pelo app para reabrir o pedido',
-        data: { bookingId: b.id },
-      });
+      await this.remindOnce(b.id, [b.clientId], 'O profissional chegou?', 'Se ele não apareceu, avise pelo app para reabrir o pedido');
     }
+  }
+
+  private async remindOnce(bookingId: string, userIds: string[], title: string, body: string): Promise<void> {
+    const sent = await this.prisma.notification.count({
+      where: { userId: { in: userIds }, title, data: { path: ['bookingId'], equals: bookingId } },
+    });
+    if (sent === 0) await this.notifications.enqueue(userIds, { type: 'booking.reminder', title, body, data: { bookingId } });
   }
 
   private async complete(booking: Booking, tx: Tx, byClient = true) {
@@ -286,9 +307,9 @@ export class BookingsService {
   /**
    * The professional cancelled or did not show up: the order is open again, with a new first wave (the 2 h before
    * the second wave count again). Professionals who had quoted it before can send a new quote, except the one
-   * who had this service.
+   * who had this service. Answers who was told, to `announce` after the commit.
    */
-  private async reopenOrder(orderId: string, tx: Tx): Promise<void> {
+  private async reopenOrder(orderId: string, tx: Tx): Promise<string[]> {
     await tx.order.update({
       where: { id: orderId },
       data: {
@@ -300,7 +321,7 @@ export class BookingsService {
         nextStageAt: nextNoQuoteStageAt(0),
       },
     });
-    await this.ranking.releaseFirstWave(orderId, tx);
+    return this.ranking.releaseFirstWave(orderId, tx);
   }
 
   /**

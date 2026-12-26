@@ -60,7 +60,7 @@ function Content({ orderId, onClose }: { orderId: string; onClose: () => void })
   const o = order.data;
   const isOwner = !!o && o.clientId === me?.id;
   const status = o ? (isOwner ? orderStatusFor(o) : orderStatusForPro(o)) : null;
-  const canQuote = !!o && !isOwner && (o.status === 'OPEN' || o.status === 'NEGOTIATING') && !o.myQuote;
+  const canQuote = !!o && !isOwner && (o.status === 'OPEN' || o.status === 'NEGOTIATING') && !o.myQuote && !o.declinedAt;
 
   return (
     <>
