@@ -58,7 +58,7 @@ export function QuoteCard({
   const rating = p.metrics?.averageRating != null ? { average: p.metrics.averageRating, count: p.metrics.ratingCount } : null;
 
   return (
-    <Sticker shadow={shadow} style={{ opacity: active ? 1 : 0.6 }} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+    <Sticker shadow={shadow} style={{ opacity: active ? 1 : 0.6 }} contentStyle={{ padding: spacing.lg, gap: 14 }}>
       <PersonRow
         name={personName(p.user, 'Profissional')}
         photoUrl={p.user.photoUrl}
@@ -68,8 +68,10 @@ export function QuoteCard({
         value={formatBRL(quote.amountCents)}
         onPress={deleted ? undefined : () => router.push(`/professionals/${p.userId}`)}
       />
-      <KeptBadge percent={p.keptPercent} />
+      <KeptBadge percent={p.keptPercent} plain />
       {quote.message && <AppText>“{quote.message}”</AppText>}
+
+      <View style={{ height: 2, marginHorizontal: -spacing.lg, backgroundColor: colors.gridLine }} />
 
       {active ? (
         several ? (
