@@ -4,9 +4,11 @@ import { ChevronRight, MessageCircle } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AppText, Button, DayLeaf, orderCard, Sticker } from '@/components';
 import { daysUntilService, formatClock, isDeleted, personFirstName, personName, sameDay } from '@/lib/format';
-import { border, colors, radius, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 import { useBooking } from '../api';
 import type { Side } from '../schedule';
+import { Perforation } from './Perforation';
+import { ShowCode } from './StartCode';
 
 interface NextServiceProps {
   booking?: BookingSummary;
@@ -83,10 +85,16 @@ function Service({ booking: b, side }: { booking: BookingSummary; side: Side }) 
         </View>
         <ChevronRight size={22} color={colors.ink} strokeWidth={2.5} />
       </Pressable>
-      <View style={{ paddingHorizontal: orderCard.padding, paddingBottom: orderCard.padding, gap: orderCard.gap }}>
-        {detail?.startCode && sameDay(new Date(b.scheduledStart), new Date()) && (
-          <TodayCode code={detail.startCode} other={personFirstName(other, 'o profissional')} />
-        )}
+      {/* What the client gives the professional on arrival, at hand on the day of the service. */}
+      {detail?.startCode && sameDay(new Date(b.scheduledStart), new Date()) && (
+        <>
+          <Perforation />
+          <View style={{ padding: orderCard.padding, gap: spacing.sm }}>
+            <ShowCode code={detail.startCode} other={personFirstName(other)} brief />
+          </View>
+        </>
+      )}
+      <View style={{ paddingHorizontal: orderCard.padding, paddingBottom: orderCard.padding }}>
         {b.completedByProAt ? (
           <Button label="Confirmar se terminou" variant="secondary" flat compact onPress={open} />
         ) : (
@@ -108,32 +116,5 @@ function ChatButton({ booking, loading }: { booking?: BookingDetail; loading: bo
       disabled={loading}
       onPress={() => router.push(booking?.conversationId ? `/chats/${booking.conversationId}` : '/chats')}
     />
-  );
-}
-
-/** What the client gives the professional on arrival, at hand on the day of the service. */
-function TodayCode({ code, other }: { code: string; other: string }) {
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: spacing.md,
-        paddingVertical: 10,
-        paddingHorizontal: spacing.md,
-        borderRadius: radius.md,
-        borderWidth: border.width,
-        borderColor: border.color,
-        backgroundColor: colors.purpleLight,
-      }}
-    >
-      <View style={{ flex: 1 }}>
-        <AppText variant="label">Seu código</AppText>
-        <AppText variant="small">Passe quando {other} chegar</AppText>
-      </View>
-      <AppText variant="h1" accessibilityLabel={code.split('').join(' ')} maxFontSizeMultiplier={1.1} style={{ letterSpacing: 4 }}>
-        {code}
-      </AppText>
-    </View>
   );
 }

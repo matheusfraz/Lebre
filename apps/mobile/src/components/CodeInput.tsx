@@ -9,10 +9,12 @@ interface CodeBoxesProps {
   typing?: boolean;
   /** Boxes this tall. Without it they are a little taller than wide. */
   height?: number;
+  /** Of the boxes, when the code is only shown. */
+  color?: string;
 }
 
 /** A code in one box per digit. */
-export function CodeBoxes({ code, length, typing, height }: CodeBoxesProps) {
+export function CodeBoxes({ code, length, typing, height, color = colors.yellow }: CodeBoxesProps) {
   return (
     <View style={{ flexDirection: 'row', gap: spacing.sm }}>
       {Array.from({ length }, (_, i) => (
@@ -24,7 +26,7 @@ export function CodeBoxes({ code, length, typing, height }: CodeBoxesProps) {
             borderWidth: 2.5,
             borderColor: colors.ink,
             borderRadius: radius.md,
-            backgroundColor: !typing ? colors.yellow : i === code.length ? colors.yellowSoft : colors.white,
+            backgroundColor: !typing ? color : i === code.length ? colors.yellowSoft : colors.white,
             alignItems: 'center',
             justifyContent: 'center',
           }}

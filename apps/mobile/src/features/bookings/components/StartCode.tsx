@@ -8,14 +8,21 @@ import { useStartBooking } from '../api';
 const LENGTH = 4;
 const HEIGHT = 62;
 
+interface ShowCodeProps {
+  code: string;
+  other: string;
+  /** Smaller and lighter, for a card that shows more than the code. */
+  brief?: boolean;
+}
+
 /** The client's side of a booked service: the code they give the professional, and only on arrival. */
-export function ShowCode({ code, other }: { code: string; other: string }) {
+export function ShowCode({ code, other, brief }: ShowCodeProps) {
   return (
     <>
       <AppText variant="h3">Seu código</AppText>
-      <CodeBoxes code={code} length={LENGTH} height={HEIGHT} />
+      <CodeBoxes code={code} length={LENGTH} height={brief ? 56 : HEIGHT} color={brief ? colors.lavender : undefined} />
       <AppText variant="small" color={colors.muted}>
-        Passe só quando {other || 'o profissional'} chegar. Sem o código, o serviço não começa.
+        Passe só quando {other || 'o profissional'} chegar.{!brief && ' Sem o código, o serviço não começa.'}
       </AppText>
     </>
   );

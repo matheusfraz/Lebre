@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { AppText, ServiceDay, Sticker } from '@/components';
 import { formatClock, formatSchedule } from '@/lib/format';
 import { colors, spacing } from '@/theme';
+import { Perforation } from './Perforation';
 
 interface ServiceTicketProps {
   booking: BookingDetail;
@@ -61,16 +62,5 @@ export function ServiceTicket({ booking: b, isPro, children }: ServiceTicketProp
         </View>
       ))}
     </Sticker>
-  );
-}
-
-/** Drawn dash by dash: iPhone does not draw a dashed border on one side only. */
-function Perforation() {
-  return (
-    <View style={{ flexDirection: 'row', gap: 5, height: 2.5, marginHorizontal: spacing.lg, overflow: 'hidden' }}>
-      {Array.from({ length: 60 }, (_, i) => (
-        <View key={i} style={{ width: 8, flexShrink: 0, backgroundColor: colors.purpleLight }} />
-      ))}
-    </View>
   );
 }
