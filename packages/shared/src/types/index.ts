@@ -380,6 +380,7 @@ export interface BookingSummary {
   /** When the client accepted the quote. */
   createdAt: string;
   client: { name: string | null; deletedAt: string | null };
+  professional: { user: { name: string | null; deletedAt: string | null } };
   order: { description: string; category: { name: string; slug: string }; address: Pick<Address, 'neighborhood'> };
   quote: { amountCents: number };
 }

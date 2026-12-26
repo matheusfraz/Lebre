@@ -34,8 +34,14 @@ export function CalendarGrid({ days, children }: { days: Date[]; children: (day:
   );
 }
 
+interface DayMarkProps {
+  color?: string;
+  onColor?: string;
+  children: ReactNode;
+}
+
 /** A small round mark on the corner of a day: a number, "!" or an icon. The day says it in words. */
-export function DayMark({ color = colors.yellow, children }: { color?: string; children: ReactNode }) {
+export function DayMark({ color = colors.yellow, onColor = colors.ink, children }: DayMarkProps) {
   return (
     <View
       pointerEvents="none"
@@ -56,7 +62,7 @@ export function DayMark({ color = colors.yellow, children }: { color?: string; c
       {typeof children === 'object' ? (
         children
       ) : (
-        <AppText maxFontSizeMultiplier={1} style={{ fontSize: 12, lineHeight: 15, fontWeight: '800' }}>
+        <AppText color={onColor} maxFontSizeMultiplier={1} style={{ fontSize: 12, lineHeight: 15, fontWeight: '800' }}>
           {children}
         </AppText>
       )}

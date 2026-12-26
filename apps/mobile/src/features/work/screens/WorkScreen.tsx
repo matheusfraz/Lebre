@@ -18,14 +18,14 @@ import {
 } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useBookings } from '@/features/bookings/api';
+import { Schedule } from '@/features/bookings/components/Schedule';
+import { isOpen } from '@/features/bookings/schedule';
 import { useAvailableOrders, useMyQuotes, useNearbyOrdersCount } from '@/features/quotes/api';
 import { DirectOrderCard, OpenOrders } from '@/features/quotes/components/ReceivedOrders';
 import { isInPlay, SentQuotes } from '@/features/quotes/components/SentQuotes';
 import { RenewSubscriptionCard } from '@/features/subscription/components/RenewSubscriptionCard';
 import { countWords } from '@/lib/format';
 import { colors, spacing } from '@/theme';
-import { Schedule } from '../components/Schedule';
-import { isOpen } from '../schedule';
 
 type Section = 'received' | 'quotes' | 'schedule';
 
@@ -175,7 +175,7 @@ function Work({ pro }: { pro: MeProfessional }) {
             value: 'schedule',
             label: 'Agenda',
             icon: CalendarCheck,
-            detail: bookings.data && countWords(bookings.data.filter(isOpen).length, 'marcado', 'marcados'),
+            detail: bookings.data && countWords(bookings.data.filter((b) => isOpen(b, 'professional')).length, 'marcado', 'marcados'),
           },
         ]}
       />
@@ -217,7 +217,7 @@ function Work({ pro }: { pro: MeProfessional }) {
           <EmptyState title="Nenhum orçamento enviado" message="Os orçamentos que você mandar aparecem aqui, com a resposta do cliente." />
         )
       ) : (
-        <Schedule bookings={bookings.data ?? []} />
+        <Schedule bookings={bookings.data ?? []} side="professional" />
       )}
     </TabPage>
   );

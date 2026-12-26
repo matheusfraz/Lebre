@@ -5,7 +5,8 @@ import { useCallback, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { AppText, EmptyState, ErrorState, FittedText, Loading, SectionHeader, TabCards, TabPage } from '@/components';
 import { useBookings } from '@/features/bookings/api';
-import { BookingList } from '@/features/bookings/components/BookingList';
+import { Schedule } from '@/features/bookings/components/Schedule';
+import { isOpen } from '@/features/bookings/schedule';
 import { useSession } from '@/features/auth/session';
 import { useAvailableOrders } from '@/features/quotes/api';
 import { DirectOrderCard } from '@/features/quotes/components/ReceivedOrders';
@@ -41,8 +42,7 @@ export function OrdersScreen() {
   );
 
   const underWay = orders.data?.filter(isLooking).length;
-  // The next one on top, after the ones whose day has come.
-  const booked = bookings.data?.filter((b) => b.status === 'SCHEDULED').sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart));
+  const booked = bookings.data?.filter((b) => isOpen(b, 'client')).length;
 
   return (
     <TabPage
@@ -67,7 +67,7 @@ export function OrdersScreen() {
             value: 'bookings',
             label: 'Agendados',
             icon: CalendarCheck,
-            detail: booked && countWords(booked.length, 'marcado', 'marcados'),
+            detail: booked === undefined ? undefined : countWords(booked, 'marcado', 'marcados'),
           },
         ]}
       />
@@ -94,10 +94,8 @@ export function OrdersScreen() {
             onAction={newOrder}
           />
         )
-      ) : booked?.length ? (
-        <BookingList bookings={booked} />
       ) : (
-        <EmptyState title="Nada agendado" message="Quando você aceitar um orçamento, o serviço aparece aqui." />
+        <Schedule bookings={bookings.data ?? []} side="client" />
       )}
     </TabPage>
   );

@@ -5,7 +5,7 @@ Creating and following orders: open order (up to 5 quotes) and direct order (4 h
 Each order is in one place of the list (`OrdersScreen`) at a time:
 
 - "Pedidos", under "Em andamento": it looks for a professional. Each has its own card (`OpenOrderCard`), with a purple line on top, yellow when there are quotes to choose from.
-- "Agendados": from the accepted quote until the service is finished, also while it is under way or waits for the client's answer.
+- "Agendados": from the accepted quote until the service is finished, also while it is under way or waits for the client's answer. It is a calendar (`Schedule` of `features/bookings`), where the past days also keep the services that are over.
 - "Pedidos", under "Anteriores" (`PastOrders`): it is over. One that had a service shows its price and the day it was finished ("Concluído em 24/12"), and opens the service.
 
 An order that ended without a service (cancelled by either side, the code not typed, no answer, expired) stays under "Anteriores", and the client can reopen it (`ReopenButton`): the same order goes to every professional of the category in the city, its days count again, and it is back under "Em andamento". Nothing reopens by itself. The service it had before is only history (`isCurrentService`).

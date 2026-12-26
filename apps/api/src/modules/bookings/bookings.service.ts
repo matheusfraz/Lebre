@@ -42,7 +42,7 @@ export class BookingsService {
     private readonly storage: SupabaseStorageService,
   ) {}
 
-  /** With the client's name and the neighborhood, for the schedule of the professional. The street comes with the service itself. */
+  /** With the names of both sides and the neighborhood, for the schedule of each one. The street comes with the service itself. */
   listMine(user: AuthUser, query: ListBookingsDto) {
     return this.prisma.booking.findMany({
       where: {
@@ -54,6 +54,7 @@ export class BookingsService {
       take: query.pageSize,
       include: {
         client: { select: { name: true, deletedAt: true } },
+        professional: { select: { user: { select: { name: true, deletedAt: true } } } },
         order: {
           select: { description: true, category: { select: { name: true, slug: true } }, address: { select: { neighborhood: true } } },
         },

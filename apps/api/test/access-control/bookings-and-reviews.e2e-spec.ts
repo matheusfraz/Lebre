@@ -98,6 +98,13 @@ describe('Access control: bookings (services) and reviews', () => {
       );
     });
 
+    it('the schedule of the client says who comes, not their phone', async () => {
+      const list = (await (await t.as(c.owner)).get('/bookings?as=client')).body as { id: string; professional: { user: object } }[];
+      const mine = list.find((b) => b.id === bookingId);
+      expect(mine).toMatchObject({ professional: { user: { name: expect.any(String), deletedAt: null } } });
+      expect(Object.keys(mine!.professional.user).sort()).toEqual(['deletedAt', 'name']);
+    });
+
     it('someone outside the booking cannot cancel it', async () => {
       expectDenied(await (await t.as(c.stranger)).post(`/bookings/${bookingId}/cancel`).send({ reason: 'Não é meu serviço' }));
       expectDenied(await (await t.as(c.rivalPro)).post(`/bookings/${bookingId}/cancel`).send({ reason: 'Não é meu serviço' }));

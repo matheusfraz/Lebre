@@ -1,8 +1,11 @@
 import type { BookingSummary } from '@lebre/shared';
 import { sameDay } from '@/lib/format';
 
-/** Still to be done or under way. Once the professional finishes, only the client's answer is missing. */
-export const isOpen = (b: BookingSummary) => b.status === 'SCHEDULED' && !b.completedByProAt;
+/** Who the schedule belongs to: the one who does the services or the one who ordered them. */
+export type Side = 'professional' | 'client';
+
+/** Still to be done or under way. Once the professional finishes, only the client still has something to do: answer. */
+export const isOpen = (b: BookingSummary, side: Side) => b.status === 'SCHEDULED' && (side === 'client' || !b.completedByProAt);
 
 /** Finished by the professional, whether or not the client has answered. */
 const isDone = (b: BookingSummary) => b.status === 'COMPLETED' || (b.status === 'SCHEDULED' && !!b.completedByProAt);
@@ -13,14 +16,15 @@ const byStart = (a: BookingSummary, b: BookingSummary) => a.scheduledStart.local
 export const servicesOf = (bookings: BookingSummary[], day: Date) =>
   bookings.filter((b) => sameDay(new Date(b.scheduledStart), day)).sort(byStart);
 
-/** The next one the professional has to go to. With none, the one under way. */
-export function nextService(bookings: BookingSummary[]): BookingSummary | undefined {
-  const open = bookings.filter(isOpen).sort(byStart);
-  return open.find((b) => !b.startedAt) ?? open[0];
+/** What comes next: the one that waits for the client's answer, then the next one to happen. With none, the one under way. */
+export function nextService(bookings: BookingSummary[], side: Side): BookingSummary | undefined {
+  const open = bookings.filter((b) => isOpen(b, side)).sort(byStart);
+  return open.find((b) => b.completedByProAt) ?? open.find((b) => !b.startedAt) ?? open[0];
 }
 
 /** What a day is marked with: something to do there, or all done. A cancelled or missed service leaves no mark. */
-export const markOf = (services: BookingSummary[]) => (services.some(isOpen) ? 'open' : services.some(isDone) ? 'done' : undefined);
+export const markOf = (services: BookingSummary[], side: Side) =>
+  services.some((b) => isOpen(b, side)) ? 'open' : services.some(isDone) ? 'done' : undefined;
 
 export const monthOf = (day: Date, plus = 0) => new Date(day.getFullYear(), day.getMonth() + plus, 1);
 
@@ -30,10 +34,10 @@ export function daysOf(month: Date): Date[] {
 }
 
 /** The day the schedule opens on: today when there is something to do, or else the day of the next service. */
-export function firstDay(bookings: BookingSummary[]): Date {
+export function firstDay(bookings: BookingSummary[], side: Side): Date {
   const today = new Date();
-  const next = nextService(bookings);
-  return next && !servicesOf(bookings, today).some(isOpen) ? new Date(next.scheduledStart) : today;
+  const next = nextService(bookings, side);
+  return next && markOf(servicesOf(bookings, today), side) !== 'open' ? new Date(next.scheduledStart) : today;
 }
 
 /** The months to go through: from the first service to the last one, and always the next month, as far as a quote can go. */

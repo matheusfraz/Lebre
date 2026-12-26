@@ -995,6 +995,7 @@ const bookingSummary = (b: DemoBooking): BookingSummary => ({
   cancelledById: b.cancelledById ?? null,
   cancelledAt: b.cancelledAt ?? null,
   client: { name: b.client.name, deletedAt: b.client.deletedAt ?? null },
+  professional: { user: { name: b.professional.user.name, deletedAt: b.professional.user.deletedAt ?? null } },
   order: {
     description: b.order.description,
     category: { name: b.order.category.name, slug: b.order.category.slug },
