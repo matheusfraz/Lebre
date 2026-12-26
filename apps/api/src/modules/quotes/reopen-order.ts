@@ -1,6 +1,5 @@
-import { BusinessRules } from '../../config/business-rules';
 import type { Tx } from '../../database/prisma.service';
-import { directDeadlineAt, firstNoQuoteStageAt } from '../orders/urgent';
+import { directDeadlineAt, nextNoQuoteStageAt } from '../orders/deadlines';
 
 const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
 
@@ -16,22 +15,15 @@ export async function reopenIfNoQuotes(tx: Tx, orderId: string, { answerAgain = 
   if (active > 0) return;
   const order = await tx.order.findUniqueOrThrow({
     where: { id: orderId },
-    select: { type: true, status: true, noQuoteStage: true, urgentUntil: true },
+    select: { type: true, status: true, noQuoteStage: true },
   });
   if (order.status !== 'NEGOTIATING') return;
   if (order.type === 'DIRECT') {
     await tx.order.update({
       where: { id: orderId },
-      data: answerAgain ? { status: 'OPEN', expiresAt: directDeadlineAt(order) } : { status: 'EXPIRED' },
+      data: answerAgain ? { status: 'OPEN', expiresAt: directDeadlineAt() } : { status: 'EXPIRED' },
     });
     return;
   }
-  const nextStageAt = order.noQuoteStage === 0 ? firstNoQuoteStageAt(order) : nextNoQuoteStageAt(order.noQuoteStage);
-  await tx.order.update({ where: { id: orderId }, data: { status: 'OPEN', nextStageAt } });
-}
-
-/** When an order that went through `stage` no-quote stages reaches the next one, counted from now. */
-export function nextNoQuoteStageAt(stage: number): Date {
-  const delays = BusinessRules.NO_QUOTE_STAGE_DELAYS_MS;
-  return new Date(Date.now() + delays[Math.min(stage, delays.length - 1)]);
+  await tx.order.update({ where: { id: orderId }, data: { status: 'OPEN', nextStageAt: nextNoQuoteStageAt(order.noQuoteStage) } });
 }

@@ -9,7 +9,7 @@ import { SupabaseStorageService } from '../../integrations/supabase/supabase-sto
 import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { firstNoQuoteStageAt } from '../orders/urgent';
+import { nextNoQuoteStageAt } from '../orders/deadlines';
 import { CapacityService } from '../professionals/capacity.service';
 import { RankingService } from '../ranking/ranking.service';
 import { ListBookingsDto } from './dto/list-bookings.dto';
@@ -289,7 +289,6 @@ export class BookingsService {
    * who had this service.
    */
   private async reopenOrder(orderId: string, tx: Tx): Promise<void> {
-    const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { urgentUntil: true } });
     await tx.order.update({
       where: { id: orderId },
       data: {
@@ -298,7 +297,7 @@ export class BookingsService {
         noQuoteStage: 0,
         currentWave: 1,
         waveStartedAt: new Date(),
-        nextStageAt: firstNoQuoteStageAt(order),
+        nextStageAt: nextNoQuoteStageAt(0),
       },
     });
     await this.ranking.releaseFirstWave(orderId, tx);

@@ -15,10 +15,10 @@ import { takesNewWork } from '../professionals/takes-work';
 import { Prisma, type Order } from '../../generated/prisma/client.js';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
-import { assertNoOtherUrgent, directDeadlineAt, firstNoQuoteStageAt } from './urgent';
+import { directDeadlineAt, nextNoQuoteStageAt } from './deadlines';
 import { clientRating, visibleReview } from '../reviews/reviews.service';
 import { isBlockedBetween, notBlockedSql } from '../safety/blocks';
-import { nextNoQuoteStageAt, reopenIfNoQuotes } from '../quotes/reopen-order';
+import { reopenIfNoQuotes } from '../quotes/reopen-order';
 import { isStaleQuote } from '../quotes/stale-quote';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
@@ -62,9 +62,6 @@ export class OrdersService {
         }
       }
 
-      if (dto.urgent) await assertNoOtherUrgent(tx, client.id);
-      const urgentUntil = dto.urgent ? new Date(Date.now() + BusinessRules.URGENT_ORDER_MS) : null;
-
       const created = await tx.order.create({
         data: {
           clientId: client.id,
@@ -73,9 +70,8 @@ export class OrdersService {
           type: dto.type,
           targetProfessionalId: dto.type === 'DIRECT' ? dto.targetProfessionalId : null,
           description: dto.description,
-          urgentUntil,
-          expiresAt: dto.type === 'DIRECT' ? directDeadlineAt({ urgentUntil }) : null,
-          nextStageAt: dto.type === 'OPEN' ? firstNoQuoteStageAt({ urgentUntil }) : null,
+          expiresAt: dto.type === 'DIRECT' ? directDeadlineAt() : null,
+          nextStageAt: dto.type === 'OPEN' ? nextNoQuoteStageAt(0) : null,
           photos: dto.photoPaths ? { create: dto.photoPaths.map((path, position) => ({ path, position })) } : undefined,
         },
       });
@@ -88,8 +84,8 @@ export class OrdersService {
           [dto.targetProfessionalId!],
           {
             type: 'order.direct',
-            title: `Pedido direto${dto.urgent ? ' e urgente' : ''} de ${category.name.toLowerCase()}`,
-            body: `Você tem ${dto.urgent ? '1 h' : '4 h'} para responder`,
+            title: `Pedido direto de ${category.name.toLowerCase()}`,
+            body: 'Você tem 4 h para responder',
             data: { orderId: created.id },
           },
           tx,
@@ -143,7 +139,6 @@ export class OrdersService {
         id: string;
         type: string;
         description: string;
-        urgent_until: Date | null;
         created_at: Date;
         category: string;
         category_slug: string;
@@ -157,7 +152,7 @@ export class OrdersService {
         client_photo_path: string | null;
       }[]
     >`
-      SELECT o.id, o.type, o.description, o.urgent_until, o.created_at, o.expires_at, c.name AS category, c.slug AS category_slug, a.neighborhood,
+      SELECT o.id, o.type, o.description, o.created_at, o.expires_at, c.name AS category, c.slug AS category_slug, a.neighborhood,
              (SELECT COUNT(*)::int FROM quotes q WHERE q.order_id = o.id AND q.status IN ('SENT', 'PAUSED')) AS quote_count,
              (SELECT COUNT(*)::int FROM bookings b WHERE b.client_id = o.client_id AND b.cancelled_by_id = o.client_id) AS client_cancellations,
              cr.avg AS client_rating_avg, cr.count AS client_rating_count,
@@ -377,7 +372,7 @@ export class OrdersService {
           noQuoteStage: 0,
           currentWave: 1,
           waveStartedAt: new Date(),
-          nextStageAt: firstNoQuoteStageAt(order),
+          nextStageAt: nextNoQuoteStageAt(0),
         },
       });
       await this.ranking.releaseFirstWave(id, tx);
@@ -403,7 +398,7 @@ export class OrdersService {
           currentWave: 1,
           waveStartedAt: new Date(),
           expiresAt: null,
-          nextStageAt: firstNoQuoteStageAt(order),
+          nextStageAt: nextNoQuoteStageAt(0),
         },
       });
       await this.ranking.releaseFirstWave(id, tx);
@@ -474,7 +469,7 @@ export class OrdersService {
   }
 
   /**
-   * Direct orders without an answer in time (4 h, or 1 h when urgent) expire. The client then chooses in the app:
+   * Direct orders without an answer in time (4 h) expire. The client then chooses in the app:
    * open to every professional (openToAll) or cancel.
    */
   async processDirectDeadlines(): Promise<number> {
@@ -487,7 +482,7 @@ export class OrdersService {
     const notes: { users: string[]; message: unknown }[] = [];
     let expired = 0;
     await this.eachDue({ type: 'DIRECT', status: 'OPEN', expiresAt: { lte: new Date() }, quotes: NO_ACTIVE_QUOTE }, async (order, tx) => {
-      // The moment the deadline ran out, not of this step: the ranking tells by it whether it was the short, urgent one.
+      // The moment the deadline ran out, not of this step.
       await tx.order.update({ where: { id: order.id }, data: { status: 'EXPIRED', deadlineMissedAt: order.expiresAt } });
       await this.notifications.enqueue(
         [order.clientId],
@@ -606,31 +601,6 @@ export class OrdersService {
     });
     for (const { users, orderId } of updated) this.realtime.emitToUsers(users, 'quote.updated', { orderId });
     return passed;
-  }
-
-  /**
-   * An urgent order whose 24 h ended becomes a normal one, with the quotes it already has. The client is told while it is
-   * still looking for someone; one waiting for their choice (EXPIRED) just loses the date.
-   */
-  async processUrgentDeadlines(): Promise<number> {
-    let ended = 0;
-    const waiting: Prisma.EnumOrderStatusFilter = { in: [...ACTIVE_ORDER, 'EXPIRED'] };
-    await this.eachDue({ urgentUntil: { lte: new Date() }, status: waiting }, async (order, tx) => {
-      await tx.order.update({ where: { id: order.id }, data: { urgentUntil: null } });
-      ended++;
-      if (order.status === 'EXPIRED') return;
-      await this.notifications.enqueue(
-        [order.clientId],
-        {
-          type: 'order.urgency_ended',
-          title: 'Seu pedido não é mais urgente',
-          body: 'Passaram 24 horas. Ele continua como um pedido normal.',
-          data: { orderId: order.id },
-        },
-        tx,
-      );
-    });
-    return ended;
   }
 
   /** Best-ranked eligible professionals of the order's city for a direct order, including related categories. */

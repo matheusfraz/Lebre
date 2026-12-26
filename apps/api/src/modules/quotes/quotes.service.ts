@@ -8,7 +8,6 @@ import { SupabaseStorageService } from '../../integrations/supabase/supabase-sto
 import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { isUrgent } from '../orders/urgent';
 import { CapacityService } from '../professionals/capacity.service';
 import { assertTakesNewWork, isDirectTo } from '../professionals/takes-work';
 import { shownMetrics } from '../ranking/shown-rating';
@@ -49,10 +48,6 @@ export class QuotesService {
       // Who refused a direct order does not quote it after the client opens it to everyone.
       if (order.declinedAt && order.targetProfessionalId === pro.id) throw new ForbiddenException('Você recusou este pedido.');
       if (order.type === 'OPEN' && pro.suspended) throw new ForbiddenException('Você está suspenso dos pedidos abertos.');
-
-      if (isUrgent(order) && dto.proposedStartDate > order.urgentUntil!) {
-        throw new BadRequestException('Este pedido é urgente. Escolha um horário dentro do prazo do cliente.');
-      }
 
       if (!isDirectTo(order, pro.id)) await assertTakesNewWork(tx, pro.id);
       const profile = await tx.professionalProfile.findUniqueOrThrow({ where: { userId: pro.id } });

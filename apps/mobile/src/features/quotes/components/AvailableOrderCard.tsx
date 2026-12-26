@@ -3,9 +3,8 @@ import { router } from 'expo-router';
 import { CircleX, Hourglass, type LucideIcon, MapPin, Send, Sparkles, Star } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Avatar, Badge, Button, CategoryIcon, FittedText, SlotsBar, Sticker } from '@/components';
-import { DELETED_ACCOUNT, isDeleted, isUrgent, timeAgo, timeLeft } from '@/lib/format';
+import { DELETED_ACCOUNT, isDeleted, timeAgo, timeLeft } from '@/lib/format';
 import { border, colors, spacing } from '@/theme';
-import { UrgentBadge } from './UrgentBadge';
 
 /**
  * An order released to the professional. It opens with who asked, as in ride apps (first name, photo and stars),
@@ -26,7 +25,6 @@ export function AvailableOrderCard({ order }: { order: AvailableOrder }) {
           </View>
           <CategoryIcon slug={order.categorySlug} size={42} />
         </View>
-        {isUrgent(order.urgent_until) && <UrgentBadge until={order.urgent_until} />}
         <View style={{ gap: 4 }}>
           <AppText variant="small" color={colors.muted}>
             <AppText variant="small" style={{ fontWeight: '800' }}>

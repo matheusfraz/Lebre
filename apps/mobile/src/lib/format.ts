@@ -1,23 +1,9 @@
-import {
-  type BookingStatus,
-  DIRECT_ORDER_DEADLINE_HOURS,
-  type OrderStatus,
-  type QuoteStatus,
-  URGENT_DIRECT_DEADLINE_HOURS,
-} from '@lebre/shared';
+import { type BookingStatus, DIRECT_ORDER_DEADLINE_HOURS, type OrderStatus, type QuoteStatus } from '@lebre/shared';
 import { CircleCheck, CircleX, type LucideIcon } from 'lucide-react-native';
 import { colors } from '@/theme';
 
-/** An urgent order still inside its 24 h. After that it is a normal one, even on a screen left open. */
-export function isUrgent(urgentUntil: string | null | undefined): urgentUntil is string {
-  return !!urgentUntil && new Date(urgentUntil).getTime() > Date.now();
-}
-
-/** How long the professional has to answer a direct order: "4 horas", or "1 hora" when it is urgent. */
-export function directDeadline(urgent: boolean): string {
-  const hours = urgent ? URGENT_DIRECT_DEADLINE_HOURS : DIRECT_ORDER_DEADLINE_HOURS;
-  return `${hours} ${hours === 1 ? 'hora' : 'horas'}`;
-}
+/** How long the professional has to answer a direct order. */
+export const directDeadline = `${DIRECT_ORDER_DEADLINE_HOURS} horas`;
 
 export interface StatusStyle {
   label: string;

@@ -12,7 +12,6 @@ import {
   firstName,
   formatWhen,
   isDeleted,
-  isUrgent,
   orderStatusFor,
   orderStatusForPro,
   personName,
@@ -184,8 +183,8 @@ export function OrderDetailScreen() {
         <Sticker color={colors.white} contentStyle={{ padding: spacing.lg, gap: 4 }}>
           <AppText variant="h3">Só {targetFirst} vê este pedido</AppText>
           <AppText variant="small" color={colors.muted}>
-            O profissional tem {directDeadline(isUrgent(o.urgentUntil))} para responder. Se não responder a tempo, você poderá abrir o
-            pedido para todos os profissionais.
+            O profissional tem {directDeadline} para responder. Se não responder a tempo, você poderá abrir o pedido para todos os
+            profissionais.
           </AppText>
         </Sticker>
       )}
@@ -212,11 +211,7 @@ export function OrderDetailScreen() {
           <SectionHeader
             title={!o.declinedAt && o.deadlineMissedAt ? `${targetFirst} não respondeu a tempo` : 'Mande para outros profissionais'}
           />
-          <AppText color={colors.muted}>
-            {isUrgent(o.urgentUntil)
-              ? `O que você quer fazer com o pedido? Ele continua urgente até ${formatWhen(o.urgentUntil)}.`
-              : 'O que você quer fazer com o pedido?'}
-          </AppText>
+          <AppText color={colors.muted}>O que você quer fazer com o pedido?</AppText>
           <Button
             label="Abrir para todos os profissionais"
             icon={Users}

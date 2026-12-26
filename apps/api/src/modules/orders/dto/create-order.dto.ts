@@ -1,10 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsOptional, IsString, IsUUID, Length, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsEnum, IsOptional, IsString, IsUUID, Length, ValidateIf } from 'class-validator';
 import { BusinessRules } from '../../../config/business-rules';
 import { OrderType } from '../../../generated/prisma/enums.js';
 
 export class CreateOrderDto {
-  @ApiProperty({ enum: OrderType, description: 'OPEN: up to 5 quotes. DIRECT: one chosen professional, 4 h to answer (1 h when urgent).' })
+  @ApiProperty({ enum: OrderType, description: 'OPEN: up to 5 quotes. DIRECT: one chosen professional, 4 h to answer.' })
   @IsEnum(OrderType)
   type: OrderType;
 
@@ -25,11 +25,6 @@ export class CreateOrderDto {
   @IsString()
   @Length(10, 2000)
   description: string;
-
-  @ApiPropertyOptional({ description: 'The service must start within 24 h. One urgent order at a time per client.' })
-  @IsOptional()
-  @IsBoolean()
-  urgent?: boolean;
 
   @ApiPropertyOptional({ type: [String], description: 'Paths returned by POST /orders/photos/upload-url' })
   @IsOptional()

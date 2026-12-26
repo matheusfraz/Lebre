@@ -1,9 +1,9 @@
 import { MAX_QUOTES_PER_ORDER, type OrderDetail } from '@lebre/shared';
-import { CalendarPlus, Hourglass, MapPin, MessageSquareText, Send, Users, Zap, type LucideIcon } from 'lucide-react-native';
+import { CalendarPlus, Hourglass, MapPin, MessageSquareText, Send, Users, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { AppText, Sticker } from '@/components';
-import { firstName, formatWhen, isUrgent, timeLeft } from '@/lib/format';
+import { firstName, formatWhen, timeLeft } from '@/lib/format';
 import { categoryStyle, colors, radius, spacing } from '@/theme';
 
 interface OrderInfoProps {
@@ -60,11 +60,6 @@ export function OrderInfo({ order: o, quoteCount, viewer = 'client' }: OrderInfo
 
       <View style={{ height: 2, backgroundColor: colors.gridLine }} />
 
-      {(open || o.status === 'EXPIRED') && isUrgent(o.urgentUntil) && (
-        <Row icon={Zap} label="Pedido urgente" highlight>
-          Começar até {formatWhen(o.urgentUntil)}
-        </Row>
-      )}
       <Row icon={CalendarPlus} label="Pedido feito">
         {formatWhen(o.createdAt)}
       </Row>

@@ -5,7 +5,6 @@ import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { notBlockedSql } from '../safety/blocks';
-import { isUrgent } from '../orders/urgent';
 import { eligibleProfessional, inCity, score } from './ranking.sql';
 
 interface Candidate {
@@ -76,13 +75,12 @@ export class RankingService {
     });
     const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { category: true } });
     const ids = candidates.map((c) => c.professional_id);
-    const urgent = isUrgent(order);
     await this.notifications.enqueueNewOrder(
       ids,
       {
         type: 'order.available',
-        title: `${urgent ? 'Pedido urgente' : 'Novo pedido'} de ${order.category.name.toLowerCase()}`,
-        body: urgent ? 'Um cliente perto de você precisa em até 24 horas' : 'Um cliente perto de você está pedindo orçamento',
+        title: `Novo pedido de ${order.category.name.toLowerCase()}`,
+        body: 'Um cliente perto de você está pedindo orçamento',
         data: { orderId },
       },
       tx,
@@ -108,8 +106,8 @@ export class RankingService {
       LEFT JOIN reviews r ON r.target_id = p.user_id AND r.about = 'PROFESSIONAL' AND r.reveal_at <= (now() AT TIME ZONE 'UTC')
       LEFT JOIN LATERAL (
         -- Response time: a quote and a refused direct order both count as an answer, from when the order
-        -- reached the professional. A direct order left without an answer counts as the slowest answer, unless it was
-        -- urgent (its deadline is too short to be fair) or they had answered and only the new time was missing.
+        -- reached the professional. A direct order left without an answer counts as the slowest answer, unless they
+        -- had answered and only the new time was missing.
         -- None of this touches the stars.
         SELECT AVG(answers.minutes) AS avg_minutes FROM (
           SELECT EXTRACT(EPOCH FROM (q.created_at - v.released_at)) / 60.0 AS minutes
@@ -125,7 +123,6 @@ export class RankingService {
           SELECT ${BusinessRules.MISSED_DIRECT_DEADLINE_MINUTES}::numeric
           FROM orders o
           WHERE o.target_professional_id = p.user_id AND o.deadline_missed_at > now() - interval '90 days'
-            AND o.deadline_missed_at - o.created_at > make_interval(secs => ${(BusinessRules.URGENT_DIRECT_DEADLINE_MS * 2) / 1000})
             AND NOT EXISTS (
               SELECT 1 FROM quotes q WHERE q.order_id = o.id AND q.professional_id = p.user_id AND q.created_at < o.deadline_missed_at
             )

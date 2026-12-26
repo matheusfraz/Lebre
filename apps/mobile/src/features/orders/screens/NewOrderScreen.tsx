@@ -12,23 +12,20 @@ import { directDeadline } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
 import { PHOTO_PICKER_OPTIONS } from '@/lib/photo-picker';
 import { colors, radius, spacing } from '@/theme';
-import { useCategories, useCreateOrder, useUrgentOrder } from '../api';
+import { useCategories, useCreateOrder } from '../api';
 import { CategoryTile, TileGrid } from '../components/CategoryTile';
-import { UrgentSwitch } from '../components/UrgentSwitch';
 
 export function NewOrderScreen() {
-  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; name?: string; urgent?: string; from?: string }>();
+  const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; name?: string; from?: string }>();
   // Made from the chat: always direct to that professional, and the order shows up in the conversation.
   const fromChat = params.from === 'chat' && !!params.professionalId;
   const categories = useCategories();
   const target = useProfessional(params.professionalId);
   const { address: current, addresses } = useSelectedAddress();
   const create = useCreateOrder();
-  const otherUrgent = useUrgentOrder();
 
   const [pickedCategory, setCategoryId] = useState(params.categoryId);
   const [description, setDescription] = useState('');
-  const [markedUrgent, setMarkedUrgent] = useState(!!params.urgent);
   const [addressId, setAddressId] = useState<string>();
   const [photos, setPhotos] = useState<string[]>([]);
   const [direct, setDirect] = useState(!!params.professionalId);
@@ -40,7 +37,6 @@ export function NewOrderScreen() {
   const categoryId = options?.some((c) => c.id === pickedCategory) ? pickedCategory : options?.length === 1 ? options[0].id : undefined;
   // Starts on the address chosen on the home screen.
   const selectedAddress = addressId ?? current?.id;
-  const urgent = markedUrgent && !otherUrgent;
   const canSubmit = !!categoryId && description.trim().length >= 10 && !!selectedAddress;
 
   async function pickPhoto() {
@@ -61,7 +57,6 @@ export function NewOrderScreen() {
         categoryId: categoryId!,
         addressId: selectedAddress!,
         description: description.trim(),
-        urgent,
         photoUris: photos,
       });
       if (fromChat) goBack();
@@ -89,8 +84,8 @@ export function NewOrderScreen() {
         <Sticker color={colors.yellowSoft} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
           <AppText variant="h3">Pedido para {params.name?.split(' ')[0] ?? 'o profissional'}</AppText>
           <AppText variant="small" color={colors.muted}>
-            Ele aparece na sua conversa e em Pedidos. {params.name?.split(' ')[0] ?? 'O profissional'} tem {directDeadline(urgent)} para
-            mandar o orçamento.
+            Ele aparece na sua conversa e em Pedidos. {params.name?.split(' ')[0] ?? 'O profissional'} tem {directDeadline} para mandar o
+            orçamento.
           </AppText>
         </Sticker>
       )}
@@ -108,7 +103,7 @@ export function NewOrderScreen() {
           </View>
           <AppText variant="small" color={colors.muted}>
             {direct
-              ? `O profissional tem ${directDeadline(urgent)} para responder. Se não responder a tempo, você escolhe: abrir para todos os profissionais ou cancelar.`
+              ? `O profissional tem ${directDeadline} para responder. Se não responder a tempo, você escolhe: abrir para todos os profissionais ou cancelar.`
               : 'Os profissionais mais bem avaliados da região recebem primeiro.'}
           </AppText>
         </Sticker>
@@ -174,8 +169,6 @@ export function NewOrderScreen() {
           </Pressable>
         )}
       </View>
-
-      <UrgentSwitch value={urgent} direct={direct} onChange={setMarkedUrgent} blocked={!!otherUrgent} />
 
       <SectionHeader title="Onde?" action="Novo endereço" onAction={() => router.push('/addresses/new')} />
       {addresses.data?.length ? (

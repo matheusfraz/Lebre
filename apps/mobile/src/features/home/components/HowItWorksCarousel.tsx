@@ -1,20 +1,16 @@
 import { Image } from 'expo-image';
-import { router, useFocusEffect } from 'expo-router';
-import { Zap } from 'lucide-react-native';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { type NativeScrollEvent, type NativeSyntheticEvent, Pressable, ScrollView, View } from 'react-native';
-import { AppText, FittedText, GridBackground, PAGE_MARGIN, Sticker } from '@/components';
-import { colors, pageStyles, radius, spacing } from '@/theme';
+import { type NativeScrollEvent, type NativeSyntheticEvent, ScrollView, View } from 'react-native';
+import { AppText, GridBackground, PAGE_MARGIN, Sticker } from '@/components';
+import { colors, pageStyles, spacing } from '@/theme';
 
 interface Slide {
-  /** Steps of how it works get "Passo N de 3"; the categories and urgent-order slides have none. */
+  /** Steps of how it works get "Passo N de 3"; the categories slide has none. */
   step?: number;
   title: string;
   text: string;
   image: number;
-  /** The urgent order is a slide too, and opens the order form already marked as urgent. */
-  onPress?: () => void;
-  cta?: string;
 }
 
 const SLIDES: Slide[] = [
@@ -41,13 +37,6 @@ const SLIDES: Slide[] = [
     text: 'Encanador, eletricista, pintor, diarista e muito mais, perto de você.',
     image: require('../../../../assets/images/hare-plumber.png'),
   },
-  {
-    title: 'Precisa pra já?',
-    text: 'No pedido urgente, o profissional começa em até 24 horas.',
-    image: require('../../../../assets/images/hare-urgent-red.png'),
-    onPress: () => router.push({ pathname: '/orders/new', params: { urgent: '1' } }),
-    cta: 'Pedido urgente',
-  },
 ];
 
 const HEIGHT = 176;
@@ -60,7 +49,7 @@ const DISC = 112;
 const AUTOPLAY_MS = 5000;
 
 /**
- * How Lebre works, told by the hares, one step per slide, and the way to an urgent order. Every slide is purple: the color comes from the hares.
+ * How Lebre works, told by the hares, one step per slide. Every slide is purple: the color comes from the hares.
  * It moves on by itself every 5 seconds (back to the first after the last). Once the person drags it, it stays put
  * until they leave the home screen and come back.
  */
@@ -166,26 +155,6 @@ function SlideCard({ slide: s, width }: { slide: Slide; width: number }) {
         <AppText variant="small" color={colors.white} style={{ fontWeight: '600' }}>
           {s.text}
         </AppText>
-        {s.cta && (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: 6,
-              alignSelf: 'flex-start',
-              marginTop: 2,
-              backgroundColor: colors.ink,
-              borderRadius: radius.pill,
-              paddingHorizontal: 12,
-              paddingVertical: 6,
-            }}
-          >
-            <Zap size={14} color={colors.yellow} fill={colors.yellow} />
-            <FittedText variant="small" color={colors.white} style={{ fontWeight: '800' }}>
-              {s.cta}
-            </FittedText>
-          </View>
-        )}
       </View>
       {/* Same stage on every slide: a white disc with the hare standing on it, centered on the right. */}
       <View style={{ width: stage, alignItems: 'center', justifyContent: 'center' }}>
@@ -204,10 +173,5 @@ function SlideCard({ slide: s, width }: { slide: Slide; width: number }) {
       </View>
     </Sticker>
   );
-  if (!s.onPress) return <View style={{ width }}>{body}</View>;
-  return (
-    <Pressable onPress={s.onPress} accessibilityRole="button" accessibilityLabel={`${s.title} ${s.cta}`} style={{ width }}>
-      {body}
-    </Pressable>
-  );
+  return <View style={{ width }}>{body}</View>;
 }
