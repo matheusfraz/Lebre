@@ -1,4 +1,4 @@
-import type { OrderSummary } from '@lebre/shared';
+import type { BookingSummary, OrderSummary } from '@lebre/shared';
 import { router, useFocusEffect } from 'expo-router';
 import { CalendarCheck, ClipboardList, Plus } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
@@ -10,7 +10,7 @@ import { useSession } from '@/features/auth/session';
 import { useAvailableOrders } from '@/features/quotes/api';
 import { AvailableOrderCard } from '@/features/quotes/components/AvailableOrderCard';
 import { useMyOrders } from '../api';
-import { hasQuotesToSee, isLooking, OpenOrderCard, OrderList } from '../components/OrderCards';
+import { hasQuotesToSee, isLooking, OpenOrderCard, PastOrders } from '../components/OrderCards';
 import { OrdersSummary } from '../components/OrdersSummary';
 import { border, colors, radius, spacing } from '@/theme';
 
@@ -21,8 +21,10 @@ const countOf = (n: number | undefined, one: string, many: string) =>
   n === undefined ? undefined : n === 0 ? 'nenhum' : `${n} ${n === 1 ? one : many}`;
 
 /**
- * What I ordered as a client: my orders and the services booked from them. For a professional, the direct orders
- * waiting for their answer come first, the same cards as in "Trabalho", where the rest of their work lives.
+ * What I ordered as a client, each order in one place at a time: "Pedidos" while it looks for a professional,
+ * "Agendados" from the accepted quote until the service is finished, and "Anteriores", back in "Pedidos", when it is over.
+ * For a professional, the direct orders waiting for their answer come first, the same cards as in "Trabalho", where the
+ * rest of their work lives.
  */
 export function OrdersScreen() {
   const [tab, setTab] = useState<'orders' | 'bookings'>('orders');
@@ -41,8 +43,9 @@ export function OrdersScreen() {
     }, [isPro, refetchReceived]),
   );
 
-  const underWay = orders.data?.filter((o) => isLooking(o) || o.status === 'CLOSED').length;
-  const booked = bookings.data?.filter((b) => b.status === 'SCHEDULED').length;
+  const underWay = orders.data?.filter(isLooking).length;
+  // The next one on top, after the ones whose day has come.
+  const booked = bookings.data?.filter((b) => b.status === 'SCHEDULED').sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart));
 
   return (
     <TabPage
@@ -50,7 +53,7 @@ export function OrdersScreen() {
       title="Pedidos"
       speech={orders.data?.length === 0 ? 'Bora fazer o primeiro pedido?' : undefined}
       below={!!orders.data?.length && <OrdersSummary orders={orders.data} />}
-      onRefresh={() => Promise.all([active.refetch(), isPro && available.refetch()])}
+      onRefresh={() => Promise.all([orders.refetch(), bookings.refetch(), isPro && available.refetch()])}
       refreshing={active.isRefetching}
     >
       <TabCards
@@ -67,7 +70,7 @@ export function OrdersScreen() {
             value: 'bookings',
             label: 'Agendados',
             icon: CalendarCheck,
-            detail: countOf(booked, 'marcado', 'marcados'),
+            detail: countOf(booked?.length, 'marcado', 'marcados'),
           },
         ]}
       />
@@ -85,7 +88,7 @@ export function OrdersScreen() {
         <ErrorState error={active.error} onRetry={() => active.refetch()} />
       ) : tab === 'orders' ? (
         orders.data?.length ? (
-          <MyOrders orders={orders.data} />
+          <MyOrders orders={orders.data} bookings={bookings.data ?? []} />
         ) : (
           <EmptyState
             title="Nenhum pedido ainda"
@@ -94,8 +97,8 @@ export function OrdersScreen() {
             onAction={newOrder}
           />
         )
-      ) : bookings.data?.length ? (
-        <BookingList bookings={bookings.data} isClient />
+      ) : booked?.length ? (
+        <BookingList bookings={booked} isClient />
       ) : (
         <EmptyState title="Nada agendado" message="Quando você aceitar um orçamento, o serviço aparece aqui." />
       )}
@@ -103,26 +106,28 @@ export function OrdersScreen() {
   );
 }
 
-/** The orders looking for a professional first, those with quotes to choose from on top, then the others together. */
-function MyOrders({ orders }: { orders: OrderSummary[] }) {
+/** The orders looking for a professional first, those with quotes to choose from on top, then the ones that are over. */
+function MyOrders({ orders, bookings }: { orders: OrderSummary[]; bookings: BookingSummary[] }) {
   const looking = orders.filter(isLooking).sort((a, b) => Number(hasQuotesToSee(b)) - Number(hasQuotesToSee(a)));
-  const booked = orders.filter((o) => o.status === 'CLOSED');
-  const others = orders.filter((o) => !isLooking(o) && o.status !== 'CLOSED');
-  const active = looking.length + booked.length > 0;
+  const past = orders.filter((o) => !isLooking(o) && o.status !== 'CLOSED');
   return (
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm }}>
         <AppText variant="h2" style={{ flex: 1 }}>
-          {active ? 'Em andamento' : 'Seus pedidos'}
+          Em andamento
         </AppText>
         <NewOrderButton />
       </View>
       {looking.map((o) => (
         <OpenOrderCard key={o.id} order={o} />
       ))}
-      {booked.length > 0 && <OrderList orders={booked} />}
-      {active && others.length > 0 && <SectionHeader title="Anteriores" />}
-      {others.length > 0 && <OrderList orders={others} />}
+      {!looking.length && <AppText color={colors.muted}>Nenhum pedido em andamento agora.</AppText>}
+      {past.length > 0 && (
+        <>
+          <SectionHeader title="Anteriores" />
+          <PastOrders orders={past} bookings={bookings} />
+        </>
+      )}
     </>
   );
 }
@@ -130,7 +135,7 @@ function MyOrders({ orders }: { orders: OrderSummary[] }) {
 /** The yellow of "Fazer um pedido" on the home screen, in a small button. */
 function NewOrderButton() {
   // On small phones the whole name would push the title of the section to a second line.
-  const small = useWindowDimensions().width < 360;
+  const small = useWindowDimensions().width < 375;
   return (
     <Pressable
       onPress={newOrder}

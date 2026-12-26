@@ -246,8 +246,6 @@ export interface OrderSummary {
   declinedAt?: string | null;
   category: { name: string; slug: string };
   targetProfessional: OrderTarget | null;
-  /** When its service is booked for, until it is finished. */
-  scheduledStart?: string | null;
   _count: { quotes: number };
 }
 
@@ -350,10 +348,14 @@ export interface MyQuote {
 export interface BookingSummary {
   id: string;
   orderId: string;
+  clientId: string;
   status: BookingStatus;
   scheduledStart: string;
   completedByProAt: string | null;
   notDoneAt: string | null;
+  completedAt: string | null;
+  cancelledById: string | null;
+  cancelledAt: string | null;
   order: { description: string; category: { name: string; slug: string } };
   quote: { amountCents: number };
 }
@@ -376,6 +378,7 @@ export interface BookingDetail {
   /** The client said the professional did not come. */
   noShow: { status: IncidentStatus; contestUntil: string } | null;
   confirmedByClientAt: string | null;
+  completedAt: string | null;
   cancelledById?: string | null;
   cancelReason?: string | null;
   cancelledAt?: string | null;

@@ -27,9 +27,7 @@ export function orderStatusFor(order: {
   targetProfessional: { user: { name: string | null } } | null;
   declinedAt?: string | null;
   deadlineMissedAt?: string | null;
-  scheduledStart?: string | null;
 }): StatusStyle {
-  if (order.status === 'CLOSED' && order.scheduledStart) return scheduledFor(order.scheduledStart);
   if (order.type === 'DIRECT') {
     const name = firstName(order.targetProfessional?.user.name) || 'o profissional';
     if (order.status === 'OPEN') return { label: `Aguardando ${name} responder`, color: colors.yellow };
@@ -58,21 +56,22 @@ export const bookingStatusStyle: Record<BookingStatus, StatusStyle> = {
   CANCELLED: { label: 'Serviço cancelado', color: colors.category.coral, icon: CircleX },
 };
 
-/** "Agendado para 27/12 às 9h", the status of a booked service until it is finished. */
-const scheduledFor = (start: string): StatusStyle => ({
-  label: `Agendado para ${formatSchedule(start)}`,
-  color: colors.successSoft,
-  icon: CircleCheck,
-});
+/** The day a service was finished: when the professional said so, even if the client answered days later. */
+export const finishedAt = (b: { completedByProAt?: string | null; completedAt?: string | null }) => b.completedByProAt ?? b.completedAt;
 
-/** Same, with the day it is booked for, or noting when the professional finished and the client (`isClient`: who is reading) still has to answer. */
+/**
+ * Same, with its day: "Agendado para 27/12 às 9h", then "Concluído em 27/12". In between, when the professional finished
+ * and the client (`isClient`: who is reading) still has to answer.
+ */
 export function bookingStatusFor(
-  b: { status: BookingStatus; scheduledStart: string; completedByProAt?: string | null },
+  b: { status: BookingStatus; scheduledStart: string; completedByProAt?: string | null; completedAt?: string | null },
   isClient: boolean,
 ): StatusStyle {
+  const finished = finishedAt(b);
+  if (b.status === 'COMPLETED' && finished) return { ...bookingStatusStyle.COMPLETED, label: `Concluído em ${formatDay(finished)}` };
   if (b.status !== 'SCHEDULED') return bookingStatusStyle[b.status];
   if (b.completedByProAt) return { label: isClient ? 'Confirme se terminou' : 'Falta o cliente confirmar', color: colors.yellow };
-  return scheduledFor(b.scheduledStart);
+  return { ...bookingStatusStyle.SCHEDULED, label: `Agendado para ${formatSchedule(b.scheduledStart)}` };
 }
 
 /** Status of a quote the professional sent, as listed in "Trabalho". */
@@ -133,11 +132,14 @@ export function formatWhen(iso: string): string {
   return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${time}`;
 }
 
+/** "27/12". */
+const formatDay = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+
 /** When a service is booked for, always with the day of the month: "27/12 às 9h", "27/12 às 14h30". */
 export function formatSchedule(iso: string): string {
   const d = new Date(iso);
   const minutes = d.getMinutes() ? String(d.getMinutes()).padStart(2, '0') : '';
-  return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${d.getHours()}h${minutes}`;
+  return `${formatDay(iso)} às ${d.getHours()}h${minutes}`;
 }
 
 /** "há 5 min", "há 2 h", "há 3 dias". */

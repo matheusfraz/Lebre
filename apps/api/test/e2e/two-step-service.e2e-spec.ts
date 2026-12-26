@@ -99,12 +99,15 @@ describe('A service: booked, then completed', () => {
       expect((await profile(first.pro)).status).toBe('AVAILABLE');
     });
 
-    it('the list of orders says when the service is booked for', async () => {
+    it('the lists give the app what it needs to keep each order in one place: booked, then over', async () => {
       const b = await booked();
-      const mine = async () => (await (await t.as(b.client)).get('/orders')).body[0];
-      expect(await mine()).toMatchObject({ status: 'CLOSED', scheduledStart: (await row(b.id)).scheduledStart.toISOString() });
+      const order = async () => (await (await t.as(b.client)).get('/orders')).body[0];
+      const service = async () => (await (await t.as(b.client)).get('/bookings?as=client')).body[0];
+      expect(await order()).toMatchObject({ status: 'CLOSED' });
+      expect(await service()).toMatchObject({ id: b.id, orderId: (await order()).id, status: 'SCHEDULED', completedAt: null });
       await post(b.client, b.id, 'confirm');
-      expect(await mine()).toMatchObject({ status: 'COMPLETED', scheduledStart: null });
+      expect(await order()).toMatchObject({ status: 'COMPLETED' });
+      expect(await service()).toMatchObject({ status: 'COMPLETED', completedAt: (await row(b.id)).completedAt!.toISOString() });
     });
   });
 

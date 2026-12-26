@@ -122,15 +122,9 @@ export class OrdersService {
         category: { select: { name: true, slug: true } },
         targetProfessional: { select: { userId: true, user: { select: { name: true, photoPath: true, deletedAt: true } } } },
         _count: { select: { quotes: { where: { status: { in: [...ACTIVE_QUOTE] } } } } },
-        bookings: { where: { status: 'SCHEDULED' }, select: { scheduledStart: true } },
       },
     });
-    return orders.map(({ bookings, ...o }) => ({
-      ...o,
-      targetProfessional: this.targetCard(o.targetProfessional),
-      /** When its service is booked for ("Agendado para 27/12 às 9h"). */
-      scheduledStart: bookings[0]?.scheduledStart ?? null,
-    }));
+    return orders.map((o) => ({ ...o, targetProfessional: this.targetCard(o.targetProfessional) }));
   }
 
   /** The professional a direct order was sent to, with their photo. */

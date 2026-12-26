@@ -26,7 +26,7 @@ interface ListRowProps {
   detail: string;
   /** Where it stands, in bold: a dot in the color of the status, or its icon. */
   status?: { label: string; color: string; icon?: LucideIcon };
-  /** At the end of the detail, which then takes one line: a status of one word. */
+  /** The ending of something that is over, in a pill under the detail, which then takes one line. */
   tag?: { label: string; color: string; icon?: LucideIcon };
   /** Beside the title, e.g. a price. */
   value?: string;
@@ -58,31 +58,31 @@ export function ListRow({ left, title, detail, status, tag, value, onPress }: Li
           </AppText>
           {value && <AppText variant="h3">{value}</AppText>}
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="small" color={colors.muted} numberOfLines={tag ? 1 : 2} style={{ flex: 1 }}>
-            {detail}
-          </AppText>
-          {tag && (
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 4,
-                paddingHorizontal: 9,
-                paddingVertical: 3,
-                borderRadius: radius.pill,
-                borderWidth: 2,
-                borderColor: colors.ink,
-                backgroundColor: tag.color,
-              }}
-            >
-              {TagIcon && <TagIcon size={13} color={colors.ink} strokeWidth={2.75} />}
-              <FittedText variant="small" color={colors.ink} style={{ fontSize: 12.5, lineHeight: 17, fontWeight: '700' }}>
-                {tag.label}
-              </FittedText>
-            </View>
-          )}
-        </View>
+        <AppText variant="small" color={colors.muted} numberOfLines={tag ? 1 : 2}>
+          {detail}
+        </AppText>
+        {tag && (
+          <View
+            style={{
+              alignSelf: 'flex-start',
+              marginTop: 3,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              paddingHorizontal: 9,
+              paddingVertical: 3,
+              borderRadius: radius.pill,
+              borderWidth: 2,
+              borderColor: colors.ink,
+              backgroundColor: tag.color,
+            }}
+          >
+            {TagIcon && <TagIcon size={13} color={colors.ink} strokeWidth={2.75} />}
+            <FittedText variant="small" color={colors.ink} style={{ fontSize: 12.5, lineHeight: 17, fontWeight: '700' }}>
+              {tag.label}
+            </FittedText>
+          </View>
+        )}
         {status && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             {StatusIcon ? (

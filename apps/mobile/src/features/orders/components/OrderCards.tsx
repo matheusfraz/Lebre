@@ -1,9 +1,9 @@
-import { MAX_QUOTES_PER_ORDER, type OrderSummary } from '@lebre/shared';
+import { type BookingSummary, formatBRL, MAX_QUOTES_PER_ORDER, type OrderSummary } from '@lebre/shared';
 import { router } from 'expo-router';
 import { ChevronRight, CircleCheck, Clock, FileText, type LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AppText, Avatar, Button, CategoryCircle, FittedText, ListCard, ListRow, SlotsBar, Sticker } from '@/components';
-import { isDeleted, orderStatusFor, personName, timeAgo, timeLeft } from '@/lib/format';
+import { bookingStatusFor, finishedAt, isDeleted, orderStatusFor, personName, timeAgo, timeLeft } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
 /** Quotes came in and the client has not chosen yet: these orders come first, each in its own card. */
@@ -28,7 +28,7 @@ function SentTo({ order }: { order: OrderSummary }) {
   );
 }
 
-/** Still looking for a professional: each of these orders has its own card. The others are over, or already booked. */
+/** Still looking for a professional: each of these orders has its own card. The others are booked, in "Agendados", or over. */
 export function isLooking(order: OrderSummary): boolean {
   return order.status === 'OPEN' || order.status === 'NEGOTIATING';
 }
@@ -101,22 +101,36 @@ const ENDED: Partial<Record<OrderSummary['status'], { label: string; color: stri
   CANCELLED: { label: 'Cancelado', color: colors.purpleSoft },
 };
 
-/** Orders that no longer look for a professional, together in one card: booked, or ended. */
-export function OrderList({ orders }: { orders: OrderSummary[] }) {
+/** The service that ended the order: completed, or cancelled by the client. After any other ending the order looks for a professional again. */
+const lastService = (order: OrderSummary, bookings: BookingSummary[]) =>
+  bookings.find(
+    (b) => b.orderId === order.id && (b.status === 'COMPLETED' || (b.status === 'CANCELLED' && b.cancelledById === b.clientId)),
+  );
+
+/** The orders that are over, in one card, the last to end on top. One that had a service shows its price and day, and opens it. */
+export function PastOrders({ orders, bookings }: { orders: OrderSummary[]; bookings: BookingSummary[] }) {
+  const past = orders
+    .map((order) => {
+      const service = lastService(order, bookings);
+      return { order, service, end: (service && (finishedAt(service) ?? service.cancelledAt)) ?? order.createdAt };
+    })
+    .sort((a, b) => b.end.localeCompare(a.end));
   return (
     <ListCard>
-      {orders.map((order) => {
+      {past.map(({ order, service }) => {
         const to = order.type === 'DIRECT' && order.targetProfessional ? `Para ${personName(order.targetProfessional.user)} · ` : '';
-        const tag = ENDED[order.status];
+        const ended = ENDED[order.status];
+        const tag = ended && service?.status === 'COMPLETED' ? { ...ended, label: bookingStatusFor(service, true).label } : ended;
         return (
           <ListRow
             key={order.id}
             left={<CategoryCircle slug={order.category.slug} />}
             title={order.category.name}
+            value={service && formatBRL(service.quote.amountCents)}
             detail={`${to}${order.description}`}
             tag={tag}
             status={tag ? undefined : orderStatusFor(order)}
-            onPress={() => router.push(`/orders/${order.id}`)}
+            onPress={() => router.push(service ? `/bookings/${service.id}` : `/orders/${order.id}`)}
           />
         );
       })}

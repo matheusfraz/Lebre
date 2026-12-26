@@ -492,6 +492,7 @@ const bookings: DemoBooking[] = [
     notDoneAt: null,
     noShow: null,
     confirmedByClientAt: null,
+    completedAt: null,
     createdAt: hours(-2.5),
     order: { description: orders[1].description, category: cat('hidraulica'), address: SAMPLE_ADDRESS },
     quote: { amountCents: 18000, message: JOAO_MESSAGE, proposedStartDate: hours(-2), createdAt: hours(-3.5) },
@@ -512,6 +513,7 @@ const bookings: DemoBooking[] = [
     notDoneAt: null,
     noShow: null,
     confirmedByClientAt: null,
+    completedAt: null,
     order: {
       description: 'Trocar tomadas da cozinha e instalar uma nova para o micro-ondas.',
       category: cat('eletrica'),
@@ -541,6 +543,7 @@ const bookings: DemoBooking[] = [
     notDoneAt: null,
     noShow: null,
     confirmedByClientAt: hours(-24 * 5),
+    completedAt: hours(-24 * 5),
     createdAt: hours(-24 * 8),
     order: {
       description: 'Instalar 3 luminárias de LED na cozinha.',
@@ -565,6 +568,7 @@ const bookings: DemoBooking[] = [
     notDoneAt: null,
     noShow: null,
     confirmedByClientAt: null,
+    completedAt: null,
     cancelledById: 'client-4',
     cancelReason: 'Consegui resolver com o síndico do prédio.',
     cancelledAt: hours(-24 * 3),
@@ -943,17 +947,20 @@ const summaries = (): OrderSummary[] =>
     deadlineMissedAt: o.deadlineMissedAt ?? null,
     category: { name: o.category.name, slug: o.category.slug },
     targetProfessional: o.targetProfessional,
-    scheduledStart: bookings.find((b) => b.orderId === o.id && b.status === 'SCHEDULED')?.scheduledStart ?? null,
     _count: { quotes: quotes.filter((q) => q.orderId === o.id && (q.status === 'SENT' || q.status === 'PAUSED')).length },
   }));
 
 const bookingSummary = (b: DemoBooking): BookingSummary => ({
   id: b.id,
   orderId: b.orderId,
+  clientId: b.clientId,
   status: b.status,
   scheduledStart: b.scheduledStart,
   completedByProAt: b.completedByProAt,
   notDoneAt: b.notDoneAt,
+  completedAt: b.completedAt,
+  cancelledById: b.cancelledById ?? null,
+  cancelledAt: b.cancelledAt ?? null,
   order: { description: b.order.description, category: { name: b.order.category.name, slug: b.order.category.slug } },
   quote: { amountCents: b.quote.amountCents },
 });
@@ -1651,6 +1658,7 @@ const routes: [string, RegExp, Handler][] = [
         notDoneAt: null,
         noShow: null,
         confirmedByClientAt: null,
+        completedAt: null,
         order: { description: o.description, category: o.category, address: SAMPLE_ADDRESS },
         quote: { amountCents: q.amountCents, message: q.message, proposedStartDate: q.proposedStartDate, createdAt: q.createdAt },
         createdAt: new Date().toISOString(),
@@ -1716,7 +1724,7 @@ const routes: [string, RegExp, Handler][] = [
       if (m[2] === 'done') Object.assign(booking, { completedByProAt: t });
       if (m[2] === 'not-done') Object.assign(booking, { completedByProAt: null, notDoneAt: t });
       if (m[2] === 'contest' && booking.noShow) booking.noShow = { ...booking.noShow, status: 'CONTESTED' };
-      if (m[2] === 'confirm') Object.assign(booking, { status: 'COMPLETED', confirmedByClientAt: t });
+      if (m[2] === 'confirm') Object.assign(booking, { status: 'COMPLETED', confirmedByClientAt: t, completedAt: t });
       if (m[2] === 'cancel') {
         Object.assign(booking, { status: 'CANCELLED', cancelledById: ME_ID, cancelReason: b?.reason ?? null, cancelledAt: t });
         // Who cancelled and why stay in the chat (the demo chats are the ones where the demo user is the client).
