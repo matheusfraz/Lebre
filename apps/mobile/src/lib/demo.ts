@@ -1048,7 +1048,7 @@ const reviewWindowOpen = (b: DemoBooking) => {
 function completeDemo(b: DemoBooking) {
   const t = new Date().toISOString();
   Object.assign(b, { status: 'COMPLETED', confirmedByClientAt: t, completedAt: t });
-  if (b.proStars) b.reviews.push({ authorId: b.professionalId, stars: b.proStars });
+  if (b.proStars) b.reviews.push({ authorId: b.professionalId, stars: b.proStars, comment: null });
   const order = orders.find((o) => o.id === b.orderId);
   if (order) order.status = 'COMPLETED';
 }
@@ -1802,7 +1802,7 @@ const routes: [string, RegExp, Handler][] = [
     (m, b) => {
       const booking = bookings.find((x) => x.id === m[1])!;
       if (!reviewWindowOpen(booking)) throw new Error('O prazo para avaliar este serviço acabou.');
-      booking.reviews.push({ authorId: ME_ID, stars: b.stars });
+      booking.reviews.push({ authorId: ME_ID, stars: b.stars, comment: b.comment ?? null });
       // As in the API: the client's review completes the service.
       if (booking.clientId === ME_ID && booking.status === 'SCHEDULED') completeDemo(booking);
       return {};

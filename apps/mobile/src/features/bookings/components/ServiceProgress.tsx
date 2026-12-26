@@ -88,12 +88,24 @@ export function ClientAnswer({ booking: b, onStale }: Pick<ServiceProgressProps,
 const openReview = (bookingId: string, stars?: number) =>
   router.push({ pathname: '/reviews/[bookingId]', params: { bookingId, ...(stars && { stars: String(stars) }) } });
 
+type Review = BookingDetail['reviews'][number];
+
+/** A review already given: the stars and what was written with them. */
+export function GivenReview({ review }: { review: Review }) {
+  return (
+    <>
+      <Stars size={24} value={review.stars} />
+      {review.comment && <AppText>“{review.comment}”</AppText>}
+    </>
+  );
+}
+
 interface ReviewPartProps {
   booking: BookingDetail;
   isPro: boolean;
   other: string;
-  /** The stars I already gave. */
-  mine?: number;
+  /** The one I already gave. */
+  mine?: Review;
 }
 
 /** My review of the other side: the professional's stars go from here; the client's open the screen where they can also write. */
@@ -112,7 +124,7 @@ export function MyReview({ booking: b, isPro, other, mine }: ReviewPartProps) {
     return (
       <>
         <Badge label="Avaliação enviada" color={colors.category.mint} />
-        <Stars size={24} value={mine} />
+        <GivenReview review={mine} />
         {kept}
       </>
     );

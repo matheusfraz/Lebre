@@ -44,7 +44,9 @@ describe('Reviews and client ratings', () => {
       reviews: [{ stars: 5, comment: 'Caprichou muito', about: 'PROFESSIONAL' }],
     });
     expect((await (await t.as(client)).get(`/professionals/${pro}`)).body.reviews).toHaveLength(1);
-    expect((await (await t.as(pro)).get(`/bookings/${booking.id}`)).body.reviews).toEqual([{ authorId: client, stars: 5 }]);
+    expect((await (await t.as(pro)).get(`/bookings/${booking.id}`)).body.reviews).toEqual([
+      { authorId: client, stars: 5, comment: 'Caprichou muito' },
+    ]);
 
     expect((await review(pro, booking.id, { stars: 4, comment: 'Ótimo cliente' })).status).toBe(400);
     expect((await review(pro, booking.id, { stars: 4 })).status).toBe(201);
@@ -74,7 +76,7 @@ describe('Reviews and client ratings', () => {
       expect((await review(pro, id, { stars: 2 })).status).toBe(201);
       expect((await seen(client, id)).reviews).toEqual([]);
       expect((await (await t.as(client)).get('/users/me/reviews')).body).toMatchObject({ waiting: 1, reviews: [], asClient: { count: 0 } });
-      expect((await seen(pro, id)).reviews).toEqual([{ authorId: pro, stars: 2 }]);
+      expect((await seen(pro, id)).reviews).toEqual([{ authorId: pro, stars: 2, comment: null }]);
 
       expect((await review(client, id, { stars: 5 })).status).toBe(201);
       const after = await seen(client, id);
@@ -87,7 +89,7 @@ describe('Reviews and client ratings', () => {
       const { client, pro, id } = await finishedByPro();
       await review(pro, id, { stars: 4 });
       expect((await (await t.as(client)).post(`/bookings/${id}/confirm`)).status).toBe(201);
-      expect((await seen(client, id)).reviews).toEqual([{ authorId: pro, stars: 4 }]);
+      expect((await seen(client, id)).reviews).toEqual([{ authorId: pro, stars: 4, comment: null }]);
       expect((await review(client, id, { stars: 5 })).status).toBe(201);
     });
 

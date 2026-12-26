@@ -14,9 +14,8 @@ import { colors, spacing } from '@/theme';
 import { useBooking } from '../api';
 import { CancelService } from '../components/CancelService';
 import { Note } from '../components/Note';
-import { ClientAnswer, MyReview, UnderWay } from '../components/ServiceProgress';
+import { ClientAnswer, GivenReview, MyReview, UnderWay } from '../components/ServiceProgress';
 import { ServiceTicket } from '../components/ServiceTicket';
-import { Stars } from '../components/Stars';
 import { ShowCode, TypeCode } from '../components/StartCode';
 import { useNow } from '../hooks';
 
@@ -62,8 +61,8 @@ export function BookingScreen() {
     (order.data.status === 'CANCELLED' || order.data.status === 'EXPIRED') &&
     isCurrentService(order.data, b);
 
-  const mine = b.reviews.find((r) => r.authorId === me?.id)?.stars;
-  const theirs = b.reviews.find((r) => r.authorId !== me?.id)?.stars;
+  const mine = b.reviews.find((r) => r.authorId === me?.id);
+  const theirs = b.reviews.find((r) => r.authorId !== me?.id);
   // The client's review of a service still waiting is part of the answer (`ClientAnswer`).
   const canReview = !gone && (b.status === 'COMPLETED' || (waiting && isPro)) && !!b.reviewUntil && now < new Date(b.reviewUntil).getTime();
   const showReview = !!mine || canReview;
@@ -170,10 +169,10 @@ export function BookingScreen() {
             </>
             {waiting && !isPro && <ClientAnswer booking={b} onStale={refresh} />}
             {showReview && <MyReview booking={b} isPro={isPro} other={first} mine={mine} />}
-            {!!theirs && (
+            {theirs && (
               <>
                 <AppText variant="h3">{isPro ? 'A nota que você recebeu' : `A nota que ${first || 'o profissional'} te deu`}</AppText>
-                <Stars size={24} value={theirs} />
+                <GivenReview review={theirs} />
               </>
             )}
           </ServiceTicket>

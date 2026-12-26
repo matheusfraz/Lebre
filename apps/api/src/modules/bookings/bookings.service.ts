@@ -71,7 +71,7 @@ export class BookingsService {
         client: { select: { id: true, name: true, phone: true, photoPath: true, deletedAt: true } },
         professional: { select: { userId: true, user: { select: { name: true, phone: true, photoPath: true, deletedAt: true } } } },
         // Each side sees its own, and the other one once it shows.
-        reviews: { where: { OR: [{ authorId: user.id }, visibleReview()] }, select: { authorId: true, stars: true } },
+        reviews: { where: { OR: [{ authorId: user.id }, visibleReview()] }, select: { authorId: true, stars: true, comment: true } },
         code: { select: { code: true } },
       },
     });

@@ -416,8 +416,8 @@ export interface BookingDetail {
     userId: string;
     user: { name: string | null; phone: string | null; photoUrl?: string | null; deletedAt?: string | null };
   };
-  /** My review, and the other side's. The professional's shows to the client once the service is completed. */
-  reviews: { authorId: string; stars: number }[];
+  /** My review, and the other side's. The professional's, only stars, shows to the client once the service is completed. */
+  reviews: { authorId: string; stars: number; comment: string | null }[];
   /** Last moment to review (7 days after it was completed); null while it is not. */
   reviewUntil?: string | null;
   /** Chat between client and professional for this order. */
