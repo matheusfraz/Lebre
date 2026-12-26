@@ -6,6 +6,7 @@ import { View } from 'react-native';
 import { AppText, Badge, Button, ConfirmModal, PersonRow, Sticker } from '@/components';
 import { bookingStatusStyle, firstName, formatSchedule, isDeleted, personName, serviceFell } from '@/lib/format';
 import { colors, spacing } from '@/theme';
+import { QuoteDay } from './QuoteDay';
 
 interface QuoteCardProps {
   quote: Quote;
@@ -35,15 +36,6 @@ export function QuoteCard({ quote, direct, shadow = false, onAccept, onReject, a
   const canAnswer = active && quote.status === 'SENT';
   const rating = p.metrics?.averageRating != null ? { average: p.metrics.averageRating, count: p.metrics.ratingCount } : null;
 
-  const day = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexGrow: 1 }}>
-      <CalendarClock size={17} color={colors.muted} strokeWidth={2.5} />
-      <AppText variant="small" style={{ fontWeight: '700' }}>
-        {formatSchedule(quote.proposedStartDate)}
-      </AppText>
-    </View>
-  );
-
   return (
     <Sticker shadow={shadow} style={{ opacity: active ? 1 : 0.6 }} contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
       <PersonRow
@@ -57,15 +49,18 @@ export function QuoteCard({ quote, direct, shadow = false, onAccept, onReject, a
       />
       {quote.message && <AppText>“{quote.message}”</AppText>}
 
-      {canAnswer && !direct ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
-          {day}
-          {onAccept && (
-            <Button label="Escolher" variant="secondary" flat compact onPress={onAccept} loading={accepting} disabled={actionsDisabled} />
-          )}
-        </View>
+      {active ? (
+        <QuoteDay start={quote.proposedStartDate} />
       ) : (
-        day
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <CalendarClock size={17} color={colors.muted} strokeWidth={2.5} />
+          <AppText variant="small" style={{ fontWeight: '700' }}>
+            {formatSchedule(quote.proposedStartDate)}
+          </AppText>
+        </View>
+      )}
+      {canAnswer && !direct && onAccept && (
+        <Button label="Escolher" variant="secondary" flat compact onPress={onAccept} loading={accepting} disabled={actionsDisabled} />
       )}
       {canAnswer && direct && onAccept && onReject && (
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
