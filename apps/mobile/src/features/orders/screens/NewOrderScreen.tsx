@@ -6,6 +6,7 @@ import { Camera, Plus, Send, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Button, Chip, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
+import { useStartConversation } from '@/features/conversations/api';
 import { useProfessional } from '@/features/professionals/api';
 import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
 import { directDeadline } from '@/lib/format';
@@ -19,11 +20,12 @@ import { DeadlineOptions } from '../components/DeadlineOptions';
 export function NewOrderScreen() {
   const params = useLocalSearchParams<{ categoryId?: string; professionalId?: string; name?: string; from?: string }>();
   // Made from the chat: always direct to that professional, and the order shows up in the conversation.
-  const fromChat = params.from === 'chat' && !!params.professionalId;
+  const fromChat = (params.from === 'chat' || params.from === 'other-chat') && !!params.professionalId;
   const categories = useCategories();
   const target = useProfessional(params.professionalId);
   const { address: current, addresses } = useSelectedAddress();
   const create = useCreateOrder();
+  const startChat = useStartConversation();
 
   const [pickedCategory, setCategoryId] = useState(params.categoryId);
   const [description, setDescription] = useState('');
@@ -62,10 +64,22 @@ export function NewOrderScreen() {
         startWithinDays,
         photoUris: photos,
       });
-      if (fromChat) goBack();
+      if (params.from === 'other-chat') await openTheirChat();
+      else if (fromChat) goBack();
       else router.replace(`/orders/${order.id}`);
     } catch (e) {
       setError((e as Error).message);
+    }
+  }
+
+  /** Two professionals: the order is in the chat where I am the client, not in the one it was made from. */
+  async function openTheirChat() {
+    try {
+      const chat = await startChat.mutateAsync(params.professionalId!);
+      router.replace({ pathname: '/chats/[id]', params: { id: chat.id, name: params.name ?? '' } });
+    } catch {
+      // The order was sent anyway.
+      goBack();
     }
   }
 
@@ -77,7 +91,7 @@ export function NewOrderScreen() {
           icon={Send}
           onPress={submit}
           disabled={!canSubmit}
-          loading={create.isPending}
+          loading={create.isPending || startChat.isPending}
         />
       }
     >

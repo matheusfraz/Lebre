@@ -105,4 +105,52 @@ describe('Where a chat stands', () => {
     expect(await ids(pro, 'as=professional')).toEqual(expect.arrayContaining([mine.booking.id, theirs.booking.id]));
     expect((await (await t.as(client)).get('/bookings?withUserId=x')).status).toBe(400);
   });
+
+  describe('ordering from the other side', () => {
+    async function chat(user: string, client: string, pro: string) {
+      const res = await (await t.as(user)).get('/conversations');
+      const chats = res.body as { clientId: string; professionalId: string; canOrder: boolean; activeDeal: unknown; myDeal: unknown }[];
+      return chats.find((c) => c.clientId === client && c.professionalId === pro)!;
+    }
+
+    it('is for the client only, when the client is not a professional', async () => {
+      const { client, pro } = await people();
+      await (await t.as(client)).post('/conversations').send({ professionalId: pro });
+      expect(await chat(client, client, pro)).toMatchObject({ canOrder: true, myDeal: null });
+      expect(await chat(pro, client, pro)).toMatchObject({ canOrder: false, myDeal: null });
+    });
+
+    it('is for both when both are professionals, and the order goes to their other chat', async () => {
+      const category = await fx.category();
+      const ana = await fx.professional(category, 'Ana');
+      const joao = await fx.professional(category, 'João');
+      const address = await fx.address(joao);
+      // Ana is the client of this chat, and João the professional.
+      await (await t.as(ana)).post('/conversations').send({ professionalId: joao });
+      expect(await chat(joao, ana, joao)).toMatchObject({ canOrder: true, myDeal: null });
+
+      const order = await (await t.as(joao)).post('/orders').send({
+        type: 'DIRECT',
+        targetProfessionalId: ana,
+        categoryId: category,
+        addressId: address,
+        description: 'Pintar a parede da sala de branco gelo.',
+      });
+      expect(order.status).toBe(201);
+      const deal = { orderId: order.body.id, bookingId: null };
+      expect(await chat(joao, ana, joao)).toMatchObject({ activeDeal: null, myDeal: deal });
+      expect(await chat(joao, joao, ana)).toMatchObject({ activeDeal: deal, myDeal: deal });
+      // Ana still has nothing open as a client of João.
+      expect(await chat(ana, ana, joao)).toMatchObject({ canOrder: true, activeDeal: null, myDeal: null });
+    });
+
+    it('waits for the client of the chat to be verified', async () => {
+      const category = await fx.category();
+      const ana = await fx.professional(category, 'Ana');
+      const joao = await fx.professional(category, 'João');
+      await t.prisma.professionalProfile.update({ where: { userId: ana }, data: { verifiedAt: null } });
+      await (await t.as(ana)).post('/conversations').send({ professionalId: joao });
+      expect(await chat(joao, ana, joao)).toMatchObject({ canOrder: false });
+    });
+  });
 });

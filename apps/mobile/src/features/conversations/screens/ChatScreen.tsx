@@ -38,7 +38,7 @@ export function ChatScreen() {
   const look = pageStyles.chats;
 
   const conversation = conversations.data?.find((c) => c.id === id);
-  // Both sides can open the other's profile from here; only the client side can make an order.
+  // Both sides can open the other's profile from here.
   const isClient = !!conversation && conversation.clientId === me?.id;
   const other = conversation ? (isClient ? conversation.professional.user : conversation.client) : null;
   // The other side deleted the account: the history stays readable, but nothing new can be sent or ordered.
@@ -81,7 +81,7 @@ export function ChatScreen() {
   }
 
   // One order or service at a time with the same professional.
-  const deal = conversation?.activeDeal;
+  const deal = conversation?.myDeal;
 
   function makeOrder() {
     if (!conversation) return;
@@ -99,7 +99,13 @@ export function ChatScreen() {
       );
       return;
     }
-    router.push({ pathname: '/orders/new', params: { professionalId: conversation.professionalId, name: otherName ?? '', from: 'chat' } });
+    router.push({
+      pathname: '/orders/new',
+      params: isClient
+        ? { professionalId: conversation.professionalId, name: otherName ?? '', from: 'chat' }
+        : // The client of this chat is also a professional: the order goes to the chat where I am the client.
+          { professionalId: conversation.clientId, name: otherName ?? '', from: 'other-chat' },
+    });
   }
 
   const profileLabel = isClient ? 'Ver perfil do profissional' : 'Ver perfil do cliente';
@@ -219,7 +225,13 @@ export function ChatScreen() {
               />
             )}
             {!closed && (
-              <Composer text={text} onChange={setText} onSend={submit} onOrder={isClient ? makeOrder : undefined} orderOpen={!!deal} />
+              <Composer
+                text={text}
+                onChange={setText}
+                onSend={submit}
+                onOrder={conversation?.canOrder ? makeOrder : undefined}
+                orderOpen={!!deal}
+              />
             )}
           </KeyboardFit>
         )}
@@ -265,7 +277,7 @@ function Notice({
   );
 }
 
-/** The box to write in. For the client, with a small button that starts an order with this professional. */
+/** The box to write in. With a small button that starts an order, when the other side offers services. */
 function Composer({
   text,
   onChange,

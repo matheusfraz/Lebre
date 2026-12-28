@@ -44,9 +44,18 @@ export class ConversationsService {
       },
       orderBy: { lastMessageAt: 'desc' },
     });
-    const [deals, standings] = await Promise.all([this.activeDeals(conversations), this.standings(conversations)]);
-    // A block (either way) keeps the history but hides the composer; `blockedByMe` lets the app offer to undo it.
     const others = conversations.map((c) => (c.clientId === user.id ? c.professionalId : c.clientId));
+    const [deals, standings, sellers] = await Promise.all([
+      // Both ways: a client who is also a professional can get orders from the professional of the chat.
+      this.activeDeals([...conversations, ...others.map((other) => ({ clientId: user.id, professionalId: other }))]),
+      this.standings(conversations),
+      this.prisma.professionalProfile.findMany({
+        where: { userId: { in: others }, verifiedAt: { not: null }, status: { not: 'SUSPENDED' } },
+        select: { userId: true },
+      }),
+    ]);
+    const canSell = new Set(sellers.map((p) => p.userId));
+    // A block (either way) keeps the history but hides the composer; `blockedByMe` lets the app offer to undo it.
     const blocks = await this.prisma.block.findMany({
       where: {
         OR: [
@@ -63,6 +72,8 @@ export class ConversationsService {
       client: withPhotoUrl(this.storage, c.client),
       professional: { user: withPhotoUrl(this.storage, c.professional.user) },
       activeDeal: deals.get(`${c.clientId}:${c.professionalId}`) ?? null,
+      canOrder: c.clientId === user.id || canSell.has(others[i]),
+      myDeal: deals.get(`${user.id}:${others[i]}`) ?? null,
       standing: standings.get(`${c.clientId}:${c.professionalId}`) ?? null,
       blocked: byMe.has(others[i]) || me.has(others[i]),
       blockedByMe: byMe.has(others[i]),

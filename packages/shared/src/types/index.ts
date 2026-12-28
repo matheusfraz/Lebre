@@ -460,6 +460,10 @@ export interface ConversationSummary {
   order: { id: string; status: OrderStatus; category: { name: string } } | null;
   /** Order or service still running between the two. While set, the client cannot make another order. */
   activeDeal: { orderId: string; bookingId: string | null } | null;
+  /** I can order from the other side: I am the client here, or the client here is also a professional. */
+  canOrder: boolean;
+  /** Order or service still running where I am the client of the other side. In a chat where I am the client, same as `activeDeal`. */
+  myDeal: { orderId: string; bookingId: string | null } | null;
   /** Where things stand between the two, for the line under the last message. Null: they never had an order. */
   standing: ConversationStanding | null;
   client: { name: string | null; photoUrl?: string | null; deletedAt?: string | null };
