@@ -31,6 +31,7 @@ const styles: Record<string, NotificationStyle> = {
   'order.direct_declined': { icon: RotateCcw, color: coral },
   'order.no_quotes': { icon: RotateCcw, color: coral },
   'order.deadline_passed': { icon: RotateCcw, color: coral },
+  'order.cancelled': { icon: X, color: coral },
   'quote.created': { icon: FileText, color: lilac },
   'quote.accepted': { icon: CircleCheck, color: mint },
   'quote.rejected': { icon: FileText, color: coral },

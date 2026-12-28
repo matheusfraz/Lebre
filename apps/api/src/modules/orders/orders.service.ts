@@ -9,6 +9,7 @@ import { SupabaseStorageService } from '../../integrations/supabase/supabase-sto
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ConversationsService } from '../conversations/conversations.service';
+import { cancelledFor } from './cancelled-for';
 import { RankingService } from '../ranking/ranking.service';
 import { eligibleProfessional, inCity, score } from '../ranking/ranking.sql';
 import { takesNewWork } from '../professionals/takes-work';
@@ -289,6 +290,7 @@ export class OrdersService {
       const cancelled = await tx.order.update({
         where: { id },
         data: { status: 'CANCELLED', nextStageAt: null, expiresAt: null, cancelReason, cancelledAt: new Date() },
+        include: { category: { select: { name: true } } },
       });
       // Kept in the chat with the professional the order was sent to and with each one who had quoted it.
       const professionals = new Set([
@@ -297,6 +299,16 @@ export class OrdersService {
       ]);
       const name = await this.conversations.firstName(tx, client.id);
       const text = `Pedido cancelado por ${name}.${cancelReason ? ` Motivo: ${cancelReason}` : ''}`;
+      await this.notifications.enqueue(
+        cancelledFor(order, quoted),
+        {
+          type: 'order.cancelled',
+          title: `Pedido de ${cancelled.category.name.toLowerCase()} cancelado`,
+          body: `${name} cancelou o pedido.${cancelReason ? ` Motivo: ${cancelReason.slice(0, 120)}` : ''}`,
+          data: { orderId: id },
+        },
+        tx,
+      );
       const notes = [];
       for (const professionalId of professionals) {
         notes.push(
@@ -310,8 +322,10 @@ export class OrdersService {
           }),
         );
       }
-      return { cancelled, notes };
+      const { category: _, ...rest } = cancelled;
+      return { cancelled: rest, notes };
     });
+    this.notifications.sendSoon();
     this.conversations.emitMessages(result.notes);
     return result.cancelled;
   }

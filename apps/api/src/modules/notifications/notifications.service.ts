@@ -12,6 +12,7 @@ export type NotificationType =
   | 'order.direct_declined'
   | 'order.no_quotes'
   | 'order.deadline_passed'
+  | 'order.cancelled'
   | 'quote.created'
   | 'quote.accepted'
   | 'quote.rejected'

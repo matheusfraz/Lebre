@@ -110,6 +110,68 @@ describe('Push notifications', () => {
     for (const token of silent) expect(push.to(token)).toHaveLength(0);
   });
 
+  describe('the client cancels an order', () => {
+    const cancelled = (token: string) => push.to(token).filter((m) => m.data?.type === 'order.cancelled');
+
+    async function directOrder(): Promise<string> {
+      const res = await (await t.as(cast.owner)).post('/orders').send({
+        type: 'DIRECT',
+        targetProfessionalId: cast.pro,
+        categoryId: cast.category,
+        addressId: cast.ownerAddress,
+        description: 'Trocar o chuveiro do banheiro, parou de esquentar.',
+      });
+      expect(res.status).toBe(201);
+      return (res.body as { id: string }).id;
+    }
+
+    async function cancel(orderId: string, reason?: string) {
+      const res = await (await t.as(cast.owner)).post(`/orders/${orderId}/cancel`).send({ reason });
+      expect(res.status).toBe(201);
+      expect(res.body).not.toHaveProperty('category');
+    }
+
+    it('rings once for who sent a quote, with the reason, and not for who only saw the order', async () => {
+      const [proPhone, rivalPhone, ownerPhone] = [await phone(cast.pro), await phone(cast.rivalPro), await phone(cast.owner)];
+      const order = await cast.flow.openOrder(cast.owner, cast.category, cast.ownerAddress);
+      await cast.flow.quote(cast.pro, order.id);
+      await cancel(order.id, 'Resolvi de outro jeito');
+      await rings(proPhone, 2);
+      await settle();
+      expect(cancelled(proPhone)).toEqual([
+        expect.objectContaining({
+          sound: 'default',
+          body: expect.stringContaining('Motivo: Resolvi de outro jeito') as string,
+          data: { type: 'order.cancelled', orderId: order.id },
+        }),
+      ]);
+      expect(cancelled(rivalPhone)).toHaveLength(0);
+      expect(cancelled(ownerPhone)).toHaveLength(0);
+    });
+
+    it('rings for the professional of a direct order, before and after the quote', async () => {
+      const proPhone = await phone(cast.pro);
+      const waiting = await directOrder();
+      await cancel(waiting);
+      const quoted = await directOrder();
+      await cast.flow.quote(cast.pro, quoted);
+      await cancel(quoted);
+      await rings(proPhone, 4);
+      await settle();
+      expect(cancelled(proPhone).map((m) => m.data?.orderId)).toEqual([waiting, quoted]);
+    });
+
+    it('does not ring for a professional who had already refused it', async () => {
+      const proPhone = await phone(cast.pro);
+      const order = await directOrder();
+      const refused = await (await t.as(cast.pro)).post(`/orders/${order}/decline`).send({ reason: 'Estou viajando' });
+      expect(refused.status).toBe(201);
+      await cancel(order);
+      await settle();
+      expect(cancelled(proPhone)).toHaveLength(0);
+    });
+  });
+
   it('a phone that signed out stops ringing', async () => {
     const proPhone = await phone(cast.pro);
     expect((await (await t.as(cast.pro)).delete(`/users/me/devices/${encodeURIComponent(proPhone)}`)).status).toBe(204);

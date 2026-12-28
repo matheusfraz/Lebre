@@ -9,6 +9,7 @@ import { SupabaseStorageService } from '../../integrations/supabase/supabase-sto
 import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { cancelledFor } from '../orders/cancelled-for';
 import { reopenIfNoQuotes } from '../quotes/reopen-order';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
@@ -88,6 +89,7 @@ export class AccountDeletionService {
       { timeout: 30_000 },
     );
 
+    this.notifications.sendSoon();
     this.conversations.emitMessages(notes);
     this.realtime.disconnectUser(userId);
     if (appleRefreshToken) await this.revokeApple(userId, appleRefreshToken);
@@ -151,6 +153,11 @@ export class AccountDeletionService {
         where: { id },
         data: { status: 'CANCELLED', nextStageAt: null, expiresAt: null, cancelReason: 'Conta excluída', cancelledAt: new Date() },
       });
+      await this.notifications.enqueue(
+        cancelledFor(order, quoted),
+        { type: 'order.cancelled', title: 'Pedido cancelado', body: 'O cliente excluiu a conta.', data: { orderId: id } },
+        tx,
+      );
       const professionals = new Set([
         ...(order.targetProfessionalId ? [order.targetProfessionalId] : []),
         ...quoted.map((q) => q.professionalId),
