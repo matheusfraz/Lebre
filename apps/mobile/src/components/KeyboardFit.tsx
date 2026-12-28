@@ -27,13 +27,31 @@ export function useAndroidKeyboardOpen(): boolean {
  * pad" is right. Here the part really covered is measured, and only that is padded: nothing when the window shrank.
  */
 export function KeyboardFit({ children }: { children: ReactNode }) {
-  if (Platform.OS === 'ios')
-    return (
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+  return Platform.OS === 'ios' ? <AvoidingFit>{children}</AvoidingFit> : <MeasuredFit>{children}</MeasuredFit>;
+}
+
+/**
+ * KeyboardAvoidingView only knows where it starts inside its parent. With something above that parent, like the colored top of a
+ * chat, it would leave the content behind the keyboard by that height, so the difference to the real place on the screen is given to it.
+ */
+function AvoidingFit({ children }: { children: ReactNode }) {
+  const content = useRef<Handle>(null);
+  const [above, setAbove] = useState(0);
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior="padding"
+      keyboardVerticalOffset={above}
+      onLayout={(e) => {
+        const { y } = e.nativeEvent.layout;
+        content.current?.measureInWindow((_x, top) => setAbove(Math.max(0, Math.round(top - y))));
+      }}
+    >
+      <View ref={content} collapsable={false} style={{ flex: 1 }}>
         {children}
-      </KeyboardAvoidingView>
-    );
-  return <MeasuredFit>{children}</MeasuredFit>;
+      </View>
+    </KeyboardAvoidingView>
+  );
 }
 
 function MeasuredFit({ children }: { children: ReactNode }) {
