@@ -4,18 +4,7 @@ import { ClipboardPlus, Info, SendHorizontal, ShieldBan, UserRound, UserX, type 
 import { useMemo, useState, type ReactNode } from 'react';
 import { Alert, FlatList, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  AppText,
-  Avatar,
-  Button,
-  GridBackground,
-  Header,
-  IconButton,
-  KeyboardFit,
-  Loading,
-  PAGE_MARGIN,
-  useAndroidKeyboardOpen,
-} from '@/components';
+import { AppText, Avatar, Button, GridBackground, Header, IconButton, KeyboardFit, Loading, PAGE_MARGIN } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useBookingsWith } from '@/features/bookings/api';
 import { OrderModal } from '@/features/orders/components/OrderModal';
@@ -45,7 +34,6 @@ export function ChatScreen() {
   const [text, setText] = useState('');
   const [openOrder, setOpenOrder] = useState<string | null>(null);
   const [tab, setTab] = useState<ChatTab>('messages');
-  const typing = useAndroidKeyboardOpen();
   const focused = useIsFocused();
   const look = pageStyles.chats;
 
@@ -93,10 +81,24 @@ export function ChatScreen() {
   }
 
   // One order or service at a time with the same professional.
-  const busy = !!conversation?.activeDeal;
+  const deal = conversation?.activeDeal;
 
   function makeOrder() {
-    if (!conversation || busy) return;
+    if (!conversation) return;
+    if (deal) {
+      const { orderId, bookingId } = deal;
+      Alert.alert(
+        'Um pedido por vez',
+        `Você já tem um ${bookingId ? 'serviço' : 'pedido'} em andamento com ${otherName}. Quando ele terminar, dá para fazer outro.`,
+        [
+          { text: 'Fechar', style: 'cancel' },
+          bookingId
+            ? { text: 'Ver serviço', onPress: () => router.push(`/bookings/${bookingId}`) }
+            : { text: 'Ver pedido', onPress: () => setOpenOrder(orderId) },
+        ],
+      );
+      return;
+    }
     router.push({ pathname: '/orders/new', params: { professionalId: conversation.professionalId, name: otherName ?? '', from: 'chat' } });
   }
 
@@ -198,7 +200,9 @@ export function ChatScreen() {
                 ListFooterComponent={messages.isFetchingNextPage ? <Loading /> : undefined}
                 ListEmptyComponent={
                   <AppText color={colors.muted} center>
-                    {isClient ? 'Tire suas dúvidas com o profissional. Quando quiser, toque em "Fazer pedido".' : 'Nenhuma mensagem ainda.'}
+                    {isClient
+                      ? 'Tire suas dúvidas com o profissional. Para fazer um pedido, toque no botão ao lado do enviar.'
+                      : 'Nenhuma mensagem ainda.'}
                   </AppText>
                 }
                 renderItem={({ item }) =>
@@ -214,14 +218,9 @@ export function ChatScreen() {
                 }
               />
             )}
-            {/* Gone while an order or service is still open with them: one at a time. On Android the button also leaves the
-                little room above the keyboard to the messages. */}
-            {isClient && !closed && !busy && !typing && (
-              <View style={{ paddingHorizontal: spacing.lg }}>
-                <Button label="Fazer pedido" icon={ClipboardPlus} variant="secondary" compact flat onPress={makeOrder} />
-              </View>
+            {!closed && (
+              <Composer text={text} onChange={setText} onSend={submit} onOrder={isClient ? makeOrder : undefined} orderOpen={!!deal} />
             )}
-            {!closed && <Composer text={text} onChange={setText} onSend={submit} />}
           </KeyboardFit>
         )}
       </SafeAreaView>
@@ -266,7 +265,21 @@ function Notice({
   );
 }
 
-function Composer({ text, onChange, onSend }: { text: string; onChange: (text: string) => void; onSend: () => void }) {
+/** The box to write in. For the client, with a small button that starts an order with this professional. */
+function Composer({
+  text,
+  onChange,
+  onSend,
+  onOrder,
+  orderOpen,
+}: {
+  text: string;
+  onChange: (text: string) => void;
+  onSend: () => void;
+  onOrder?: () => void;
+  /** An order or service is still open between the two: the button is quieter, and tells why when tapped. */
+  orderOpen: boolean;
+}) {
   const empty = !text.trim();
   return (
     <View
@@ -281,7 +294,7 @@ function Composer({ text, onChange, onSend }: { text: string; onChange: (text: s
       <TextInput
         value={text}
         onChangeText={onChange}
-        placeholder="Escreva uma mensagem"
+        placeholder="Mensagem"
         placeholderTextColor={colors.subtle}
         multiline
         style={{
@@ -298,22 +311,58 @@ function Composer({ text, onChange, onSend }: { text: string; onChange: (text: s
           color: colors.text,
         }}
       />
-      <Pressable onPress={onSend} accessibilityRole="button" accessibilityLabel="Enviar" disabled={empty}>
-        <View
-          style={{
-            width: 50,
-            height: 50,
-            borderRadius: radius.md,
-            borderWidth: border.width,
-            borderColor: border.color,
-            backgroundColor: empty ? colors.white : colors.yellow,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <SendHorizontal size={22} color={colors.ink} strokeWidth={2.5} />
-        </View>
-      </Pressable>
+      {onOrder && (
+        <ComposerButton
+          icon={ClipboardPlus}
+          label="Fazer pedido"
+          onPress={onOrder}
+          background={orderOpen ? colors.white : colors.purple}
+          color={orderOpen ? colors.subtle : colors.white}
+        />
+      )}
+      <ComposerButton
+        icon={SendHorizontal}
+        label="Enviar"
+        onPress={onSend}
+        disabled={empty}
+        background={empty ? colors.white : colors.yellow}
+        color={colors.ink}
+      />
     </View>
+  );
+}
+
+function ComposerButton({
+  icon: Icon,
+  label,
+  onPress,
+  disabled,
+  background,
+  color,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  background: string;
+  color: string;
+}) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} disabled={disabled}>
+      <View
+        style={{
+          width: 50,
+          height: 50,
+          borderRadius: radius.md,
+          borderWidth: border.width,
+          borderColor: border.color,
+          backgroundColor: background,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Icon size={22} color={color} strokeWidth={2.5} />
+      </View>
+    </Pressable>
   );
 }
