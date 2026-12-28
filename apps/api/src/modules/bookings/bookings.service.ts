@@ -46,7 +46,9 @@ export class BookingsService {
   listMine(user: AuthUser, query: ListBookingsDto) {
     return this.prisma.booking.findMany({
       where: {
-        ...(query.as === 'professional' ? { professionalId: user.id } : { clientId: user.id }),
+        ...(query.as === 'professional'
+          ? { professionalId: user.id, clientId: query.withUserId }
+          : { clientId: user.id, professionalId: query.withUserId }),
         status: query.status,
       },
       orderBy: { scheduledStart: 'desc' },

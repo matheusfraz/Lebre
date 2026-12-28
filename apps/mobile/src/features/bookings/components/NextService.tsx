@@ -1,4 +1,4 @@
-import type { BookingDetail, BookingSummary } from '@lebre/shared';
+import { formatBRL, type BookingDetail, type BookingSummary } from '@lebre/shared';
 import { router } from 'expo-router';
 import { ChevronRight, MessageCircle } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
@@ -14,10 +14,12 @@ interface NextServiceProps {
   booking?: BookingSummary;
   side: Side;
   accent: { color: string; onColor: string };
+  /** In the chat with the other side: the price instead of who it is with, and no button to the chat. */
+  inChat?: boolean;
 }
 
 /** The service to get ready for, with the chat with the other side one tap away, or where services come from while there is none. */
-export function NextService({ booking: b, side, accent }: NextServiceProps) {
+export function NextService({ booking: b, side, accent, inChat }: NextServiceProps) {
   const title = b?.completedByProAt ? 'Falta sua resposta' : b?.startedAt ? 'Serviço de agora' : 'Próximo serviço';
   const state = b && !b.completedByProAt && (b.startedAt ? 'Em andamento' : daysUntilService(b.scheduledStart));
   return (
@@ -39,7 +41,7 @@ export function NextService({ booking: b, side, accent }: NextServiceProps) {
       }}
     >
       {b ? (
-        <Service booking={b} side={side} />
+        <Service booking={b} side={side} inChat={inChat} />
       ) : (
         <View style={{ padding: orderCard.padding, gap: 2 }}>
           <AppText variant="h3">Nenhum marcado</AppText>
@@ -52,7 +54,7 @@ export function NextService({ booking: b, side, accent }: NextServiceProps) {
   );
 }
 
-function Service({ booking: b, side }: { booking: BookingSummary; side: Side }) {
+function Service({ booking: b, side, inChat }: { booking: BookingSummary; side: Side; inChat?: boolean }) {
   // The street, the code and the chat come with the service itself, not with the list.
   const { data: detail, isLoading } = useBooking(b.id);
   const other = side === 'client' ? b.professional.user : b.client;
@@ -77,7 +79,11 @@ function Service({ booking: b, side }: { booking: BookingSummary; side: Side }) 
             {b.order.category.name} às {formatClock(b.scheduledStart)}
           </AppText>
           <AppText variant="small" numberOfLines={1} style={{ fontWeight: '700' }}>
-            {side === 'client' ? `Com ${personName(other, 'profissional do Lebre')}` : personFirstName(other, 'Cliente do Lebre')}
+            {inChat
+              ? formatBRL(b.quote.amountCents)
+              : side === 'client'
+                ? `Com ${personName(other, 'profissional do Lebre')}`
+                : personFirstName(other, 'Cliente do Lebre')}
           </AppText>
           <AppText variant="small" color={colors.muted} numberOfLines={2}>
             {detail?.order.address.text ?? b.order.address.neighborhood}
@@ -94,13 +100,15 @@ function Service({ booking: b, side }: { booking: BookingSummary; side: Side }) 
           </View>
         </>
       )}
-      <View style={{ paddingHorizontal: orderCard.padding, paddingBottom: orderCard.padding }}>
-        {b.completedByProAt ? (
-          <Button label="Confirmar se terminou" variant="secondary" flat compact onPress={open} />
-        ) : (
-          !isDeleted(other) && <ChatButton booking={detail} loading={isLoading} />
-        )}
-      </View>
+      {(b.completedByProAt || !inChat) && (
+        <View style={{ paddingHorizontal: orderCard.padding, paddingBottom: orderCard.padding }}>
+          {b.completedByProAt ? (
+            <Button label="Confirmar se terminou" variant="secondary" flat compact onPress={open} />
+          ) : (
+            !isDeleted(other) && <ChatButton booking={detail} loading={isLoading} />
+          )}
+        </View>
+      )}
     </>
   );
 }

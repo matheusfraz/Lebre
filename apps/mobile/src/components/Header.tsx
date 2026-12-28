@@ -45,7 +45,7 @@ export function Header({ title, avatar, onTitlePress, titlePressLabel, right, ba
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             {avatar}
-            <AppText variant="h2" style={{ flex: 1 }} numberOfLines={1}>
+            <AppText variant="h2" color={color} style={{ flex: 1 }} numberOfLines={1}>
               {title}
             </AppText>
           </View>

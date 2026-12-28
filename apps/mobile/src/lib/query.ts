@@ -36,6 +36,7 @@ export const keys = {
   quotes: (orderId: string) => ['quotes', orderId] as const,
   myQuotes: ['quotes', 'mine'] as const,
   bookings: (as: 'client' | 'professional') => ['bookings', as] as const,
+  bookingsWith: (as: 'client' | 'professional', userId: string) => ['bookings', as, userId] as const,
   booking: (id: string) => ['booking', id] as const,
   conversations: ['conversations'] as const,
   messages: (id: string) => ['messages', id] as const,

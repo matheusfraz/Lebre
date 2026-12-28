@@ -1,15 +1,23 @@
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
-import { Children, type ReactNode } from 'react';
+import { Children, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { colors, radius, spacing } from '@/theme';
 import { AppText } from './AppText';
 import { FittedText } from './FittedText';
 import { Sticker } from './Sticker';
 
-/** Rows that belong together in one card, split by thin rules, instead of one card for each. */
-export function ListCard({ children, shadow = false }: { children: ReactNode; shadow?: boolean }) {
+/** Rows that belong together in one card, split by thin rules, instead of one card for each. `top`: a colored line with their title. */
+export function ListCard({
+  children,
+  shadow = false,
+  top,
+}: {
+  children: ReactNode;
+  shadow?: boolean;
+  top?: ComponentProps<typeof Sticker>['top'];
+}) {
   return (
-    <Sticker shadow={shadow}>
+    <Sticker shadow={shadow} top={top}>
       {Children.toArray(children).map((row, i) => (
         <View key={i} style={{ borderTopWidth: i ? 2 : 0, borderColor: colors.purpleSoft }}>
           {row}

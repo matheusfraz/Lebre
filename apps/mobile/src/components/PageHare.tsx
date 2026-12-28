@@ -1,7 +1,6 @@
 import { Image } from 'expo-image';
 import { useWindowDimensions, View } from 'react-native';
 import type { PageName } from '@/theme';
-import { PageEmblem } from './PageEmblem';
 
 interface Hare {
   source: number;
@@ -19,14 +18,11 @@ const HARES: Partial<Record<PageName, Hare>> = {
   home: { source: require('../../assets/images/hare-hello.png'), size: 172, show: 0.79, crop: 1, right: 4 },
   orders: { source: require('../../assets/images/hare-pointing.png'), size: 158, show: 0.82, crop: 1, right: 14 },
   work: { source: require('../../assets/images/hare-electrician.png'), size: 176, show: 0.73, crop: 0.72, right: 30 },
-  chats: { source: require('../../assets/images/hare-gardener.png'), size: 196, show: 0.63, crop: 0.76, right: 14 },
+  chats: { source: require('../../assets/images/hare-hello.png'), size: 180, show: 0.77, crop: 1, right: 6 },
 };
 
 /** Pushes the cut edge of the hare a little under the card, where the round corners cannot show it. */
 const TUCK = 10;
-
-/** Shape behind the hare, on the pages that have one, by the size of its picture: its middle from the left and top, and its side. It fits under the status bar. */
-const EMBLEM = { x: 0.47, y: 0.49, size: 0.95 };
 
 /** Height a page's top needs above its first card for the hare to fit. */
 export function useHareHeight(page: PageName): number {
@@ -41,34 +37,21 @@ export function PageHare({ page, overlap }: { page: PageName; overlap: number })
   const hare = HARES[page];
   if (!hare) return null;
   const size = Math.round(hare.size * Math.min(1, width / 390));
-  const emblem = Math.round(size * EMBLEM.size);
   return (
-    <>
-      <View
-        pointerEvents="none"
-        style={{
-          position: 'absolute',
-          right: hare.right + size * (hare.crop - EMBLEM.x) - emblem / 2,
-          bottom: overlap + size * (hare.show - EMBLEM.y) - emblem / 2,
-        }}
-      >
-        <PageEmblem page={page} size={emblem} />
-      </View>
-      <View
-        pointerEvents="none"
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-        style={{
-          position: 'absolute',
-          right: hare.right,
-          bottom: overlap - TUCK,
-          width: size * hare.crop,
-          height: size * hare.show + TUCK,
-          overflow: 'hidden',
-        }}
-      >
-        <Image source={hare.source} style={{ width: size, height: size }} contentFit="contain" />
-      </View>
-    </>
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        position: 'absolute',
+        right: hare.right,
+        bottom: overlap - TUCK,
+        width: size * hare.crop,
+        height: size * hare.show + TUCK,
+        overflow: 'hidden',
+      }}
+    >
+      <Image source={hare.source} style={{ width: size, height: size }} contentFit="contain" />
+    </View>
   );
 }

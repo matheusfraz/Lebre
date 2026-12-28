@@ -440,6 +440,17 @@ export interface AppNotification {
 }
 
 /** One per (client, professional). `order` is the latest order between them, if any. */
+/** What matters most now between a client and a professional, in this order. */
+export type ConversationStanding =
+  /** The next service still to be finished. */
+  | { kind: 'SERVICE'; scheduledStart: string; startedAt: string | null; completedByProAt: string | null }
+  /** A quote waiting for the client's answer. */
+  | { kind: 'QUOTE'; amountCents: number }
+  /** A direct order waiting for the professional's quote. */
+  | { kind: 'ORDER' }
+  /** They finished a service, and nothing is open now. */
+  | { kind: 'DONE' };
+
 export interface ConversationSummary {
   id: string;
   orderId: string | null;
@@ -449,6 +460,8 @@ export interface ConversationSummary {
   order: { id: string; status: OrderStatus; category: { name: string } } | null;
   /** Order or service still running between the two. While set, the client cannot make another order. */
   activeDeal: { orderId: string; bookingId: string | null } | null;
+  /** Where things stand between the two, for the line under the last message. Null: they never had an order. */
+  standing: ConversationStanding | null;
   client: { name: string | null; photoUrl?: string | null; deletedAt?: string | null };
   professional: { user: { name: string | null; photoUrl?: string | null; deletedAt?: string | null } };
   messages: Message[];

@@ -12,7 +12,7 @@ import { NextService } from './NextService';
 const countOf = (n: number) => `${n} ${n === 1 ? 'serviço' : 'serviços'}`;
 
 /** What only has to stand out is yellow in "Trabalho" and purple in "Pedidos", like the top of each page. */
-const accents = {
+export const accents = {
   professional: { color: colors.yellow, onColor: colors.ink },
   client: { color: colors.purple, onColor: colors.white },
 } as const;

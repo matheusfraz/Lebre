@@ -8,8 +8,6 @@ interface PageStyle {
   /** Text and icons over that color. */
   onColor: string;
   gridLine: string;
-  /** Shape behind the hare, on the pages that have one. */
-  emblem?: string;
   /** Clock and battery of the phone: light over purple, dark over the pastel colors. */
   statusBar: 'light' | 'dark';
 }
@@ -21,6 +19,6 @@ export const pageStyles: Record<PageName, PageStyle> = {
   home: onPurple,
   orders: onPurple,
   work: { color: colors.yellow, onColor: colors.ink, gridLine: '#F2C636', statusBar: 'dark' },
-  chats: { color: colors.category.mint, onColor: colors.ink, gridLine: '#ACE6C4', emblem: '#83DDAA', statusBar: 'dark' },
+  chats: onPurple,
   profile: onPurple,
 };

@@ -183,6 +183,23 @@ export function daysUntilService(iso: string): string | undefined {
   return days === 0 ? 'Hoje' : days === 1 ? 'Amanhã' : `Faltam ${days} dias`;
 }
 
+/** The same, inside a sentence and with the hour: "hoje às 21h", "amanhã às 6h", "27/12 às 9h". */
+export function formatSoon(iso: string): string {
+  const day = daysUntilService(iso);
+  return day === 'Hoje' || day === 'Amanhã' ? `${day.toLowerCase()} às ${formatClock(iso)}` : formatSchedule(iso);
+}
+
+/** "20:34". */
+export const formatTime = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+/** The day of a message: "Hoje", "Ontem", "23/12". */
+export function formatPastDay(iso: string): string {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const day = new Date(iso);
+  return sameDay(day, new Date()) ? 'Hoje' : sameDay(day, yesterday) ? 'Ontem' : formatDay(iso);
+}
+
 /** Until when the client wants the service: "Até 29/12", or "O mais cedo possível" when they set no last day. */
 export const wantedBy = (startBy: string | null) => (startBy ? `Até ${formatDay(startBy)}` : 'O mais cedo possível');
 

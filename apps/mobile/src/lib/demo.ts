@@ -629,6 +629,22 @@ bookings.push({
   client: { id: 'client-5', name: 'Fernando Dias', phone: null },
 });
 
+bookings.push({
+  // A service João finished before the one of today: the chat with him keeps both.
+  ...bookings.find((b) => b.id === 'booking-1')!,
+  id: 'booking-0',
+  orderId: 'order-0',
+  status: 'COMPLETED',
+  scheduledStart: hours(-24 * 9),
+  startedAt: hours(-24 * 9),
+  completedByProAt: hours(-24 * 9 + 2),
+  confirmedByClientAt: hours(-24 * 9 + 3),
+  completedAt: hours(-24 * 9 + 3),
+  createdAt: hours(-24 * 11),
+  order: { type: 'DIRECT', description: 'Trocar a torneira da cozinha.', category: cat('hidraulica'), address: SAMPLE_ADDRESS },
+  quote: { amountCents: 8000, message: null, createdAt: hours(-24 * 12) },
+});
+
 const available: AvailableOrder[] = [
   {
     id: 'avail-1',
@@ -690,6 +706,7 @@ const conversations: ConversationSummary[] = [
     messages: [],
     _count: { messages: 1 },
     activeDeal: null,
+    standing: null,
     blocked: false,
     blockedByMe: false,
   },
@@ -705,6 +722,7 @@ const conversations: ConversationSummary[] = [
     messages: [],
     _count: { messages: 0 },
     activeDeal: null,
+    standing: null,
     blocked: false,
     blockedByMe: false,
   },
@@ -721,6 +739,7 @@ const conversations: ConversationSummary[] = [
     messages: [],
     _count: { messages: 0 },
     activeDeal: null,
+    standing: null,
     blocked: false,
     blockedByMe: false,
   },
@@ -737,6 +756,7 @@ const conversations: ConversationSummary[] = [
     messages: [],
     _count: { messages: 1 },
     activeDeal: null,
+    standing: null,
     blocked: false,
     blockedByMe: false,
   },
@@ -764,6 +784,7 @@ function conversationFor(proId: string, orderId?: string): string {
     messages: [],
     _count: { messages: 0 },
     activeDeal: null,
+    standing: null,
     blocked: false,
     blockedByMe: false,
   };
@@ -779,6 +800,26 @@ function activeDeal(proId: string): ConversationSummary['activeDeal'] {
     (x) => x.type === 'DIRECT' && x.targetProfessional?.userId === proId && (x.status === 'OPEN' || x.status === 'NEGOTIATING'),
   );
   return o ? { orderId: o.id, bookingId: null } : null;
+}
+
+/** Where things stand with this professional (same rule as the API). */
+function standing(proId: string): ConversationSummary['standing'] {
+  const next = bookings
+    .filter((x) => x.professionalId === proId && x.clientId === ME_ID && x.status === 'SCHEDULED')
+    .sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart))[0];
+  if (next)
+    return {
+      kind: 'SERVICE',
+      scheduledStart: next.scheduledStart,
+      startedAt: next.startedAt,
+      completedByProAt: next.completedByProAt,
+    };
+  const looking = orders.filter((o) => o.status === 'OPEN' || o.status === 'NEGOTIATING');
+  const quote = quotes.find((x) => x.professionalId === proId && x.status === 'SENT' && looking.some((o) => o.id === x.orderId));
+  if (quote) return { kind: 'QUOTE', amountCents: quote.amountCents };
+  if (looking.some((o) => o.targetProfessional?.userId === proId)) return { kind: 'ORDER' };
+  const done = bookings.some((x) => x.professionalId === proId && x.clientId === ME_ID && x.status === 'COMPLETED');
+  return done ? { kind: 'DONE' } : null;
 }
 
 /** Adds a message and moves the conversation to the top, as the API orders by last message. */
@@ -1773,7 +1814,10 @@ const routes: [string, RegExp, Handler][] = [
     'GET',
     /^\/bookings$/,
     (_m, _b, q) =>
-      bookings.filter((b) => (q.as === 'professional' ? b.professionalId === ME_ID : b.clientId === ME_ID)).map(bookingSummary),
+      bookings
+        .filter((b) => (q.as === 'professional' ? b.professionalId === ME_ID : b.clientId === ME_ID))
+        .filter((b) => !q.withUserId || (q.as === 'professional' ? b.clientId : b.professionalId) === q.withUserId)
+        .map(bookingSummary),
   ],
   [
     'GET',
@@ -1848,6 +1892,7 @@ const routes: [string, RegExp, Handler][] = [
         ...c,
         messages: (messages[c.id] ?? []).slice(-1),
         activeDeal: activeDeal(c.professionalId),
+        standing: standing(c.professionalId),
         blocked: blocked.has(c.professionalId),
         blockedByMe: blocked.has(c.professionalId),
       })),

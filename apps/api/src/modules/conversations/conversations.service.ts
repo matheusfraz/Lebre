@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import type { AuthUser } from '../../common/types/auth-user';
 import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { PrismaService, type Tx } from '../../database/prisma.service';
-import type { MessageEvent } from '../../generated/prisma/enums.js';
+import type { MessageEvent, OrderStatus } from '../../generated/prisma/enums.js';
 import { withPhotoUrl } from '../../integrations/supabase/photo-url';
 import { StoragePaths, isChatPhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
@@ -10,6 +10,13 @@ import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { isBlockedBetween } from '../safety/blocks';
 import { SendMessageDto } from './dto/send-message.dto';
+
+/** Same as `ConversationStanding` in packages/shared. */
+type ConversationStanding =
+  | { kind: 'SERVICE'; scheduledStart: Date; startedAt: Date | null; completedByProAt: Date | null }
+  | { kind: 'QUOTE'; amountCents: number }
+  | { kind: 'ORDER' }
+  | { kind: 'DONE' };
 
 /**
  * One conversation per (client, professional). The client can start it from the professional's profile,
@@ -37,7 +44,7 @@ export class ConversationsService {
       },
       orderBy: { lastMessageAt: 'desc' },
     });
-    const deals = await this.activeDeals(conversations);
+    const [deals, standings] = await Promise.all([this.activeDeals(conversations), this.standings(conversations)]);
     // A block (either way) keeps the history but hides the composer; `blockedByMe` lets the app offer to undo it.
     const others = conversations.map((c) => (c.clientId === user.id ? c.professionalId : c.clientId));
     const blocks = await this.prisma.block.findMany({
@@ -56,6 +63,7 @@ export class ConversationsService {
       client: withPhotoUrl(this.storage, c.client),
       professional: { user: withPhotoUrl(this.storage, c.professional.user) },
       activeDeal: deals.get(`${c.clientId}:${c.professionalId}`) ?? null,
+      standing: standings.get(`${c.clientId}:${c.professionalId}`) ?? null,
       blocked: byMe.has(others[i]) || me.has(others[i]),
       blockedByMe: byMe.has(others[i]),
     }));
@@ -92,6 +100,51 @@ export class ConversationsService {
     for (const o of orders) deals.set(`${o.clientId}:${o.targetProfessionalId}`, { orderId: o.id, bookingId: null });
     for (const b of bookings) deals.set(`${b.clientId}:${b.professionalId}`, { orderId: b.orderId, bookingId: b.id });
     return deals;
+  }
+
+  /** Where each pair stands, by what matters most: a service to finish, a quote to answer, an order to quote, or a finished service. */
+  private async standings(pairs: { clientId: string; professionalId: string }[]) {
+    const standings = new Map<string, ConversationStanding>();
+    if (!pairs.length) return standings;
+    const where = pairs.map((p) => ({ clientId: p.clientId, professionalId: p.professionalId }));
+    const waiting = { in: ['OPEN', 'NEGOTIATING'] as OrderStatus[] };
+    const [services, quotes, orders, done] = await Promise.all([
+      this.prisma.booking.findMany({
+        where: { OR: where, status: 'SCHEDULED' },
+        select: { clientId: true, professionalId: true, scheduledStart: true, startedAt: true, completedByProAt: true },
+        orderBy: { scheduledStart: 'desc' },
+      }),
+      this.prisma.quote.findMany({
+        where: {
+          status: 'SENT',
+          order: { status: waiting },
+          OR: pairs.map((p) => ({ professionalId: p.professionalId, order: { clientId: p.clientId } })),
+        },
+        select: { professionalId: true, amountCents: true, order: { select: { clientId: true } } },
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.order.findMany({
+        where: {
+          type: 'DIRECT',
+          status: waiting,
+          OR: pairs.map((p) => ({ clientId: p.clientId, targetProfessionalId: p.professionalId })),
+        },
+        select: { clientId: true, targetProfessionalId: true },
+      }),
+      this.prisma.booking.groupBy({ by: ['clientId', 'professionalId'], where: { OR: where, status: 'COMPLETED' } }),
+    ]);
+    // From what matters least to what matters most: the last one written stays. Of the services, the soonest.
+    for (const b of done) standings.set(`${b.clientId}:${b.professionalId}`, { kind: 'DONE' });
+    for (const o of orders) standings.set(`${o.clientId}:${o.targetProfessionalId}`, { kind: 'ORDER' });
+    for (const q of quotes) standings.set(`${q.order.clientId}:${q.professionalId}`, { kind: 'QUOTE', amountCents: q.amountCents });
+    for (const b of services)
+      standings.set(`${b.clientId}:${b.professionalId}`, {
+        kind: 'SERVICE',
+        scheduledStart: b.scheduledStart,
+        startedAt: b.startedAt,
+        completedByProAt: b.completedByProAt,
+      });
+    return standings;
   }
 
   /** Client opens (or reopens) the chat with a professional, with or without an order. */

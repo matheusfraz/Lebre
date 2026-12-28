@@ -6,6 +6,14 @@ import { keys, queryClient } from '@/lib/query';
 export const useBookings = (as: 'client' | 'professional') =>
   useQuery({ queryKey: keys.bookings(as), queryFn: () => api<BookingSummary[]>('/bookings', { query: { as, pageSize: 100 } }) });
 
+/** The services with one person, for the chat with them. `as`: my side of them. */
+export const useBookingsWith = (as: 'client' | 'professional', userId?: string) =>
+  useQuery({
+    queryKey: keys.bookingsWith(as, userId ?? ''),
+    queryFn: () => api<BookingSummary[]>('/bookings', { query: { as, withUserId: userId, pageSize: 100 } }),
+    enabled: !!userId,
+  });
+
 export const useBooking = (id: string) => useQuery({ queryKey: keys.booking(id), queryFn: () => api<BookingDetail>(`/bookings/${id}`) });
 
 /** `done` and `confirm` finish it (professional, client); `not-done` is the client's answer to a professional who finished. */
