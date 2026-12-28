@@ -28,9 +28,9 @@ export function ProOrder({ order: o, refetch, refreshing }: ProOrderProps) {
   const openish = o.status === 'OPEN' || o.status === 'NEGOTIATING';
   const myQuotes = useMyQuotes(!!o.myQuote);
   const myQuote = myQuotes.data?.find((q) => q.id === o.myQuote?.id);
-  // How many quotes an open order has comes with the list of new orders.
+  // How many quotes an open order has comes with the list of new orders. A direct one has no slots, though it is in that list too.
   const available = useAvailableOrders(openish && !direct && !o.myQuote);
-  const taken = available.data?.find((a) => a.id === o.id)?.quote_count;
+  const taken = direct ? undefined : available.data?.find((a) => a.id === o.id)?.quote_count;
   const full = taken !== undefined && taken >= MAX_QUOTES_PER_ORDER;
 
   return (

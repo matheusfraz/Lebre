@@ -1,4 +1,4 @@
-import { type BookingStatus, DIRECT_ORDER_DEADLINE_HOURS, type OrderStatus, type QuoteStatus } from '@lebre/shared';
+import { type BookingStatus, DIRECT_ORDER_DEADLINE_HOURS, type OrderStatus, type OrderType, type QuoteStatus } from '@lebre/shared';
 import { CircleCheck, CircleX, type LucideIcon } from 'lucide-react-native';
 import { colors } from '@/theme';
 
@@ -105,16 +105,18 @@ export function quoteStatusFor(q: {
 
 /**
  * An order as the professional sees it: about their own quote ("Aguardando resposta", "Orçamento aceito"...),
- * never the client's "Aguardando orçamentos".
+ * never the client's "Aguardando orçamentos". A direct order waits only for them: "Esperando seu orçamento".
  */
 export function orderStatusForPro(o: {
+  type: OrderType;
   status: OrderStatus;
   myQuote: { status: QuoteStatus; booking?: { status: BookingStatus } | null } | null;
   declinedAt?: string | null;
 }): StatusStyle {
   if (o.declinedAt) return { label: 'Você recusou este pedido', color: colors.category.coral, icon: CircleX };
   if (o.myQuote) return quoteStatusFor({ ...o.myQuote, order: { status: o.status } });
-  if (o.status === 'OPEN' || o.status === 'NEGOTIATING') return { label: 'Aberto para orçamentos', color: colors.yellow };
+  if (o.status === 'OPEN' || o.status === 'NEGOTIATING')
+    return { label: o.type === 'DIRECT' ? 'Esperando seu orçamento' : 'Aberto para orçamentos', color: colors.yellow };
   if (o.status === 'EXPIRED') return { label: 'Pedido expirado', color: colors.category.coral, icon: CircleX };
   if (o.status === 'CANCELLED') return orderStatus.CANCELLED;
   return { label: 'O cliente escolheu outro profissional', color: colors.lavender };
