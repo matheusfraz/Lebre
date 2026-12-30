@@ -9,6 +9,8 @@ import { SupabaseStorageService } from '../../integrations/supabase/supabase-sto
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { isBlockedBetween } from '../safety/blocks';
+import { suspendedError } from '../sanctions/account-errors';
+import { goodStanding } from '../sanctions/account-standing';
 import { SendMessageDto } from './dto/send-message.dto';
 
 /** Same as `ConversationStanding` in packages/shared. */
@@ -50,21 +52,26 @@ export class ConversationsService {
       this.activeDeals([...conversations, ...others.map((other) => ({ clientId: user.id, professionalId: other }))]),
       this.standings(conversations),
       this.prisma.professionalProfile.findMany({
-        where: { userId: { in: others }, verifiedAt: { not: null }, status: { not: 'SUSPENDED' } },
+        where: { userId: { in: others }, verifiedAt: { not: null }, status: { not: 'SUSPENDED' }, user: goodStanding() },
         select: { userId: true },
       }),
     ]);
     const canSell = new Set(sellers.map((p) => p.userId));
     // A block (either way) keeps the history but hides the composer; `blockedByMe` lets the app offer to undo it.
-    const blocks = await this.prisma.block.findMany({
-      where: {
-        OR: [
-          { blockerId: user.id, blockedId: { in: others } },
-          { blockedId: user.id, blockerId: { in: others } },
-        ],
-      },
-      select: { blockerId: true, blockedId: true },
-    });
+    const [blocks, bannedOthers] = await Promise.all([
+      this.prisma.block.findMany({
+        where: {
+          OR: [
+            { blockerId: user.id, blockedId: { in: others } },
+            { blockedId: user.id, blockerId: { in: others } },
+          ],
+        },
+        select: { blockerId: true, blockedId: true },
+      }),
+      // Someone banned reads and answers nothing: same as a block, and the other side is not told why.
+      this.prisma.user.findMany({ where: { id: { in: others }, bannedAt: { not: null } }, select: { id: true } }),
+    ]);
+    const banned = new Set(bannedOthers.map((u) => u.id));
     const byMe = new Set(blocks.filter((b) => b.blockerId === user.id).map((b) => b.blockedId));
     const me = new Set(blocks.filter((b) => b.blockedId === user.id).map((b) => b.blockerId));
     return conversations.map((c, i) => ({
@@ -75,7 +82,7 @@ export class ConversationsService {
       canOrder: c.clientId === user.id || canSell.has(others[i]),
       myDeal: deals.get(`${user.id}:${others[i]}`) ?? null,
       standing: standings.get(`${c.clientId}:${c.professionalId}`) ?? null,
-      blocked: byMe.has(others[i]) || me.has(others[i]),
+      blocked: byMe.has(others[i]) || me.has(others[i]) || banned.has(others[i]),
       blockedByMe: byMe.has(others[i]),
     }));
   }
@@ -161,7 +168,9 @@ export class ConversationsService {
   /** Client opens (or reopens) the chat with a professional, with or without an order. */
   async start(client: AuthUser, professionalId: string) {
     if (client.id === professionalId) throw new BadRequestException('Você não pode mandar mensagem para si mesmo.');
-    const pro = await this.prisma.professionalProfile.count({ where: { userId: professionalId, user: { deletedAt: null } } });
+    const pro = await this.prisma.professionalProfile.count({
+      where: { userId: professionalId, user: { deletedAt: null, bannedAt: null } },
+    });
     if (!pro) throw new NotFoundException('Professional not found');
     if (await isBlockedBetween(this.prisma, client.id, professionalId))
       throw new ForbiddenException('Não é possível mandar mensagens para esta pessoa.');
@@ -193,6 +202,7 @@ export class ConversationsService {
   async createPhotoUploadUrl(user: AuthUser, id: string) {
     const conversation = await this.findParticipant(user, id);
     await this.assertNotBlocked(user, conversation);
+    await this.assertMayWrite(user, conversation);
     return this.storage.createUploadUrl('private', StoragePaths.chatPhoto(id));
   }
 
@@ -206,6 +216,7 @@ export class ConversationsService {
     }
     // Blocked either way: the chat stays readable, nothing new goes through.
     await this.assertNotBlocked(user, conversation);
+    await this.assertMayWrite(user, conversation);
 
     const [message] = await this.prisma.$transaction([
       this.prisma.message.create({ data: { conversationId: id, authorId: user.id, text: dto.text, photoPath: dto.photoPath } }),
@@ -322,8 +333,24 @@ export class ConversationsService {
 
   private async assertNotBlocked(user: AuthUser, conversation: { clientId: string; professionalId: string }): Promise<void> {
     const other = conversation.clientId === user.id ? conversation.professionalId : conversation.clientId;
-    if (await isBlockedBetween(this.prisma, user.id, other))
+    const banned = await this.prisma.user.count({ where: { id: other, bannedAt: { not: null } } });
+    if (banned || (await isBlockedBetween(this.prisma, user.id, other)))
       throw new ForbiddenException('Não é possível mandar mensagens para esta pessoa.');
+  }
+
+  /** While suspended a person only writes to whoever they still have a booked service with, to be able to finish it. */
+  private async assertMayWrite(user: AuthUser, { clientId, professionalId }: { clientId: string; professionalId: string }): Promise<void> {
+    if (!user.suspendedUntil) return;
+    const booked = await this.prisma.booking.count({
+      where: {
+        status: 'SCHEDULED',
+        OR: [
+          { clientId, professionalId },
+          { clientId: professionalId, professionalId: clientId },
+        ],
+      },
+    });
+    if (!booked) throw suspendedError(user.suspendedUntil, 'Até lá você só conversa com quem tem serviço marcado com você.');
   }
 
   private async findParticipant(user: AuthUser, id: string) {

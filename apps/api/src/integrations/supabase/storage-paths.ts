@@ -13,6 +13,7 @@ export const StoragePaths = {
   profilePhoto: (userId: string) => `profiles/${userId}/${randomUUID()}.jpg`,
   orderPhoto: (userId: string) => `orders/${userId}/${randomUUID()}.jpg`,
   chatPhoto: (conversationId: string) => `conversations/${conversationId}/${randomUUID()}.jpg`,
+  reportPhoto: (userId: string) => `reports/${userId}/${randomUUID()}.jpg`,
   verificationFolder: (userId: string) => `verifications/${userId}/${randomUUID()}`,
   verificationFile: (folder: string, file: VerificationFile) => `${folder}/${file}.jpg`,
 };
@@ -21,6 +22,7 @@ const matches = (path: string, pattern: string) => new RegExp(`^${pattern}$`).te
 
 export const isProfilePhotoPath = (path: string, userId: string) => matches(path, `profiles/${userId}/${UUID}\\.jpg`);
 export const isOrderPhotoPath = (path: string, userId: string) => matches(path, `orders/${userId}/${UUID}\\.jpg`);
+export const isReportPhotoPath = (path: string, userId: string) => matches(path, `reports/${userId}/${UUID}\\.jpg`);
 export const isChatPhotoPath = (path: string, conversationId: string) => matches(path, `conversations/${conversationId}/${UUID}\\.jpg`);
 
 /** The three verification files must sit in one folder created for this user, each with its own name. */

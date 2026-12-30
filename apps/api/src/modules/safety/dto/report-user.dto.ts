@@ -1,19 +1,30 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { BusinessRules } from '../../../config/business-rules';
 
 export const REPORT_REASONS = ['HARASSMENT', 'SCAM', 'FAKE_PROFILE', 'SPAM', 'OTHER'] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 
-export class ReportUserDto {
-  @ApiProperty({ enum: REPORT_REASONS, description: 'Assédio, golpe, perfil falso, spam or outro.' })
-  @IsIn(REPORT_REASONS)
-  reason: ReportReason;
-
+/** More about an open report: a text, images or both. */
+export class AddToReportDto {
   @ApiPropertyOptional({ maxLength: 1000, description: 'What happened, in the reporter’s words.' })
   @IsOptional()
   @IsString()
   @MaxLength(1000)
   details?: string;
+
+  @ApiPropertyOptional({ type: [String], description: 'Paths returned by POST /users/me/report-photos/upload-url' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(BusinessRules.MAX_REPORT_PHOTOS)
+  @IsString({ each: true })
+  photoPaths?: string[];
+}
+
+export class ReportUserDto extends AddToReportDto {
+  @ApiProperty({ enum: REPORT_REASONS, description: 'Assédio, golpe, perfil falso, spam or outro.' })
+  @IsIn(REPORT_REASONS)
+  reason: ReportReason;
 
   @ApiPropertyOptional({ description: 'Also block the person (the app checks it by default).' })
   @IsOptional()

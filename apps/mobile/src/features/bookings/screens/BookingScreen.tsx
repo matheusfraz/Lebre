@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { CalendarCheck, MessageCircle, Phone, Star, Wrench, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Linking, View } from 'react-native';
-import { AppText, Button, ErrorState, Loading, PersonRow, StepsPage } from '@/components';
+import { AppText, Button, ErrorState, Loading, PersonRow, StepsPage, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useOrder, useReopenOrder } from '@/features/orders/api';
 import { OrderBrief } from '@/features/orders/components/OrderBrief';
@@ -12,6 +12,7 @@ import { isCurrentService, stepsOf } from '@/features/orders/service';
 import { bookingStatusFor, daysUntilService, isDeleted, personFirstName, personName } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { useBooking } from '../api';
+import { FinishedService } from '../components/FinishedService';
 import { CancelService } from '../components/CancelService';
 import { Note } from '../components/Note';
 import { ClientAnswer, GivenReview, MyReview, UnderWay } from '../components/ServiceProgress';
@@ -86,6 +87,8 @@ export function BookingScreen() {
       : running
         ? 'Serviço em andamento'
         : bookingStatusFor(b, !isPro).label;
+  // For the client, once it ended, the review is what matters: the rest folds into one line.
+  const finished = !isPro && (waiting || b.status === 'COMPLETED');
   const away = booked ? daysUntilService(b.scheduledStart) : undefined;
 
   return (
@@ -111,79 +114,96 @@ export function BookingScreen() {
             {away && <AppText color={colors.muted}>{away}</AppText>}
           </View>
 
-          <ServiceTicket booking={b} isPro={isPro}>
-            {booked &&
-              (isPro ? <TypeCode booking={b} other={first} onStale={refresh} /> : <ShowCode code={b.startCode ?? ''} other={first} />)}
-            <>
-              <PersonRow
-                name={personName(otherPerson, isPro ? 'Cliente' : 'Profissional')}
-                photoUrl={otherPerson.photoUrl}
-                deleted={gone}
-                value={formatBRL(b.quote.amountCents)}
-                onPress={gone ? undefined : () => router.push(isPro ? `/users/${b.clientId}` : `/professionals/${b.professionalId}`)}
-              />
-              {/* What was agreed, as the professional sent it, for both sides to check. */}
-              {b.quote.message && !fell && <AppText>“{b.quote.message}”</AppText>}
-              {running && !gone && (
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-                  {phoneDigits && (
+          {finished && (
+            <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
+              {waiting && <ClientAnswer booking={b} onStale={refresh} />}
+              {showReview && <MyReview booking={b} isPro={isPro} other={first} mine={mine} />}
+              {theirs && (
+                <>
+                  <AppText variant="h3">{`A nota que ${first || 'o profissional'} te deu`}</AppText>
+                  <GivenReview review={theirs} />
+                </>
+              )}
+              {!waiting && !showReview && !theirs && <AppText color={colors.muted}>O prazo para avaliar este serviço acabou.</AppText>}
+            </Sticker>
+          )}
+
+          <FinishedService booking={b} fold={finished}>
+            <ServiceTicket booking={b} isPro={isPro}>
+              {booked &&
+                (isPro ? <TypeCode booking={b} other={first} onStale={refresh} /> : <ShowCode code={b.startCode ?? ''} other={first} />)}
+              <>
+                <PersonRow
+                  name={personName(otherPerson, isPro ? 'Cliente' : 'Profissional')}
+                  photoUrl={otherPerson.photoUrl}
+                  deleted={gone}
+                  value={formatBRL(b.quote.amountCents)}
+                  onPress={gone ? undefined : () => router.push(isPro ? `/users/${b.clientId}` : `/professionals/${b.professionalId}`)}
+                />
+                {/* What was agreed, as the professional sent it, for both sides to check. */}
+                {b.quote.message && !fell && <AppText>“{b.quote.message}”</AppText>}
+                {running && !gone && (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                    {phoneDigits && (
+                      <Button
+                        label="Ligar"
+                        icon={Phone}
+                        variant="outline"
+                        flat
+                        compact
+                        style={{ flexGrow: 1 }}
+                        onPress={() => Linking.openURL(`tel:+${phoneDigits}`)}
+                      />
+                    )}
                     <Button
-                      label="Ligar"
-                      icon={Phone}
+                      label="Conversar"
+                      icon={MessageCircle}
                       variant="outline"
                       flat
                       compact
                       style={{ flexGrow: 1 }}
-                      onPress={() => Linking.openURL(`tel:+${phoneDigits}`)}
+                      onPress={() => router.push(b.conversationId ? `/chats/${b.conversationId}` : '/chats')}
                     />
-                  )}
-                  <Button
-                    label="Conversar"
-                    icon={MessageCircle}
-                    variant="outline"
-                    flat
-                    compact
-                    style={{ flexGrow: 1 }}
-                    onPress={() => router.push(b.conversationId ? `/chats/${b.conversationId}` : '/chats')}
+                  </View>
+                )}
+                {late && !isPro && (
+                  <Note
+                    title={`${first || 'O profissional'} não chegou?`}
+                    text="Se preferir não esperar, cancele. Não conta na sua porcentagem."
+                  >
+                    {cancelButton(true)}
+                  </Note>
+                )}
+                {running && !booked && !waiting && <UnderWay booking={b} isPro={isPro} other={first} onStale={refresh} />}
+                {fell && <HowItEnded booking={b} meId={me?.id} other={first} />}
+                {over && order.data && (
+                  <ReopenButton
+                    order={order.data}
+                    loading={reopen.isPending}
+                    onPress={() => reopen.mutate(b.orderId, { onSuccess: openOrder, onError: onReopenError })}
                   />
-                </View>
-              )}
-              {late && !isPro && (
-                <Note
-                  title={`${first || 'O profissional'} não chegou?`}
-                  text="Se preferir não esperar, cancele. Não conta na sua porcentagem."
-                >
-                  {cancelButton(true)}
-                </Note>
-              )}
-              {running && !booked && !waiting && <UnderWay booking={b} isPro={isPro} other={first} onStale={refresh} />}
-              {fell && <HowItEnded booking={b} meId={me?.id} other={first} />}
-              {over && order.data && (
-                <ReopenButton
-                  order={order.data}
-                  loading={reopen.isPending}
-                  onPress={() => reopen.mutate(b.orderId, { onSuccess: openOrder, onError: onReopenError })}
-                />
-              )}
-              {fell && !isPro && order.data && !over && <Button flat compact label="Ver o pedido" variant="outline" onPress={openOrder} />}
-            </>
-            {waiting && !isPro && <ClientAnswer booking={b} onStale={refresh} />}
-            {showReview && <MyReview booking={b} isPro={isPro} other={first} mine={mine} />}
-            {theirs && (
-              <>
-                <AppText variant="h3">{isPro ? 'A nota que você recebeu' : `A nota que ${first || 'o profissional'} te deu`}</AppText>
-                <GivenReview review={theirs} />
+                )}
+                {fell && !isPro && order.data && !over && (
+                  <Button flat compact label="Ver o pedido" variant="outline" onPress={openOrder} />
+                )}
               </>
-            )}
-          </ServiceTicket>
+              {!finished && showReview && <MyReview booking={b} isPro={isPro} other={first} mine={mine} />}
+              {!finished && theirs && (
+                <>
+                  <AppText variant="h3">{isPro ? 'A nota que você recebeu' : `A nota que ${first || 'o profissional'} te deu`}</AppText>
+                  <GivenReview review={theirs} />
+                </>
+              )}
+            </ServiceTicket>
 
-          <OrderBrief
-            title={isPro ? 'Pedido do cliente' : 'Seu pedido'}
-            orderId={b.orderId}
-            description={b.order.description}
-            categorySlug={b.order.category.slug}
-            photoUrl={order.data?.photoUrls[0]}
-          />
+            <OrderBrief
+              title={isPro ? 'Pedido do cliente' : 'Seu pedido'}
+              orderId={b.orderId}
+              description={b.order.description}
+              categorySlug={b.order.category.slug}
+              photoUrl={order.data?.photoUrls[0]}
+            />
+          </FinishedService>
 
           {booked && !isPro && (
             <AppText variant="small" color={colors.muted}>
@@ -202,6 +222,9 @@ function HowItEnded({ booking: b, meId, other }: { booking: BookingDetail; meId?
   const weight = b.blamedId === meId ? 'Conta na sua porcentagem de serviços cumpridos.' : 'Não conta na sua porcentagem.';
   if (b.status === 'NO_SHOW')
     return <Note title="O código não foi digitado" text={`Sem o código, o serviço terminou às 23h59. ${weight}`} />;
+  // Nobody cancelled it: the Lebre did, when it banned one of the two.
+  if (!b.cancelledById)
+    return <Note title="Serviço cancelado pelo Lebre" text={`Um de vocês não pôde continuar no aplicativo. ${weight}`} />;
   return (
     <Note
       title={b.cancelledById === meId ? 'Você cancelou' : `${other || 'A outra pessoa'} cancelou`}

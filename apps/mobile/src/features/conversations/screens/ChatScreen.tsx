@@ -4,7 +4,18 @@ import { ClipboardPlus, Info, SendHorizontal, ShieldBan, UserRound, UserX, type 
 import { useMemo, useState, type ReactNode } from 'react';
 import { Alert, FlatList, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText, Avatar, Button, GridBackground, Header, IconButton, KeyboardFit, Loading, PAGE_MARGIN } from '@/components';
+import {
+  AppText,
+  Avatar,
+  Button,
+  GridBackground,
+  Header,
+  IconButton,
+  KeyboardFit,
+  Loading,
+  PAGE_MARGIN,
+  useAndroidLetterSize,
+} from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useBookingsWith } from '@/features/bookings/api';
 import { OrderModal } from '@/features/orders/components/OrderModal';
@@ -73,6 +84,7 @@ export function ChatScreen() {
         setText(value);
         if (e instanceof ApiError && e.status === 409)
           Alert.alert('Conta excluída', 'Esta pessoa excluiu a conta e não recebe mais mensagens.');
+        else if (e instanceof ApiError && e.code === 'account_suspended') Alert.alert('Mensagem não enviada', e.message);
         else if (e instanceof ApiError && e.status === 403)
           Alert.alert('Mensagem não enviada', 'Não é possível mandar mensagens nesta conversa.');
         else Alert.alert('Mensagem não enviada', 'Tente de novo em instantes.');
@@ -293,6 +305,7 @@ function Composer({
   orderOpen: boolean;
 }) {
   const empty = !text.trim();
+  const letters = useAndroidLetterSize();
   return (
     <View
       style={{
@@ -304,6 +317,7 @@ function Composer({
       }}
     >
       <TextInput
+        allowFontScaling={letters === undefined}
         value={text}
         onChangeText={onChange}
         placeholder="Mensagem"
@@ -319,7 +333,7 @@ function Composer({
           backgroundColor: colors.white,
           paddingHorizontal: spacing.lg,
           paddingTop: 13,
-          fontSize: 16,
+          fontSize: 16 * (letters ?? 1),
           color: colors.text,
         }}
       />

@@ -15,6 +15,7 @@ import { assertTakesNewWork, isDirectTo } from '../professionals/takes-work';
 import { RankingService } from '../ranking/ranking.service';
 import { shownMetrics } from '../ranking/shown-rating';
 import { isBlockedBetween, notBlockedBy } from '../safety/blocks';
+import { goodStanding } from '../sanctions/account-standing';
 import { AcceptQuoteDto } from './dto/accept-quote.dto';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 import { nextNoQuoteStageAt } from '../orders/deadlines';
@@ -221,6 +222,9 @@ export class QuotesService {
       if (start <= new Date()) throw new BadRequestException('Esse horário já passou.');
       if (await isBlockedBetween(tx, client.id, quote.professionalId))
         throw new ForbiddenException('Você não pode contratar este profissional.');
+      // Their quotes were withdrawn with the suspension or ban: this is for one of the two that happened a moment ago.
+      if (await tx.user.count({ where: { id: { in: [client.id, quote.professionalId] }, NOT: goodStanding() } }))
+        throw new BadRequestException('Este orçamento não pode ser aceito agora.');
 
       await this.capacity.lock(quote.professionalId, tx);
       if (!(await this.capacity.hasFreeSlot(quote.professionalId, tx))) {

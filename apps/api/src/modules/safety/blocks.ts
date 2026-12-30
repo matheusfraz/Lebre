@@ -33,6 +33,10 @@ export const notBlockedWith = (userId: string): Prisma.UserWhereInput => ({
 /** Prisma filter for a user `userId` did not block: people I blocked disappear for me (one direction only). */
 export const notBlockedBy = (userId: string): Prisma.UserWhereInput => ({ blocksReceived: { none: { blockerId: userId } } });
 
+/** Raw SQL condition: `userId` did not block `other` (a column): people I blocked disappear for me (one direction only). */
+export const notBlockedBySql = (userId: string, other: Prisma.Sql) =>
+  Prisma.sql`NOT EXISTS (SELECT 1 FROM blocks bl WHERE bl.blocker_id = ${userId}::uuid AND bl.blocked_id = ${other})`;
+
 /** Raw SQL condition: no block between the two users, given as SQL (a column or a parameter). */
 export const notBlockedSql = (a: Prisma.Sql, b: Prisma.Sql) => Prisma.sql`NOT EXISTS (
   SELECT 1 FROM blocks bl

@@ -65,7 +65,7 @@ export class SubscriptionsService {
   }
 
   /** What the app shows: status, dates, the way to pay (the card's brand and last digits only, or the next Pix) and whether the CPF is still needed. */
-  async getMine(pro: AuthUser) {
+  async getMine(pro: Pick<AuthUser, 'id'>) {
     const subscription = await this.prisma.subscription.findUnique({
       where: { professionalId: pro.id },
       include: { payments: { orderBy: { createdAt: 'desc' }, take: 12 } },
@@ -378,7 +378,7 @@ export class SubscriptionsService {
    * without a card, they are warned and paused); with a month already paid, they work until the end of its last day (`accessEndOf`).
    * A payment that is late is not owed time: they are paused at once.
    */
-  async cancel(pro: AuthUser) {
+  async cancel(pro: Pick<AuthUser, 'id'>) {
     let subscription = await this.find(pro.id);
     if (subscription.asaasSubscriptionId) {
       // A payment made a moment ago counts before anything is taken away.

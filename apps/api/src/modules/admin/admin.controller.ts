@@ -6,13 +6,16 @@ import { AdminWithoutMfa, Roles } from '../../common/decorators/roles.decorator'
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
+import { AccountSanctionsService } from './account-sanctions.service';
 import { AdminService } from './admin.service';
 import { SignInCodeDto } from './dto/sign-in-code.dto';
+import { ListSanctionsDto } from './dto/list-sanctions.dto';
 import { ListUsersDto } from './dto/list-users.dto';
 import { SignupsDto } from './dto/signups.dto';
 import { ListVerificationsDto } from './dto/list-verifications.dto';
 import { CloseReportDto, ListReportsDto } from './dto/report.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
+import { SanctionUserDto } from './dto/sanction-user.dto';
 import { UpdateQueueItemDto } from './dto/update-queue-item.dto';
 
 @ApiTags('admin')
@@ -25,7 +28,10 @@ import { UpdateQueueItemDto } from './dto/update-queue-item.dto';
 @Roles('admin')
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly sanctions: AccountSanctionsService,
+  ) {}
 
   /** Signed out on purpose: the e-mail code is sent only if the e-mail may get in, with the same answer for all. */
   @Post('sign-in-code')
@@ -56,6 +62,30 @@ export class AdminController {
   @Get('users')
   users(@Query() query: ListUsersDto) {
     return this.admin.listUsers(query);
+  }
+
+  /** One account: how it stands, every warning, suspension and ban, and what a new one would close. */
+  @Get('users/:id')
+  user(@Param('id', ParseUUIDPipe) id: string) {
+    return this.sanctions.account(id);
+  }
+
+  /** Warns, suspends or bans. The person reads the reason. */
+  @Post('users/:id/sanctions')
+  sanctionUser(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SanctionUserDto) {
+    return this.sanctions.apply(user, id, dto);
+  }
+
+  /** Who is suspended or banned now, or what was given before. */
+  @Get('sanctions')
+  listSanctions(@Query() query: ListSanctionsDto) {
+    return this.sanctions.list(query);
+  }
+
+  /** Undoes a warning, a suspension or a ban. */
+  @Post('sanctions/:id/lift')
+  liftSanction(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.sanctions.lift(user, id);
   }
 
   @Get('actions')
@@ -96,6 +126,11 @@ export class AdminController {
   @Get('reports')
   reports(@Query() query: ListReportsDto) {
     return this.admin.listReports(query);
+  }
+
+  @Get('reports/:id/photos')
+  reportPhotos(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.admin.getReportPhotos(user, id);
   }
 
   @Patch('reports/:id')

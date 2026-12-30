@@ -86,6 +86,26 @@ export interface Me {
    */
   pendingConsents: LegalDocument[];
   professional: MeProfessional | null;
+  /** Suspended by the admin now. Null when not, and once it ended. */
+  suspension: AccountSuspension | null;
+  /** Warnings and suspensions not read yet, oldest first. Each shows until `POST /users/me/notices/:id/seen`. */
+  notices: AccountNotice[];
+}
+
+export interface AccountSuspension {
+  /** Written by the admin, for the person. */
+  reason: string;
+  /** The midnight after its last day, in Brasília. */
+  endsAt: string;
+}
+
+export interface AccountNotice {
+  id: string;
+  kind: 'WARNING' | 'SUSPENSION';
+  reason: string;
+  /** Suspension only. */
+  endsAt: string | null;
+  createdAt: string;
 }
 
 /** The latest identity documents a professional sent: under review, approved, or refused with the reason (send again). */
@@ -149,7 +169,10 @@ export interface ProfessionalNameResult extends ProfessionalSearchResult {
 /** A professional the client saved with the heart. Same card as search. */
 export type FavoriteProfessional = ProfessionalSearchResult;
 
-/** Average stars professionals gave a client. `average` is null below 3 ratings: the app shows "Novo no Lebre". */
+/**
+ * Average stars professionals gave a client. Each professional counts once, so `count` is how many of them rated.
+ * `average` is null below 3: the app shows "Novo no Lebre".
+ */
 export interface ClientRating {
   average: number | null;
   count: number;
@@ -163,12 +186,15 @@ export interface ClientCard {
   deletedAt?: string | null;
 }
 
+/** Someone's latest review: each person shows once on a profile. */
 export interface ReviewItem {
   stars: number;
   comment: string | null;
-  /** Whether it rates my work as a professional or me as a client (stars only). Only in my own reviews. */
+  /** Whether it rates the person's work as a professional or them as a client (stars only). */
   about?: 'PROFESSIONAL' | 'CLIENT';
   createdAt: string;
+  /** Services the two completed together: the app shows "4 serviços juntos" from 2. */
+  services: number;
   /** Who wrote it: the app opens their public profile (`GET /users/:id/profile`). */
   author: { id: string; name: string | null; photoUrl: string | null; isProfessional: boolean; deletedAt?: string | null };
 }
@@ -196,7 +222,7 @@ export interface PublicUserProfile {
   blockedByMe: boolean;
 }
 
-/** Reviews other people left about me, with the plain average of the stars. */
+/** Reviews other people left about me. `average` and `count` are about my work, each person counting once. */
 export interface MyReviews {
   average: number | null;
   count: number;
@@ -487,6 +513,20 @@ export interface BlockedUser {
 
 /** Why a person is reported from their profile menu. */
 export type ReportReason = 'HARASSMENT' | 'SCAM' | 'FAKE_PROFILE' | 'SPAM' | 'OTHER';
+
+/** One of my reports (Perfil > Minhas denúncias). Closed says only that it was analyzed, never the outcome. */
+export interface MyReport {
+  id: string;
+  reason: ReportReason;
+  details: string | null;
+  /** Images in it now, with the added ones (up to MAX_REPORT_PHOTOS). Deleted some days after it is closed. */
+  photoCount: number;
+  status: 'OPEN' | 'CLOSED';
+  createdAt: string;
+  target: { id: string; name: string | null; photoUrl: string | null; deletedAt: string | null };
+  /** What I added while it was open, oldest first. */
+  additions: { id: string; details: string | null; photoCount: number; createdAt: string }[];
+}
 
 /** Answer of blocking (also of a report that blocks): services still booked between the two are not cancelled. */
 export interface BlockResult {

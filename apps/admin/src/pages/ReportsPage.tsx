@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react';
+import { AccountModal } from '../components/AccountModal';
 import { Modal } from '../components/Modal';
+import { OutcomeBadge } from '../components/OutcomeBadge';
 import { PersonCard } from '../components/PersonCard';
 import { Segmented } from '../components/Segmented';
 import { api, errorText } from '../lib/api';
-import { fmtDateTime, since } from '../lib/format';
+import { fmtDate, fmtDateTime, since } from '../lib/format';
 import type { Report } from '../lib/types';
 import { useLoad } from '../lib/useLoad';
 
@@ -17,11 +19,14 @@ const REASONS: Record<string, string> = {
   OTHER: 'Outro motivo',
 };
 
+const images = (n: number) => (n === 1 ? '1 imagem' : `${n} imagens`);
+
 /** Reports made from the "⋯" menu of a profile in the app. */
 export function ReportsPage() {
   const [tab, setTab] = useState<Tab>('OPEN');
   const { data, error, loading, reload } = useLoad(useCallback(() => api<Report[]>(`/admin/reports?status=${tab}`), [tab]));
   const [open, setOpen] = useState<Report | null>(null);
+  const [account, setAccount] = useState<string | null>(null);
 
   return (
     <div className="stack-lg">
@@ -49,14 +54,17 @@ export function ReportsPage() {
                   {REASONS[r.reason] ?? r.reason}
                 </span>{' '}
                 contra {r.target.name ?? 'Sem nome'}
-                {r.reportsAgainstTarget > 1 && <span className="badge yellow">{r.reportsAgainstTarget} denúncias contra essa pessoa</span>}
+                {r.reportedByPeople > 1 && <span className="badge yellow">{r.reportedByPeople} pessoas denunciaram</span>}
               </h3>
               {r.details && <p className="quote small">{r.details}</p>}
-              <p className="muted small">Feita por {r.author.name ?? 'Sem nome'}</p>
+              <p className="muted small">
+                Feita por {r.author.name ?? 'Sem nome'}
+                {r.photoCount > 0 && <> · {images(r.photoCount)}</>}
+                {r.additions.length > 0 && <> · completada em {fmtDateTime(r.additions.at(-1)!.createdAt)}</>}
+              </p>
               {r.status !== 'OPEN' && (
                 <p className="small">
-                  {r.status === 'REVIEWED' ? <span className="badge green">Resolvida</span> : <span className="badge gray">Arquivada</span>}{' '}
-                  em {fmtDateTime(r.reviewedAt)}
+                  Resultado: <OutcomeBadge report={r} /> em {fmtDateTime(r.reviewedAt)}
                   {r.resolutionNote && <> · “{r.resolutionNote}”</>}
                 </p>
               )}
@@ -65,14 +73,22 @@ export function ReportsPage() {
               <span className="muted small" title={fmtDateTime(r.createdAt)}>
                 {since(r.createdAt)}
               </span>
-              <button className={r.status === 'OPEN' ? 'primary' : 'ghost'} onClick={() => setOpen(r)}>
-                {r.status === 'OPEN' ? 'Analisar' : 'Ver'}
-              </button>
+              <div className="row">
+                {r.sanction && (
+                  <button className="ghost" onClick={() => setAccount(r.targetId)}>
+                    Ver conta
+                  </button>
+                )}
+                <button className={r.status === 'OPEN' ? 'primary' : 'ghost'} onClick={() => setOpen(r)}>
+                  {r.status === 'OPEN' ? 'Analisar' : 'Ver denúncia'}
+                </button>
+              </div>
             </div>
           </article>
         ))}
       </div>
 
+      {account && <AccountModal id={account} onClose={() => setAccount(null)} onChanged={() => void reload()} />}
       {open && (
         <ReportModal
           report={open}
@@ -91,6 +107,7 @@ function ReportModal({ report: r, onClose, onDone }: { report: Report; onClose: 
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [punishing, setPunishing] = useState(false);
 
   async function close(status: 'REVIEWED' | 'DISMISSED') {
     setBusy(true);
@@ -104,16 +121,44 @@ function ReportModal({ report: r, onClose, onDone }: { report: Report; onClose: 
     }
   }
 
+  // Punishing from here closes the report as resolved: back to the list, read again.
+  if (punishing)
+    return (
+      <AccountModal
+        id={r.targetId}
+        reportId={r.status === 'OPEN' ? r.id : undefined}
+        onClose={() => setPunishing(false)}
+        onChanged={onDone}
+      />
+    );
+
   return (
     <Modal title={`Denúncia: ${REASONS[r.reason] ?? r.reason}`} onClose={onClose} wide>
       <div className="stack">
         <p className="muted small">Feita em {fmtDateTime(r.createdAt)}</p>
         {r.details ? <p className="quote">{r.details}</p> : <p className="muted">A pessoa não escreveu detalhes.</p>}
+        {r.additions.map((a) => (
+          <div key={a.id}>
+            <p className="muted small">
+              Completada em {fmtDateTime(a.createdAt)}
+              {a.photoCount > 0 && <> · mais {images(a.photoCount)}</>}
+            </p>
+            {a.details && <p className="quote">{a.details}</p>}
+          </div>
+        ))}
+        <ReportPhotos report={r} />
         <div className="grid-2">
           <PersonCard
             title="Denunciado"
             person={r.target}
-            extra={`${r.reportsAgainstTarget} ${r.reportsAgainstTarget === 1 ? 'denúncia' : 'denúncias'} no total`}
+            extra={r.reportedByPeople === 1 ? '1 pessoa denunciou' : `${r.reportedByPeople} pessoas diferentes denunciaram`}
+            action={
+              !r.target.deletedAt && (
+                <button className="danger-ghost row-button" onClick={() => setPunishing(true)}>
+                  Avisar, suspender ou banir
+                </button>
+              )
+            }
           />
           <PersonCard title="Quem denunciou" person={r.author} />
         </div>
@@ -139,17 +184,70 @@ function ReportModal({ report: r, onClose, onDone }: { report: Report; onClose: 
               </button>
             </div>
             <p className="muted small">
-              “Resolvida”: você conferiu e tomou alguma providência. “Arquivar”: não havia nada de errado. Nenhum dos dois avisa as pessoas.
+              “Resolvida”: você conferiu e tomou alguma providência fora do painel. Se avisar, suspender ou banir por aqui, ela já fica
+              resolvida. “Arquivar”: não havia nada de errado. Nenhum dos dois avisa as pessoas.
             </p>
             {error && <p className="error">{error}</p>}
           </section>
         ) : (
           <p className="small">
-            {r.status === 'REVIEWED' ? 'Resolvida' : 'Arquivada'} em {fmtDateTime(r.reviewedAt)}
+            <OutcomeBadge report={r} /> em {fmtDateTime(r.reviewedAt)}
             {r.resolutionNote && <> · “{r.resolutionNote}”</>}
           </p>
         )}
       </div>
     </Modal>
+  );
+}
+
+/** The images of a report, behind a button: opening them is written to the history. */
+function ReportPhotos({ report: r }: { report: Report }) {
+  const [urls, setUrls] = useState<string[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  async function show() {
+    setLoading(true);
+    setError('');
+    try {
+      setUrls((await api<{ urls: string[] }>(`/admin/reports/${r.id}/photos`)).urls);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (r.photosDeletedAt) {
+    return (
+      <p className="muted small">As imagens foram apagadas em {fmtDate(r.photosDeletedAt)}, 30 dias depois de a denúncia ser fechada.</p>
+    );
+  }
+  if (r.photoCount === 0) return null;
+  if (!urls) {
+    return (
+      <div className="stack">
+        <div className="docs-locked">
+          <p className="muted small">Abrir as imagens fica registrado no histórico (LGPD).</p>
+          <button className="ghost" onClick={() => void show()} disabled={loading}>
+            {loading ? 'Abrindo…' : `Ver ${images(r.photoCount)}`}
+          </button>
+        </div>
+        {error && <p className="error">{error}</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="stack">
+      <div className="docs">
+        {urls.map((src, i) => (
+          <a key={src} className="doc" href={src} target="_blank" rel="noopener noreferrer">
+            <img src={src} alt={`Imagem ${i + 1} da denúncia`} />
+            <span className="doc-label">Imagem {i + 1}</span>
+          </a>
+        ))}
+      </div>
+      <p className="muted small">Clique numa imagem para ver em tamanho real. Os links valem por poucos minutos.</p>
+    </div>
   );
 }

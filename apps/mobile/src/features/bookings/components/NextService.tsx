@@ -2,9 +2,9 @@ import { formatBRL, type BookingDetail, type BookingSummary } from '@lebre/share
 import { router } from 'expo-router';
 import { ChevronRight, MessageCircle } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
-import { AppText, Button, DayLeaf, orderCard, Sticker } from '@/components';
+import { AppText, Button, DayLeaf, Sticker } from '@/components';
 import { daysUntilService, formatClock, isDeleted, personFirstName, personName, sameDay } from '@/lib/format';
-import { colors, spacing } from '@/theme';
+import { colors, orderCard, spacing } from '@/theme';
 import { useBooking } from '../api';
 import type { Side } from '../schedule';
 import { Perforation } from './Perforation';

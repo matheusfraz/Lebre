@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { Check, ChevronLeft, ChevronRight, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { AppText, CalendarGrid, DayMark, FittedText, ListCard, ListRow, OrderCardSize, SectionHeader, Sticker } from '@/components';
+import { AppText, CalendarGrid, DayMark, FittedText, ListCard, ListRow, SectionHeader, Sticker } from '@/components';
 import { bookingStatusFor, formatClock, formatDay, personFirstName, personName, sameDay, weekdayOf } from '@/lib/format';
 import { border, colors, radius, spacing } from '@/theme';
 import { daysOf, firstDay, markOf, monthOf, monthRange, nextService, servicesOf, type Side } from '../schedule';
@@ -42,12 +42,17 @@ export function Schedule({ bookings, side }: ScheduleProps) {
     setPicked(best ?? days.find((d) => servicesOf(bookings, d).length) ?? days[0]);
   };
 
+  const next = nextService(bookings, side);
+  const services = servicesOf(bookings, day);
+  // Until a day is tapped, the service of the card on top is not repeated under the month.
+  const listed = picked ? services : services.filter((b) => b.id !== next?.id);
+
   return (
-    <OrderCardSize>
-      <NextService booking={nextService(bookings, side)} side={side} accent={accents[side]} />
+    <>
+      <NextService booking={next} side={side} accent={accents[side]} />
       <MonthCard bookings={bookings} side={side} month={month} day={day} onDay={setPicked} onMonth={turnTo} />
-      <DayServices day={day} services={servicesOf(bookings, day)} side={side} />
-    </OrderCardSize>
+      {(picked || listed.length > 0) && <DayServices day={day} services={listed} side={side} also={!picked} />}
+    </>
   );
 }
 
@@ -116,6 +121,8 @@ interface DayServicesProps {
   day: Date;
   services: BookingSummary[];
   side: Side;
+  /** One more of that day is already in the card on top. */
+  also?: boolean;
 }
 
 /** A day of the month: "!" on its corner while it has a service to do, a check once they are done. */
@@ -176,15 +183,15 @@ function DayCell({ day, services, side, on, onPress }: DayServicesProps & { on: 
   );
 }
 
-function DayServices({ day, services, side }: DayServicesProps) {
+function DayServices({ day, services, side, also }: DayServicesProps) {
   const iso = day.toISOString();
   const today = sameDay(day, new Date());
   const past = day < new Date() && !today;
   return (
     <>
       <SectionHeader
-        title={`${today ? 'Hoje' : weekdayOf(iso)}, ${formatDay(iso)}`}
-        count={services.length > 0 ? countOf(services.length) : undefined}
+        title={also ? 'No mesmo dia' : `${today ? 'Hoje' : weekdayOf(iso)}, ${formatDay(iso)}`}
+        count={services.length > 0 && !also ? countOf(services.length) : undefined}
       />
       {services.length ? (
         <ListCard>

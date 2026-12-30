@@ -7,6 +7,9 @@ import { getAccessToken } from './supabase';
 /** Everything the events below keep up to date. */
 const LIVE = [['orders'], ['order'], ['quotes'], ['bookings'], ['booking'], keys.conversations, ['messages'], keys.notifications];
 
+/** Where ratings and services done show. */
+const RATINGS = [keys.myReviews, ['professional'], ['professionals'], ['users'], keys.favorites];
+
 /**
  * Connects to the API Socket.IO gateway while signed in and refreshes the affected
  * screens when something changes (new quote, booking update, new message).
@@ -33,7 +36,7 @@ export function useRealtime(enabled: boolean) {
       // What happened while the connection was down (phone locked, Wi-Fi lost) sent no event here: read it all again.
       let connectedBefore = false;
       socket.on('connect', () => {
-        if (connectedBefore) for (const queryKey of LIVE) void queryClient.invalidateQueries({ queryKey });
+        if (connectedBefore) for (const queryKey of [...LIVE, ...RATINGS]) void queryClient.invalidateQueries({ queryKey });
         connectedBefore = true;
       });
 
@@ -55,9 +58,15 @@ export function useRealtime(enabled: boolean) {
       });
       socket.on('booking.updated', ({ bookingId }: { bookingId: string }) => {
         void queryClient.invalidateQueries({ queryKey: keys.booking(bookingId) });
+        // It also comes with a review: the new rating and services done show on the profiles and cards.
+        for (const queryKey of RATINGS) void queryClient.invalidateQueries({ queryKey });
         // Its order moves with it: in progress, completed, cancelled or open again.
         for (const queryKey of [['bookings'], ['order'], ['orders'], ['quotes'], keys.conversations])
           void queryClient.invalidateQueries({ queryKey });
+      });
+      // Warned, suspended, banned, or one of these undone: orders and quotes of mine may have closed with it.
+      socket.on('account.updated', () => {
+        for (const queryKey of [keys.me, ...LIVE, ...RATINGS]) void queryClient.invalidateQueries({ queryKey });
       });
       socket.on('notification.created', () => queryClient.invalidateQueries({ queryKey: keys.notifications }));
       socket.on('order.available', () => queryClient.invalidateQueries({ queryKey: keys.availableOrders }));

@@ -134,6 +134,13 @@ enum ReportStatus {
   DISMISSED
 }
 
+/// What the admin can do to an account, from the lightest to the heaviest.
+enum SanctionKind {
+  WARNING
+  SUSPENSION
+  BAN
+}
+
 // ---------------------------------------------------------------------------
 // Users
 // ---------------------------------------------------------------------------
@@ -154,6 +161,10 @@ model User {
   /// Up to when they read the list of notifications: the ones created after it are new.
   notificationsSeenAt DateTime? @map("notifications_seen_at")
   deletedAt           DateTime? @map("deleted_at")
+  /// Suspended by the admin until then: no new orders or quotes and out of the search. It ends by itself. Why is in `account_sanctions`.
+  suspendedUntil      DateTime? @map("suspended_until")
+  /// Banned by the admin: every request is refused. The row (e-mail) and the CPF stay, so neither opens a new account.
+  bannedAt            DateTime? @map("banned_at")
   createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime  @updatedAt @map("updated_at")
 
@@ -174,6 +185,7 @@ model User {
   favorites        FavoriteProfessional[]
   blocksMade       Block[]                @relation("BlockBlocker")
   blocksReceived   Block[]                @relation("BlockBlocked")
+  sanctions        AccountSanction[]
 
   @@map("users")
 }
@@ -631,26 +643,71 @@ model Review {
 
 /// A person reported from the "⋯" menu of their profile, reviewed in the admin panel.
 model Report {
-  id             String       @id @default(uuid()) @db.Uuid
-  authorId       String       @map("author_id") @db.Uuid
-  targetId       String       @map("target_id") @db.Uuid
+  id              String       @id @default(uuid()) @db.Uuid
+  authorId        String       @map("author_id") @db.Uuid
+  targetId        String       @map("target_id") @db.Uuid
   /// HARASSMENT | SCAM | FAKE_PROFILE | SPAM | OTHER (see ReportReason in the safety module).
-  reason         String
+  reason          String
   /// What the author wrote, optional.
-  details        String?
-  status         ReportStatus @default(OPEN)
-  createdAt      DateTime     @default(now()) @map("created_at")
+  details         String?
+  /// Images the author attached (up to 3), in the private bucket. Seen only on the admin site.
+  photoPaths      String[]     @default([]) @map("photo_paths")
+  /// When the images were deleted, some days after the report was closed (photoPaths is then empty).
+  photosDeletedAt DateTime?    @map("photos_deleted_at")
+  status          ReportStatus @default(OPEN)
+  createdAt       DateTime     @default(now()) @map("created_at")
   /// Set by the admin site when the report is closed (REVIEWED or DISMISSED).
-  reviewerId     String?      @map("reviewer_id") @db.Uuid
-  reviewedAt     DateTime?    @map("reviewed_at")
+  reviewerId      String?      @map("reviewer_id") @db.Uuid
+  reviewedAt      DateTime?    @map("reviewed_at")
   /// What the admin wrote when closing it. Never shown to the people involved.
-  resolutionNote String?      @map("resolution_note")
+  resolutionNote  String?      @map("resolution_note")
 
   author User @relation("ReportAuthor", fields: [authorId], references: [id])
   target User @relation("ReportTarget", fields: [targetId], references: [id])
 
+  additions ReportAddition[]
+
   @@index([status])
+  @@index([authorId, targetId])
   @@map("reports")
+}
+
+/// What the author added to a report while it was open. Its images join the report's `photoPaths` (3 in total).
+model ReportAddition {
+  id         String   @id @default(uuid()) @db.Uuid
+  reportId   String   @map("report_id") @db.Uuid
+  details    String?
+  photoCount Int      @default(0) @map("photo_count")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId, createdAt])
+  @@map("report_additions")
+}
+
+/// A warning, suspension or ban given by the admin, with the reason the person reads. Never deleted: undoing one fills `liftedAt`.
+/// Whether the account is suspended or banned now is on `users` (`suspended_until`, `banned_at`), changed in the same transaction.
+model AccountSanction {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  kind      SanctionKind
+  /// Shown to the person.
+  reason    String
+  /// Suspension only: end of its last day in Brasília.
+  endsAt    DateTime?    @map("ends_at")
+  /// The report it came from, when it was given from one.
+  reportId  String?      @map("report_id") @db.Uuid
+  adminId   String       @map("admin_id") @db.Uuid
+  /// When the person closed the notice in the app.
+  seenAt    DateTime?    @map("seen_at")
+  liftedAt  DateTime?    @map("lifted_at")
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("account_sanctions")
 }
 
 /**
@@ -835,9 +892,9 @@ model AdminQueueItem {
 model AdminAction {
   id         String   @id @default(uuid()) @db.Uuid
   adminId    String   @map("admin_id") @db.Uuid
-  /// verification.files_opened | verification.approved | verification.rejected | report.reviewed | report.dismissed
+  /// verification.files_opened | verification.approved | verification.rejected | report.reviewed | report.dismissed | account.* (see AdminActionType)
   action     String
-  /// verification | report
+  /// verification | report | user
   targetType String   @map("target_type")
   targetId   String   @map("target_id") @db.Uuid
   /// The user the action is about (the professional, the reported person), to find everything about someone.

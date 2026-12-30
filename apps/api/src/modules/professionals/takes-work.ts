@@ -1,18 +1,19 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { Tx } from '../../database/prisma.service';
+import { inGoodStanding, standingFields } from '../sanctions/account-standing';
 import { standingSelect, subscriptionInGoodStanding } from '../subscriptions/standing';
 
 /**
- * Whether a professional takes new work (quotes, direct orders): verified by the admin and with the
- * subscription in good standing. A paused professional (free period over without a card, card refused
+ * Whether a professional takes new work (quotes, direct orders): verified by the admin, not suspended
+ * or banned, and with the subscription in good standing. A paused professional (free period over without a card, card refused
  * after Asaas's retries, cancelled and the paid month over) still finishes what they already had; only new work stops.
  */
 export async function takesNewWork(tx: Pick<Tx, 'professionalProfile'>, userId: string): Promise<boolean> {
   const profile = await tx.professionalProfile.findUnique({
     where: { userId },
-    select: { verifiedAt: true, subscription: { select: standingSelect } },
+    select: { verifiedAt: true, subscription: { select: standingSelect }, user: { select: standingFields } },
   });
-  return !!profile?.verifiedAt && subscriptionInGoodStanding(profile.subscription);
+  return !!profile?.verifiedAt && inGoodStanding(profile.user) && subscriptionInGoodStanding(profile.subscription);
 }
 
 /**

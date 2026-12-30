@@ -5,6 +5,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
+import { NotWhileSuspended } from '../sanctions/not-while-suspended.decorator';
 import { CancelOrderDto } from './dto/cancel-order.dto';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { DeclineOrderDto } from './dto/decline-order.dto';
@@ -24,6 +25,7 @@ export class OrdersController {
   }
 
   @Post()
+  @NotWhileSuspended()
   @RateLimit(BusinessRules.RATE_LIMITS.CREATE_ORDER)
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateOrderDto) {
     return this.orders.create(user, dto);
@@ -67,6 +69,7 @@ export class OrdersController {
   }
 
   @Post(':id/reopen')
+  @NotWhileSuspended()
   @ApiOperation({ summary: 'Starts an expired or cancelled order over, open to every professional of the category in the city' })
   reopen(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.orders.reopen(user, id);

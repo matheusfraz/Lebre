@@ -39,6 +39,9 @@ export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as cons
 
 export const border = { width: 2.5, color: colors.ink } as const;
 
+/** Space and icon of the cards of orders. */
+export const orderCard = { padding: spacing.lg, gap: spacing.md, icon: 54 } as const;
+
 /** Offset of the solid "sticker" shadow under cards and buttons. */
 export const shadowOffset = 5;
 

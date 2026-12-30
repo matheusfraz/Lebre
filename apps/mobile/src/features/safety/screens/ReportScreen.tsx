@@ -1,25 +1,21 @@
-import type { ReportReason } from '@lebre/shared';
+import { MAX_REPORT_PHOTOS, type ReportReason } from '@lebre/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Flag } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
-import { AppText, Button, Chip, Header, Screen, TextField } from '@/components';
+import { AppText, Button, Chip, Header, Loading, PhotoField, Screen, TextField } from '@/components';
+import { ApiError } from '@/lib/api';
 import { firstName } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
-import { useReport } from '../api';
+import { useMyReports, useReport } from '../api';
+import { ReportDetails } from '../components/ReportDetails';
 import { useBlockActions } from '../hooks/useBlockActions';
-
-const REASONS: { value: ReportReason; label: string }[] = [
-  { value: 'HARASSMENT', label: 'Assédio' },
-  { value: 'SCAM', label: 'Golpe' },
-  { value: 'FAKE_PROFILE', label: 'Perfil falso' },
-  { value: 'SPAM', label: 'Spam' },
-  { value: 'OTHER', label: 'Outro' },
-];
+import { REPORT_REASONS } from '../reasons';
 
 /**
- * "Denunciar", from the "⋯" menu of a profile: a reason, an optional text and "Também bloquear esta
+ * "Denunciar", from the "⋯" menu of a profile: a reason, an optional text, up to 3 optional images and "Também bloquear esta
  * pessoa", checked by default. The report goes to the Lebre team; the person is not told who reported.
+ * While a report of mine against them is open there is no second one: the screen shows it, to add more.
  */
 export function ReportScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
@@ -27,13 +23,17 @@ export function ReportScreen() {
   const { announceBlocked, leaveProfile } = useBlockActions();
   const [reason, setReason] = useState<ReportReason>();
   const [details, setDetails] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
   const [alsoBlock, setAlsoBlock] = useState(true);
   const who = firstName(name) || 'esta pessoa';
+  const mine = useMyReports();
+  // Not while sending: the new report would replace the form as the screen closes.
+  const open = report.isPending || report.isSuccess ? undefined : mine.data?.find((r) => r.target.id === id && r.status === 'OPEN');
 
   function submit() {
     if (!reason) return;
     report.mutate(
-      { userId: id, reason, details: details.trim() || undefined, block: alsoBlock },
+      { userId: id, reason, details: details.trim() || undefined, photoUris: photos, block: alsoBlock },
       {
         onSuccess: (result) => {
           if (result.blocked) {
@@ -44,8 +44,32 @@ export function ReportScreen() {
             Alert.alert('Denúncia enviada', 'Obrigado por avisar. A equipe do Lebre vai analisar.');
           }
         },
-        onError: () => Alert.alert('Denúncia não enviada', 'Tente de novo em instantes.'),
+        onError: (error) =>
+          Alert.alert(
+            'Denúncia não enviada',
+            error instanceof ApiError && error.code === 'report_open'
+              ? error.message
+              : photos.length
+                ? 'Tente de novo em instantes ou envie sem as imagens.'
+                : 'Tente de novo em instantes.',
+          ),
       },
+    );
+  }
+
+  if (mine.isLoading || open) {
+    return (
+      <Screen>
+        <Header title={`Denunciar ${who}`} />
+        {open ? (
+          <>
+            <AppText variant="h3">Você já denunciou {who}, e estamos analisando.</AppText>
+            <ReportDetails report={open} />
+          </>
+        ) : (
+          <Loading />
+        )}
+      </Screen>
     );
   }
 
@@ -59,8 +83,8 @@ export function ReportScreen() {
 
       <AppText variant="h3">O que aconteceu?</AppText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-        {REASONS.map((r) => (
-          <Chip key={r.value} label={r.label} selected={reason === r.value} onPress={() => setReason(r.value)} />
+        {(Object.keys(REPORT_REASONS) as ReportReason[]).map((r) => (
+          <Chip key={r} label={REPORT_REASONS[r]} selected={reason === r} onPress={() => setReason(r)} />
         ))}
       </View>
 
@@ -72,6 +96,14 @@ export function ReportScreen() {
         maxLength={1000}
         placeholder="O que a pessoa fez, quando e onde (no chat, no serviço...)"
       />
+
+      <View style={{ gap: spacing.sm }}>
+        <AppText variant="h3">Imagens (opcional)</AppText>
+        <AppText variant="small" color={colors.muted}>
+          Até {MAX_REPORT_PHOTOS}, como prints da conversa ou fotos. Só a equipe do Lebre vê.
+        </AppText>
+        <PhotoField photos={photos} onChange={setPhotos} max={MAX_REPORT_PHOTOS} />
+      </View>
 
       <Pressable
         onPress={() => setAlsoBlock((v) => !v)}

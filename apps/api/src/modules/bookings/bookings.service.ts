@@ -279,6 +279,62 @@ export class BookingsService {
     return cancelled;
   }
 
+  /**
+   * A banned person's booked services are cancelled, on both sides of the app, without weighing on anyone: whoever was
+   * waiting is told, and their client can reopen the order. One the professional already finished is left to end as usual,
+   * so it still can be rated. Runs inside the ban's transaction, which calls `afterCancelledForBan` once it commits.
+   */
+  async cancelForBan(tx: Tx, userId: string): Promise<{ booking: Booking; note: { users: string[]; message: unknown } }[]> {
+    const due = { status: 'SCHEDULED', completedByProAt: null } as const;
+    // Always in the same order, so two bans at once do not wait for each other.
+    const bookings = await tx.booking.findMany({
+      where: { ...due, OR: [{ clientId: userId }, { professionalId: userId }] },
+      orderBy: [{ professionalId: 'asc' }, { id: 'asc' }],
+      select: { id: true, professionalId: true },
+    });
+    for (const professionalId of new Set(bookings.map((b) => b.professionalId))) await this.capacity.lock(professionalId, tx);
+    const cancelled = [];
+    for (const { id } of bookings) {
+      const current = await this.lockBooking(id, tx);
+      if (current.status !== due.status || current.completedByProAt) continue;
+      const booking = await tx.booking.update({
+        where: { id },
+        data: { status: 'CANCELLED', cancelReason: 'Esta pessoa não está mais no Lebre.', cancelledAt: new Date() },
+      });
+      await tx.order.update({ where: { id: booking.orderId }, data: { status: 'CANCELLED' } });
+      const byClient = userId === booking.clientId;
+      const who = byClient ? 'O cliente' : 'O profissional';
+      await this.notifications.enqueue(
+        [byClient ? booking.professionalId : booking.clientId],
+        {
+          type: 'booking.cancelled',
+          title: 'Serviço cancelado pelo Lebre',
+          body: `${who} não está mais no Lebre. ${byClient ? 'Isso não conta contra você' : 'Se ainda precisar, reabra o pedido'}`,
+          data: { bookingId: id },
+        },
+        tx,
+      );
+      const note = await this.conversations.postEvent(tx, {
+        clientId: booking.clientId,
+        professionalId: booking.professionalId,
+        authorId: userId,
+        event: 'BOOKING_CANCELLED',
+        text: `Serviço cancelado pelo Lebre: ${who.toLowerCase()} não está mais no aplicativo.`,
+        orderId: booking.orderId,
+        bookingId: id,
+      });
+      cancelled.push({ booking, note });
+    }
+    for (const professionalId of new Set(cancelled.map((c) => c.booking.professionalId))) await this.capacity.recompute(professionalId, tx);
+    return cancelled;
+  }
+
+  afterCancelledForBan(cancelled: { booking: Booking; note: { users: string[]; message: unknown } }[]): void {
+    this.conversations.emitMessages(cancelled.map((c) => c.note));
+    for (const { booking: b } of cancelled)
+      this.realtime.emitToUsers([b.clientId, b.professionalId], 'booking.updated', { bookingId: b.id });
+  }
+
   // ---------------------------------------------------------------------------
   // Scheduled steps
   // ---------------------------------------------------------------------------

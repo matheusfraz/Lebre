@@ -7,6 +7,8 @@ interface StickerProps {
   color?: string;
   /** A line of another color across the top, such as where an order stands. */
   top?: { color: string; content: ReactNode };
+  /** Closes the card with content of its own colors, edge to edge, such as the categories of a professional. */
+  bottom?: ReactNode;
   shadow?: boolean;
   rounded?: number;
   style?: StyleProp<ViewStyle>;
@@ -17,7 +19,16 @@ interface StickerProps {
  * The Lebre "sticker" surface: thick black outline with a solid black shadow
  * offset to the bottom right. Base of cards, buttons and tiles.
  */
-export function Sticker({ children, color = colors.white, top, shadow = true, rounded = radius.lg, style, contentStyle }: StickerProps) {
+export function Sticker({
+  children,
+  color = colors.white,
+  top,
+  bottom,
+  shadow = true,
+  rounded = radius.lg,
+  style,
+  contentStyle,
+}: StickerProps) {
   return (
     <View style={[{ paddingRight: shadow ? shadowOffset : 0, paddingBottom: shadow ? shadowOffset : 0 }, style]}>
       {shadow && (
@@ -26,13 +37,14 @@ export function Sticker({ children, color = colors.white, top, shadow = true, ro
           style={[StyleSheet.absoluteFill, { top: shadowOffset, left: shadowOffset, backgroundColor: colors.ink, borderRadius: rounded }]}
         />
       )}
-      {top ? (
-        // The outline is a black shape behind the two colors, not a border: next to a border, the phone leaves a thin
-        // line of the white of the card around the top.
+      {top || bottom ? (
+        // The outline is a black shape behind the colors, not a border: next to a border, the phone leaves a thin
+        // line of the white of the card around them.
         <View style={{ backgroundColor: border.color, borderRadius: rounded, padding: border.width }}>
           <View style={{ borderRadius: rounded - border.width, overflow: 'hidden' }}>
-            <View style={[styles.top, { backgroundColor: top.color }]}>{top.content}</View>
+            {top && <View style={[styles.top, { backgroundColor: top.color }]}>{top.content}</View>}
             <View style={[{ backgroundColor: color }, contentStyle]}>{children}</View>
+            {bottom}
           </View>
         </View>
       ) : (

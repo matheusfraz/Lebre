@@ -66,6 +66,7 @@ export class SchedulerService {
       () => this.subscriptions.processTrialWarnings(),
       () => this.subscriptions.processAccessEndWarnings(),
       () => this.admin.purgeReviewedVerificationFiles(),
+      () => this.admin.purgeClosedReportPhotos(),
     ]);
   }
 

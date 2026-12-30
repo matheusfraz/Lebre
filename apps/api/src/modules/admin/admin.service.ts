@@ -13,6 +13,7 @@ import { SupabaseAuthAdminService } from '../../integrations/supabase/supabase-a
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { listedProfessional } from '../ranking/ranking.sql';
+import { inGoodStandingSql, isSuspended, standingFields, type AccountStanding } from '../sanctions/account-standing';
 import { AdminActionsService } from './admin-actions.service';
 import { type ListUsersDto } from './dto/list-users.dto';
 import { type SignupRange, type SignupsDto } from './dto/signups.dto';
@@ -22,10 +23,11 @@ import { ReviewVerificationDto } from './dto/review-verification.dto';
 import { UpdateQueueItemDto } from './dto/update-queue-item.dto';
 
 const VERIFICATION_FILES_RETENTION_DAYS = 30;
+const REPORT_PHOTOS_RETENTION_DAYS = 30;
 
 /**
  * "Active professional" on the dashboard: verified, subscription in good standing (free period, paid, or overdue
- * within the grace days) and not suspended in any way. Expects professional_profiles as `p`, subscriptions as `s`.
+ * within the grace days) and not suspended or banned in any way. Expects professional_profiles as `p`, subscriptions as `s`.
  */
 const activeProfessional = Prisma.sql`(${listedProfessional})`;
 
@@ -51,6 +53,9 @@ function signupBuckets(range: SignupRange, today: string, first: string | null):
   const months = (Number(today.slice(0, 4)) - Number(start.slice(0, 4))) * 12 + Number(today.slice(5, 7)) - Number(start.slice(5, 7));
   return months > 24 ? { unit: 'year', from: `${start.slice(0, 4)}-01-01` } : { unit: 'month', from: `${start.slice(0, 7)}-01` };
 }
+
+/** Documents waiting for the admin. The ones of a banned account wait until the ban is undone. */
+const pendingVerification: Prisma.VerificationWhereInput = { status: 'PENDING', professional: { user: { bannedAt: null } } };
 
 const whatsappLink = (phone: string | null, text: string) =>
   phone ? `https://wa.me/${phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}` : null;
@@ -113,7 +118,7 @@ export class AdminService {
       SELECT COUNT(*) FILTER (WHERE ${activeProfessional})::int AS active,
              COUNT(*) FILTER (WHERE p.verified_at IS NOT NULL)::int AS verified,
              COUNT(*) FILTER (WHERE ${activeProfessional} AND p.status = 'AVAILABLE' AND p.on_leave = false)::int AS available_now,
-             COUNT(*) FILTER (WHERE p.status = 'SUSPENDED')::int AS suspended,
+             COUNT(*) FILTER (WHERE p.status = 'SUSPENDED' OR NOT ${inGoodStandingSql(Prisma.sql`p.user_id`)})::int AS suspended,
              COUNT(*) FILTER (WHERE p.verified_at IS NULL)::int AS never_verified
       FROM professional_profiles p
       JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
@@ -155,7 +160,7 @@ export class AdminService {
       GROUP BY o.status
     `;
     const [pendingVerifications, openReports] = await Promise.all([
-      this.prisma.verification.count({ where: { status: 'PENDING' } }),
+      this.prisma.verification.count({ where: pendingVerification }),
       this.prisma.report.count({ where: { status: 'OPEN' } }),
     ]);
 
@@ -241,7 +246,7 @@ export class AdminService {
    * the sign-up chart counts them), with a name or e-mail search and professional / client-only filter.
    * Deleted accounts never show, as in every dashboard number.
    */
-  async listUsers({ day, from, to, q, type = 'all', page, pageSize, skip }: ListUsersDto) {
+  async listUsers({ day, from, to, q, type = 'all', standing = 'any', page, pageSize, skip }: ListUsersDto) {
     const filters: Prisma.Sql[] = [Prisma.sql`u.deleted_at IS NULL`];
     const createdOn = brasiliaDay(Prisma.sql`u.created_at`);
     if (day) filters.push(Prisma.sql`${createdOn} = ${day}::date`);
@@ -254,6 +259,7 @@ export class AdminService {
     }
     if (type === 'professional') filters.push(Prisma.sql`p.user_id IS NOT NULL`);
     if (type === 'client') filters.push(Prisma.sql`p.user_id IS NULL`);
+    if (standing === 'sanctioned') filters.push(Prisma.sql`NOT ${inGoodStandingSql(Prisma.sql`u.id`)}`);
     const where = Prisma.join(filters, ' AND ');
 
     const [{ total }] = await this.prisma.$queryRaw<{ total: number }[]>`
@@ -273,11 +279,13 @@ export class AdminService {
         pro_city: string | null;
         verified_at: Date | null;
         pro_status: string | null;
+        suspended_until: Date | null;
+        banned_at: Date | null;
       }[]
     >`
       SELECT u.id, u.name, u.email, u.phone, u.created_at,
              a.city || COALESCE(', ' || a.state, '') AS address_city, p.city || ', ' || p.state AS pro_city,
-             p.verified_at, p.status::text AS pro_status
+             p.verified_at, p.status::text AS pro_status, u.suspended_until, u.banned_at
       FROM users u
       LEFT JOIN professional_profiles p ON p.user_id = u.id
       LEFT JOIN LATERAL (SELECT city, state FROM addresses WHERE user_id = u.id AND is_default LIMIT 1) a ON true
@@ -293,7 +301,9 @@ export class AdminService {
         phone: r.phone,
         createdAt: r.created_at,
         city: r.pro_city ?? r.address_city,
-        professional: r.pro_status ? { verified: r.verified_at !== null, suspended: r.pro_status === 'SUSPENDED' } : null,
+        professional: r.pro_status ? { verified: r.verified_at !== null } : null,
+        suspendedUntil: isSuspended({ suspendedUntil: r.suspended_until }) ? r.suspended_until : null,
+        bannedAt: r.banned_at,
       })),
       total,
       page,
@@ -350,7 +360,7 @@ export class AdminService {
   async listVerifications(query: ListVerificationsDto = {}) {
     const pending = (query.status ?? 'PENDING') === 'PENDING';
     const rows = await this.prisma.verification.findMany({
-      where: pending ? { status: 'PENDING' } : { status: { not: 'PENDING' } },
+      where: pending ? pendingVerification : { status: { not: 'PENDING' } },
       orderBy: pending ? { createdAt: 'asc' } : { reviewedAt: 'desc' },
       take: pending ? 200 : 50,
       // Never the document paths: the files are only reachable through the logged, short-lived links below.
@@ -491,7 +501,8 @@ export class AdminService {
 
   /**
    * Reports made from the profile menu: the open ones (oldest first) or the last closed ones. Each one says how
-   * many reports in total the reported person got, so repeat cases stand out.
+   * many different people reported that person (someone reporting twice counts once), so repeat cases stand out, what its
+   * author added while it was open, and the punishment given from it, if any.
    */
   async listReports(query: ListReportsDto = {}) {
     const open = (query.status ?? 'OPEN') === 'OPEN';
@@ -503,6 +514,7 @@ export class AdminService {
         phone: true,
         createdAt: true,
         deletedAt: true,
+        ...standingFields,
         professional: { select: { city: true, state: true } },
       },
     };
@@ -511,21 +523,51 @@ export class AdminService {
       orderBy: open ? { createdAt: 'asc' } : { reviewedAt: 'desc' },
       take: open ? 200 : 50,
       // `reason` is a code (HARASSMENT, SCAM, FAKE_PROFILE, SPAM, OTHER) and `details` what the author wrote.
-      include: { author: person, target: person },
+      include: { author: person, target: person, additions: { orderBy: { createdAt: 'asc' }, omit: { reportId: true } } },
     });
     const targetIds = [...new Set(rows.map((r) => r.targetId))];
-    const totals = await this.prisma.report.groupBy({ by: ['targetId'], where: { targetId: { in: targetIds } }, _count: { _all: true } });
-    const totalBy = new Map(totals.map((t) => [t.targetId, t._count._all]));
-    const withCityLabel = <T extends { professional: { city: string; state: string } | null }>({ professional, ...p }: T) => ({
+    const pairs = await this.prisma.report.groupBy({ by: ['targetId', 'authorId'], where: { targetId: { in: targetIds } } });
+    const peopleBy = new Map<string, number>();
+    for (const { targetId } of pairs) peopleBy.set(targetId, (peopleBy.get(targetId) ?? 0) + 1);
+    const given = await this.prisma.accountSanction.findMany({
+      where: { reportId: { in: rows.map((r) => r.id) } },
+      orderBy: { createdAt: 'asc' },
+      select: { reportId: true, kind: true, endsAt: true, liftedAt: true },
+    });
+    const sanctionBy = new Map(given.map(({ reportId, ...sanction }) => [reportId, sanction]));
+    const withCityLabel = <T extends AccountStanding & { professional: { city: string; state: string } | null }>({
+      professional,
+      ...p
+    }: T) => ({
       ...p,
+      suspendedUntil: isSuspended(p) ? p.suspendedUntil : null,
       professional: professional && { city: cityLabel(professional.city, professional.state) },
     });
-    return rows.map((r) => ({
+    // Never the image paths, only how many: they open through the logged, short-lived links below.
+    return rows.map(({ photoPaths, ...r }) => ({
       ...r,
+      photoCount: photoPaths.length,
       author: withCityLabel(r.author),
       target: withCityLabel(r.target),
-      reportsAgainstTarget: totalBy.get(r.targetId) ?? 1,
+      reportedByPeople: peopleBy.get(r.targetId) ?? 1,
+      sanction: sanctionBy.get(r.id) ?? null,
     }));
+  }
+
+  /** Temporary links to the images of a report. They can show other people, so every opening is written to the history (LGPD). */
+  async getReportPhotos(admin: AuthUser, id: string): Promise<{ urls: string[] }> {
+    const report = await this.prisma.report.findUnique({ where: { id }, select: { targetId: true, photoPaths: true } });
+    if (!report) throw new NotFoundException('Report not found');
+    if (report.photoPaths.length === 0) throw new BadRequestException('This report has no images');
+    await this.actions.record({
+      admin,
+      action: 'report.photos_opened',
+      targetType: 'report',
+      targetId: id,
+      subjectId: report.targetId,
+    });
+    const urls = await Promise.all(report.photoPaths.map((p) => this.storage.createDownloadUrl(p, BusinessRules.DOCUMENT_URL_TTL_SECONDS)));
+    return { urls };
   }
 
   /** Closes an open report: REVIEWED (something was done or it was checked) or DISMISSED (nothing wrong). */
@@ -549,7 +591,7 @@ export class AdminService {
         },
         tx,
       );
-      return tx.report.findUniqueOrThrow({ where: { id } });
+      return tx.report.findUniqueOrThrow({ where: { id }, omit: { photoPaths: true } });
     });
   }
 
@@ -571,6 +613,24 @@ export class AdminService {
     for (const v of due) {
       await this.storage.remove('private', [v.documentFrontPath, v.documentBackPath, v.selfiePath]);
       await this.prisma.verification.update({ where: { id: v.id }, data: { filesDeletedAt: new Date() } });
+    }
+    return due.length;
+  }
+
+  /** Daily: delete the images of a report some days after it was closed. The report itself stays. */
+  async purgeClosedReportPhotos(): Promise<number> {
+    const due = await this.prisma.report.findMany({
+      where: {
+        status: { not: 'OPEN' },
+        photoPaths: { isEmpty: false },
+        reviewedAt: { lte: new Date(Date.now() - REPORT_PHOTOS_RETENTION_DAYS * 24 * 3600_000) },
+      },
+      select: { id: true, photoPaths: true },
+      take: 100,
+    });
+    for (const r of due) {
+      await this.storage.remove('private', r.photoPaths);
+      await this.prisma.report.update({ where: { id: r.id }, data: { photoPaths: [], photosDeletedAt: new Date() } });
     }
     return due.length;
   }

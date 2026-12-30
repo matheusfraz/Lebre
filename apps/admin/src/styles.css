@@ -974,6 +974,12 @@ tbody tr:hover td {
   gap: 5px;
   min-width: 0;
 }
+.item-main.grow {
+  flex: 1;
+}
+.item-main > p > .badge:first-child {
+  margin-left: 0;
+}
 .item-side {
   display: grid;
   justify-items: end;
@@ -1017,6 +1023,45 @@ h3 .badge:first-child {
 }
 .badge.yellow {
   background: var(--yellow);
+}
+
+.badge.dark {
+  background: var(--ink);
+  color: var(--white);
+}
+button.row-button {
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  border-width: 2px;
+  box-shadow: 2px 2px 0 var(--ink);
+  justify-self: start;
+  white-space: nowrap;
+}
+
+/* Account window: warnings, suspensions and bans */
+.sanction {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.sanction + .sanction {
+  border-top: 1.5px solid var(--line);
+  padding-top: 12px;
+}
+.sanction > .stack-xs {
+  flex: 1 1 260px;
+}
+.stack-xs {
+  display: grid;
+  gap: 5px;
+}
+.consequences {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 5px;
 }
 
 /* Modal */

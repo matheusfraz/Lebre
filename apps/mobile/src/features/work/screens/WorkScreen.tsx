@@ -16,6 +16,8 @@ import {
   TabCards,
   TabPage,
 } from '@/components';
+import { useSuspension } from '@/features/account/api';
+import { SuspensionCard } from '@/features/account/components/SuspensionCard';
 import { useSession } from '@/features/auth/session';
 import { useBookings } from '@/features/bookings/api';
 import { Schedule } from '@/features/bookings/components/Schedule';
@@ -111,6 +113,7 @@ function ProfessionalsOnly() {
 
 function Work({ pro }: { pro: MeProfessional }) {
   const paused = !pro.working;
+  const suspension = useSuspension();
   const { reloadMe } = useSession();
   const [section, setSection] = useState<Section>('received');
   const orders = useAvailableOrders();
@@ -151,8 +154,8 @@ function Work({ pro }: { pro: MeProfessional }) {
       below={
         <View style={{ gap: 6 }}>
           <SummaryPill
-            label={paused ? 'Pausado' : busy ? 'Ocupado' : 'Disponível'}
-            color={paused ? colors.subtle : busy ? colors.danger : colors.success}
+            label={suspension ? 'Suspenso' : paused ? 'Pausado' : busy ? 'Ocupado' : 'Disponível'}
+            color={suspension ? colors.danger : paused ? colors.subtle : busy ? colors.danger : colors.success}
           />
           <SummaryPill label={`${active} de ${cap} serviços`} color={colors.purple} />
         </View>
@@ -180,8 +183,14 @@ function Work({ pro }: { pro: MeProfessional }) {
         ]}
       />
 
+      {suspension && (
+        <SuspensionCard
+          suspension={suspension}
+          text="Até lá você não recebe pedidos nem manda orçamentos. Os serviços da Agenda continuam até o fim."
+        />
+      )}
       {paused && section === 'received' && <RenewSubscriptionCard professional={pro} nearby={nearby.data} />}
-      {busy && !paused && section !== 'schedule' && (
+      {busy && !paused && !suspension && section !== 'schedule' && (
         <Hint
           icon={Clock}
           color={colors.ink}
@@ -207,7 +216,7 @@ function Work({ pro }: { pro: MeProfessional }) {
               </>
             )}
           </>
-        ) : paused ? null : (
+        ) : paused || suspension ? null : (
           <EmptyState title="Nenhum pedido agora" message="Avisamos você assim que aparecer um pedido na sua região." />
         )
       ) : section === 'quotes' ? (

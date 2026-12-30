@@ -4,7 +4,8 @@ import { PrismaService } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
 import { CitiesService } from '../cities/cities.service';
 import { keptPercentOf } from '../bookings/kept-services';
-import { clientRating, clientRatingOf, isActiveProfessional, reviewAuthor, reviewAuthorSelect } from '../reviews/ratings';
+import { clientRatingOf, isActiveProfessional, ratingOf } from '../reviews/ratings';
+import { latestReviews } from '../reviews/latest-reviews';
 import { CepService } from '../../integrations/cep/cep.service';
 import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
@@ -13,6 +14,7 @@ import { TAKES_SLOT } from '../professionals/capacity.service';
 import { hasBlocked } from '../safety/blocks';
 import { CreateAddressDto } from './dto/create-address.dto';
 import type { FindCepDto } from './dto/find-cep.dto';
+import { accountNotices, closeNotice } from '../sanctions/account-notices';
 import { CURRENT_LEGAL, isLegalDocument, LEGAL_DOCUMENTS } from '../legal/legal-documents';
 import { CreateConsentDto } from './dto/create-consent.dto';
 import { RegisterDeviceDto } from './dto/register-device.dto';
@@ -53,7 +55,7 @@ export class UsersService {
         },
       },
     });
-    const { professional, _count, consents, ...rest } = user;
+    const { professional, _count, consents, suspendedUntil: _until, bannedAt: _banned, ...rest } = user;
     const accepted = new Set(consents.map((c) => c.document));
     return {
       ...rest,
@@ -63,6 +65,8 @@ export class UsersService {
       pendingConsents: LEGAL_DOCUMENTS.filter((d) => !accepted.has(d)),
       photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
       professional: professional && this.professionalState(professional),
+      // Suspended now (why and until when), and the warnings the app still has to show.
+      ...(await accountNotices(this.prisma, userId)),
     };
   }
 
@@ -132,36 +136,34 @@ export class UsersService {
     return this.storage.createUploadUrl('public', StoragePaths.profilePhoto(userId));
   }
 
+  closeNotice(userId: string, id: string): Promise<void> {
+    return closeNotice(this.prisma, userId, id);
+  }
+
   /** Account deletion: see AccountDeletionService for what is erased and what is kept anonymized. */
   deleteMe(userId: string): Promise<void> {
     return this.accountDeletion.deleteAccount(userId);
   }
 
   /**
-   * Reviews other people left about me (as a client or as a professional), newest first. The ones
-   * professionals left while they wait for me only count in `waiting`. `asClient` is my rating as a client and
+   * Reviews other people left about me (as a client or as a professional), newest first, each person once with their latest.
+   * The ones professionals left while they wait for me only count in `waiting`. `asClient` is my rating as a client and
    * `clientKeptPercent` my services kept, as professionals see them.
    */
   async myReviews(userId: string) {
-    const visible = { targetId: userId, revealAt: { lte: new Date() } };
-    const [reviews, totals, asClient, waiting, clientKeptPercent] = await Promise.all([
-      this.prisma.review.findMany({
-        where: visible,
-        orderBy: { createdAt: 'desc' },
-        take: 20,
-        select: { stars: true, comment: true, about: true, createdAt: true, author: { select: reviewAuthorSelect } },
-      }),
+    const [reviews, work, asClient, waiting, clientKeptPercent] = await Promise.all([
+      latestReviews(this.prisma, this.storage, { targetId: userId, take: 20 }),
       // The work rating counts only reviews about my work; my rating as a client is apart (stars only).
-      this.prisma.review.aggregate({ where: { ...visible, about: 'PROFESSIONAL' }, _avg: { stars: true }, _count: true }),
-      this.prisma.review.aggregate({ where: { ...visible, about: 'CLIENT' }, _avg: { stars: true }, _count: true }),
+      ratingOf(this.prisma, 'PROFESSIONAL', userId),
+      clientRatingOf(this.prisma, userId),
       this.prisma.review.count({ where: { targetId: userId, revealAt: null } }),
       keptPercentOf(this.prisma, 'client', userId),
     ]);
     return {
-      average: totals._avg.stars,
-      count: totals._count,
-      reviews: reviews.map((r) => ({ ...r, author: reviewAuthor(this.storage, r.author) })),
-      asClient: clientRating({ avg: asClient._avg.stars, count: asClient._count }),
+      average: work.avg,
+      count: work.count,
+      reviews,
+      asClient,
       clientKeptPercent,
       waiting,
     };
@@ -169,14 +171,14 @@ export class UsersService {
 
   /**
    * Anyone's public profile, opened by tapping the author of a review: name, photo, the city of the
-   * main address (never the street), the rating as a client (shown from 3 ratings, like on orders),
-   * services hired, and whether they also work on Lebre. Deleted accounts are not found.
+   * main address (never the street), the rating as a client (shown from 3 people, like on orders),
+   * services hired, and whether they also work on Lebre. Deleted and banned accounts are not found.
    */
-  /** Not found for a deleted account or for someone who blocked the viewer; `blockedByMe` when the viewer blocked them. */
+  /** Not found for a deleted or banned account or for someone who blocked the viewer; `blockedByMe` when the viewer blocked them. */
   async publicProfile(viewerId: string, id: string) {
     if (await hasBlocked(this.prisma, id, viewerId)) throw new NotFoundException('User not found');
     const user = await this.prisma.user.findFirst({
-      where: { id, deletedAt: null },
+      where: { id, deletedAt: null, bannedAt: null },
       select: {
         id: true,
         name: true,
@@ -223,6 +225,7 @@ export class UsersService {
         reviewsWritten: true,
         reviewsReceived: true,
         messages: { select: { text: true, createdAt: true } },
+        sanctions: { select: { kind: true, reason: true, endsAt: true, liftedAt: true, createdAt: true } },
       },
     });
   }

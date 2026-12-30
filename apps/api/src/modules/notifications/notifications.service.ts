@@ -35,7 +35,10 @@ export type NotificationType =
   | 'subscription.pix_due'
   | 'verification.approved'
   | 'verification.rejected'
-  | 'demand.professional_available';
+  | 'demand.professional_available'
+  | 'account.warning'
+  | 'account.suspended'
+  | 'account.restored';
 
 export interface NotificationInput {
   title: string;

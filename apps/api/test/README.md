@@ -3,7 +3,7 @@
 End-to-end API tests: the real `AppModule` (guards, validation, services, Postgres) answering HTTP requests.
 
 - `access-control/`: every route checks who is asking. A user never reads or changes another user's order, quote, booking, conversation, message, review, address or verification documents, and every route refuses requests without a valid token.
-- `e2e/`: the whole order flow, order → quotes → accept → service → completion → reviews, plus each way to cancel, and account deletion (what is erased, what stays for the other side, refused while a service is booked).
+- `e2e/`: the whole order flow, order → quotes → accept → service → completion → reviews, plus each way to cancel, and account deletion (what is erased, what stays for the other side, refused while a service is booked), and warnings, suspensions and bans.
 
 ## Running
 

@@ -2,17 +2,7 @@ import { formatBRL, type BookingSummary } from '@lebre/shared';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { RefreshControl, ScrollView } from 'react-native';
-import {
-  CategoryCircle,
-  EmptyState,
-  ErrorState,
-  ListCard,
-  ListRow,
-  Loading,
-  OrderCardSize,
-  PAGE_MARGIN,
-  SectionHeader,
-} from '@/components';
+import { CategoryCircle, EmptyState, ErrorState, ListCard, ListRow, Loading, PAGE_MARGIN, SectionHeader } from '@/components';
 import { NextService } from '@/features/bookings/components/NextService';
 import { accents } from '@/features/bookings/components/Schedule';
 import { isOpen, nextService, type Side } from '@/features/bookings/schedule';
@@ -47,11 +37,11 @@ export function ChatServices({ services, side }: { services: UseQueryResult<Book
           }
         />
       ) : (
-        <OrderCardSize>
+        <>
           {next && <NextService booking={next} side={side} accent={accents.client} inChat />}
           <Services title="Também marcados" services={booked} side={side} />
           <Services title="Anteriores" services={past} side={side} />
-        </OrderCardSize>
+        </>
       )}
     </ScrollView>
   );

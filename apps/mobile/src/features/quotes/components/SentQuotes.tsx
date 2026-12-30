@@ -1,6 +1,6 @@
 import { formatBRL, type MyQuote } from '@lebre/shared';
 import { router } from 'expo-router';
-import { CategoryCircle, ListCard, ListRow, OrderCardSize, SectionHeader } from '@/components';
+import { CategoryCircle, ListCard, ListRow, SectionHeader } from '@/components';
 import { formatStarts, personFirstName, quoteStatusFor } from '@/lib/format';
 
 /** Still in play: the client may choose it, or it ran out of hours and the professional can send new ones. */
@@ -23,22 +23,20 @@ export function SentQuotes({ quotes }: { quotes: MyQuote[] }) {
 
 function QuoteRows({ quotes }: { quotes: MyQuote[] }) {
   return (
-    <OrderCardSize>
-      <ListCard>
-        {quotes.map((q) => (
-          <ListRow
-            key={q.id}
-            left={<CategoryCircle slug={q.order.category.slug} />}
-            title={q.order.category.name}
-            value={formatBRL(q.amountCents)}
-            detail={q.order.description}
-            note={`${personFirstName(q.order.client, 'Cliente do Lebre')}${whenOf(q)}`}
-            status={quoteStatusFor(q)}
-            onPress={() => router.push(`/orders/${q.orderId}`)}
-          />
-        ))}
-      </ListCard>
-    </OrderCardSize>
+    <ListCard>
+      {quotes.map((q) => (
+        <ListRow
+          key={q.id}
+          left={<CategoryCircle slug={q.order.category.slug} />}
+          title={q.order.category.name}
+          value={formatBRL(q.amountCents)}
+          detail={q.order.description}
+          note={`${personFirstName(q.order.client, 'Cliente do Lebre')}${whenOf(q)}`}
+          status={quoteStatusFor(q)}
+          onPress={() => router.push(`/orders/${q.orderId}`)}
+        />
+      ))}
+    </ListCard>
   );
 }
 

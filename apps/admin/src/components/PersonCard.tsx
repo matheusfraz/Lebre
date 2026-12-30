@@ -1,14 +1,17 @@
+import type { ReactNode } from 'react';
 import { fmtDate, fmtPhone } from '../lib/format';
 import type { Person } from '../lib/types';
+import { StandingBadge } from './StandingBadge';
 
 /** Who someone in a case is, with their contacts. */
-export function PersonCard({ title, person, extra }: { title: string; person: Person; extra?: string }) {
+export function PersonCard({ title, person, extra, action }: { title: string; person: Person; extra?: string; action?: ReactNode }) {
   const whatsapp = person.phone ? `https://wa.me/${person.phone.replace(/\D/g, '')}` : null;
   return (
     <section className="card tight">
       <h3>{title}</h3>
       <p>
         <strong>{person.name ?? 'Sem nome'}</strong> {person.deletedAt && <span className="badge gray">conta apagada</span>}
+        <StandingBadge account={person} />
       </p>
       <p className="small">{person.email ?? '—'}</p>
       <p className="small">
@@ -23,6 +26,7 @@ export function PersonCard({ title, person, extra }: { title: string; person: Pe
         {person.professional ? `Profissional em ${person.professional.city}` : 'Cliente'} · conta desde {fmtDate(person.createdAt)}
       </p>
       {extra && <p className="small">{extra}</p>}
+      {action}
     </section>
   );
 }

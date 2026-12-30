@@ -10,9 +10,11 @@ Reusable UI components shared by features (button, card, input, avatar, category
 
 **One strong thing per page.** The solid shadow says "this is what matters here": give it to the first card and to what waits for an answer. Everything else is a `Sticker` with `shadow={false}`, and things of the same kind go together in a `ListCard`, one `ListRow` each, not in a card each. A category in a list is a `CategoryCircle`, the lilac circle of the home screen.
 
-`OrderCardSize` goes around the cards and lists of orders and services, so that on Android they are the size they have on an iPhone: many Android phones come set to bigger letters, which made these cards much bigger. Space and icon come from `orderCard`.
+**Size of the letters.** An iPhone scales the text by itself. On Android `AppText` does it, with `letterSize.ts`: many Android phones come set to bigger letters, which made the whole app look stretched, so the usual settings all give the size approved on the iPhone and only a bigger one makes the letters grow. A `TextInput` of its own needs `useAndroidLetterSize` too, as in `TextField`.
 
 `CalendarGrid` lays days out in weeks, each drawn by whoever uses it, and `DayMark` is the small round mark on the corner of one (the hours of a quote, the schedule of the professional).
+
+`PhotoField` picks photos from the gallery up to a limit, with previews that can be taken out (new order, report).
 
 `ConfirmModal` asks before an action the user may have tapped by mistake, such as signing out.
 

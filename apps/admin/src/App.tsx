@@ -5,12 +5,14 @@ import { envMissing } from './lib/env';
 import { DashboardPage } from './pages/DashboardPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { ReportsPage } from './pages/ReportsPage';
+import { SanctionsPage } from './pages/SanctionsPage';
 import { VerificationsPage } from './pages/VerificationsPage';
 
 const PAGES = {
   dashboard: 'Painel',
   verifications: 'Profissionais',
   reports: 'Denúncias',
+  sanctions: 'Punições',
   history: 'Histórico',
 } as const;
 type Page = keyof typeof PAGES;
@@ -58,6 +60,7 @@ function Shell({ email, signOut }: { email: string; signOut: () => void }) {
         {page === 'dashboard' && <DashboardPage go={setPage} />}
         {page === 'verifications' && <VerificationsPage />}
         {page === 'reports' && <ReportsPage />}
+        {page === 'sanctions' && <SanctionsPage />}
         {page === 'history' && <HistoryPage />}
       </main>
     </div>

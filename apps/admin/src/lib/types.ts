@@ -54,6 +54,8 @@ export interface Person {
   phone: string | null;
   createdAt: string;
   deletedAt: string | null;
+  suspendedUntil: string | null;
+  bannedAt: string | null;
   professional: { city: string } | null;
 }
 
@@ -64,13 +66,21 @@ export interface Report {
   /** HARASSMENT | SCAM | FAKE_PROFILE | SPAM | OTHER */
   reason: string;
   details: string | null;
+  /** Images attached by who reported. They open with GET /admin/reports/:id/photos. */
+  photoCount: number;
+  photosDeletedAt: string | null;
   status: 'OPEN' | 'REVIEWED' | 'DISMISSED';
   createdAt: string;
   reviewedAt: string | null;
   resolutionNote: string | null;
   author: Person;
   target: Person;
-  reportsAgainstTarget: number;
+  /** What the author added while it was open, oldest first. Its images are in photoCount too. */
+  additions: { id: string; details: string | null; photoCount: number; createdAt: string }[];
+  /** How many different people reported the target, whatever came of it. */
+  reportedByPeople: number;
+  /** The punishment given from this report, if any. */
+  sanction: Pick<Sanction, 'kind' | 'endsAt' | 'liftedAt'> | null;
 }
 
 export interface AdminAction {
@@ -94,7 +104,47 @@ export interface AdminUser {
   createdAt: string;
   /** The professional's city, or the city of the default address. */
   city: string | null;
-  professional: { verified: boolean; suspended: boolean } | null;
+  professional: { verified: boolean } | null;
+  suspendedUntil: string | null;
+  bannedAt: string | null;
+}
+
+export type SanctionKind = 'WARNING' | 'SUSPENSION' | 'BAN';
+
+export interface Sanction {
+  id: string;
+  kind: SanctionKind;
+  reason: string;
+  /** Suspension only: the midnight after its last day. */
+  endsAt: string | null;
+  reportId: string | null;
+  /** When the person closed the notice in the app. */
+  seenAt: string | null;
+  liftedAt: string | null;
+  createdAt: string;
+}
+
+/** GET /admin/sanctions. */
+export interface ListedSanction extends Sanction {
+  user: Pick<AdminUser, 'id' | 'name' | 'suspendedUntil' | 'bannedAt'> & { professional: boolean };
+}
+
+/** GET /admin/users/:id. */
+export interface Account {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  createdAt: string;
+  isAdmin: boolean;
+  suspendedUntil: string | null;
+  bannedAt: string | null;
+  professional: { verified: boolean; paying: boolean } | null;
+  /** Newest first. */
+  sanctions: Sanction[];
+  /** How many different people reported this one. */
+  reportedByPeople: number;
+  openWork: { bookedServices: number; openOrders: number; activeQuotes: number };
 }
 
 export interface Page<T> {

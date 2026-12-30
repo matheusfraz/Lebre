@@ -5,7 +5,9 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { BannedScreen } from '@/features/account/screens/BannedScreen';
 import { SessionProvider, useSession } from '@/features/auth/session';
+import { ApiError } from '@/lib/api';
 import { queryClient } from '@/lib/query';
 import { colors, fontFamily } from '@/theme';
 
@@ -14,7 +16,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 const PUBLIC_ROUTES = new Set<string>(['welcome', 'sign-in', 'verify', 'legal']);
 
 function RootStack() {
-  const { status, me } = useSession();
+  const { status, me, meError } = useSession();
   // Without the title typeface (a file that failed to load) the app opens anyway, with the phone's font.
   const [fontsLoaded, fontsFailed] = useFonts({
     [fontFamily.bold]: require('../../assets/fonts/BricolageGrotesque-Bold.ttf'),
@@ -41,6 +43,8 @@ function RootStack() {
   }, [status, segments]);
 
   if (!ready) return null;
+  // Banned by the admin: nothing else of the app opens.
+  if (signedIn && meError instanceof ApiError && meError.ban) return <BannedScreen {...meError.ban} />;
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.lavender }, animation: 'slide_from_right' }}>
@@ -84,6 +88,8 @@ function RootStack() {
         <Stack.Screen name="profile/edit" />
         <Stack.Screen name="profile/delete" />
         <Stack.Screen name="profile/blocked" />
+        <Stack.Screen name="profile/reports/index" />
+        <Stack.Screen name="profile/reports/[id]" />
         <Stack.Screen name="report/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack.Protected>
     </Stack>

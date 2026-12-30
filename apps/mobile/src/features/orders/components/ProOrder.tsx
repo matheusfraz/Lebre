@@ -1,18 +1,15 @@
 import { MAX_QUOTES_PER_ORDER, type OrderDetail } from '@lebre/shared';
 import { router } from 'expo-router';
 import { Send } from 'lucide-react-native';
-import { View } from 'react-native';
-import { AppText, Button, KeptBadge, SectionHeader, SlotsBar, StepsPage, Sticker } from '@/components';
+import { AppText, Button, StepsPage, Sticker } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useAvailableOrders, useMyQuotes } from '@/features/quotes/api';
-import { ClientHeader } from '@/features/quotes/components/ClientHeader';
 import { MyQuoteCard } from '@/features/quotes/components/MyQuoteCard';
 import { RenewSubscriptionCard } from '@/features/subscription/components/RenewSubscriptionCard';
-import { formatWhen, orderStatusForPro, timeAgo } from '@/lib/format';
+import { formatWhen, orderStatusForPro } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { DeclineOrderBox } from './DeclineOrderBox';
-import { OrderInfo } from './OrderInfo';
-import { PhotoGallery } from './PhotoGallery';
+import { OrderAsk } from './OrderAsk';
 
 interface ProOrderProps {
   order: OrderDetail;
@@ -35,41 +32,9 @@ export function ProOrder({ order: o, refetch, refreshing }: ProOrderProps) {
 
   return (
     <StepsPage title={o.category.name} onRefresh={refetch} refreshing={refreshing}>
-      <Sticker color={status.color} contentStyle={{ padding: spacing.lg }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          {status.icon && <status.icon size={22} color={colors.ink} strokeWidth={2.5} />}
-          <AppText variant="h3" style={{ flex: 1 }}>
-            {status.label}
-          </AppText>
-          <AppText variant="small">{timeAgo(o.createdAt)}</AppText>
-        </View>
-      </Sticker>
-
       {myQuote && <MyQuoteCard quote={myQuote} />}
 
-      {o.client && (
-        <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
-          <ClientHeader client={o.client} rating={o.clientRating} />
-          <KeptBadge percent={o.clientKeptPercent} />
-          {taken !== undefined && (
-            <View style={{ gap: 6 }}>
-              <SlotsBar filled={Math.min(taken, MAX_QUOTES_PER_ORDER)} total={MAX_QUOTES_PER_ORDER} />
-              <AppText variant="small" style={{ fontWeight: '700' }}>
-                {Math.min(taken, MAX_QUOTES_PER_ORDER)} de {MAX_QUOTES_PER_ORDER} vagas preenchidas
-              </AppText>
-            </View>
-          )}
-        </Sticker>
-      )}
-
-      <SectionHeader title="Detalhes do pedido" />
-      <OrderInfo order={o} viewer="professional" />
-
-      <SectionHeader title={o.photoUrls.length ? `Fotos (${o.photoUrls.length})` : 'Fotos'} />
-      {o.photoUrls.length > 0 && <PhotoGallery photos={o.photoUrls} />}
-      <AppText variant="small" color={colors.muted}>
-        {o.photoUrls.length > 0 ? 'Toque numa foto para ampliar.' : 'O cliente não enviou fotos.'}
-      </AppText>
+      <OrderAsk order={o} status={status} taken={taken} />
 
       {/* Without a subscription only a direct order that came before can still be answered. */}
       {!o.myQuote &&

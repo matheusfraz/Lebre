@@ -9,12 +9,14 @@ import { isUniqueViolation } from '../../database/prisma-errors';
 import { RowLocks } from '../../database/row-locks';
 import { CitiesService } from '../cities/cities.service';
 import { keptPercentOf } from '../bookings/kept-services';
-import { clientRatingOf, reviewAuthor, reviewAuthorSelect } from '../reviews/ratings';
+import { latestReviews } from '../reviews/latest-reviews';
+import { clientRatingOf } from '../reviews/ratings';
 import { ageOn, parseBirthDate } from './birth-date';
 import { CPF_HASH_PURPOSE, cpfContext, isValidCpf } from './cpf';
 import { shownMetrics, shownRating } from '../ranking/shown-rating';
 import { eligibleProfessional, inCity, listedProfessional, score } from '../ranking/ranking.sql';
-import { hasBlocked, isBlockedBetween, notBlockedBy, notBlockedSql, notBlockedWith } from '../safety/blocks';
+import { hasBlocked, isBlockedBetween, notBlockedSql, notBlockedWith } from '../safety/blocks';
+import { goodStanding, isSuspended } from '../sanctions/account-standing';
 import { trialEndFor } from '../subscriptions/free-trial';
 import { CreateProfessionalDto } from './dto/create-professional.dto';
 import { SearchByNameDto } from './dto/search-by-name.dto';
@@ -193,7 +195,7 @@ export class ProfessionalsService {
   /** Professionals the client saved with the heart, newest first. A block hides the favorite while it lasts. */
   async listFavorites(clientId: string) {
     const favorites = await this.prisma.favoriteProfessional.findMany({
-      where: { clientId, professional: { user: { deletedAt: null, ...notBlockedWith(clientId) } } },
+      where: { clientId, professional: { user: { deletedAt: null, ...goodStanding(), ...notBlockedWith(clientId) } } },
       orderBy: { createdAt: 'desc' },
       select: {
         professional: {
@@ -217,7 +219,9 @@ export class ProfessionalsService {
 
   async addFavorite(clientId: string, professionalId: string) {
     if (clientId === professionalId) throw new BadRequestException('You cannot favorite yourself');
-    const exists = await this.prisma.professionalProfile.count({ where: { userId: professionalId, user: { deletedAt: null } } });
+    const exists = await this.prisma.professionalProfile.count({
+      where: { userId: professionalId, user: { deletedAt: null, bannedAt: null } },
+    });
     if (!exists) throw new NotFoundException('Professional not found');
     if (await isBlockedBetween(this.prisma, clientId, professionalId))
       throw new ForbiddenException('You cannot favorite this professional');
@@ -241,7 +245,7 @@ export class ProfessionalsService {
   async getPublic(viewerId: string, id: string) {
     if (await hasBlocked(this.prisma, id, viewerId)) throw new NotFoundException('Professional not found');
     const profile = await this.prisma.professionalProfile.findUnique({
-      where: { userId: id, user: { deletedAt: null } },
+      where: { userId: id, user: { deletedAt: null, bannedAt: null } },
       select: {
         userId: true,
         description: true,
@@ -250,18 +254,7 @@ export class ProfessionalsService {
         status: true,
         verifiedAt: true,
         createdAt: true,
-        user: {
-          select: {
-            name: true,
-            photoPath: true,
-            reviewsReceived: {
-              where: { about: 'PROFESSIONAL', revealAt: { lte: new Date() }, author: notBlockedBy(viewerId) },
-              orderBy: { createdAt: 'desc' },
-              take: 10,
-              select: { stars: true, comment: true, createdAt: true, author: { select: reviewAuthorSelect } },
-            },
-          },
-        },
+        user: { select: { name: true, photoPath: true, suspendedUntil: true } },
         categories: { select: { category: { select: { id: true, name: true, slug: true } } } },
         metrics: { select: { adjustedRating: true, ratingCount: true } },
         _count: { select: { bookings: { where: { status: 'COMPLETED' } } } },
@@ -271,6 +264,8 @@ export class ProfessionalsService {
     const { user, _count, ...rest } = profile;
     return {
       ...rest,
+      // Suspended by the admin: they take no new work for now. The app says no more than that.
+      status: isSuspended(user) ? 'SUSPENDED' : rest.status,
       metrics: shownMetrics(rest.metrics),
       // A professional hires services too: their rating as a client shows next to the one for their work.
       asClient: await clientRatingOf(this.prisma, id),
@@ -278,7 +273,7 @@ export class ProfessionalsService {
       clientKeptPercent: await keptPercentOf(this.prisma, 'client', id),
       name: user.name,
       photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
-      reviews: user.reviewsReceived.map((r) => ({ ...r, author: reviewAuthor(this.storage, r.author) })),
+      reviews: await latestReviews(this.prisma, this.storage, { targetId: id, about: 'PROFESSIONAL', viewerId, take: 10 }),
       completedBookings: _count.bookings,
       blockedByMe: await hasBlocked(this.prisma, viewerId, id),
     };

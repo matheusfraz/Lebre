@@ -2,21 +2,9 @@ import { type BookingSummary, formatBRL, MAX_QUOTES_PER_ORDER, type OrderSummary
 import { router } from 'expo-router';
 import { ChevronRight, CircleCheck, Clock, FileText, type LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
-import {
-  AppText,
-  Avatar,
-  Button,
-  CategoryCircle,
-  FittedText,
-  ListCard,
-  ListRow,
-  orderCard,
-  OrderCardSize,
-  SlotsBar,
-  Sticker,
-} from '@/components';
+import { AppText, Avatar, Button, CategoryCircle, FittedText, ListCard, ListRow, SlotsBar, Sticker } from '@/components';
 import { bookingStatusFor, finishedAt, isDeleted, orderStatusFor, personName, timeAgo, timeLeft } from '@/lib/format';
-import { colors, spacing } from '@/theme';
+import { colors, orderCard, spacing } from '@/theme';
 import { serviceOf } from '../service';
 
 /** Quotes came in and the client has not chosen yet: these orders come first, each in its own card. */
@@ -70,47 +58,45 @@ export function OpenOrderCard({ order }: { order: OrderSummary }) {
   const received = Math.min(order._count.quotes, MAX_QUOTES_PER_ORDER);
   const open = () => router.push(`/orders/${order.id}`);
   return (
-    <OrderCardSize>
-      <Sticker top={{ color: hasQuotesToSee(order) ? colors.yellow : colors.purple, content: <StatusLine order={order} /> }}>
-        <Pressable
-          onPress={open}
-          accessibilityRole="button"
-          style={({ pressed }) => ({
-            padding: orderCard.padding,
-            gap: orderCard.gap,
-            backgroundColor: pressed ? colors.lavender : colors.white,
-          })}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-            <CategoryCircle slug={order.category.slug} size={orderCard.icon} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <AppText variant="h2" numberOfLines={1}>
-                {order.category.name}
-              </AppText>
-              <AppText variant="small" color={colors.muted} numberOfLines={2}>
-                {order.description}
-              </AppText>
-            </View>
-            <ChevronRight size={22} color={colors.ink} strokeWidth={2.5} />
+    <Sticker top={{ color: hasQuotesToSee(order) ? colors.yellow : colors.purple, content: <StatusLine order={order} /> }}>
+      <Pressable
+        onPress={open}
+        accessibilityRole="button"
+        style={({ pressed }) => ({
+          padding: orderCard.padding,
+          gap: orderCard.gap,
+          backgroundColor: pressed ? colors.lavender : colors.white,
+        })}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+          <CategoryCircle slug={order.category.slug} size={orderCard.icon} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <AppText variant="h2" numberOfLines={1}>
+              {order.category.name}
+            </AppText>
+            <AppText variant="small" color={colors.muted} numberOfLines={2}>
+              {order.description}
+            </AppText>
           </View>
-          {direct ? (
-            <SentTo order={order} />
-          ) : (
-            <View style={{ gap: 7 }}>
-              <SlotsBar filled={received} total={MAX_QUOTES_PER_ORDER} />
-              <AppText variant="small" style={{ fontWeight: '700' }}>
-                {received} de {MAX_QUOTES_PER_ORDER} orçamentos recebidos
-              </AppText>
-            </View>
-          )}
-        </Pressable>
-        {received > 0 && (
-          <View style={{ paddingHorizontal: orderCard.padding, paddingBottom: orderCard.padding }}>
-            <Button label={received === 1 ? 'Ver orçamento' : 'Ver orçamentos'} variant="secondary" compact flat onPress={open} />
+          <ChevronRight size={22} color={colors.ink} strokeWidth={2.5} />
+        </View>
+        {direct ? (
+          <SentTo order={order} />
+        ) : (
+          <View style={{ gap: 7 }}>
+            <SlotsBar filled={received} total={MAX_QUOTES_PER_ORDER} />
+            <AppText variant="small" style={{ fontWeight: '700' }}>
+              {received} de {MAX_QUOTES_PER_ORDER} orçamentos recebidos
+            </AppText>
           </View>
         )}
-      </Sticker>
-    </OrderCardSize>
+      </Pressable>
+      {received > 0 && (
+        <View style={{ paddingHorizontal: orderCard.padding, paddingBottom: orderCard.padding }}>
+          <Button label={received === 1 ? 'Ver orçamento' : 'Ver orçamentos'} variant="secondary" compact flat onPress={open} />
+        </View>
+      )}
+    </Sticker>
   );
 }
 
@@ -129,26 +115,24 @@ export function PastOrders({ orders, bookings }: { orders: OrderSummary[]; booki
     })
     .sort((a, b) => b.end.localeCompare(a.end));
   return (
-    <OrderCardSize>
-      <ListCard>
-        {past.map(({ order, service }) => {
-          const to = order.type === 'DIRECT' && order.targetProfessional ? `Para ${personName(order.targetProfessional.user)} · ` : '';
-          const ended = ENDED[order.status];
-          const tag = ended && service?.status === 'COMPLETED' ? { ...ended, label: bookingStatusFor(service, true).label } : ended;
-          return (
-            <ListRow
-              key={order.id}
-              left={<CategoryCircle slug={order.category.slug} />}
-              title={order.category.name}
-              value={service && formatBRL(service.quote.amountCents)}
-              detail={`${to}${order.description}`}
-              tag={tag}
-              status={tag ? undefined : service ? bookingStatusFor(service, true) : orderStatusFor(order)}
-              onPress={() => router.push(service ? `/bookings/${service.id}` : `/orders/${order.id}`)}
-            />
-          );
-        })}
-      </ListCard>
-    </OrderCardSize>
+    <ListCard>
+      {past.map(({ order, service }) => {
+        const to = order.type === 'DIRECT' && order.targetProfessional ? `Para ${personName(order.targetProfessional.user)} · ` : '';
+        const ended = ENDED[order.status];
+        const tag = ended && service?.status === 'COMPLETED' ? { ...ended, label: bookingStatusFor(service, true).label } : ended;
+        return (
+          <ListRow
+            key={order.id}
+            left={<CategoryCircle slug={order.category.slug} />}
+            title={order.category.name}
+            value={service && formatBRL(service.quote.amountCents)}
+            detail={`${to}${order.description}`}
+            tag={tag}
+            status={tag ? undefined : service ? bookingStatusFor(service, true) : orderStatusFor(order)}
+            onPress={() => router.push(service ? `/bookings/${service.id}` : `/orders/${order.id}`)}
+          />
+        );
+      })}
+    </ListCard>
   );
 }

@@ -1,18 +1,21 @@
 import { cityLabel } from '@lebre/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Briefcase, ClipboardPlus, Heart, MessageCircle } from 'lucide-react-native';
-import { View } from 'react-native';
-import { AppText, Badge, Button, EmptyState, ErrorState, Header, IconButton, Loading, Screen, SectionHeader } from '@/components';
+import { ClipboardPlus, Heart, MessageCircle } from 'lucide-react-native';
+import { Alert, View } from 'react-native';
+import { AppText, Button, EmptyState, ErrorState, IconButton, Loading } from '@/components';
 import { ApiError } from '@/lib/api';
 import { colors, spacing } from '@/theme';
 import { useSession } from '@/features/auth/session';
 import { useConversations, useStartConversation } from '@/features/conversations/api';
+import { ProfessionalBadges } from '@/features/profile/components/ProfessionalBadges';
+import { ProfileAbout } from '@/features/profile/components/ProfileAbout';
+import { ProfileCard } from '@/features/profile/components/ProfileCard';
+import { AsClientLine, ProfileNumbers } from '@/features/profile/components/ProfileNumbers';
+import { PROFILE_BUTTON, ProfilePage } from '@/features/profile/components/ProfilePage';
+import { ProfileReviews } from '@/features/profile/components/ProfileReviews';
 import { BlockedProfile } from '@/features/safety/components/BlockedProfile';
 import { ProfileMenu } from '@/features/safety/components/ProfileMenu';
 import { useFavorites, useProfessional, useToggleFavorite } from '../api';
-import { ProfileHero } from '../components/ProfileHero';
-import { ProfileStats, clientNewHint } from '../components/ProfileStats';
-import { ReviewCard } from '../components/ReviewCard';
 
 export function ProfessionalProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -28,43 +31,102 @@ export function ProfessionalProfileScreen() {
 
   if (isLoading)
     return (
-      <Screen>
-        <Header />
+      <ProfilePage plain>
         <Loading />
-      </Screen>
+      </ProfilePage>
     );
   // A deleted account, or someone who blocked me, answers 404. The text does not say which.
   if (error instanceof ApiError && error.status === 404) {
     return (
-      <Screen>
-        <Header />
+      <ProfilePage plain>
         <EmptyState title="Perfil indisponível" message="Este perfil não está mais disponível no Lebre." />
-      </Screen>
+      </ProfilePage>
     );
   }
   if (error || !pro)
     return (
-      <Screen>
-        <Header />
+      <ProfilePage plain>
         <ErrorState error={error} onRetry={() => refetch()} />
-      </Screen>
+      </ProfilePage>
     );
 
   if (pro.blockedByMe) return <BlockedProfile />;
 
   const busy = pro.status === 'BUSY';
+  const away = pro.status === 'SUSPENDED';
   const mainCategory = pro.categories[0]?.category;
-  const since = new Date(pro.createdAt).getFullYear();
+  const rating = { average: pro.metrics?.averageRating ?? null, count: pro.metrics?.ratingCount ?? 0, kept: pro.keptPercent };
   const self = me?.id === pro.userId;
 
   return (
-    <Screen
+    <ProfilePage
+      actions={
+        <>
+          <IconButton
+            round
+            size={PROFILE_BUTTON}
+            icon={Heart}
+            label={favorite ? 'Remover dos favoritos' : 'Favoritar'}
+            onPress={() =>
+              toggleFavorite.mutate({
+                pro: {
+                  id: pro.userId,
+                  name: pro.name,
+                  photoUrl: pro.photoUrl,
+                  description: pro.description,
+                  rating: pro.metrics?.averageRating ?? null,
+                  ratingCount: pro.metrics?.ratingCount ?? 0,
+                },
+                favorite: !favorite,
+              })
+            }
+            iconColor={favorite ? colors.danger : colors.ink}
+            iconFill={favorite ? colors.danger : undefined}
+          />
+          {!self && (
+            <IconButton
+              round
+              size={PROFILE_BUTTON}
+              icon={MessageCircle}
+              label="Mandar mensagem"
+              onPress={async () => {
+                if (startChat.isPending) return;
+                try {
+                  const chat = await startChat.mutateAsync(pro.userId);
+                  router.push({ pathname: '/chats/[id]', params: { id: chat.id, name: pro.name ?? '' } });
+                } catch (e) {
+                  Alert.alert('Não deu para abrir a conversa', (e as Error).message);
+                }
+              }}
+            />
+          )}
+          <ProfileMenu
+            self={self}
+            person={{
+              id: pro.userId,
+              name: pro.name,
+              kind: 'professional',
+              category: mainCategory?.name,
+              city: pro.city,
+              blockedByMe: pro.blockedByMe,
+            }}
+          />
+        </>
+      }
       footer={
         <View style={{ gap: spacing.sm }}>
           <Button
-            label={busy ? 'Agenda cheia no momento' : activeDeal ? 'Você já tem um pedido ativo' : 'Pedir orçamento'}
+            label={
+              away
+                ? 'Não recebe pedidos agora'
+                : busy
+                  ? 'Agenda cheia no momento'
+                  : activeDeal
+                    ? 'Você já tem um pedido ativo'
+                    : 'Pedir orçamento'
+            }
             icon={ClipboardPlus}
-            disabled={busy || !!activeDeal}
+            disabled={busy || away || !!activeDeal}
             onPress={() =>
               router.push({
                 pathname: '/orders/new',
@@ -80,101 +142,28 @@ export function ProfessionalProfileScreen() {
         </View>
       }
     >
-      <Header
-        right={
-          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-            <IconButton
-              icon={Heart}
-              label={favorite ? 'Remover dos favoritos' : 'Favoritar'}
-              onPress={() =>
-                toggleFavorite.mutate({
-                  pro: {
-                    id: pro.userId,
-                    name: pro.name,
-                    photoUrl: pro.photoUrl,
-                    description: pro.description,
-                    rating: pro.metrics?.averageRating ?? null,
-                    ratingCount: pro.metrics?.ratingCount ?? 0,
-                  },
-                  favorite: !favorite,
-                })
-              }
-              iconColor={favorite ? colors.danger : colors.ink}
-              iconFill={favorite ? colors.danger : undefined}
-            />
-            {!self && (
-              <IconButton
-                icon={MessageCircle}
-                label="Mandar mensagem"
-                onPress={async () => {
-                  if (startChat.isPending) return;
-                  const chat = await startChat.mutateAsync(pro.userId);
-                  router.push({ pathname: '/chats/[id]', params: { id: chat.id, name: pro.name ?? '' } });
-                }}
-              />
-            )}
-            <ProfileMenu
-              self={self}
-              person={{
-                id: pro.userId,
-                name: pro.name,
-                kind: 'professional',
-                category: mainCategory?.name,
-                city: pro.city,
-                blockedByMe: pro.blockedByMe,
-              }}
-            />
-          </View>
-        }
-      />
-
-      {/* "Novo no Lebre" shows in the ratings card; the check by the name means verified documents. */}
-      <ProfileHero
+      <ProfileCard
         name={pro.name}
         photoUrl={pro.photoUrl}
+        rating={rating}
         city={`Atende em ${cityLabel(pro.city, pro.state)}`}
         verified={!!pro.verifiedAt}
         categories={pro.categories.map((c) => c.category)}
-        badges={
-          <>
-            <Badge label="Profissional" color={colors.yellowSoft} icon={Briefcase} />
-            <Badge
-              label={busy ? 'Ocupado' : 'Disponível'}
-              color={busy ? colors.category.coral : colors.category.mint}
-              dotColor={busy ? colors.danger : colors.success}
-            />
-          </>
-        }
+        badges={<ProfessionalBadges status={pro.status} />}
       />
 
-      {/* A professional also hires services: one rating row for each role. */}
-      <ProfileStats
-        ratings={[
-          {
-            as: 'PROFESSIONAL',
-            average: pro.metrics?.averageRating ?? null,
-            count: pro.metrics?.ratingCount ?? 0,
-            newHint: 'ainda sem notas',
-            kept: pro.keptPercent,
-          },
-          { as: 'CLIENT', ...pro.asClient, newHint: clientNewHint(pro.asClient.count), kept: pro.clientKeptPercent },
-        ]}
-        facts={[`${pro.completedBookings} ${pro.completedBookings === 1 ? 'serviço feito' : 'serviços feitos'}`, `no Lebre desde ${since}`]}
+      <ProfileNumbers professional done={pro.completedBookings} kept={pro.keptPercent} since={pro.createdAt} />
+
+      <ProfileReviews
+        reviews={pro.reviews}
+        count={rating.count}
+        empty="Ainda sem avaliações. Elas aparecem aqui depois dos primeiros serviços."
       />
 
-      {pro.description && (
-        <>
-          <SectionHeader title="Sobre" />
-          <AppText>{pro.description}</AppText>
-        </>
-      )}
+      <ProfileAbout description={pro.description} />
 
-      <SectionHeader title="Avaliações" />
-      {pro.reviews.length === 0 ? (
-        <AppText color={colors.muted}>Ainda sem avaliações. Profissionais novos aparecem para você com o selo “Novo no Lebre”.</AppText>
-      ) : (
-        pro.reviews.map((r, i) => <ReviewCard key={i} review={r} />)
-      )}
-    </Screen>
+      {/* A professional also hires services: their rating as a client shows apart from the one for their work. */}
+      <AsClientLine rating={{ ...pro.asClient, kept: pro.clientKeptPercent }} />
+    </ProfilePage>
   );
 }

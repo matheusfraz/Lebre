@@ -5,9 +5,11 @@ import {
   CircleCheck,
   FileText,
   IdCard,
+  Lock,
   type LucideIcon,
   RotateCcw,
   Star,
+  TriangleAlert,
   UserPlus,
   Wallet,
   Wrench,
@@ -44,6 +46,9 @@ const styles: Record<string, NotificationStyle> = {
   'booking.cancelled': { icon: X, color: coral },
   'review.available': { icon: Star, color: yellow },
   'review.received': { icon: Star, color: yellow },
+  'account.warning': { icon: TriangleAlert, color: yellow },
+  'account.suspended': { icon: Lock, color: coral },
+  'account.restored': { icon: CircleCheck, color: mint },
   'demand.professional_available': { icon: UserPlus, color: mint },
 };
 

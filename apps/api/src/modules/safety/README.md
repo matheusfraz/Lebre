@@ -3,7 +3,9 @@
 Block and report, from the "⋯" menu of someone's profile in the app.
 
 - `PUT /users/:id/block`, `DELETE /users/:id/block`, `GET /users/me/blocks` (Perfil > Conta > Usuários bloqueados).
-- `POST /users/:id/reports` with `reason` (`HARASSMENT`, `SCAM`, `FAKE_PROFILE`, `SPAM`, `OTHER`), an optional `details` text and `block` (the app sends `true` by default, "Também bloquear esta pessoa"). Reports are listed in `GET /admin/reports`.
+- `POST /users/:id/reports` with `reason` (`HARASSMENT`, `SCAM`, `FAKE_PROFILE`, `SPAM`, `OTHER`), an optional `details` text, up to 3 optional images (`photoPaths`, each sent first to the private bucket with `POST /users/me/report-photos/upload-url`) and `block` (the app sends `true` by default, "Também bloquear esta pessoa"). Someone has one open report at a time against the same person: another one answers 409 `report_open` until the admin closes it, and then they can report again. Reports are listed in `GET /admin/reports`; the images open only on the admin site and are deleted 30 days after the report is closed.
+- `GET /users/me/reports` (Perfil > Conta > Minhas denúncias): my reports, `OPEN` or `CLOSED`. A closed one never says how it ended or whether the person was punished.
+- `POST /users/me/reports/:id/additions`: more `details`, `photoPaths` or both for my open report (409 `report_closed` after that). The limit of 3 images is for the whole report, with the added ones.
 
 A block works both ways, whoever made it: neither person can message (403), start a chat, make a direct order to, quote, accept a quote from or favorite the other, and each leaves the other's professional search, favorites (hidden while the block lasts), order waves and available orders. The chat stays readable: `GET /conversations` marks it `blocked` (and `blockedByMe` for the one who blocked) and the app hides the composer. The blocked person is not told: no notification, no chat note, and their profile still opens for the blocker with `blockedByMe: true`, while the blocker's profile answers 404 to them, the same as a deleted account.
 
@@ -11,4 +13,4 @@ When the block is made, what is still open between the two ends without notes: t
 
 For the one who blocked, the person disappears from the app except in Usuários bloqueados: besides search and favorites, their quotes leave the client's order (an accepted one stays) and the reviews they wrote leave other professionals' profiles (the average does not change). The app hides the chat from the list and the profile. Past orders and services keep the name.
 
-`blocks.ts` has the checks other modules use: `isBlockedBetween`, `hasBlocked`, `notBlockedWith` and `notBlockedBy` (Prisma filters, both directions and one) and `notBlockedSql` (raw SQL). Deleting an account also deletes its blocks.
+`blocks.ts` has the checks other modules use: `isBlockedBetween`, `hasBlocked`, `notBlockedWith` and `notBlockedBy` (Prisma filters, both directions and one) and `notBlockedSql` and `notBlockedBySql` (the same in raw SQL). Deleting an account also deletes its blocks.

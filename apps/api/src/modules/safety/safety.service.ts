@@ -1,9 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BusinessRules } from '../../config/business-rules';
 import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RowLocks } from '../../database/row-locks';
+import { StoragePaths, isReportPhotoPath } from '../../integrations/supabase/storage-paths';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { ReportUserDto } from './dto/report-user.dto';
+import { AddToReportDto, ReportUserDto } from './dto/report-user.dto';
 import { reopenIfNoQuotes } from '../quotes/reopen-order';
 
 const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
@@ -18,8 +20,9 @@ const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
  * notification and no note in the chat. Services already booked between them are not cancelled; the app
  * tells the blocker to cancel them with a reason, as usual.
  *
- * Reports go to the admin panel (`GET /admin/reports`) with a reason and an optional text, and can block
- * at the same time.
+ * Reports go to the admin panel (`GET /admin/reports`) with a reason, an optional text and up to 3 optional
+ * images (private bucket, opened only on the admin site), and can block at the same time. One person has at most one
+ * open report against the same person: until it is closed they add to it, and after that they can report again.
  */
 @Injectable()
 export class SafetyService {
@@ -83,16 +86,79 @@ export class SafetyService {
     return { blocked: false };
   }
 
+  createReportPhotoUploadUrl(userId: string) {
+    return this.storage.createUploadUrl('private', StoragePaths.reportPhoto(userId));
+  }
+
   async report(userId: string, targetId: string, dto: ReportUserDto) {
     if (userId === targetId) throw new BadRequestException('You cannot report yourself');
+    const photoPaths = ownReportPhotos(userId, dto.photoPaths);
     const target = await this.prisma.user.count({ where: { id: targetId } });
     if (!target) throw new NotFoundException('User not found');
-    const report = await this.prisma.report.create({
-      data: { authorId: userId, targetId, reason: dto.reason, details: dto.details?.trim() || null },
-      select: { id: true, reason: true, status: true, createdAt: true },
+    const report = await this.prisma.$transaction(async (tx) => {
+      // One report of this author at a time, so two quick taps do not open two.
+      await RowLocks.client(tx, userId);
+      const open = await tx.report.count({ where: { authorId: userId, targetId, status: 'OPEN' } });
+      if (open) {
+        throw new ConflictException({ message: 'Você já denunciou esta pessoa, e estamos analisando.', code: 'report_open' });
+      }
+      return tx.report.create({
+        data: { authorId: userId, targetId, reason: dto.reason, details: dto.details?.trim() || null, photoPaths },
+        select: { id: true, reason: true, status: true, createdAt: true },
+      });
     });
     const blocked = dto.block ? await this.block(userId, targetId) : null;
     return { report, blocked: !!blocked, bookedServices: blocked?.bookedServices ?? 0 };
+  }
+
+  /**
+   * Perfil > Conta > Minhas denúncias, newest first. A closed one says only that it was analyzed: never how it ended,
+   * whether the person was punished, or the admin's note.
+   */
+  async listMyReports(userId: string) {
+    const reports = await this.prisma.report.findMany({
+      where: { authorId: userId },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: {
+        id: true,
+        reason: true,
+        details: true,
+        photoPaths: true,
+        status: true,
+        createdAt: true,
+        target: { select: { id: true, name: true, photoPath: true, deletedAt: true } },
+        additions: { orderBy: { createdAt: 'asc' }, select: { id: true, details: true, photoCount: true, createdAt: true } },
+      },
+    });
+    return reports.map(({ photoPaths, status, target: { photoPath, ...target }, ...r }) => ({
+      ...r,
+      status: status === 'OPEN' ? 'OPEN' : 'CLOSED',
+      photoCount: photoPaths.length,
+      target: { ...target, photoUrl: photoPath ? this.storage.publicUrl(photoPath) : null },
+    }));
+  }
+
+  /** More text or images for my open report. The limit of images counts the ones already in it. */
+  async addToReport(userId: string, id: string, dto: AddToReportDto): Promise<{ added: true }> {
+    const photoPaths = ownReportPhotos(userId, dto.photoPaths);
+    const details = dto.details?.trim() || null;
+    if (!details && photoPaths.length === 0) throw new BadRequestException('Nothing to add');
+    await this.prisma.$transaction(async (tx) => {
+      await RowLocks.report(tx, id);
+      const report = await tx.report.findFirst({ where: { id, authorId: userId }, select: { status: true, photoPaths: true } });
+      if (!report) throw new NotFoundException('Report not found');
+      if (report.status !== 'OPEN') {
+        throw new ConflictException({ message: 'Esta denúncia já foi analisada.', code: 'report_closed' });
+      }
+      const all = [...report.photoPaths, ...photoPaths];
+      if (all.length > BusinessRules.MAX_REPORT_PHOTOS || new Set(all).size !== all.length) {
+        throw new BadRequestException(`Uma denúncia pode ter até ${BusinessRules.MAX_REPORT_PHOTOS} imagens.`);
+      }
+      await tx.reportAddition.create({ data: { reportId: id, details, photoCount: photoPaths.length } });
+      if (photoPaths.length) await tx.report.update({ where: { id }, data: { photoPaths: all } });
+    });
+    return { added: true };
   }
 
   /**
@@ -158,4 +224,12 @@ export class SafetyService {
       await reopenIfNoQuotes(tx, id);
     }
   }
+}
+
+/** The image paths sent, refused unless each one was uploaded by this person for a report, once. */
+function ownReportPhotos(userId: string, photoPaths: string[] = []): string[] {
+  if (photoPaths.some((p) => !isReportPhotoPath(p, userId)) || new Set(photoPaths).size !== photoPaths.length) {
+    throw new BadRequestException('Invalid photo paths');
+  }
+  return photoPaths;
 }

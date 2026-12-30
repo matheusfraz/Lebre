@@ -1,11 +1,35 @@
 import { BusinessRules } from '../../config/business-rules';
+import { Prisma } from '../../generated/prisma/client.js';
 import type { PrismaService } from '../../database/prisma.service';
 import type { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
-import { visibleReview } from './review-window';
+import { visibleReviewSql } from './review-window';
+
+export type ReviewSide = 'PROFESSIONAL' | 'CLIENT';
 
 /**
- * Client average shown to professionals, from the stars professionals gave them. Below the minimum
- * number of ratings the average is null and the app shows "Novo no Lebre", so one bad rating does not mark anyone.
+ * SQL query with the rating of a user (a column or a parameter), from the reviews everyone sees: `avg` and `count`.
+ * Each person counts once, with the average of the stars they gave: ten reviews by a friend weigh the same as one by
+ * a client. `count` is how many people rated. The ranking does the same for everyone at once (`refreshMetrics`).
+ */
+export const ratingSql = (about: ReviewSide, userId: Prisma.Sql) => Prisma.sql`
+  SELECT AVG(person.stars)::float AS avg, COUNT(*)::int AS count
+  FROM (
+    SELECT AVG(r.stars) AS stars FROM reviews r
+    WHERE r.target_id = ${userId} AND r.about = ${sideSql(about)} AND ${visibleReviewSql(Prisma.sql`r.reveal_at`)}
+    GROUP BY r.author_id
+  ) person`;
+
+/** As a literal, so Postgres reads it as the enum of the column. */
+export const sideSql = (about: ReviewSide) => (about === 'CLIENT' ? Prisma.sql`'CLIENT'` : Prisma.sql`'PROFESSIONAL'`);
+
+export async function ratingOf(prisma: Pick<PrismaService, '$queryRaw'>, about: ReviewSide, userId: string) {
+  const [rating] = await prisma.$queryRaw<{ avg: number | null; count: number }[]>`${ratingSql(about, Prisma.sql`${userId}::uuid`)}`;
+  return rating;
+}
+
+/**
+ * Client average shown to professionals, from the stars professionals gave them (`ratingSql`). Until enough different
+ * professionals rated them the average is null and the app shows "Novo no Lebre", so one bad rating does not mark anyone.
  */
 export function clientRating(stars: { avg: number | null; count: number }) {
   return { average: stars.count >= BusinessRules.CLIENT_RATING_MIN_REVIEWS ? stars.avg : null, count: stars.count };
@@ -41,11 +65,6 @@ export function reviewAuthor(
 export const isActiveProfessional = (profile: { status: string } | null) => !!profile && profile.status !== 'SUSPENDED';
 
 /** A user's rating as a client, from the visible stars professionals gave them. */
-export async function clientRatingOf(prisma: Pick<PrismaService, 'review'>, userId: string) {
-  const totals = await prisma.review.aggregate({
-    where: { targetId: userId, about: 'CLIENT', ...visibleReview() },
-    _avg: { stars: true },
-    _count: true,
-  });
-  return clientRating({ avg: totals._avg.stars, count: totals._count });
+export async function clientRatingOf(prisma: Pick<PrismaService, '$queryRaw'>, userId: string) {
+  return clientRating(await ratingOf(prisma, 'CLIENT', userId));
 }

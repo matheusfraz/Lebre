@@ -19,6 +19,8 @@ interface TabPageProps {
   title?: string;
   /** What the hare says about the page: what is new on it, or that all is well. */
   speech?: string;
+  /** Before the title, e.g. the back button of a page that is not a tab. */
+  start?: ReactNode;
   /** At the end of the title line, on a page without a hare. */
   action?: ReactNode;
   /** Above the title. */
@@ -28,6 +30,10 @@ interface TabPageProps {
   /** How much of the first card goes over the colored top. */
   overlap?: number;
   hare?: boolean;
+  /** Room at the end for the tab bar. Off on a page that opens over the tabs. */
+  tabBar?: boolean;
+  /** Pinned to the bottom, on a page without the tab bar. */
+  footer?: ReactNode;
   /** The first child is the card that goes over the edge of the colored top. */
   children: ReactNode;
   refreshing?: boolean;
@@ -38,7 +44,20 @@ interface TabPageProps {
  * A main tab: the top in the color of the page, with its hare peeking from behind the first card, over the
  * same graph paper as the other screens. Colors in `theme/pages.ts`, hares in `PageHare`.
  */
-export function TabPage({ page, title, speech, action, top, below, overlap = 30, hare = true, children, ...screen }: TabPageProps) {
+export function TabPage({
+  page,
+  title,
+  speech,
+  start,
+  action,
+  top,
+  below,
+  overlap = 30,
+  hare = true,
+  tabBar = true,
+  children,
+  ...screen
+}: TabPageProps) {
   const look = pageStyles[page];
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
@@ -68,6 +87,7 @@ export function TabPage({ page, title, speech, action, top, below, overlap = 30,
         {title && (
           <View style={{ marginTop: top ? spacing.xl : spacing.xs, gap: spacing.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md }}>
+              {start}
               <AppText
                 variant="h1"
                 color={look.onColor}
@@ -97,7 +117,7 @@ export function TabPage({ page, title, speech, action, top, below, overlap = 30,
         marginTop: -overlap,
         paddingTop: 0,
         paddingHorizontal: PAGE_MARGIN,
-        paddingBottom: Math.max(insets.bottom, spacing.md) + TAB_BAR_HEIGHT + spacing.xl,
+        paddingBottom: screen.footer ? spacing.lg : Math.max(insets.bottom, spacing.md) + (tabBar ? TAB_BAR_HEIGHT : 0) + spacing.xl,
       }}
     >
       {focused && <StatusBar style={look.statusBar} />}

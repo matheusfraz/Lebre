@@ -5,6 +5,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
+import { NotWhileSuspended } from '../sanctions/not-while-suspended.decorator';
 import { AcceptQuoteDto } from './dto/accept-quote.dto';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 import { QuotesService } from './quotes.service';
@@ -16,6 +17,7 @@ export class QuotesController {
   constructor(private readonly quotes: QuotesService) {}
 
   @Post('orders/:orderId/quotes')
+  @NotWhileSuspended()
   @Roles('professional')
   @RateLimit(BusinessRules.RATE_LIMITS.CREATE_QUOTE)
   create(@CurrentUser() user: AuthUser, @Param('orderId', ParseUUIDPipe) orderId: string, @Body() dto: CreateQuoteDto) {
@@ -41,6 +43,7 @@ export class QuotesController {
   }
 
   @Post('quotes/:id/accept')
+  @NotWhileSuspended()
   accept(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AcceptQuoteDto) {
     return this.quotes.accept(user, id, dto);
   }

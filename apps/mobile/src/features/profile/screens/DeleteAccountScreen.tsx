@@ -38,6 +38,7 @@ export function DeleteAccountScreen() {
     try {
       await deleteAccount.mutateAsync();
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'account_suspended') return setError(e.message);
       if (e instanceof ApiError && e.status === 409) {
         return setError('Você tem um serviço agendado ou em andamento. Conclua ou cancele o serviço antes de excluir a conta.');
       }

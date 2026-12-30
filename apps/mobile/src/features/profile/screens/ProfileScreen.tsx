@@ -1,4 +1,4 @@
-import { cityLabel, CLIENT_RATING_MIN_REVIEWS, FREE_UNTIL_LABEL, PHONE_SMS_VERIFICATION, type MeProfessional } from '@lebre/shared';
+import { cityLabel, FREE_UNTIL_LABEL, PHONE_SMS_VERIFICATION, type MeProfessional } from '@lebre/shared';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -7,6 +7,7 @@ import {
   Briefcase,
   Clock,
   EyeOff,
+  Flag,
   IdCard,
   CreditCard,
   LogOut,
@@ -19,23 +20,23 @@ import {
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { AppText, Badge, ConfirmModal, FittedText, ListCard, SectionHeader, Sticker, TabPage } from '@/components';
+import { useSuspension } from '@/features/account/api';
 import { useSession } from '@/features/auth/session';
 import { useMyProfessional } from '@/features/professionals/api';
-import { clientNewHint, type ProfileRating } from '@/features/professionals/components/ProfileStats';
-import { ReviewCard } from '@/features/professionals/components/ReviewCard';
 import { paymentsOffered } from '@/features/subscription/availability';
 import { dayMonth, shortDate } from '@/features/subscription/dates';
 import { env } from '@/lib/env';
 import { maskPhoneBR } from '@/lib/format';
 import { PHOTO_PICKER_OPTIONS } from '@/lib/photo-picker';
 import { colors, radius, spacing } from '@/theme';
-import { defaultAddressOf, useAddresses, useMyReviews, useUpdatePhoto } from '../api';
+import { defaultAddressOf, useAddresses, useMyReviews, usePublicProfile, useUpdatePhoto } from '../api';
 import { AccountRow } from '../components/AccountRow';
-import { MyProfileCard } from '../components/MyProfileCard';
-import { ProfileNumbers } from '../components/ProfileNumbers';
-
-/** Reviews on the page before "Ver todas". */
-const REVIEWS_SHOWN = 2;
+import { ProfileAbout } from '../components/ProfileAbout';
+import { ProfessionalBadges } from '../components/ProfessionalBadges';
+import { ProfileCard } from '../components/ProfileCard';
+import { AsClientCard, ClientRatingNote, ProfileNumbers, type ProfileRating } from '../components/ProfileNumbers';
+import { PROFILE_OVERLAP } from '../components/ProfilePage';
+import { ProfileReviews } from '../components/ProfileReviews';
 
 /** The verification row of a professional not approved yet, by the state of the documents sent. */
 function verificationRow(pro: MeProfessional | null | undefined): { icon: LucideIcon; label: string; detail: string; tint: string } | null {
@@ -61,6 +62,7 @@ export function ProfileScreen() {
     pro?.verifiedAt && pro.cardRequiredBy ? Math.ceil((new Date(pro.cardRequiredBy).getTime() - Date.now()) / 86_400_000) : null;
   const cardNotice = daysToCard !== null && daysToCard > 0 && daysToCard <= 30 && paymentsOffered;
   const updatePhoto = useUpdatePhoto();
+  const suspension = useSuspension();
   const myPro = useMyProfessional(!!pro);
   const reviews = useMyReviews();
   // A professional shows the city they serve ("Atende em Leopoldina, MG"), picked on the professional profile.
@@ -69,7 +71,6 @@ export function ProfileScreen() {
   const home = defaultAddressOf(useAddresses().data);
   const city = pro ? myPro.data && `Atende em ${cityLabel(myPro.data.city, myPro.data.state)}` : home && cityLabel(home.city, home.state);
   const categories = myPro.data?.categories.map((c) => c.category) ?? [];
-  const busy = myPro.data?.status === 'BUSY';
   // The gallery can take a moment to open: the spinner shows the tap was received.
   const [opening, setOpening] = useState(false);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
@@ -92,7 +93,7 @@ export function ProfileScreen() {
     router.replace('/welcome');
   }
 
-  // Professionals show the average rating of their work; clients their rating as a client (stars only, shown from 3 ratings).
+  // Professionals show the average rating of their work; clients their rating as a client (stars only, shown once 3 people rated them).
   const asClient = reviews.data?.asClient;
   const ratingCount = pro ? (myPro.data?.metrics?.ratingCount ?? 0) : (asClient?.count ?? 0);
   const ratingValue = pro ? myPro.data?.metrics?.averageRating : asClient?.average;
@@ -100,112 +101,83 @@ export function ProfileScreen() {
   const clientReviews = reviews.data?.reviews.filter((r) => r.about === 'CLIENT') ?? [];
   const waiting = reviews.data?.waiting ?? 0;
   const clientRatingRow: ProfileRating = {
-    as: 'CLIENT',
     average: asClient?.average ?? null,
     count: asClient?.count ?? 0,
-    newHint: clientNewHint(asClient?.count ?? 0),
     kept: reviews.data?.clientKeptPercent ?? null,
   };
   const workRating: ProfileRating = {
-    as: 'PROFESSIONAL',
     average: ratingCount && ratingValue != null ? ratingValue : null,
     count: ratingCount,
-    newHint: 'ainda sem notas',
     kept: myPro.data?.keptPercent ?? null,
   };
-  const done = myPro.data?.completedBookings ?? 0;
+  const rating = pro ? workRating : clientRatingRow;
+  // Services a client hired are only on the profile other people see.
+  const asOthersSee = usePublicProfile(pro || !me ? undefined : me.id);
+  const done = (pro ? myPro.data?.completedBookings : asOthersSee.data?.completedAsClient) ?? null;
   const joined = pro ? myPro.data?.createdAt : me?.createdAt;
-  const allReviews = pro ? workReviews : clientReviews;
-  const [showAll, setShowAll] = useState(false);
-  const shownReviews = showAll ? allReviews : allReviews.slice(0, REVIEWS_SHOWN);
-  const reviewsAction = allReviews.length > REVIEWS_SHOWN ? (showAll ? 'Ver menos' : 'Ver todas') : undefined;
 
   return (
     <TabPage
       page="profile"
       title="Perfil"
       hare={false}
-      overlap={98}
+      overlap={PROFILE_OVERLAP}
       action={<EditButton />}
-      onRefresh={() => Promise.all([reviews.refetch(), pro ? myPro.refetch() : null])}
+      onRefresh={() => Promise.all([reviews.refetch(), pro ? myPro.refetch() : asOthersSee.refetch()])}
       refreshing={reviews.isRefetching || myPro.isRefetching}
     >
-      <MyProfileCard
+      <ProfileCard
         name={me?.name ?? null}
         photoUrl={me?.photoUrl ?? null}
         city={city ?? null}
         phone={me?.phone ? maskPhoneBR(me.phone) : null}
+        rating={(pro ? myPro.data : reviews.data) && rating}
         verified={!!pro?.verifiedAt}
         categories={categories}
         onPhotoPress={pickPhoto}
         photoBusy={opening || updatePhoto.isPending}
         badges={
           pro ? (
-            <>
-              <Badge label="Profissional" color={colors.yellowSoft} icon={Briefcase} />
-              {myPro.data && (
-                <Badge
-                  label={busy ? 'Ocupado' : 'Disponível'}
-                  color={busy ? colors.category.coral : colors.category.mint}
-                  dotColor={busy ? colors.danger : colors.success}
-                />
-              )}
-            </>
+            <ProfessionalBadges status={suspension ? 'SUSPENDED' : myPro.data?.status} />
           ) : (
             <Badge label="Cliente" color={colors.white} />
           )
         }
       />
 
-      <ProfileNumbers work={pro ? workRating : null} client={clientRatingRow} done={done} since={joined ?? null} />
-      <AppText variant="small" color={colors.muted}>
-        {asClient?.average != null
-          ? 'Os profissionais veem a sua nota como cliente antes de mandar um orçamento. Eles dão só estrelas, sem comentário.'
-          : `Depois de ${CLIENT_RATING_MIN_REVIEWS} serviços avaliados, os profissionais passam a ver a sua média como cliente. Até lá aparece "Novo no Lebre".`}
-      </AppText>
+      <ProfileNumbers professional={!!pro} done={done} kept={rating.kept} since={joined ?? null} />
 
       {pro && (
-        <>
-          <SectionHeader title="Sobre" />
-          {myPro.data?.description ? (
-            <Sticker shadow={false} color={colors.yellowSoft} contentStyle={{ padding: spacing.lg }}>
-              <AppText>{myPro.data.description}</AppText>
-            </Sticker>
-          ) : (
-            <Pressable onPress={() => router.push('/profile/edit')} accessibilityRole="button">
-              <View
-                style={{
-                  borderWidth: 2,
-                  borderStyle: 'dashed',
-                  borderColor: colors.ink,
-                  borderRadius: radius.lg,
-                  padding: spacing.lg,
-                  gap: 4,
-                }}
-              >
-                <AppText variant="h3">Conte sobre o seu trabalho</AppText>
-                <AppText variant="small" color={colors.muted}>
-                  Clientes escolhem melhor quando sabem há quanto tempo você trabalha e o que mais faz.
-                </AppText>
-              </View>
-            </Pressable>
-          )}
-        </>
+        <ProfileAbout description={myPro.data?.description}>
+          <Pressable onPress={() => router.push('/profile/edit')} accessibilityRole="button">
+            <View
+              style={{
+                borderWidth: 2,
+                borderStyle: 'dashed',
+                borderColor: colors.ink,
+                borderRadius: radius.lg,
+                padding: spacing.lg,
+                paddingTop: 28,
+                gap: 4,
+              }}
+            >
+              <AppText variant="h3">Conte sobre o seu trabalho</AppText>
+              <AppText variant="small" color={colors.muted}>
+                Clientes escolhem melhor quando sabem há quanto tempo você trabalha e o que mais faz.
+              </AppText>
+            </View>
+          </Pressable>
+        </ProfileAbout>
       )}
 
+      {pro ? <AsClientCard rating={clientRatingRow} mine /> : <ClientRatingNote rating={clientRatingRow} mine />}
+
       {(pro || clientReviews.length > 0) && (
-        <>
-          <SectionHeader
-            title={pro && workReviews.length ? `Avaliações (${reviews.data?.count ?? workReviews.length})` : 'Avaliações'}
-            action={reviewsAction}
-            onAction={() => setShowAll(!showAll)}
-          />
-          {shownReviews.length ? (
-            shownReviews.map((r, i) => <ReviewCard key={i} review={r} />)
-          ) : (
-            <AppText color={colors.muted}>Suas avaliações aparecem aqui depois dos primeiros serviços.</AppText>
-          )}
-        </>
+        <ProfileReviews
+          reviews={pro ? workReviews : clientReviews}
+          count={rating.count}
+          empty="Suas avaliações aparecem aqui depois dos primeiros serviços."
+        />
       )}
 
       {waiting > 0 && (
@@ -297,6 +269,8 @@ export function ProfileScreen() {
         )}
         {/* People blocked from the "⋯" menu of their profile, each with "Desbloquear". */}
         <AccountRow icon={Ban} label="Usuários bloqueados" tint={colors.category.lilac} onPress={() => router.push('/profile/blocked')} />
+        {/* What I reported from that same menu: "Em análise" (more can be added) or "Analisada". */}
+        <AccountRow icon={Flag} label="Minhas denúncias" tint={colors.category.lilac} onPress={() => router.push('/profile/reports')} />
         <AccountRow icon={LogOut} label="Sair" tint={colors.category.coral} onPress={() => setConfirmingSignOut(true)} />
         {/* Required by the app stores: the screen says what is erased and asks for a typed confirmation. */}
         <AccountRow

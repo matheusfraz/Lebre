@@ -4,6 +4,8 @@ import { CalendarCheck, ClipboardList, Plus } from 'lucide-react-native';
 import { useCallback, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { AppText, EmptyState, ErrorState, FittedText, Loading, SectionHeader, TabCards, TabPage } from '@/components';
+import { useSuspension } from '@/features/account/api';
+import { SuspensionCard } from '@/features/account/components/SuspensionCard';
 import { useBookings } from '@/features/bookings/api';
 import { Schedule } from '@/features/bookings/components/Schedule';
 import { isOpen } from '@/features/bookings/schedule';
@@ -25,6 +27,7 @@ const newOrder = () => router.push('/orders/new');
  * rest of their work lives.
  */
 export function OrdersScreen() {
+  const suspension = useSuspension();
   const [tab, setTab] = useState<'orders' | 'bookings'>('orders');
   const orders = useMyOrders();
   const bookings = useBookings('client');
@@ -71,6 +74,12 @@ export function OrdersScreen() {
           },
         ]}
       />
+      {suspension && (
+        <SuspensionCard
+          suspension={suspension}
+          text="Seus pedidos em aberto foram cancelados. Depois desse dia, dá para abrir de novo. Os serviços já marcados continuam."
+        />
+      )}
       {tab === 'orders' && received.length > 0 && (
         <>
           <SectionHeader title="Enviados direto para você" />

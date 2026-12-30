@@ -1,6 +1,9 @@
 import { PRIVACY_TEXT } from './privacy.text';
 import { TERMS_TEXT } from './terms.text';
 
+/** Where people write to about their account. The same address is in the texts. */
+export const SUPPORT_EMAIL = 'lebre.support@gmail.com';
+
 /** The documents everyone accepts at sign-up. "marketing" (consents table) is an opt-in, not one of these. */
 export const LEGAL_DOCUMENTS = ['terms', 'privacy'] as const;
 export type LegalDocument = (typeof LEGAL_DOCUMENTS)[number];

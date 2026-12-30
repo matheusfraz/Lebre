@@ -18,7 +18,7 @@ import { CreateOrderDto } from './dto/create-order.dto';
 import { ListOrdersDto } from './dto/list-orders.dto';
 import { directDeadlineAt, nextNoQuoteStageAt, startByFor } from './deadlines';
 import { keptCountsSql, keptPercent, keptPercentOf } from '../bookings/kept-services';
-import { clientRating, clientRatingOf } from '../reviews/ratings';
+import { clientRating, clientRatingOf, ratingSql } from '../reviews/ratings';
 import { isBlockedBetween, notBlockedSql } from '../safety/blocks';
 import { reopenIfNoQuotes } from '../quotes/reopen-order';
 import { hasCurrentQuoteSql, isStaleQuote } from '../quotes/stale-quote';
@@ -172,10 +172,7 @@ export class OrdersService {
       JOIN users cu ON cu.id = o.client_id
       JOIN categories c ON c.id = o.category_id
       JOIN addresses a ON a.id = o.address_id
-      CROSS JOIN LATERAL (
-        SELECT AVG(r.stars)::float AS avg, COUNT(*)::int AS count FROM reviews r
-        WHERE r.target_id = o.client_id AND r.about = 'CLIENT' AND r.reveal_at <= (now() AT TIME ZONE 'UTC')
-      ) cr
+      CROSS JOIN LATERAL (${ratingSql('CLIENT', Prisma.sql`o.client_id`)}) cr
       CROSS JOIN LATERAL (${keptCountsSql('client', Prisma.sql`o.client_id`)}) ks
       WHERE v.professional_id = ${pro.id}::uuid
         AND o.status IN ('OPEN', 'NEGOTIATING')

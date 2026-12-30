@@ -4,6 +4,9 @@ import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 import type { AuthUser, Role } from '../../common/types/auth-user';
 import { parseAdminEmails } from '../../config/env.validation';
 import { PrismaService } from '../../database/prisma.service';
+import { bannedError } from '../sanctions/account-errors';
+import { banReason } from '../sanctions/account-notices';
+import { isSuspended } from '../sanctions/account-standing';
 
 interface SupabaseClaims extends JWTPayload {
   sub: string;
@@ -97,6 +100,7 @@ export class AuthService {
         });
     }
     if (user.deletedAt) throw new UnauthorizedException('This account was deleted');
+    if (user.bannedAt) throw bannedError(await banReason(this.prisma, user.id));
 
     const roles: Role[] = ['client'];
     if (user.professional) roles.push('professional');
@@ -104,8 +108,18 @@ export class AuthService {
     // Supabase Auth confirmed), so a database change alone, or a leaked .env alone, makes nobody admin.
     if (user.isAdmin && !!email && this.adminEmails.includes(email)) roles.push('admin');
 
-    const suspended = user.professional?.status === 'SUSPENDED';
+    const suspendedUntil = isSuspended(user) ? user.suspendedUntil : null;
+    const suspended = !!suspendedUntil || user.professional?.status === 'SUSPENDED';
 
-    return { id: user.id, phone: user.phone, email: user.email, confirmedPhone, roles, suspended, mfa: claims.aal === 'aal2' };
+    return {
+      id: user.id,
+      phone: user.phone,
+      email: user.email,
+      confirmedPhone,
+      roles,
+      suspendedUntil,
+      suspended,
+      mfa: claims.aal === 'aal2',
+    };
   }
 }

@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
 import { api, errorText } from '../lib/api';
-import { fmtDate, fmtNumber, fmtPhone } from '../lib/format';
+import { fmtDate, fmtNumber, fmtPhone, initials } from '../lib/format';
 import type { AdminUser, Page } from '../lib/types';
+import { AccountModal } from './AccountModal';
 import { CopyButton } from './CopyButton';
 import { Segmented } from './Segmented';
+import { StandingBadge } from './StandingBadge';
 
-type Kind = 'all' | 'professional' | 'client';
+type Kind = 'all' | 'professional' | 'client' | 'sanctioned';
 const PAGE_SIZE = 20;
 
 /**
  * Accounts under the sign-up chart: those of the period picked there (or of the bar clicked), newest first, with
- * the same total as the chart. Search by name or e-mail and filter by professional / client only.
+ * the same total as the chart. Search by name or e-mail and filter by professional / client only. "Punidos" (suspended or
+ * banned now) lists them whatever the period. The button of each line opens the account, to warn, suspend or ban.
  */
 export function UsersTable({
   from,
@@ -31,6 +34,10 @@ export function UsersTable({
   const [data, setData] = useState<Page<AdminUser> | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState<string | null>(null);
+  /** Goes up when an account changed in its window, to read the page again. */
+  const [version, setVersion] = useState(0);
+  const sanctioned = kind === 'sanctioned';
 
   // Search while typing, once the typing stops for a moment.
   useEffect(() => {
@@ -43,9 +50,13 @@ export function UsersTable({
 
   useEffect(() => {
     let current = true;
-    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE), type: kind });
-    if (from) params.set('from', from);
-    if (to) params.set('to', to);
+    const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+    if (kind === 'sanctioned') params.set('standing', kind);
+    else {
+      params.set('type', kind);
+      if (from) params.set('from', from);
+      if (to) params.set('to', to);
+    }
     if (q) params.set('q', q);
     setLoading(true);
     api<Page<AdminUser>>(`/admin/users?${params}`)
@@ -55,7 +66,7 @@ export function UsersTable({
     return () => {
       current = false;
     };
-  }, [from, to, q, kind, page]);
+  }, [from, to, q, kind, page, version]);
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const first = data && data.total > 0 ? (data.page - 1) * data.pageSize + 1 : 0;
@@ -65,9 +76,9 @@ export function UsersTable({
     <section className="users">
       <div className="users-bar">
         <div className="users-title">
-          <h3>{title}</h3>
+          <h3>{sanctioned ? 'Contas suspensas ou banidas' : title}</h3>
           {data && <span className="users-count">{fmtNumber(data.total)}</span>}
-          {onShowPeriod && (
+          {onShowPeriod && !sanctioned && (
             <button className="link" onClick={onShowPeriod}>
               Ver o período todo
             </button>
@@ -92,6 +103,7 @@ export function UsersTable({
               ['all', 'Todos'],
               ['professional', 'Profissionais'],
               ['client', 'Clientes'],
+              ['sanctioned', 'Punidos'],
             ]}
           />
         </div>
@@ -99,9 +111,7 @@ export function UsersTable({
 
       {error && <p className="error">{error}</p>}
       {!data && loading && <p className="muted">Carregando…</p>}
-      {data && data.total === 0 && (
-        <p className="users-empty">{q ? `Nenhuma conta com “${q}” nesse período.` : 'Nenhuma conta criada nesse período.'}</p>
-      )}
+      {data && data.total === 0 && <p className="users-empty">{emptyText(q, sanctioned)}</p>}
       {data && data.total > 0 && (
         <>
           <div className={`table-scroll ${loading ? 'is-loading' : ''}`}>
@@ -113,6 +123,7 @@ export function UsersTable({
                   <th>Cidade</th>
                   <th>Tipo</th>
                   <th className="right">Criada em</th>
+                  <th aria-label="Abrir a conta" />
                 </tr>
               </thead>
               <tbody>
@@ -139,11 +150,20 @@ export function UsersTable({
                     <td className="nowrap">{fmtPhone(u.phone)}</td>
                     <td>{u.city ?? '—'}</td>
                     <td>
-                      <KindBadge user={u} />
+                      <KindBadge user={u} /> <StandingBadge account={u} />
                     </td>
                     <td className="right">
                       <span className="date">{fmtDate(u.createdAt)}</span>
                       <span className="time">{fmtTime(u.createdAt)}</span>
+                    </td>
+                    <td className="right">
+                      <button
+                        className="ghost row-button"
+                        onClick={() => setOpen(u.id)}
+                        aria-label={`Abrir a conta de ${u.name ?? 'sem nome'}`}
+                      >
+                        Abrir
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -180,18 +200,15 @@ export function UsersTable({
           )}
         </>
       )}
+      {open && <AccountModal id={open} onClose={() => setOpen(null)} onChanged={() => setVersion((v) => v + 1)} />}
     </section>
   );
 }
 
-const initials = (name: string | null) =>
-  (name ?? '?')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w.charAt(0).toUpperCase())
-    .join('') || '?';
+function emptyText(q: string, sanctioned: boolean): string {
+  if (sanctioned) return q ? `Nenhuma conta punida com “${q}”.` : 'Nenhuma conta suspensa ou banida agora.';
+  return q ? `Nenhuma conta com “${q}” nesse período.` : 'Nenhuma conta criada nesse período.';
+}
 
 const time = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
 const fmtTime = (value: string) => time.format(new Date(value));
@@ -208,12 +225,6 @@ function SearchIcon() {
 function KindBadge({ user }: { user: AdminUser }) {
   const pro = user.professional;
   if (!pro) return <span className="badge gray">Cliente</span>;
-  if (pro.suspended)
-    return (
-      <span className="badge red" title="Profissional suspenso">
-        Suspenso
-      </span>
-    );
   return pro.verified ? (
     <span className="badge green" title="Profissional verificado">
       Profissional

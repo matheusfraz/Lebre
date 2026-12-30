@@ -4,7 +4,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RateLimit } from '../../common/rate-limit/rate-limit.decorator';
 import type { AuthUser } from '../../common/types/auth-user';
 import { BusinessRules } from '../../config/business-rules';
-import { ReportUserDto } from './dto/report-user.dto';
+import { AddToReportDto, ReportUserDto } from './dto/report-user.dto';
 import { SafetyService } from './safety.service';
 
 /** Block and report, from the "⋯" menu of a profile. */
@@ -30,6 +30,26 @@ export class SafetyController {
   @RateLimit(BusinessRules.RATE_LIMITS.SAFETY)
   unblock(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.safety.unblock(user.id, id);
+  }
+
+  /** One-time link to send an image of a report (up to 3), before the report itself. */
+  @Post('me/report-photos/upload-url')
+  @RateLimit(BusinessRules.RATE_LIMITS.UPLOAD_URL)
+  reportPhotoUploadUrl(@CurrentUser() user: AuthUser) {
+    return this.safety.createReportPhotoUploadUrl(user.id);
+  }
+
+  /** Perfil > Conta > Minhas denúncias. */
+  @Get('me/reports')
+  myReports(@CurrentUser() user: AuthUser) {
+    return this.safety.listMyReports(user.id);
+  }
+
+  /** More text or images for a report of mine that is still open. */
+  @Post('me/reports/:id/additions')
+  @RateLimit(BusinessRules.RATE_LIMITS.SAFETY)
+  addToReport(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AddToReportDto) {
+    return this.safety.addToReport(user.id, id, dto);
   }
 
   @Post(':id/reports')

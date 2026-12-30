@@ -71,7 +71,9 @@ export async function api<T>(path: string, { method = 'GET', body, query }: Requ
     // An unexpected failure on the API comes with a fixed text in English.
     const raw = data?.message === 'Internal server error' ? undefined : data?.message;
     const message = Array.isArray(raw) ? raw.join('\n') : (raw ?? 'Não foi possível concluir. Tente de novo.');
-    throw new ApiError(res.status, message, typeof data?.code === 'string' ? data.code : undefined);
+    const code = typeof data?.code === 'string' ? data.code : undefined;
+    const ban = code === 'account_banned' ? { reason: data.reason ?? undefined, supportEmail: data.supportEmail } : undefined;
+    throw new ApiError(res.status, message, code, ban);
   }
   return data as T;
 }

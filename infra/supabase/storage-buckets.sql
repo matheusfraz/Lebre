@@ -10,7 +10,7 @@ SET public = true,
     allowed_mime_types = ARRAY['image/jpeg', 'image/png', 'image/webp']
 WHERE id = 'public';
 
--- Order photos, chat photos and verification documents: private bucket, images only, up to 5 MB.
+-- Order photos, chat photos, report images and verification documents: private bucket, images only, up to 5 MB.
 UPDATE storage.buckets
 SET public = false,
     file_size_limit = 5 * 1024 * 1024,

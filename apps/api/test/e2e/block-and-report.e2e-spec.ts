@@ -1,3 +1,4 @@
+import { AdminService } from '../../src/modules/admin/admin.service';
 import { ADMIN_CLAIMS, createTestApp, type TestApp } from '../support/app';
 import { CITIES, Fixtures, Flow } from '../support/fixtures';
 
@@ -199,5 +200,113 @@ describe('Block and report', () => {
     const other = await fx.user('Outro');
     expect((await (await t.as(author)).post(`/users/${other}/reports`).send({ reason: 'OTHER' })).body.blocked).toBe(false);
     expect(await t.prisma.block.count({ where: { blockerId: author, blockedId: other } })).toBe(0);
+  });
+
+  it('one open report at a time against the same person: more goes into it, and closing it allows a new one', async () => {
+    const author = await fx.user('Cliente');
+    const target = await fx.user('Golpista');
+    const agent = await t.as(author);
+    const adminAgent = await t.as(await fx.admin(), ADMIN_CLAIMS);
+    const upload = async (as = agent) => (await as.post('/users/me/report-photos/upload-url')).body.path as string;
+    const report = () => agent.post(`/users/${target}/reports`).send({ reason: 'SCAM', details: 'Pediu Pix', photoPaths: [] });
+    type Mine = { id: string; status: string; photoCount: number; additions: object[] };
+    const mine = async () => (await agent.get('/users/me/reports')).body as Mine[];
+
+    // Two quick taps open only one.
+    const both = await Promise.all([report(), report()]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(both.find((r) => r.status === 409)!.body.code).toBe('report_open');
+    const id = both.find((r) => r.status === 201)!.body.report.id as string;
+    // Someone else, and against someone else, is another report.
+    const other = await t.as(await fx.user('Outra cliente'));
+    expect((await other.post(`/users/${target}/reports`).send({ reason: 'SPAM' })).status).toBe(201);
+    expect((await agent.post(`/users/${await fx.user('Outro')}/reports`).send({ reason: 'SPAM' })).status).toBe(201);
+
+    // Adding: text, images or both, only by the author, and 3 images in total.
+    const add = (body: object, as = agent) => as.post(`/users/me/reports/${id}/additions`).send(body);
+    expect((await add({ details: '   ' })).status).toBe(400);
+    expect((await add({ details: 'Eu' }, other)).status).toBe(404);
+    expect((await add({ photoPaths: [await upload(other)] })).status).toBe(400);
+    expect((await add({ details: ' Mandou outra chave ', photoPaths: [await upload(), await upload()] })).status).toBe(201);
+    expect((await add({ photoPaths: [await upload(), await upload()] })).status).toBe(400);
+    const last = await Promise.all([add({ photoPaths: [await upload()] }), add({ photoPaths: [await upload()] })]);
+    expect(last.map((r) => r.status).sort()).toEqual([201, 400]);
+    const open = (await mine()).find((r) => r.id === id)!;
+    expect(open).toMatchObject({ status: 'OPEN', photoCount: 3, target: { id: target, name: expect.stringContaining('Golpista') } });
+    expect(open.additions).toMatchObject([
+      { details: 'Mandou outra chave', photoCount: 2 },
+      { details: null, photoCount: 1 },
+    ]);
+    expect(((await other.get('/users/me/reports')).body as Mine[]).some((r) => r.id === id)).toBe(false);
+
+    // One case for the admin, with everything in it.
+    type Row = { id: string; targetId: string; photoCount: number; additions: object[]; reportedByPeople: number };
+    const rows = ((await adminAgent.get('/admin/reports')).body as Row[]).filter((r) => r.targetId === target);
+    expect(rows).toHaveLength(2);
+    expect(rows.find((r) => r.id === id)).toMatchObject({ photoCount: 3, reportedByPeople: 2, additions: [{ photoCount: 2 }, {}] });
+    expect((await adminAgent.get(`/admin/reports/${id}/photos`)).body.urls).toHaveLength(3);
+
+    // Closed: the author sees only that it was analyzed, adds nothing more and can report again.
+    await adminAgent.patch(`/admin/reports/${id}`).send({ status: 'DISMISSED', note: 'Sem provas' });
+    const closed = (await mine()).find((r) => r.id === id)!;
+    expect(closed.status).toBe('CLOSED');
+    expect(JSON.stringify(closed)).not.toMatch(/DISMISSED|Sem provas|reports\//);
+    const late = await add({ details: 'Mais' });
+    expect(late.status).toBe(409);
+    expect(late.body.code).toBe('report_closed');
+    expect((await report()).status).toBe(201);
+
+    // The same person twice still counts once.
+    const again = ((await adminAgent.get('/admin/reports')).body as Row[]).find((r) => r.targetId === target);
+    expect(again?.reportedByPeople).toBe(2);
+    expect((await adminAgent.get(`/admin/users/${target}`)).body.reportedByPeople).toBe(2);
+  });
+
+  it('a report takes up to 3 images, only of its author, opened only by the admin and deleted 30 days after closing', async () => {
+    const author = await fx.user('Cliente');
+    const target = await fx.user('Golpista');
+    const agent = await t.as(author);
+    const admin = await t.as(await fx.admin(), ADMIN_CLAIMS);
+    const upload = async (as: string) =>
+      (await (await t.as(as)).post('/users/me/report-photos/upload-url')).body as { path: string; uploadUrl: string };
+    const report = (photoPaths: unknown) => agent.post(`/users/${target}/reports`).send({ reason: 'SCAM', photoPaths });
+
+    const files = [await upload(author), await upload(author), await upload(author), await upload(author)];
+    expect(files.every((f) => f.path.startsWith(`reports/${author}/`) && f.uploadUrl.includes('/private/'))).toBe(true);
+    const paths = files.map((f) => f.path);
+
+    expect((await report(paths)).status).toBe(400); // four
+    expect((await report([paths[0], paths[0]])).status).toBe(400);
+    expect((await report([(await upload(target)).path])).status).toBe(400); // someone else's
+    expect((await report([`reports/${author}/../${target}/x.jpg`])).status).toBe(400);
+    expect((await report([`verifications/${author}/x/selfie.jpg`])).status).toBe(400);
+    const sent = await report(paths.slice(0, 3));
+    expect(sent.status).toBe(201);
+    expect(JSON.stringify(sent.body)).not.toContain('reports/');
+    const id = sent.body.report.id as string;
+
+    // The list says how many, never where they are; opening them is written to the history.
+    type Row = { id: string; photoCount: number; photosDeletedAt: string | null };
+    const list = await admin.get('/admin/reports');
+    expect((list.body as Row[]).find((r) => r.id === id)).toMatchObject({ photoCount: 3, photosDeletedAt: null });
+    expect(JSON.stringify(list.body)).not.toContain(paths[0]);
+    expect((await agent.get(`/admin/reports/${id}/photos`)).status).toBe(403);
+    const opened = await admin.get(`/admin/reports/${id}/photos`);
+    expect((opened.body.urls as string[]).map((u) => u.split('/download/')[1])).toEqual(paths.slice(0, 3));
+    expect((await admin.get('/admin/actions')).body[0]).toMatchObject({ action: 'report.photos_opened', targetId: id, subjectId: target });
+
+    // Kept while open and for 30 days after closing.
+    const service = t.app.get(AdminService);
+    const closed = await admin.patch(`/admin/reports/${id}`).send({ status: 'REVIEWED' });
+    expect(closed.status).toBe(200);
+    expect(JSON.stringify(closed.body)).not.toContain(paths[0]);
+    await service.purgeClosedReportPhotos();
+    expect((await admin.get(`/admin/reports/${id}/photos`)).status).toBe(200);
+    await t.prisma.report.update({ where: { id }, data: { reviewedAt: new Date(Date.now() - 31 * 86_400_000) } });
+    await service.purgeClosedReportPhotos();
+    expect((await admin.get(`/admin/reports/${id}/photos`)).status).toBe(400);
+    const after = ((await admin.get('/admin/reports').query({ status: 'CLOSED' })).body as Row[]).find((r) => r.id === id);
+    expect(after?.photoCount).toBe(0);
+    expect(after?.photosDeletedAt).not.toBeNull();
   });
 });

@@ -8,8 +8,13 @@ const ACTIONS: Record<string, string> = {
   'verification.files_opened': 'Abriu os documentos de',
   'verification.approved': 'Aprovou como profissional',
   'verification.rejected': 'Recusou como profissional',
+  'report.photos_opened': 'Abriu as imagens da denúncia contra',
   'report.reviewed': 'Resolveu denúncia contra',
   'report.dismissed': 'Arquivou denúncia contra',
+  'account.warned': 'Avisou',
+  'account.suspended': 'Suspendeu',
+  'account.banned': 'Baniu',
+  'account.sanction_lifted': 'Desfez a punição de',
   // From when no-shows were judged here: the history keeps them.
   'no_show.chat_opened': 'Abriu a conversa da falta de',
   'no_show.confirmed': 'Manteve a falta de',

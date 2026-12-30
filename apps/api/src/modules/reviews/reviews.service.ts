@@ -4,9 +4,11 @@ import { PaginationQueryDto } from '../../common/dto/pagination.dto';
 import { PrismaService } from '../../database/prisma.service';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { BookingsService } from '../bookings/bookings.service';
+import { RankingService } from '../ranking/ranking.service';
 import { CreateReviewDto } from './dto/create-review.dto';
-import { clientRatingOf, reviewAuthor, reviewAuthorSelect } from './ratings';
-import { reviewUntil, visibleReview } from './review-window';
+import { latestReviews } from './latest-reviews';
+import { clientRatingOf } from './ratings';
+import { reviewUntil } from './review-window';
 
 @Injectable()
 export class ReviewsService {
@@ -14,6 +16,7 @@ export class ReviewsService {
     private readonly prisma: PrismaService,
     private readonly storage: SupabaseStorageService,
     private readonly bookings: BookingsService,
+    private readonly ranking: RankingService,
   ) {}
 
   /**
@@ -41,7 +44,7 @@ export class ReviewsService {
       if (byClient && booking.status === 'SCHEDULED') await this.bookings.finish(booking, tx, dto.stars);
       // One kept until the service is completed is told then, with the end of the service.
       else if (booking.status === 'COMPLETED') await this.bookings.notifyReview(booking, user.id, dto.stars, tx);
-      return tx.review.create({
+      const review = await tx.review.create({
         data: {
           bookingId,
           authorId: user.id,
@@ -52,19 +55,14 @@ export class ReviewsService {
           revealAt: byClient || booking.status === 'COMPLETED' ? new Date() : null,
         },
       });
+      if (byClient) await this.ranking.refreshMetrics({ professionalId: target, tx });
+      return review;
     });
   }
 
-  /** Public reviews of a professional's work. */
-  async listForUser(targetId: string, query: PaginationQueryDto) {
-    const reviews = await this.prisma.review.findMany({
-      where: { targetId, about: 'PROFESSIONAL', ...visibleReview() },
-      orderBy: { createdAt: 'desc' },
-      skip: query.skip,
-      take: query.pageSize,
-      select: { id: true, stars: true, comment: true, createdAt: true, author: { select: reviewAuthorSelect } },
-    });
-    return reviews.map((r) => ({ ...r, author: reviewAuthor(this.storage, r.author) }));
+  /** Public reviews of a professional's work: each client once, with the latest. */
+  listForUser(targetId: string, query: PaginationQueryDto) {
+    return latestReviews(this.prisma, this.storage, { targetId, about: 'PROFESSIONAL', skip: query.skip, take: query.pageSize });
   }
 
   /** Average and count of the stars a client received, as shown to professionals. */

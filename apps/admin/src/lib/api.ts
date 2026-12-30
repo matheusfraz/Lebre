@@ -43,7 +43,9 @@ export function errorText(error: unknown): string {
     if (error.status === 401) return 'Sua sessão terminou. Entre de novo.';
     if (error.code === 'mfa_required') return 'Falta o código do aplicativo autenticador.';
     if (error.status === 403) return 'Esta conta não tem acesso.';
-    if (error.status === 409) return 'Isso já foi resolvido (talvez em outra aba).';
+    // The punishments of an account say in Portuguese what stops them.
+    if (error.status === 409 && !/^Esta (conta|punição|suspensão)/.test(error.message))
+      return 'Isso já foi resolvido (talvez em outra aba).';
     return error.message;
   }
   if (error instanceof TypeError) return 'Não foi possível falar com a API. Ela está no ar?';

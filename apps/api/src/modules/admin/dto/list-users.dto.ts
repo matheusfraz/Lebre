@@ -34,4 +34,9 @@ export class ListUsersDto extends PaginationQueryDto {
   @IsOptional()
   @IsIn(['all', 'professional', 'client'])
   type?: 'all' | 'professional' | 'client';
+
+  @ApiPropertyOptional({ enum: ['any', 'sanctioned'], description: 'sanctioned: only the accounts suspended or banned now' })
+  @IsOptional()
+  @IsIn(['any', 'sanctioned'])
+  standing?: 'any' | 'sanctioned';
 }

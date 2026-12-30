@@ -5,6 +5,7 @@ import { PrismaService, type Tx } from '../../database/prisma.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { notBlockedSql } from '../safety/blocks';
+import { visibleReviewSql } from '../reviews/review-window';
 import { hasCurrentQuoteSql } from '../quotes/stale-quote';
 import { eligibleProfessional, inCity, score } from './ranking.sql';
 
@@ -118,22 +119,30 @@ export class RankingService {
     return ids;
   }
 
-  /** Recomputes the numbers behind the score. Runs every 15 minutes. */
-  async refreshMetrics(): Promise<void> {
-    await this.prisma.$executeRaw`
+  /**
+   * Recomputes the numbers behind the score. Runs every 15 minutes for everyone, and at once for a professional who
+   * gets a review (inside its transaction), so the new rating shows together with it.
+   */
+  async refreshMetrics(only?: { professionalId: string; tx: Tx }): Promise<void> {
+    await (only?.tx ?? this.prisma).$executeRaw`
       INSERT INTO professional_metrics (professional_id, adjusted_rating, rating_count, avg_response_minutes,
                                         bookings_this_month, opportunity_share, updated_at)
       SELECT p.user_id,
              -- Bayesian average: new professionals start near 4.0 instead of 0 or 5
-             (COALESCE(SUM(r.stars), 0) + ${START.stars * START.reviews}::float) / (COUNT(r.id) + ${START.reviews}::int),
-             COUNT(r.id),
+             (COALESCE(SUM(r.stars), 0)::float + ${START.stars * START.reviews}::float) / (COUNT(r.author_id) + ${START.reviews}::int),
+             COUNT(r.author_id),
              resp.avg_minutes,
              COALESCE(b.month_count, 0),
              COALESCE(b.month_count::float / NULLIF(totals.total, 0), 0),
              now()
       FROM professional_profiles p
-      -- Only reviews of the professional's work, once revealed (blind until both sides reviewed).
-      LEFT JOIN reviews r ON r.target_id = p.user_id AND r.about = 'PROFESSIONAL' AND r.reveal_at <= (now() AT TIME ZONE 'UTC')
+      -- Only reviews of the professional's work, once revealed (blind until both sides reviewed). Each person counts
+      -- once, with the average of the stars they gave, so nobody climbs on many services with the same friend.
+      LEFT JOIN (
+        SELECT target_id, author_id, AVG(stars) AS stars FROM reviews
+        WHERE about = 'PROFESSIONAL' AND ${visibleReviewSql(Prisma.sql`reveal_at`)}
+        GROUP BY target_id, author_id
+      ) r ON r.target_id = p.user_id
       LEFT JOIN LATERAL (
         -- Response time: a quote and a refused direct order both count as an answer, from when the order
         -- reached the professional. A direct order left without an answer counts as the slowest answer, unless they
@@ -167,6 +176,7 @@ export class RankingService {
       CROSS JOIN LATERAL (
         SELECT COUNT(*) AS total FROM bookings WHERE created_at >= date_trunc('month', now())
       ) totals
+      ${only ? Prisma.sql`WHERE p.user_id = ${only.professionalId}::uuid` : Prisma.empty}
       GROUP BY p.user_id, resp.avg_minutes, b.month_count, totals.total
       ON CONFLICT (professional_id) DO UPDATE SET
         adjusted_rating = EXCLUDED.adjusted_rating,
@@ -176,6 +186,6 @@ export class RankingService {
         opportunity_share = EXCLUDED.opportunity_share,
         updated_at = now()
     `;
-    this.logger.debug('Professional metrics refreshed');
+    if (!only) this.logger.debug('Professional metrics refreshed');
   }
 }

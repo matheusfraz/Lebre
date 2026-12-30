@@ -63,6 +63,13 @@ export class UsersController {
     return this.users.deleteMe(user.id);
   }
 
+  /** "Entendi" on a warning or suspension shown by the app (`notices` of `GET /users/me`). */
+  @Post('notices/:id/seen')
+  @HttpCode(204)
+  closeNotice(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.users.closeNotice(user.id, id);
+  }
+
   @Get('reviews')
   myReviews(@CurrentUser() user: AuthUser) {
     return this.users.myReviews(user.id);

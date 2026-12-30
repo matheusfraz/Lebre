@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
 import { TabBar } from '@/components/TabBar';
+import { AccountNotice } from '@/features/account/components/AccountNotice';
 import { useSession } from '@/features/auth/session';
 import { isUnread, useConversations } from '@/features/conversations/api';
 import { useAvailableOrders } from '@/features/quotes/api';
@@ -17,12 +18,15 @@ export default function TabsLayout() {
   const chats = useConversations();
   const unread = chats.data?.filter((c) => !c.blockedByMe && isUnread(c, me?.id)).length || undefined;
   return (
-    <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
-      <Tabs.Screen name="home" options={{ title: 'Início' }} />
-      <Tabs.Screen name="orders" options={{ title: 'Pedidos' }} />
-      <Tabs.Screen name="work" options={{ title: 'Trabalho', href: pro ? undefined : null, tabBarBadge: waiting }} />
-      <Tabs.Screen name="chats" options={{ title: 'Conversas', tabBarBadge: unread }} />
-      <Tabs.Screen name="profile" options={{ title: 'Perfil' }} />
-    </Tabs>
+    <>
+      <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
+        <Tabs.Screen name="home" options={{ title: 'Início' }} />
+        <Tabs.Screen name="orders" options={{ title: 'Pedidos' }} />
+        <Tabs.Screen name="work" options={{ title: 'Trabalho', href: pro ? undefined : null, tabBarBadge: waiting }} />
+        <Tabs.Screen name="chats" options={{ title: 'Conversas', tabBarBadge: unread }} />
+        <Tabs.Screen name="profile" options={{ title: 'Perfil' }} />
+      </Tabs>
+      <AccountNotice />
+    </>
   );
 }

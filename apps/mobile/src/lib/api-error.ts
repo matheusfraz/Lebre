@@ -5,6 +5,8 @@ export class ApiError extends Error {
     message: string,
     /** Machine-readable reason some routes send (e.g. "card_declined"), for a message in Portuguese. */
     public readonly code?: string,
+    /** With "account_banned": what the only screen left shows. */
+    public readonly ban?: { reason?: string; supportEmail: string },
   ) {
     super(message);
   }

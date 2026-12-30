@@ -215,7 +215,8 @@ describe('Access control: addresses, profile photo and verification documents', 
       // Exactly the fields that open the author's profile: no e-mail, phone or anything else of the account.
       const author = { id: c.owner, name: expect.stringMatching(/^Dono /), photoUrl: null, isProfessional: false, deletedAt: null };
       expect(res.body.reviews).toEqual([
-        { stars: 4, comment: 'Bom serviço', about: 'PROFESSIONAL', createdAt: expect.any(String), author },
+        // The scenario's service was not completed, so it is not one of their services together.
+        { stars: 4, comment: 'Bom serviço', about: 'PROFESSIONAL', createdAt: expect.any(String), services: 0, author },
       ]);
 
       const owner = await (await t.as(c.owner)).get('/users/me/reviews');

@@ -1,6 +1,5 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { PrismaService, type Tx } from '../../database/prisma.service';
-import { RowLocks } from '../../database/row-locks';
 import { AppleAuthService, appleTokenContext } from '../../integrations/apple/apple-auth.service';
 import { AsaasService } from '../../integrations/asaas/asaas.service';
 import { EncryptionService } from '../../integrations/crypto/encryption.service';
@@ -8,14 +7,11 @@ import { SupabaseAuthAdminService } from '../../integrations/supabase/supabase-a
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
+import { SUPPORT_EMAIL } from '../legal/legal-documents';
 import { NotificationsService } from '../notifications/notifications.service';
-import { cancelledFor } from '../orders/cancelled-for';
-import { reopenIfNoQuotes } from '../quotes/reopen-order';
-
-const ACTIVE_ORDER = ['OPEN', 'NEGOTIATING'] as const;
-const ACTIVE_QUOTE = ['SENT', 'PAUSED'] as const;
-
-type Note = { users: string[]; message: unknown };
+import { ACCOUNT_DELETED, OpenWorkService } from '../orders/open-work.service';
+import { suspendedError } from '../sanctions/account-errors';
+import { isSuspended } from '../sanctions/account-standing';
 
 /**
  * Replaces a deleted person's first name in a system note with "Usuário", only where the notes put it:
@@ -47,7 +43,8 @@ export function scrubName(text: string, first: string): string {
  *
  * Refused while there is a booked service: the other side counts on it, so it must be
  * finished or cancelled first. Open orders are cancelled, active quotes withdrawn and direct orders
- * waiting for this professional are refused, each with a note in the chat.
+ * waiting for this professional are refused, each with a note in the chat (`OpenWorkService`). Also refused while the
+ * account is suspended: deleting it and signing up again would end the suspension.
  */
 @Injectable()
 export class AccountDeletionService {
@@ -63,9 +60,13 @@ export class AccountDeletionService {
     private readonly conversations: ConversationsService,
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeService,
+    private readonly openWork: OpenWorkService,
   ) {}
 
   async deleteAccount(userId: string): Promise<void> {
+    const { suspendedUntil } = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { suspendedUntil: true } });
+    if (suspendedUntil && isSuspended({ suspendedUntil }))
+      throw suspendedError(suspendedUntil, `Até lá ela não pode ser excluída. Se precisar, escreva para ${SUPPORT_EMAIL}.`);
     await this.assertNothingBooked(this.prisma, userId);
 
     // Stop the charges first: if Asaas fails, nothing was deleted and the person can try again.
@@ -78,7 +79,7 @@ export class AccountDeletionService {
 
     const notes = await this.prisma.$transaction(
       async (tx) => {
-        const notes = [...(await this.closeClientOrders(tx, userId)), ...(await this.closeProfessionalWork(tx, userId))];
+        const notes = await this.openWork.close(tx, userId, ACCOUNT_DELETED);
         // Every order and quote is closed now, so no new service can start: one booked since the first check stops it here.
         await this.assertNothingBooked(tx, userId);
         await this.erase(tx, userId);
@@ -134,113 +135,6 @@ export class AccountDeletionService {
         ...orderPhotos.map((p) => p.path),
       ],
     };
-  }
-
-  /** The person's open orders are cancelled, with a note to the professionals who were answering them. */
-  private async closeClientOrders(tx: Tx, userId: string): Promise<Note[]> {
-    const notes: Note[] = [];
-    const orders = await tx.order.findMany({ where: { clientId: userId, status: { in: [...ACTIVE_ORDER] } }, select: { id: true } });
-    for (const { id } of orders) {
-      await RowLocks.order(tx, id);
-      const order = await tx.order.findUniqueOrThrow({ where: { id } });
-      if (!ACTIVE_ORDER.includes(order.status as (typeof ACTIVE_ORDER)[number])) continue;
-      const quoted = await tx.quote.findMany({
-        where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } },
-        select: { professionalId: true },
-      });
-      await tx.quote.updateMany({ where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } }, data: { status: 'REJECTED' } });
-      await tx.order.update({
-        where: { id },
-        data: { status: 'CANCELLED', nextStageAt: null, expiresAt: null, cancelReason: 'Conta excluída', cancelledAt: new Date() },
-      });
-      await this.notifications.enqueue(
-        cancelledFor(order, quoted),
-        { type: 'order.cancelled', title: 'Pedido cancelado', body: 'O cliente excluiu a conta.', data: { orderId: id } },
-        tx,
-      );
-      const professionals = new Set([
-        ...(order.targetProfessionalId ? [order.targetProfessionalId] : []),
-        ...quoted.map((q) => q.professionalId),
-      ]);
-      for (const professionalId of professionals) {
-        notes.push(
-          await this.conversations.postEvent(tx, {
-            clientId: userId,
-            professionalId,
-            authorId: userId,
-            event: 'ORDER_CANCELLED',
-            text: 'Pedido cancelado: o cliente excluiu a conta.',
-            orderId: id,
-          }),
-        );
-      }
-    }
-    return notes;
-  }
-
-  /** As a professional: active quotes are withdrawn and direct orders waiting for an answer are refused. */
-  private async closeProfessionalWork(tx: Tx, userId: string): Promise<Note[]> {
-    const notes: Note[] = [];
-    const quotes = await tx.quote.findMany({
-      where: { professionalId: userId, status: { in: [...ACTIVE_QUOTE] } },
-      select: { id: true, orderId: true, order: { select: { clientId: true } } },
-    });
-    for (const quote of quotes) {
-      await RowLocks.order(tx, quote.orderId);
-      const changed = await tx.quote.updateMany({
-        where: { id: quote.id, status: { in: [...ACTIVE_QUOTE] } },
-        data: { status: 'WITHDRAWN' },
-      });
-      if (changed.count === 0) continue;
-      // Same as a withdrawn quote: with no quote left the order is open again.
-      await reopenIfNoQuotes(tx, quote.orderId);
-      notes.push(
-        await this.conversations.postEvent(tx, {
-          clientId: quote.order.clientId,
-          professionalId: userId,
-          authorId: userId,
-          event: 'QUOTE_WITHDRAWN',
-          text: 'Orçamento retirado: o profissional excluiu a conta.',
-          orderId: quote.orderId,
-        }),
-      );
-    }
-
-    const direct = await tx.order.findMany({
-      where: { type: 'DIRECT', targetProfessionalId: userId, status: 'OPEN' },
-      select: { id: true },
-    });
-    for (const { id } of direct) {
-      await RowLocks.order(tx, id);
-      const order = await tx.order.findUniqueOrThrow({ where: { id } });
-      if (order.status !== 'OPEN') continue;
-      // Like a refusal: the client can open the order to everyone or cancel it.
-      await tx.order.update({
-        where: { id },
-        data: { status: 'EXPIRED', expiresAt: null, declinedAt: new Date(), declineReason: 'O profissional excluiu a conta.' },
-      });
-      await this.notifications.enqueue(
-        [order.clientId],
-        {
-          type: 'order.direct_declined',
-          title: 'O profissional não está mais no Lebre',
-          body: 'Abra o pedido para todos os profissionais ou cancele',
-          data: { orderId: id },
-        },
-        tx,
-      );
-      notes.push(
-        await this.conversations.postEvent(tx, {
-          clientId: order.clientId,
-          professionalId: userId,
-          authorId: userId,
-          event: 'ORDER_DECLINED',
-          text: 'O profissional excluiu a conta e não pode atender este pedido.',
-          orderId: id,
-        }),
-      );
-    }
-    return notes;
   }
 
   private async erase(tx: Tx, userId: string): Promise<void> {

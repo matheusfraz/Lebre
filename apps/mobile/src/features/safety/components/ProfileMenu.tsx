@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Alert, Modal, Pressable, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppText, IconButton } from '@/components';
+import { PROFILE_BUTTON } from '@/features/profile/components/ProfilePage';
 import { colors, radius, spacing } from '@/theme';
 import { useBlockActions } from '../hooks/useBlockActions';
 import { profileLink } from '../profileLink';
@@ -67,7 +68,7 @@ export function ProfileMenu({ person, self }: ProfileMenuProps) {
 
   return (
     <>
-      <IconButton icon={MoreHorizontal} label="Mais opções" onPress={() => setOpen(true)} />
+      <IconButton round size={PROFILE_BUTTON} icon={MoreHorizontal} label="Mais opções" onPress={() => setOpen(true)} />
       <Modal visible={open} transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
         <View style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Pressable

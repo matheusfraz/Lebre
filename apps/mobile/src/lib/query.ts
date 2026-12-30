@@ -1,8 +1,17 @@
-import { focusManager, QueryClient } from '@tanstack/react-query';
+import { focusManager, MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { AppState, Platform } from 'react-native';
 import { ApiError } from './api';
 
-export const queryClient = new QueryClient({
+/** The API refused because the account was suspended or banned: `me` says it, and the app shows it. */
+function onAccountStopped(error: Error) {
+  if (error instanceof ApiError && (error.code === 'account_banned' || error.code === 'account_suspended'))
+    void queryClient.invalidateQueries({ queryKey: keys.me });
+}
+
+export const queryClient: QueryClient = new QueryClient({
+  // `me` itself answers this way to a banned account: reading it again then would never end.
+  queryCache: new QueryCache({ onError: (error, query) => query.queryKey[0] !== keys.me[0] && onAccountStopped(error) }),
+  mutationCache: new MutationCache({ onError: onAccountStopped }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,
@@ -43,6 +52,7 @@ export const keys = {
   notifications: ['notifications'] as const,
   subscription: ['subscription'] as const,
   pixCode: ['subscription', 'pix'] as const,
+  myReports: ['users', 'me', 'reports'] as const,
   blockedUsers: ['users', 'me', 'blocks'] as const,
   legal: (document: string) => ['legal', document] as const,
 };

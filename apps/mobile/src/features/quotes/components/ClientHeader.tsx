@@ -5,7 +5,7 @@ import { AppText, Avatar } from '@/components';
 import { DELETED_ACCOUNT, isDeleted } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 
-/** Who asked: photo, first name and their stars as a client ("Novo no Lebre" below 3 ratings). */
+/** Who asked: photo, first name and their stars as a client ("Novo no Lebre" until 3 professionals rated them). */
 export function ClientHeader({ client, rating }: { client: ClientCard; rating: Rating | null | undefined }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>

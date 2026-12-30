@@ -3,6 +3,7 @@ import { forwardRef } from 'react';
 import { Platform, TextInput, View, type TextInputProps } from 'react-native';
 import { colors, radius, spacing } from '@/theme';
 import { AppText } from './AppText';
+import { useAndroidLetterSize } from './letterSize';
 import { Sticker } from './Sticker';
 
 interface TextFieldProps extends TextInputProps {
@@ -17,6 +18,7 @@ export const TextField = forwardRef<React.ComponentRef<typeof TextInput>, TextFi
   { label, hint, error, icon: Icon, right, multiline, style, ...rest },
   ref,
 ) {
+  const letters = useAndroidLetterSize();
   return (
     <View style={{ gap: spacing.sm }}>
       {label && <AppText variant="h3">{label}</AppText>}
@@ -32,12 +34,13 @@ export const TextField = forwardRef<React.ComponentRef<typeof TextInput>, TextFi
         {Icon && <Icon size={24} color={colors.ink} strokeWidth={2.5} style={multiline ? { marginTop: 16 } : undefined} />}
         <TextInput
           ref={ref}
+          allowFontScaling={letters === undefined}
           placeholderTextColor={colors.subtle}
           multiline={multiline}
           style={[
             {
               flex: 1,
-              fontSize: 17,
+              fontSize: 17 * (letters ?? 1),
               color: colors.text,
               minHeight: multiline ? 120 : 58,
               paddingVertical: multiline ? spacing.lg : 0,

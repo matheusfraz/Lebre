@@ -1,5 +1,6 @@
 import { BusinessRules } from '../../config/business-rules';
 import { Prisma } from '../../generated/prisma/client.js';
+import { inGoodStandingSql } from '../sanctions/account-standing';
 
 const W = BusinessRules.RANKING_WEIGHTS;
 
@@ -25,12 +26,13 @@ const subscriptionInGoodStanding = Prisma.sql`(
 )`;
 
 /**
- * Verified, not suspended, subscription in good standing: who the search by name shows.
+ * Verified, not suspended or banned, subscription in good standing: who the search by name shows.
  * Busy or on leave still count (their profile says so).
  */
 export const listedProfessional = Prisma.sql`
   p.verified_at IS NOT NULL
   AND p.status <> 'SUSPENDED'
+  AND ${inGoodStandingSql(Prisma.sql`p.user_id`)}
   AND ${subscriptionInGoodStanding}
 `;
 

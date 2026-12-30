@@ -633,14 +633,18 @@ async function create() {
       INSERT INTO professional_metrics (professional_id, adjusted_rating, rating_count, avg_response_minutes,
                                         bookings_this_month, opportunity_share, updated_at)
       SELECT p.user_id,
-             COALESCE((SUM(r.stars) + 4.0 * 5) / (COUNT(r.id) + 5), 4.0),
-             COUNT(r.id),
+             COALESCE((SUM(r.stars) + 4.0 * 5) / (COUNT(r.author_id) + 5), 4.0),
+             COUNT(r.author_id),
              resp.avg_minutes,
              COALESCE(b.month_count, 0),
              COALESCE(b.month_count::float / NULLIF(totals.total, 0), 0),
              now()
       FROM professional_profiles p
-      LEFT JOIN reviews r ON r.target_id = p.user_id AND r.about = 'PROFESSIONAL' AND r.reveal_at <= (now() AT TIME ZONE 'UTC')
+      LEFT JOIN (
+        SELECT target_id, author_id, AVG(stars) AS stars FROM reviews
+        WHERE about = 'PROFESSIONAL' AND reveal_at <= (now() AT TIME ZONE 'UTC')
+        GROUP BY target_id, author_id
+      ) r ON r.target_id = p.user_id
       LEFT JOIN LATERAL (
         SELECT AVG(EXTRACT(EPOCH FROM (q.created_at - v.released_at)) / 60.0) AS avg_minutes
         FROM quotes q

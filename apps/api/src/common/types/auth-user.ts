@@ -8,7 +8,9 @@ export interface AuthUser {
   /** The phone Supabase Auth confirmed by SMS (in the token), only after a professional confirms theirs. */
   confirmedPhone: string | null;
   roles: Role[];
-  /** Professional profile is suspended from open orders. */
+  /** Suspended by the admin until then (see modules/sanctions). Null when not, or once it ended. */
+  suspendedUntil: Date | null;
+  /** Gets no open orders: suspended, or the professional profile is. */
   suspended: boolean;
   /** This session passed the second step (the authenticator app code): Supabase's `aal` claim is `aal2`. */
   mfa: boolean;

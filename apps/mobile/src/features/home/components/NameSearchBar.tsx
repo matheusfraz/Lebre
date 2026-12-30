@@ -1,7 +1,7 @@
 import { Search, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
-import { Sticker, useKeepAtTop, type ViewHandle } from '@/components';
+import { Sticker, useAndroidLetterSize, useKeepAtTop, type ViewHandle } from '@/components';
 import { colors, spacing } from '@/theme';
 
 interface NameSearchBarProps {
@@ -13,6 +13,7 @@ interface NameSearchBarProps {
 
 /** Search of professionals by name. On Android it goes to the top of the screen while typing, so the results fit above the keyboard. */
 export function NameSearchBar({ value, onChange, searching }: NameSearchBarProps) {
+  const letters = useAndroidLetterSize();
   const box = useRef<ViewHandle>(null);
   const [focused, setFocused] = useState(false);
   useKeepAtTop(box, focused && Platform.OS === 'android', searching);
@@ -24,6 +25,7 @@ export function NameSearchBar({ value, onChange, searching }: NameSearchBarProps
       >
         <Search size={22} color={colors.ink} strokeWidth={2.75} style={{ flexShrink: 0 }} />
         <TextInput
+          allowFontScaling={letters === undefined}
           value={value}
           onChangeText={onChange}
           onFocus={() => setFocused(true)}
@@ -36,7 +38,7 @@ export function NameSearchBar({ value, onChange, searching }: NameSearchBarProps
           autoCorrect={false}
           returnKeyType="search"
           style={[
-            { flex: 1, minWidth: 0, fontSize: 17, color: colors.text, height: '100%' },
+            { flex: 1, minWidth: 0, fontSize: 17 * (letters ?? 1), color: colors.text, height: '100%' },
             Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
           ]}
         />

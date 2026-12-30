@@ -39,7 +39,7 @@ export const BusinessRules = {
   KEPT_PERCENT_MIN_SERVICES: 5,
   /** Days to review the other side after a service is completed. */
   REVIEW_WINDOW_MS: 7 * 24 * 3600_000,
-  /** A client's average shows to professionals only from this many ratings; before that, "Novo no Lebre". */
+  /** A client's average shows to professionals only after this many different professionals rated them; before that, "Novo no Lebre". */
   CLIENT_RATING_MIN_REVIEWS: 3,
   /** Days a subscription can be overdue before the profile leaves search and open orders. */
   OVERDUE_GRACE_DAYS: 5,
@@ -78,6 +78,7 @@ export const BusinessRules = {
   /** Photo limits. */
   MAX_ORDER_PHOTOS: 6,
   MAX_PORTFOLIO_PHOTOS: 10,
+  MAX_REPORT_PHOTOS: 3,
   /** Max new-order pushes per professional per hour. */
   MAX_NEW_ORDER_PUSHES_PER_HOUR: 10,
   /**
@@ -91,7 +92,7 @@ export const BusinessRules = {
    */
   RANKING_WEIGHTS: { rating: 40, responseSpeed: 30, opportunity: 30 } as const,
   /**
-   * Adjusted rating of the ranking: everyone starts as if they already had `reviews` reviews of `stars` stars, so
+   * Adjusted rating of the ranking: everyone starts as if `reviews` people had already given them `stars` stars, so
    * one review does not decide a position. Only orders the lists: the app shows the real average (`shown-rating.ts`).
    */
   RANKING_STARTING_RATING: { stars: 4, reviews: 5 } as const,
@@ -142,9 +143,11 @@ export const BusinessRules = {
    * "everyone at launch"); deleted accounts, suspended professionals and blocks (either way) never do.
    */
   NAME_SEARCH: { MIN_CHARS: 2, MAX_RESULTS: 20 } as const,
+  /** How long the admin can suspend an account, in days. It ends at the end of the last one, in Brasília. */
+  SUSPENSION_DAYS: [7, 15, 30] as const,
   /** Lifetime of signed download links for private files (seconds). The app asks again when it needs them. */
   DOWNLOAD_URL_TTL_SECONDS: 600,
-  /** Lifetime of the admin links to verification documents (seconds). */
+  /** Lifetime of the admin links to verification documents and report images (seconds). */
   DOCUMENT_URL_TTL_SECONDS: 300,
   /** Asaas webhook events that keep failing are retried by the minute job up to this many times. */
   WEBHOOK_MAX_ATTEMPTS: 10,

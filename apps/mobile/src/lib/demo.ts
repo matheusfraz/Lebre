@@ -13,6 +13,7 @@ import type {
   Me,
   MeProfessional,
   MyQuote,
+  MyReport,
   Message,
   OrderDetail,
   OrderSummary,
@@ -352,6 +353,8 @@ const me: Omit<Me, 'onboarded' | 'pendingConsents'> = {
   photoUrl: null,
   createdAt: hours(0),
   professional: null,
+  suspension: null,
+  notices: [],
 };
 
 /** The versions this account accepted. The demo texts below stand in for the ones the API serves. */
@@ -1079,6 +1082,7 @@ const myReviews = [
     comment: 'Resolveu o curto na cozinha em meia hora. Muito educado.',
     about: 'PROFESSIONAL' as const,
     createdAt: hours(-50),
+    services: 3,
     author: { id: 'demo-client-4', name: 'Juliana R.', photoUrl: null, isProfessional: false },
   },
   {
@@ -1086,6 +1090,7 @@ const myReviews = [
     comment: 'Bom serviço, chegou no horário.',
     about: 'PROFESSIONAL' as const,
     createdAt: hours(-300),
+    services: 1,
     author: { id: 'demo-client-5', name: 'Marcos P.', photoUrl: null, isProfessional: false },
   },
 ];
@@ -1130,7 +1135,11 @@ const demoClients: Record<string, { name: string; city: string; stars: number[];
 
 function publicProfile(id: string): PublicUserProfile {
   const pro = pros.find((p) => p.id === id);
-  const c = demoClients[id] ?? (pro && { name: pro.name, city: pro.city, ...proAsClient });
+  const c =
+    demoClients[id] ??
+    (id === ME_ID
+      ? { name: me.name ?? '', city: addresses[0]?.city ?? '', stars: [], done: 2 }
+      : pro && { name: pro.name, city: pro.city, ...proAsClient });
   if (!c) throw new ApiError(404, 'Usuário não encontrado.');
   return {
     id,
@@ -1149,6 +1158,11 @@ function publicProfile(id: string): PublicUserProfile {
 
 /** People the demo user blocked from a profile menu, with when. */
 const blocked = new Map<string, string>();
+
+/** Reports the demo user made, newest first. */
+const myReports: MyReport[] = [];
+
+const nameOf = (userId: string) => demoClients[userId]?.name ?? pros.find((p) => p.id === userId)?.name ?? null;
 
 function block(userId: string) {
   if (!demoClients[userId] && !pros.some((p) => p.id === userId)) throw new ApiError(404, 'Usuário não encontrado.');
@@ -1195,18 +1209,21 @@ function profile(id: string): ProfessionalProfile {
             stars: 5,
             comment: 'Pontual, educado e resolveu tudo rápido. Recomendo!',
             createdAt: hours(-72),
+            services: 4,
             author: { id: 'demo-client-1', name: 'Fernanda L.', photoUrl: null, isProfessional: false },
           },
           {
             stars: 5,
             comment: 'Explicou o problema e cobrou o combinado.',
             createdAt: hours(-240),
+            services: 1,
             author: { id: 'pro-2', name: 'Ana Ribeiro', photoUrl: null, isProfessional: true },
           },
           {
             stars: 4,
             comment: 'Ótimo serviço, só atrasou um pouco.',
             createdAt: hours(-600),
+            services: 2,
             author: { id: 'demo-client-3', name: 'Paula S.', photoUrl: null, isProfessional: false },
           },
         ]
@@ -1309,6 +1326,7 @@ const routes: [string, RegExp, Handler][] = [
       return null;
     },
   ],
+  ['POST', /^\/users\/me\/notices\/[^/]+\/seen$/, () => null],
   [
     'POST',
     /^\/users\/me\/phone\/confirm$/,
@@ -1353,6 +1371,7 @@ const routes: [string, RegExp, Handler][] = [
     },
   ],
   ['POST', /^\/users\/me\/photo\/upload-url$/, () => ({ path: `demo/${id('photo')}.jpg`, uploadUrl: '' })],
+  ['POST', /^\/users\/me\/report-photos\/upload-url$/, () => ({ path: `demo/${id('photo')}.jpg`, uploadUrl: '' })],
   ['GET', /^\/users\/me\/addresses$/, () => addresses],
   [
     'DELETE',
@@ -1386,7 +1405,7 @@ const routes: [string, RegExp, Handler][] = [
     () =>
       [...blocked].reverse().map(([uid, at]) => ({
         id: uid,
-        name: demoClients[uid]?.name ?? pros.find((p) => p.id === uid)?.name ?? null,
+        name: nameOf(uid),
         photoUrl: null,
         deletedAt: null,
         blockedAt: at,
@@ -1401,7 +1420,40 @@ const routes: [string, RegExp, Handler][] = [
       return { blocked: false };
     },
   ],
-  ['POST', /^\/users\/([^/]+)\/reports$/, (m, b) => (b.block ? block(m[1]) : { blocked: false, bookedServices: 0 })],
+  ['GET', /^\/users\/me\/reports$/, () => myReports],
+  [
+    'POST',
+    /^\/users\/me\/reports\/([^/]+)\/additions$/,
+    (m, b) => {
+      const report = myReports.find((r) => r.id === m[1]);
+      if (!report) throw new ApiError(404, 'Report not found');
+      if (report.status !== 'OPEN') throw new ApiError(409, 'Esta denúncia já foi analisada.', 'report_closed');
+      const photoCount = b.photoPaths?.length ?? 0;
+      report.photoCount += photoCount;
+      report.additions.push({ id: id('addition'), details: b.details ?? null, photoCount, createdAt: new Date().toISOString() });
+      return { added: true };
+    },
+  ],
+  [
+    'POST',
+    /^\/users\/([^/]+)\/reports$/,
+    (m, b) => {
+      // As in the API: one open report at a time against the same person.
+      if (myReports.some((r) => r.target.id === m[1] && r.status === 'OPEN'))
+        throw new ApiError(409, 'Você já denunciou esta pessoa, e estamos analisando.', 'report_open');
+      myReports.unshift({
+        id: id('report'),
+        reason: b.reason,
+        details: b.details ?? null,
+        photoCount: b.photoPaths?.length ?? 0,
+        status: 'OPEN',
+        createdAt: new Date().toISOString(),
+        target: { id: m[1], name: nameOf(m[1]), photoUrl: null, deletedAt: null },
+        additions: [],
+      });
+      return b.block ? block(m[1]) : { blocked: false, bookedServices: 0 };
+    },
+  ],
   [
     'GET',
     /^\/users\/me\/reviews$/,
@@ -1420,6 +1472,7 @@ const routes: [string, RegExp, Handler][] = [
               comment: null,
               about: 'CLIENT' as const,
               createdAt: hours(-72),
+              services: 1,
               author: { id: 'pro-3', name: 'João Batista', photoUrl: null, isProfessional: true },
             })),
             asClient,

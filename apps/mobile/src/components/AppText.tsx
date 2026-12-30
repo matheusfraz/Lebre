@@ -1,11 +1,8 @@
-import { createContext, useContext } from 'react';
 import { StyleSheet, Text, type TextProps, type TextStyle } from 'react-native';
 import { colors, fontFamily, text } from '@/theme';
+import { useAndroidLetterSize } from './letterSize';
 
 type Variant = keyof typeof text;
-
-/** How much the letters may grow with the size set on the phone, for the texts inside (see `OrderCardSize`). Without a value, all of it. */
-export const TextGrowth = createContext<number | undefined>(undefined);
 
 interface AppTextProps extends TextProps {
   variant?: Variant;
@@ -20,19 +17,30 @@ function titleFont(weight: TextStyle['fontWeight']): TextStyle | undefined {
   return { fontFamily: Number(weight) >= 800 ? fontFamily.black : fontFamily.bold, fontWeight: 'normal' };
 }
 
-export function AppText({ variant = 'body', color = colors.text, center, style, ...rest }: AppTextProps) {
+/** The measures of a text that follow the size of the letters. */
+function resized({ fontSize, lineHeight, letterSpacing }: TextStyle, by: number): TextStyle {
+  return {
+    ...(fontSize !== undefined && { fontSize: fontSize * by }),
+    ...(lineHeight !== undefined && { lineHeight: lineHeight * by }),
+    ...(letterSpacing !== undefined && { letterSpacing: letterSpacing * by }),
+  };
+}
+
+export function AppText({ variant = 'body', color = colors.text, center, style, maxFontSizeMultiplier, ...rest }: AppTextProps) {
   const base: TextStyle = text[variant];
-  const growth = useContext(TextGrowth);
+  const letters = useAndroidLetterSize();
   return (
     <Text
-      maxFontSizeMultiplier={growth}
       {...rest}
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
+      allowFontScaling={letters === undefined}
       style={[
         base,
         { color },
         center && { textAlign: 'center', alignSelf: 'stretch' },
         style,
         base.fontFamily !== undefined && titleFont(StyleSheet.flatten(style)?.fontWeight),
+        letters !== undefined && resized({ ...base, ...StyleSheet.flatten(style) }, Math.min(letters, maxFontSizeMultiplier ?? letters)),
       ]}
     />
   );

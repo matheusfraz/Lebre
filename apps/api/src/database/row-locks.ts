@@ -16,6 +16,8 @@ export const RowLocks = {
   client: (tx: Tx, userId: string) => tx.$executeRaw`SELECT 1 FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`,
   /** A user's addresses (which one is the default) change one request at a time. */
   userAddresses: (tx: Tx, userId: string) => tx.$executeRaw`SELECT 1 FROM users WHERE id = ${userId}::uuid FOR UPDATE`,
+  /** A report gets additions one at a time, and none once the admin closed it. */
+  report: (tx: Tx, reportId: string) => tx.$executeRaw`SELECT 1 FROM reports WHERE id = ${reportId}::uuid FOR UPDATE`,
   /** Charges of one subscription are applied one at a time. Taken after the webhook event. */
   subscription: (tx: Tx, id: string) => tx.$executeRaw`SELECT 1 FROM subscriptions WHERE id = ${id}::uuid FOR UPDATE`,
   webhookEvent: (tx: Tx, eventId: string) => tx.$executeRaw`SELECT 1 FROM webhook_events WHERE id = ${eventId} FOR UPDATE`,

@@ -3,7 +3,7 @@ import { Redirect, router } from 'expo-router';
 import { Bell, CalendarCheck, Handshake, Hourglass, type LucideIcon, UserRound, X } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Alert, View } from 'react-native';
-import { AppText, Button, ConfirmModal, Loading, OrderCardSize, PersonRow, StepsPage, Sticker } from '@/components';
+import { AppText, Button, ConfirmModal, Loading, PersonRow, StepsPage, Sticker } from '@/components';
 import { useBookings } from '@/features/bookings/api';
 import { useAcceptQuote, useDismissQuotes, useQuotes, useRejectQuote } from '@/features/quotes/api';
 import { isActiveQuote, QuoteCard } from '@/features/quotes/components/QuoteCard';
@@ -153,19 +153,18 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
 
   const { title, aside, icon, stopped, card } = now();
   const quoteCard = (q: (typeof list)[number], shadow = false) => (
-    <OrderCardSize key={q.id}>
-      <QuoteCard
-        quote={q}
-        direct={direct}
-        shadow={shadow}
-        accepting={accept.isPending && accept.variables?.quoteId === q.id}
-        actionsDisabled={accept.isPending || reject.isPending || dismiss.isPending || !looking}
-        picked={picked?.quoteId === q.id ? picked.start : undefined}
-        onPick={(start) => setPicked({ quoteId: q.id, start })}
-        onAccept={looking ? (start) => onAccept(q.id, start) : undefined}
-        onReject={direct && looking ? () => reject.mutate(q.id, { onError }) : undefined}
-      />
-    </OrderCardSize>
+    <QuoteCard
+      key={q.id}
+      quote={q}
+      direct={direct}
+      shadow={shadow}
+      accepting={accept.isPending && accept.variables?.quoteId === q.id}
+      actionsDisabled={accept.isPending || reject.isPending || dismiss.isPending || !looking}
+      picked={picked?.quoteId === q.id ? picked.start : undefined}
+      onPick={(start) => setPicked({ quoteId: q.id, start })}
+      onAccept={looking ? (start) => onAccept(q.id, start) : undefined}
+      onReject={direct && looking ? () => reject.mutate(q.id, { onError }) : undefined}
+    />
   );
 
   return (

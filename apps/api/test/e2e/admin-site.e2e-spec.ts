@@ -85,7 +85,14 @@ describe('Admin site', () => {
   describe('who gets in', () => {
     it('an ordinary account cannot use any admin route', async () => {
       const user = await t.as(await fx.user(), { email: 'cliente@teste.lebre.invalid', aal: 'aal2' });
-      for (const path of ['/admin/session', '/admin/dashboard', '/admin/verifications', '/admin/reports', '/admin/actions']) {
+      for (const path of [
+        '/admin/session',
+        '/admin/dashboard',
+        '/admin/verifications',
+        '/admin/reports',
+        '/admin/sanctions',
+        '/admin/actions',
+      ]) {
         expect((await user.get(path)).status).toBe(403);
       }
     });
@@ -179,7 +186,12 @@ describe('Admin site', () => {
       const all = (await admin.get(`/admin/users?q=TABELA${tag}`)).body;
       expect(all.total).toBe(2);
       expect(ids(all)).toEqual([pro, client]); // newest first
-      expect(all.items[0]).toMatchObject({ city: 'Leopoldina, MG', professional: { verified: true, suspended: false } });
+      expect(all.items[0]).toMatchObject({
+        city: 'Leopoldina, MG',
+        professional: { verified: true },
+        suspendedUntil: null,
+        bannedAt: null,
+      });
       expect(all.items[1].professional).toBeNull();
 
       expect(ids((await admin.get(`/admin/users?q=joao tabela${tag}`)).body)).toEqual([client]);
@@ -318,10 +330,10 @@ describe('Admin site', () => {
       await (await t.as(second)).post(`/users/${target}/reports`).send({ reason: 'HARASSMENT' });
 
       const open = (
-        (await admin.get('/admin/reports')).body as { id: string; targetId: string; reason: string; reportsAgainstTarget: number }[]
+        (await admin.get('/admin/reports')).body as { id: string; targetId: string; reason: string; reportedByPeople: number }[]
       ).filter((r) => r.targetId === target);
       expect(open).toHaveLength(2);
-      expect(open.every((r) => r.reportsAgainstTarget === 2)).toBe(true);
+      expect(open.every((r) => r.reportedByPeople === 2)).toBe(true);
       const scam = open.find((r) => r.reason === 'SCAM')!;
 
       expect((await admin.patch(`/admin/reports/${scam.id}`).send({ status: 'OPEN' })).status).toBe(400);

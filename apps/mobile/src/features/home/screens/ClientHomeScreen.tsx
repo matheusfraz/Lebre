@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { TabPage } from '@/components';
+import { useSuspension } from '@/features/account/api';
+import { SuspensionCard } from '@/features/account/components/SuspensionCard';
 import { useCategories } from '@/features/orders/api';
 import { NAME_SEARCH_MIN_CHARS } from '@/features/professionals/api';
 import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
@@ -15,6 +17,7 @@ import { NewOrderCard } from '../components/NewOrderCard';
 
 export function ClientHomeScreen() {
   const categories = useCategories();
+  const suspension = useSuspension();
   const { address } = useSelectedAddress();
   // Typing in the search bar swaps the home content for professionals found by name. The top shrinks to the address
   // line meanwhile, so the results fit above the keyboard.
@@ -37,7 +40,12 @@ export function ClientHomeScreen() {
       }
       refreshing={categories.isRefetching}
     >
-      {!searching && <NewOrderCard />}
+      {!searching &&
+        (suspension ? (
+          <SuspensionCard suspension={suspension} text="Até lá você não faz pedidos novos. Os serviços já marcados continuam." />
+        ) : (
+          <NewOrderCard />
+        ))}
       <NameSearchBar value={search} onChange={setSearch} searching={searching} />
 
       {searching ? (

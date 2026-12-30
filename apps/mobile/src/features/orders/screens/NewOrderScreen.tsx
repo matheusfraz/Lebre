@@ -1,18 +1,17 @@
 import { MAX_ORDER_PHOTOS, MAX_QUOTES_PER_ORDER } from '@lebre/shared';
-import { Image } from 'expo-image';
-import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Camera, Plus, Send, X } from 'lucide-react-native';
+import { Plus, Send } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { AppText, Button, Chip, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
+import { View } from 'react-native';
+import { AppText, Button, Chip, Header, Loading, PhotoField, Screen, SectionHeader, Sticker, TextField } from '@/components';
+import { useSuspension } from '@/features/account/api';
+import { SuspendedOrder } from '@/features/account/components/SuspendedOrder';
 import { useStartConversation } from '@/features/conversations/api';
 import { useProfessional } from '@/features/professionals/api';
 import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
 import { directDeadline } from '@/lib/format';
 import { goBack } from '@/lib/navigation';
-import { PHOTO_PICKER_OPTIONS } from '@/lib/photo-picker';
-import { colors, radius, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 import { useCategories, useCreateOrder } from '../api';
 import { CategoryTile, TileGrid } from '../components/CategoryTile';
 import { DeadlineOptions } from '../components/DeadlineOptions';
@@ -26,6 +25,7 @@ export function NewOrderScreen() {
   const { address: current, addresses } = useSelectedAddress();
   const create = useCreateOrder();
   const startChat = useStartConversation();
+  const suspension = useSuspension();
 
   const [pickedCategory, setCategoryId] = useState(params.categoryId);
   const [description, setDescription] = useState('');
@@ -42,15 +42,6 @@ export function NewOrderScreen() {
   // Starts on the address chosen on the home screen.
   const selectedAddress = addressId ?? current?.id;
   const canSubmit = !!categoryId && description.trim().length >= 10 && !!selectedAddress;
-
-  async function pickPhoto() {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      ...PHOTO_PICKER_OPTIONS,
-      allowsMultipleSelection: true,
-      selectionLimit: MAX_ORDER_PHOTOS - photos.length,
-    });
-    if (!result.canceled) setPhotos((p) => [...p, ...result.assets.map((a) => a.uri)].slice(0, MAX_ORDER_PHOTOS));
-  }
 
   async function submit() {
     setError(undefined);
@@ -82,6 +73,8 @@ export function NewOrderScreen() {
       goBack();
     }
   }
+
+  if (suspension) return <SuspendedOrder suspension={suspension} />;
 
   return (
     <Screen
@@ -161,39 +154,7 @@ export function NewOrderScreen() {
       </AppText>
 
       <SectionHeader title="Fotos (opcional)" />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
-        {photos.map((uri) => (
-          <View key={uri}>
-            <Image source={{ uri }} style={{ width: 84, height: 84, borderRadius: radius.md, borderWidth: 2.5, borderColor: colors.ink }} />
-            <Pressable
-              onPress={() => setPhotos((p) => p.filter((x) => x !== uri))}
-              accessibilityLabel="Remover foto"
-              style={{ position: 'absolute', top: -8, right: -8, backgroundColor: colors.ink, borderRadius: 12, padding: 3 }}
-            >
-              <X size={14} color={colors.white} />
-            </Pressable>
-          </View>
-        ))}
-        {photos.length < MAX_ORDER_PHOTOS && (
-          <Pressable onPress={pickPhoto} accessibilityRole="button" accessibilityLabel="Adicionar foto">
-            <View
-              style={{
-                width: 84,
-                height: 84,
-                borderRadius: radius.md,
-                borderWidth: 2.5,
-                borderStyle: 'dashed',
-                borderColor: colors.ink,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: colors.white,
-              }}
-            >
-              <Camera size={26} color={colors.ink} strokeWidth={2.5} />
-            </View>
-          </Pressable>
-        )}
-      </View>
+      <PhotoField photos={photos} onChange={setPhotos} max={MAX_ORDER_PHOTOS} />
 
       <SectionHeader title="Onde?" action="Novo endereço" onAction={() => router.push('/addresses/new')} />
       {addresses.data?.length ? (
