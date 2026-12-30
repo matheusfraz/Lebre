@@ -35,6 +35,7 @@ function cancelSummary(s: Subscription, free: boolean): string {
     return `Nada será cobrado. Você continua grátis até ${lastFreeDay(s.trialEndsAt)}; depois, para continuar recebendo pedidos, escolha de novo como pagar.`;
   if (s.status === 'ACTIVE' && s.nextChargeAt && startOfDay(s.nextChargeAt) > Date.now())
     return `Nada mais será cobrado. Você recebe pedidos até ${shortDate(s.nextChargeAt, -1)}, o último dia já pago, e pode concluir depois os que pegar até lá.`;
+  if (s.chargeOnHold) return 'Nada será cobrado. Para receber pedidos depois de aprovado, escolha de novo como pagar.';
   return 'Nada mais será cobrado, e você para de receber pedidos novos agora. Os serviços já agendados continuam.';
 }
 
@@ -66,7 +67,12 @@ export function SubscriptionScreen() {
   const other = paymentsOffered ? s.methods.find((method) => method !== s.billingMethod) : undefined;
   // Cancelled with a month already paid: still working until its last day, the one before `accessUntil`.
   const paidUntil = s.status === 'CANCELLED' && s.accessUntil && new Date(s.accessUntil).getTime() > Date.now() ? s.accessUntil : null;
+  // Card registered before the approval: no day to be charged yet.
+  const waiting = s.chargeOnHold && !free;
   const ended = s.status === 'CANCELLED' && !paidUntil;
+
+  // A plan without a price cannot be chosen yet.
+  const plans = PLANS.filter((p) => p.plan === s.plan || s.plans.includes(p.plan));
 
   const confirmCancel = () =>
     Alert.alert('Cancelar assinatura?', cancelSummary(s, free), [
@@ -78,7 +84,7 @@ export function SubscriptionScreen() {
     <Screen>
       <Header title="Assinatura" />
       <Sticker color={colors.purple} contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
-        <Badge label={ended ? 'Encerrada' : status.label} color={status.color} />
+        <Badge label={ended ? 'Encerrada' : waiting ? 'Aguardando aprovação' : status.label} color={status.color} />
         <AppText variant="h2" color={colors.white}>
           {free
             ? `Grátis até ${lastFreeDay(s.trialEndsAt)}`
@@ -90,14 +96,16 @@ export function SubscriptionScreen() {
         </AppText>
         <AppText color={colors.purpleSoft}>
           {free
-            ? `Depois, R$ ${s.price ?? '–'}/mês. Avisamos 7 dias antes da primeira cobrança.`
-            : paidUntil
-              ? 'Você recebe pedidos até esse dia, e nada mais será cobrado. O que pegar até lá, pode concluir depois.'
-              : ended
-                ? 'Você não recebe pedidos novos. Seus serviços marcados, conversas e avaliações continuam.'
-                : s.nextChargeAt
-                  ? `Próxima cobrança: ${shortDate(s.nextChargeAt)}`
-                  : 'O cliente paga você direto. O Lebre cobra só a assinatura.'}
+            ? `Depois, R$ ${s.price ?? '–'}/mês. ${s.chargeOnHold ? 'A cobrança só começa depois que sua identidade for aprovada.' : 'Avisamos 7 dias antes da primeira cobrança.'}`
+            : waiting
+              ? 'Nada é cobrado antes de sua identidade ser aprovada.'
+              : paidUntil
+                ? 'Você recebe pedidos até esse dia, e nada mais será cobrado. O que pegar até lá, pode concluir depois.'
+                : ended
+                  ? 'Você não recebe pedidos novos. Seus serviços marcados, conversas e avaliações continuam.'
+                  : s.nextChargeAt
+                    ? `Próxima cobrança: ${shortDate(s.nextChargeAt)}`
+                    : 'O cliente paga você direto. O Lebre cobra só a assinatura.'}
         </AppText>
       </Sticker>
 
@@ -109,6 +117,11 @@ export function SubscriptionScreen() {
             <AppText style={{ fontWeight: '800' }}>
               {brand} •••• {s.card.last4 ?? ''}
             </AppText>
+            {s.chargeOnHold && (
+              <AppText variant="small" color={colors.muted}>
+                Primeira cobrança só depois da aprovação
+              </AppText>
+            )}
             {s.nextChargeAt && (
               <AppText variant="small" color={colors.muted}>
                 {free ? 'Primeira cobrança' : 'Próxima cobrança'} em {shortDate(s.nextChargeAt)}
@@ -163,13 +176,16 @@ export function SubscriptionScreen() {
               onPress={() => router.push('/pro/payment?change=1')}
             />
           )}
+          {s.card && paymentsOffered && s.methods.includes('CARD') && (
+            <Button label="Trocar cartão" icon={CreditCard} variant="outline" onPress={() => router.push('/pro/payment?change=card')} />
+          )}
           <Button label="Cancelar assinatura" variant="danger" loading={cancel.isPending} onPress={confirmCancel} />
           {cancel.error && <AppText color={colors.danger}>Não foi possível cancelar agora. Tente de novo em instantes.</AppText>}
         </View>
       )}
 
-      <SectionHeader title="Planos" />
-      {PLANS.map((p) => {
+      <SectionHeader title={plans.length > 1 ? 'Planos' : 'Seu plano'} />
+      {plans.map((p) => {
         const current = s.plan === p.plan;
         // Cancelled: the plan is no longer "theirs", and changing it waits for the subscription to be back.
         const badge =

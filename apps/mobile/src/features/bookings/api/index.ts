@@ -1,16 +1,16 @@
 import type { BookingDetail, BookingSummary } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, apiAll } from '@/lib/api';
 import { keys, queryClient } from '@/lib/query';
 
 export const useBookings = (as: 'client' | 'professional') =>
-  useQuery({ queryKey: keys.bookings(as), queryFn: () => api<BookingSummary[]>('/bookings', { query: { as, pageSize: 100 } }) });
+  useQuery({ queryKey: keys.bookings(as), queryFn: () => apiAll<BookingSummary>('/bookings', { as }) });
 
 /** The services with one person, for the chat with them. `as`: my side of them. */
 export const useBookingsWith = (as: 'client' | 'professional', userId?: string) =>
   useQuery({
     queryKey: keys.bookingsWith(as, userId ?? ''),
-    queryFn: () => api<BookingSummary[]>('/bookings', { query: { as, withUserId: userId, pageSize: 100 } }),
+    queryFn: () => apiAll<BookingSummary>('/bookings', { as, withUserId: userId }),
     enabled: !!userId,
   });
 

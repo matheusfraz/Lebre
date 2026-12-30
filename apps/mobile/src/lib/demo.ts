@@ -992,9 +992,11 @@ const subscription: Subscription = {
   status: 'TRIAL',
   trialEndsAt: '2027-04-01T03:00:00.000Z',
   nextChargeAt: null,
+  chargeOnHold: false,
   overdueSince: null,
   accessUntil: null,
   price: 25,
+  plans: ['STANDARD'],
   methods: ['CARD', 'PIX'],
   billingMethod: null,
   pix: null,
@@ -1863,6 +1865,17 @@ const routes: [string, RegExp, Handler][] = [
   ],
   [
     'POST',
+    /^\/quotes\/([^/]+)\/withdraw$/,
+    (m) => {
+      const q = myQuotes.find((x) => x.id === m[1])!;
+      q.status = 'WITHDRAWN';
+      const a = available.find((x) => x.id === q.orderId);
+      if (a) a.quote_count -= 1;
+      return q;
+    },
+  ],
+  [
+    'POST',
     /^\/quotes\/([^/]+)\/reject$/,
     (m) => {
       const q = quotes.find((x) => x.id === m[1])!;
@@ -1976,7 +1989,13 @@ const routes: [string, RegExp, Handler][] = [
     'POST',
     /^\/subscriptions\/me\/pix$/,
     () => {
-      Object.assign(subscription, { nextChargeAt: '2027-04-01T15:00:00.000Z', cpfOnFile: true, billingMethod: 'PIX', card: null });
+      Object.assign(subscription, {
+        nextChargeAt: '2027-04-01T15:00:00.000Z',
+        chargeOnHold: false,
+        cpfOnFile: true,
+        billingMethod: 'PIX',
+        card: null,
+      });
       if (me.professional) Object.assign(me.professional, { cardRequiredBy: null });
       return { ...subscription, pix: demoPix() };
     },
@@ -1996,7 +2015,9 @@ const routes: [string, RegExp, Handler][] = [
     /^\/subscriptions\/me\/activate$/,
     (_m, b) =>
       Object.assign(subscription, {
-        nextChargeAt: '2027-04-01T15:00:00.000Z',
+        // Before the approval nothing has a day to be charged.
+        nextChargeAt: me.professional?.verifiedAt ? '2027-04-01T15:00:00.000Z' : null,
+        chargeOnHold: !me.professional?.verifiedAt,
         cpfOnFile: true,
         billingMethod: 'CARD',
         card: { brand: 'MASTERCARD', last4: String(b.number).slice(-4) },
@@ -2017,9 +2038,9 @@ const routes: [string, RegExp, Handler][] = [
     // As the API: during the free period it stays free until its last day; otherwise new work stops.
     () => {
       if (subscription.status === 'TRIAL' && new Date(subscription.trialEndsAt).getTime() > Date.now())
-        return Object.assign(subscription, { card: null, billingMethod: null, nextChargeAt: null });
+        return Object.assign(subscription, { card: null, billingMethod: null, chargeOnHold: false, nextChargeAt: null });
       if (me.professional) Object.assign(me.professional, { subscriptionActive: false, subscriptionStatus: 'CANCELLED', working: false });
-      return Object.assign(subscription, { status: 'CANCELLED', card: null, billingMethod: null, nextChargeAt: null });
+      return Object.assign(subscription, { status: 'CANCELLED', card: null, billingMethod: null, chargeOnHold: false, nextChargeAt: null });
     },
   ],
 ];
@@ -2033,7 +2054,7 @@ export const DEMO_CODE = '123456';
  * The demo account (e-mail, name, phone and addresses) survives a reload and a sign-out. As in the real
  * app, signing in again with the same e-mail goes straight in; another e-mail is a new account.
  */
-/** Right after "Criar meu perfil": free period without a card, documents not sent yet. */
+/** Right after "Continuar como profissional": free period without a card, documents not sent yet. */
 function newDemoProfessional(): MeProfessional {
   return {
     status: 'AVAILABLE',

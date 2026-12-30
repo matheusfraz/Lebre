@@ -8,7 +8,7 @@ import { RateLimiter, type RateLimitRule } from './rate-limiter';
 
 /**
  * Global guard, registered after the AuthGuard so signed-in requests are counted per user.
- * Signed-out requests are counted per IP (main.ts trusts the first proxy, so on Fly.io it is the client IP).
+ * Signed-out requests are counted per IP (the client's, not the proxy's: TRUST_PROXY_HOPS in main.ts).
  */
 @Injectable()
 export class RateLimitGuard implements CanActivate, OnModuleDestroy {

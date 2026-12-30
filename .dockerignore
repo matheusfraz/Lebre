@@ -6,6 +6,10 @@
 **/.env
 **/.env.*
 **/*.tsbuildinfo
+# Coding-assistant skills: the API does not use them, and their Windows links break the build upload.
+**/.agents
+**/.claude
+**/.windsurf
 .git
 .github
 apps/admin

@@ -37,6 +37,8 @@ function Form({ pro }: { pro: MyProfessional | null }) {
   const deleteAddress = useDeleteAddress();
   const setDefault = useSetDefaultAddress();
 
+  // Same rule as the API: the name of a verified professional is the one on the document.
+  const nameLocked = !!me?.professional?.verifiedAt;
   const [name, setName] = useState(me?.name ?? '');
   const [phone, setPhone] = useState(maskPhoneBR(me?.phone ?? ''));
   const phoneChanged = normalizePhoneBR(phone) !== me?.phone;
@@ -121,7 +123,14 @@ function Form({ pro }: { pro: MyProfessional | null }) {
     >
       <Header title="Editar perfil" />
 
-      <TextField label="Nome" value={name} onChangeText={setName} maxLength={80} />
+      <TextField
+        label="Nome"
+        value={name}
+        onChangeText={setName}
+        maxLength={80}
+        editable={!nameLocked}
+        hint={nameLocked ? 'Conferido com o seu documento. Para corrigir, fale com o suporte.' : undefined}
+      />
       <TextField
         label="Celular"
         icon={Phone}

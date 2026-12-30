@@ -1,4 +1,4 @@
-import { formatBRL, MAX_STARTS_PER_QUOTE, parseBRL } from '@lebre/shared';
+import { formatBRL, MAX_STARTS_PER_QUOTE } from '@lebre/shared';
 import { useLocalSearchParams } from 'expo-router';
 import { Send } from 'lucide-react-native';
 import { useState } from 'react';
@@ -12,6 +12,7 @@ import {
   ErrorState,
   Header,
   Loading,
+  MoneyField,
   Screen,
   SectionHeader,
   Sticker,
@@ -33,29 +34,31 @@ const FORMATS: { key: Format; label: string; hint: string }[] = [
   { key: 'visit', label: 'Visita técnica', hint: 'Você precisa ver antes. Informe o valor da visita.' },
 ];
 
+/** What the API takes for a quote (`CreateQuoteDto`). */
+const MIN_CENTS = 100;
+const MAX_CENTS = 10_000_000;
+
 export function SendQuoteScreen() {
   const { orderId } = useLocalSearchParams<{ orderId: string }>();
   const order = useOrder(orderId);
   const bookings = useBookings('professional');
   const send = useSendQuote(orderId);
   const [format, setFormat] = useState<Format>('fixed');
-  const [amount, setAmount] = useState('');
-  const [maxAmount, setMaxAmount] = useState('');
+  const [cents, setCents] = useState(0);
+  const [maxCents, setMaxCents] = useState(0);
   const [message, setMessage] = useState('');
   const [picked, setPicked] = useState<Date[]>([]);
   const [error, setError] = useState<string>();
 
-  const cents = parseBRL(amount);
-  const maxCents = parseBRL(maxAmount);
   // One may pass while the screen is open.
   const starts = picked.filter((start) => start.getTime() > Date.now());
-  const valid = !!cents && cents >= 100 && (format !== 'range' || (!!maxCents && maxCents > cents)) && starts.length > 0;
+  const valid = cents >= MIN_CENTS && (format !== 'range' || maxCents > cents) && starts.length > 0;
 
   async function submit() {
-    if (!cents || !starts.length) return;
+    if (!valid) return;
     setError(undefined);
     const prefix =
-      format === 'range' && maxCents
+      format === 'range'
         ? `Faixa de preço: ${formatBRL(cents)} a ${formatBRL(maxCents)}.`
         : format === 'visit'
           ? 'Valor da visita técnica. O orçamento final sai depois da visita.'
@@ -105,7 +108,17 @@ export function SendQuoteScreen() {
   }
 
   return (
-    <Screen footer={<Button label="Enviar orçamento" icon={Send} onPress={submit} disabled={!valid} loading={send.isPending} />}>
+    <Screen
+      footer={
+        <Button
+          label={valid ? `Enviar orçamento de ${formatBRL(cents)}` : 'Enviar orçamento'}
+          icon={Send}
+          onPress={submit}
+          disabled={!valid}
+          loading={send.isPending}
+        />
+      }
+    >
       <Header title="Orçamento" />
       <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
         {o.client && <ClientHeader client={o.client} rating={o.clientRating} />}
@@ -130,17 +143,22 @@ export function SendQuoteScreen() {
 
       <View style={{ flexDirection: 'row', gap: spacing.md }}>
         <View style={{ flex: 1 }}>
-          <TextField
+          <MoneyField
             label={format === 'range' ? 'De' : format === 'visit' ? 'Valor da visita' : 'Valor'}
-            placeholder="R$ 0,00"
-            keyboardType="decimal-pad"
-            value={amount}
-            onChangeText={setAmount}
+            cents={cents}
+            onChangeCents={setCents}
+            maxCents={MAX_CENTS}
           />
         </View>
         {format === 'range' && (
           <View style={{ flex: 1 }}>
-            <TextField label="Até" placeholder="R$ 0,00" keyboardType="decimal-pad" value={maxAmount} onChangeText={setMaxAmount} />
+            <MoneyField
+              label="Até"
+              cents={maxCents}
+              onChangeCents={setMaxCents}
+              maxCents={MAX_CENTS}
+              error={maxCents > 0 && maxCents <= cents ? 'Precisa ser maior que o "De".' : undefined}
+            />
           </View>
         )}
       </View>

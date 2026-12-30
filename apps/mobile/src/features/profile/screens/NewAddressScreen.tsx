@@ -5,7 +5,6 @@ import { Check, LocateFixed, MapPin, Pencil, Search } from 'lucide-react-native'
 import { useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, type TextInput, View } from 'react-native';
 import { AppText, Button, Chip, FittedText, Header, IconButton, Screen, Sticker, TextField } from '@/components';
-import { ApiError } from '@/lib/api';
 import { env } from '@/lib/env';
 import { goBack } from '@/lib/navigation';
 import { queryClient } from '@/lib/query';
@@ -205,11 +204,7 @@ export function NewAddressScreen() {
       } else if (fromPicker) router.dismissTo('/home');
       else goBack();
     } catch (e) {
-      setError(
-        e instanceof ApiError && e.status === 400 && /area/i.test(e.message)
-          ? `O Lebre ainda não atende esse endereço. Por enquanto estamos em Leopoldina e Juiz de Fora.`
-          : (e as Error).message,
-      );
+      setError((e as Error).message);
     }
   }
 

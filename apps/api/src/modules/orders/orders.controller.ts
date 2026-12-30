@@ -68,6 +68,7 @@ export class OrdersController {
     return this.orders.decline(user, id, dto.reason);
   }
 
+  @RateLimit(BusinessRules.RATE_LIMITS.CREATE_ORDER)
   @Post(':id/reopen')
   @NotWhileSuspended()
   @ApiOperation({ summary: 'Starts an expired or cancelled order over, open to every professional of the category in the city' })

@@ -51,7 +51,7 @@ describe('Subscription payment', () => {
 
   afterAll(() => t.close());
 
-  /** A professional as the app leaves them after "Criar meu perfil": free period, e-mail, phone and a default address with CEP. */
+  /** A professional as the app leaves them after "Continuar como profissional": free period, e-mail, phone and a default address with CEP. */
   async function professional(): Promise<string> {
     const category = await fx.category();
     const id = await fx.professional(category);

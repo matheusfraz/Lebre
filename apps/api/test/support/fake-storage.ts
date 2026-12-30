@@ -17,5 +17,20 @@ export class FakeStorageService {
     return `${TEST_SUPABASE_URL}/public/${path}`;
   }
 
-  async remove(): Promise<void> {}
+  /** Files said to be in the bucket, by path, with the day they were uploaded. */
+  readonly files = new Map<string, Date>();
+
+  async list(_kind: BucketKind, folder: string): Promise<{ name: string; createdAt: Date | null }[]> {
+    const found = new Map<string, Date | null>();
+    for (const [path, createdAt] of this.files) {
+      if (!path.startsWith(`${folder}/`)) continue;
+      const [name, ...rest] = path.slice(folder.length + 1).split('/');
+      found.set(name, rest.length ? null : createdAt);
+    }
+    return [...found].map(([name, createdAt]) => ({ name, createdAt }));
+  }
+
+  async remove(_kind: BucketKind, paths: string[]): Promise<void> {
+    for (const path of paths) this.files.delete(path);
+  }
 }

@@ -3,6 +3,8 @@ import type { SubscriptionStatus } from '../../generated/prisma/enums.js';
 import { startOfBrasiliaDay } from '../../integrations/asaas/asaas-dates';
 import { daysUntil } from './pix-window';
 
+const DAY_MS = 86_400_000;
+
 export interface BillingState {
   status: SubscriptionStatus;
   trialEndsAt: Date;
@@ -10,6 +12,7 @@ export interface BillingState {
   overdueSince: Date | null;
   accessUntil: Date | null;
   asaasSubscriptionId: string | null;
+  chargeOnHold: boolean;
 }
 
 /**
@@ -34,10 +37,10 @@ export function billingPeriodOf(s: BillingState, now = new Date()): BillingPerio
       ? s.overdueSince
       : s.status === 'ACTIVE'
         ? s.nextChargeAt
-        : s.status === 'TRIAL' && s.asaasSubscriptionId
+        : s.status === 'TRIAL' && s.asaasSubscriptionId && !s.chargeOnHold
           ? s.trialEndsAt
           : null;
-  const graceMs = BusinessRules.OVERDUE_GRACE_DAYS * 86_400_000;
+  const graceMs = BusinessRules.OVERDUE_GRACE_DAYS * DAY_MS;
   return since && since.getTime() > now.getTime() - graceMs ? { kind: 'late', since } : { kind: 'none' };
 }
 
@@ -54,6 +57,7 @@ export function endedState(period: BillingPeriod) {
   const cleared = {
     asaasSubscriptionId: null,
     billingMethod: null,
+    chargeOnHold: false,
     nextChargeAt: null,
     cardBrand: null,
     cardLast4: null,
@@ -82,4 +86,29 @@ export function startedState(method: 'CARD' | 'PIX', period: BillingPeriod) {
   if (method === 'CARD' || period.kind === 'paid') return { ...base, status: 'ACTIVE' as const };
   if (period.kind === 'late') return { ...base, status: 'OVERDUE' as const, overdueSince: period.since };
   return { ...base, status: 'AWAITING_PAYMENT' as const };
+}
+
+/**
+ * The status of a card registered before the identity is verified: nothing is charged, and the time already theirs
+ * goes on to its last day. It stays TRIAL after that too, until the approval (`releasedState`).
+ */
+export function heldState(period: BillingPeriod) {
+  return {
+    status: 'TRIAL' as const,
+    overdueSince: null,
+    accessUntil: null,
+    // Paid days (by Pix, before being verified) count as the free ones: the first card charge comes after them.
+    ...(period.kind === 'paid' ? { trialEndsAt: period.until } : {}),
+  };
+}
+
+/** The far day the first charge waits on in Asaas while the identity is not verified. */
+export const holdDateFrom = (day: Date): Date => new Date(day.getTime() + BusinessRules.CHARGE_HOLD_DAYS * DAY_MS);
+
+/**
+ * When the card that was waiting is first charged, once verified: the day the free period ends or, when it is over
+ * (or ends today), tomorrow. Never today: the time Asaas charges the cards of the day may have passed.
+ */
+export function releasedCharge(trialEndsAt: Date, now = new Date()): Date {
+  return daysUntil(trialEndsAt, now) >= 1 ? trialEndsAt : new Date(now.getTime() + DAY_MS);
 }

@@ -743,6 +743,9 @@ model Subscription {
   status              SubscriptionStatus @default(TRIAL)
   trialEndsAt         DateTime           @map("trial_ends_at")
   nextChargeAt        DateTime?          @map("next_charge_at")
+  /// Card registered before the identity was verified: its first charge sits on a far date in Asaas (`nextChargeAt`) and
+  /// is brought to the right day once verified. The status stays TRIAL meanwhile, also after `trialEndsAt`.
+  chargeOnHold        Boolean            @default(false) @map("charge_on_hold")
   overdueSince        DateTime?          @map("overdue_since")
   /// Set while the card registration talks to Asaas, so a second tap cannot create a second subscription.
   activationStartedAt DateTime?          @map("activation_started_at")

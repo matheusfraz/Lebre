@@ -1,6 +1,7 @@
 import { ApiError } from './api-error';
 import { demoRequest } from './demo';
 import { env } from './env';
+import { errorText } from './error-text';
 import { type PhotoFile, shrinkPhoto } from './shrink-photo';
 import { getAccessToken } from './supabase';
 
@@ -68,14 +69,26 @@ export async function api<T>(path: string, { method = 'GET', body, query }: Requ
 
   const data = await readJson(res);
   if (!res.ok) {
-    // An unexpected failure on the API comes with a fixed text in English.
-    const raw = data?.message === 'Internal server error' ? undefined : data?.message;
-    const message = Array.isArray(raw) ? raw.join('\n') : (raw ?? 'Não foi possível concluir. Tente de novo.');
+    const message = errorText(res.status, data?.message);
     const code = typeof data?.code === 'string' ? data.code : undefined;
     const ban = code === 'account_banned' ? { reason: data.reason ?? undefined, supportEmail: data.supportEmail } : undefined;
     throw new ApiError(res.status, message, code, ban);
   }
   return data as T;
+}
+
+const PAGE_SIZE = 100;
+const MAX_PAGES = 20;
+
+/** A whole list, page by page (the API answers up to 100 at a time). */
+export async function apiAll<T>(path: string, query: Query = {}): Promise<T[]> {
+  const all: T[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const items = await api<T[]>(path, { query: { ...query, page, pageSize: PAGE_SIZE } });
+    all.push(...items);
+    if (env.demo || items.length < PAGE_SIZE) break;
+  }
+  return all;
 }
 
 /** The bytes of a local photo file. A failed read throws: its error text must never be uploaded as the photo. */

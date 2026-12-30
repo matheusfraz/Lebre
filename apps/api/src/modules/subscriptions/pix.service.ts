@@ -66,7 +66,7 @@ export class PixService {
   }
 
   /**
-   * Daily: asks Asaas about every Pix past its due date (in case a notice was lost) and, for who is paused,
+   * Every hour: asks Asaas about every Pix past its due date (in case a notice was lost) and, for who is paused,
    * removes the charge, so no debt piles up month after month. They choose how to pay again to come back.
    */
   async processLate(): Promise<number> {
@@ -138,7 +138,7 @@ export class PixService {
         },
       }[daysUntil(s.nextChargeAt!)];
       if (!message) continue;
-      await this.notifications.enqueue([s.professionalId], message);
+      await this.notifications.enqueueOncePerDay([s.professionalId], message);
       reminded += 1;
     }
     return reminded;

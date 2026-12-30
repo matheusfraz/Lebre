@@ -1,6 +1,6 @@
 import type { AvailableOrder, BookingDetail, MyQuote, NearbyOrdersCount, Quote } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, apiAll } from '@/lib/api';
 import { keys, queryClient } from '@/lib/query';
 
 export const useQuotes = (orderId: string, enabled = true) =>
@@ -10,7 +10,7 @@ export const useQuotes = (orderId: string, enabled = true) =>
 export const useAvailableOrders = (enabled = true) =>
   useQuery({
     queryKey: keys.availableOrders,
-    queryFn: () => api<AvailableOrder[]>('/orders/available', { query: { pageSize: 100 } }),
+    queryFn: () => apiAll<AvailableOrder>('/orders/available'),
     enabled,
   });
 
@@ -30,6 +30,21 @@ export function useSendQuote(orderId: string) {
       void queryClient.invalidateQueries({ queryKey: keys.availableOrders });
       void queryClient.invalidateQueries({ queryKey: keys.myQuotes });
       void queryClient.invalidateQueries({ queryKey: keys.order(orderId) });
+    },
+  });
+}
+
+/** The professional takes back a quote the client has not answered. */
+export function useWithdrawQuote(orderId: string) {
+  return useMutation({
+    mutationFn: (quoteId: string) => api<Quote>(`/quotes/${quoteId}/withdraw`, { method: 'POST' }),
+    // Also when it fails: the client may have answered it a moment ago.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: keys.availableOrders });
+      void queryClient.invalidateQueries({ queryKey: keys.myQuotes });
+      void queryClient.invalidateQueries({ queryKey: keys.order(orderId) });
+      void queryClient.invalidateQueries({ queryKey: keys.conversations });
+      void queryClient.invalidateQueries({ queryKey: ['messages'] });
     },
   });
 }

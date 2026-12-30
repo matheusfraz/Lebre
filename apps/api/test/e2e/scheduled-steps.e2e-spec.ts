@@ -150,6 +150,7 @@ describe('Scheduled steps', () => {
       none,
       none,
       none,
+      none,
       webhook as never,
       queueOwner,
       none,

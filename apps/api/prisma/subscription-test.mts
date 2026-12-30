@@ -179,7 +179,7 @@ async function reset(db: pg.Client, row: Row) {
     await db.query('DELETE FROM payments WHERE subscription_id = $1', [row.id]);
     await db.query(
       `UPDATE subscriptions SET status = 'TRIAL', trial_ends_at = $2, asaas_customer_id = NULL, asaas_subscription_id = NULL,
-              billing_method = NULL, next_charge_at = NULL, overdue_since = NULL, access_until = NULL,
+              billing_method = NULL, charge_on_hold = false, next_charge_at = NULL, overdue_since = NULL, access_until = NULL,
               activation_started_at = NULL, card_brand = NULL, card_last4 = NULL WHERE id = $1`,
       [row.id, freeUntil().toISOString()],
     );

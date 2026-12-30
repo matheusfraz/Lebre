@@ -216,9 +216,10 @@ export class AccountSanctionsService {
   private async stopCharges(userId: string): Promise<void> {
     const subscription = await this.prisma.subscription.findUnique({
       where: { professionalId: userId },
-      select: { asaasSubscriptionId: true },
+      select: { asaasSubscriptionId: true, asaasCustomerId: true },
     });
-    if (!subscription?.asaasSubscriptionId) return;
+    // With a customer in Asaas there may be a subscription whose answer was lost, so it is looked for too.
+    if (!subscription?.asaasSubscriptionId && !subscription?.asaasCustomerId) return;
     await this.subscriptions.cancel({ id: userId }).catch((error: unknown) => {
       this.logger.error(`Subscription of ${userId} not cancelled, so the account was not banned: ${String(error)}`);
       throw new ServiceUnavailableException(

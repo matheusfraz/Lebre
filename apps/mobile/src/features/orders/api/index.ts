@@ -1,14 +1,13 @@
 import type { Category, OrderDetail, OrderSummary, OrderType } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { api, uploadPhoto } from '@/lib/api';
+import { api, apiAll, uploadPhoto } from '@/lib/api';
 import { env } from '@/lib/env';
 import { keys, queryClient } from '@/lib/query';
 
 export const useCategories = () =>
   useQuery({ queryKey: keys.categories, queryFn: () => api<Category[]>('/categories'), staleTime: 60 * 60_000 });
 
-export const useMyOrders = () =>
-  useQuery({ queryKey: keys.myOrders, queryFn: () => api<OrderSummary[]>('/orders', { query: { pageSize: 100 } }) });
+export const useMyOrders = () => useQuery({ queryKey: keys.myOrders, queryFn: () => apiAll<OrderSummary>('/orders') });
 
 export const useOrder = (id: string, enabled = true) =>
   useQuery({ queryKey: keys.order(id), queryFn: () => api<OrderDetail>(`/orders/${id}`), enabled });

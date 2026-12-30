@@ -17,6 +17,7 @@ export { KeptBadge } from './KeptBadge';
 export { KeyboardFit, useAndroidKeyboardOpen } from './KeyboardFit';
 export { useAndroidLetterSize } from './letterSize';
 export { ListCard, ListRow } from './ListCard';
+export { MoneyField } from './MoneyField';
 export { PersonRow } from './PersonRow';
 export { PhotoField } from './PhotoField';
 export { Screen, useKeepAtTop, type ViewHandle } from './Screen';

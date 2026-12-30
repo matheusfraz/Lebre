@@ -7,11 +7,12 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { OrdersService } from '../orders/orders.service';
 import { RankingService } from '../ranking/ranking.service';
 import { AsaasWebhookService } from '../subscriptions/asaas-webhook.service';
+import { ChargesService } from '../subscriptions/charges.service';
 import { PixService } from '../subscriptions/pix.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 
 /** Advisory lock keys: one per cycle, so a second API instance skips a cycle already running. */
-const LOCKS = { minute: 7_100_001, quarter: 7_100_002, hourly: 7_100_003, daily: 7_100_004 } as const;
+const LOCKS = { minute: 7_100_001, quarter: 7_100_002, hourly: 7_100_003, daily: 7_100_004, reminders: 7_100_006 } as const;
 
 /**
  * Every deadline is stored as a date on its own row; these cycles process what is due.
@@ -29,6 +30,7 @@ export class SchedulerService {
     private readonly ranking: RankingService,
     private readonly subscriptions: SubscriptionsService,
     private readonly pix: PixService,
+    private readonly charges: ChargesService,
     private readonly asaasWebhook: AsaasWebhookService,
     private readonly notifications: NotificationsService,
     private readonly admin: AdminService,
@@ -45,6 +47,8 @@ export class SchedulerService {
       () => this.bookings.processNotStarted(),
       () => this.notifications.processQueue(),
       () => this.asaasWebhook.processPending(),
+      () => this.subscriptions.processLostActivations(),
+      () => this.subscriptions.processHeldCharges(),
     ]);
   }
 
@@ -55,18 +59,30 @@ export class SchedulerService {
 
   @Cron(CronExpression.EVERY_HOUR)
   hourly() {
-    return this.run('hourly', [() => this.bookings.processAutoComplete(), () => this.bookings.processReminders()]);
+    return this.run('hourly', [
+      () => this.bookings.processAutoComplete(),
+      () => this.bookings.processReminders(),
+      () => this.pix.processLate(),
+      () => this.charges.processLateCards(),
+    ]);
+  }
+
+  /** The reminders of the day, from 9 h. Looked at again every hour until 20 h, so one is not lost if the API was down at 9 h; nobody gets it twice. */
+  @Cron('0 9-20 * * *', { timeZone: 'America/Sao_Paulo' })
+  reminders() {
+    return this.run('reminders', [
+      () => this.pix.processReminders(),
+      () => this.subscriptions.processTrialWarnings(),
+      () => this.subscriptions.processAccessEndWarnings(),
+    ]);
   }
 
   @Cron('0 9 * * *', { timeZone: 'America/Sao_Paulo' })
   daily() {
     return this.run('daily', [
-      () => this.pix.processLate(),
-      () => this.pix.processReminders(),
-      () => this.subscriptions.processTrialWarnings(),
-      () => this.subscriptions.processAccessEndWarnings(),
       () => this.admin.purgeReviewedVerificationFiles(),
       () => this.admin.purgeClosedReportPhotos(),
+      () => this.admin.purgeUnsentVerificationFiles(),
     ]);
   }
 

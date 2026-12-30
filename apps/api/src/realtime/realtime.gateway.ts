@@ -1,6 +1,8 @@
 import { Logger, OnModuleDestroy } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { OnGatewayConnection, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
+import { clientIp } from '../common/client-ip';
 import { RateLimiter } from '../common/rate-limit/rate-limiter';
 import { BusinessRules } from '../config/business-rules';
 import { AuthService } from '../modules/auth/auth.service';
@@ -25,12 +27,15 @@ export class RealtimeGateway implements OnGatewayConnection, OnModuleDestroy {
   @WebSocketServer()
   server: Server;
 
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly config: ConfigService,
+  ) {}
 
   async handleConnection(socket: Socket): Promise<void> {
     try {
-      // Fly.io sets Fly-Client-IP itself (the client cannot forge it); elsewhere use the socket address.
-      const ip = (socket.handshake.headers['fly-client-ip'] as string | undefined) ?? socket.handshake.address;
+      const hops = this.config.get<number>('TRUST_PROXY_HOPS', 0);
+      const ip = clientIp(socket.handshake.headers['x-forwarded-for'], socket.handshake.address, hops);
       if (this.handshakes.hit(`ip:${ip}`, BusinessRules.RATE_LIMITS.SOCKET_HANDSHAKE) > 0) throw new Error('too many connections');
 
       const token = (socket.handshake.auth as { token?: string } | undefined)?.token;

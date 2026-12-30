@@ -8,14 +8,6 @@ export function formatBRL(cents: number): string {
   });
 }
 
-/** "R$ 350,00" or "350" typed by a person, to cents. */
-export function parseBRL(input: string): number | null {
-  const normalized = input.replace(/[^\d,]/g, '').replace(',', '.');
-  if (!normalized) return null;
-  const value = Number(normalized);
-  return Number.isFinite(value) ? Math.round(value * 100) : null;
-}
-
 /** Keeps digits and adds the +55 country code. */
 export function normalizePhoneBR(input: string): string {
   const digits = input.replace(/\D/g, '');

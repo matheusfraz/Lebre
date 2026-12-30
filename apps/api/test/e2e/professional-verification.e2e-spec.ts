@@ -1,3 +1,4 @@
+import { toAsaasDate } from '../../src/integrations/asaas/asaas-dates';
 import { FREE_PERIOD_END } from '../../src/modules/subscriptions/free-trial';
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
 import { ADMIN_CLAIMS, createTestApp, type TestApp } from '../support/app';
@@ -41,6 +42,7 @@ describe('Professional verification', () => {
     '390.533.447-05',
     '714.602.380-01',
     '111.444.777-35',
+    '731.846.205-90',
   ];
   let nextCpfIndex = 0;
   const nextCpf = () => CPFS[nextCpfIndex++];
@@ -224,6 +226,25 @@ describe('Professional verification', () => {
       const [notice] = await notificationsOf(pro);
       expect(notice.body).toContain('Cadastre o cartão');
     });
+
+    it('approved with the card already registered: working at once, and the notice says when it is first charged', async () => {
+      const pro = await newProfessional();
+      await t.prisma.subscription.update({
+        where: { professionalId: pro },
+        data: {
+          trialEndsAt: new Date(Date.now() - 1000),
+          asaasSubscriptionId: `sub_wait_${pro}`,
+          billingMethod: 'CARD',
+          chargeOnHold: true,
+        },
+      });
+      const sent = await submit(pro);
+      await (await admin()).post(`/admin/verifications/${sent.body.id}/review`).send({ decision: 'APPROVED' });
+      expect(await me(pro)).toMatchObject({ subscriptionActive: true, working: true });
+      const [, month, day] = toAsaasDate(new Date(Date.now() + 86_400_000)).split('-');
+      const [notice] = await notificationsOf(pro);
+      expect(notice.body).toContain(`A primeira cobrança de R$ 25 no seu cartão é em ${day}/${month}.`);
+    });
   });
 
   describe('paused after the free period without a card', () => {
@@ -295,7 +316,7 @@ describe('Professional verification', () => {
 
       expect((await notificationsOf(warned[30]))[0].title).toBe('Seu período grátis acaba em 30 dias');
       expect((await notificationsOf(warned[7]))[0].title).toBe('Seu período grátis acaba em 7 dias');
-      expect((await notificationsOf(warned[1]))[0].title).toBe('Seu período grátis acaba amanhã');
+      expect((await notificationsOf(warned[1]))[0].title).toBe('Seu período grátis acaba hoje');
       expect(await notificationsOf(notOnADay)).toHaveLength(0);
       expect(await notificationsOf(underReview)).toHaveLength(0);
     });

@@ -78,6 +78,7 @@ function RootStack() {
         <Stack.Screen name="reviews/[bookingId]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="addresses/pick" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="pro/become" />
+        <Stack.Screen name="pro/plan" options={{ gestureEnabled: false }} />
         <Stack.Screen name="pro/verification" />
         <Stack.Screen name="pro/quote/[orderId]" />
         <Stack.Screen name="pro/subscription" />

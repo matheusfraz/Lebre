@@ -86,6 +86,28 @@ export class ChargesService {
     return charges.filter((c) => !c.deleted);
   }
 
+  /**
+   * Every hour: asks Asaas about every card charge past its day, in case its notice was lost. Without this, someone
+   * whose card was charged would be paused after the grace days.
+   */
+  async processLateCards(): Promise<number> {
+    const late = await this.prisma.subscription.findMany({
+      where: {
+        billingMethod: 'CARD',
+        asaasSubscriptionId: { not: null },
+        chargeOnHold: false,
+        nextChargeAt: { lt: startOfBrasiliaDay(new Date()) },
+      },
+      select: { id: true, asaasSubscriptionId: true },
+    });
+    for (const subscription of late) {
+      await this.refresh(subscription).catch((error: unknown) =>
+        this.logger.error(`Late card charge of subscription ${subscription.id} not checked: ${String(error)}`),
+      );
+    }
+    return late.length;
+  }
+
   /** Applies one charge inside a transaction. The caller passes what it returns to `tell` after the commit. */
   async apply(tx: Tx, subscriptionId: string, charge: ChargeReport): Promise<ChargeNews | null> {
     await RowLocks.subscription(tx, subscriptionId);
@@ -125,6 +147,23 @@ export class ChargesService {
     return null;
   }
 
+  /** A charge was moved in Asaas to another day. Its row has the new day from here on, so a late notice of its creation does not bring the old one back. */
+  async moved(tx: Tx, subscription: { id: string; asaasSubscriptionId: string }, charge: AsaasCharge, dueDate: string): Promise<void> {
+    const due = fromAsaasDate(dueDate);
+    await tx.payment.upsert({
+      where: { asaasPaymentId: charge.id },
+      update: { dueDate: due },
+      create: {
+        subscriptionId: subscription.id,
+        asaasPaymentId: charge.id,
+        asaasSubscriptionId: subscription.asaasSubscriptionId,
+        amountCents: Math.round(charge.value * 100),
+        status: 'PENDING',
+        dueDate: due,
+      },
+    });
+  }
+
   async tell(news: (ChargeNews | null)[]): Promise<void> {
     const days = BusinessRules.OVERDUE_GRACE_DAYS;
     for (const item of news) {
@@ -151,8 +190,9 @@ export class ChargesService {
 
   /**
    * Subscription status from the payments of its current Asaas subscription, so the result is the same whatever
-   * order they were heard of: any unpaid charge (overdue, refused card, chargeback) makes it OVERDUE; otherwise a
-   * paid one makes it ACTIVE. While awaiting a first Pix, only a payment changes it: no grace days for it.
+   * order they were heard of: an unpaid charge (overdue, refused card, chargeback) makes it OVERDUE; otherwise a
+   * paid one makes it ACTIVE. On the card, a month that failed is left behind once a later one is paid: Asaas does not
+   * charge it again and there is no way to pay it in the app, so it would hold back someone who is paying. While awaiting a first Pix, only a payment changes it: no grace days for it.
    * Returns whether it just became overdue.
    */
   private async sync(subscriptionId: string, tx: Tx): Promise<boolean> {
@@ -175,7 +215,14 @@ export class ChargesService {
       await tx.subscription.update({ where: { id: subscriptionId }, data: { nextChargeAt } });
     }
 
-    const unpaid = await tx.payment.findFirst({ where: { ...current, status: { in: UNPAID } }, orderBy: { dueDate: 'asc' } });
+    const unpaid = await tx.payment.findFirst({
+      where: {
+        ...current,
+        status: { in: UNPAID },
+        ...(!pix && lastPaid?.dueDate ? { OR: [{ status: 'CHARGEBACK' }, { dueDate: null }, { dueDate: { gt: lastPaid.dueDate } }] } : {}),
+      },
+      orderBy: { dueDate: 'asc' },
+    });
     if (unpaid) {
       if (subscription.status === 'OVERDUE' || subscription.status === 'AWAITING_PAYMENT') return false;
       await tx.subscription.update({

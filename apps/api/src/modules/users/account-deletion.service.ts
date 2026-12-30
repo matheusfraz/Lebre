@@ -9,6 +9,7 @@ import { RealtimeService } from '../../realtime/realtime.service';
 import { ConversationsService } from '../conversations/conversations.service';
 import { SUPPORT_EMAIL } from '../legal/legal-documents';
 import { NotificationsService } from '../notifications/notifications.service';
+import { endBilling } from '../subscriptions/end-billing';
 import { ACCOUNT_DELETED, OpenWorkService } from '../orders/open-work.service';
 import { suspendedError } from '../sanctions/account-errors';
 import { isSuspended } from '../sanctions/account-standing';
@@ -31,7 +32,7 @@ export function scrubName(text: string, first: string): string {
  *
  * Erased: name, e-mail, phone, profile photo, addresses (an address an order used keeps only the
  * neighborhood, the city and a point rounded to about 1 km), the CPF, the identity documents and selfie,
- * order photos, push devices, notifications, favorites and demand alerts, and the Supabase Auth sign-in,
+ * order and chat photos, push devices, notifications, favorites and demand alerts, and the Supabase Auth sign-in,
  * so the same e-mail (or Google or Apple account) can start a new account. The professional subscription is
  * cancelled in Asaas, and a Sign in with Apple is revoked at Apple (App Store rule). Google's "connected apps"
  * entry is removed by the app, which holds the Google session.
@@ -71,7 +72,7 @@ export class AccountDeletionService {
 
     // Stop the charges first: if Asaas fails, nothing was deleted and the person can try again.
     const subscription = await this.prisma.subscription.findUnique({ where: { professionalId: userId } });
-    if (subscription?.asaasSubscriptionId) await this.asaas.cancelSubscription(subscription.asaasSubscriptionId);
+    if (subscription) await endBilling(this.asaas, subscription);
 
     const files = await this.filesOf(userId);
     // Read before the erase, which clears it; revoked only once the deletion went through.
@@ -120,19 +121,21 @@ export class AccountDeletionService {
   }
 
   private async filesOf(userId: string) {
-    const [user, verifications, orderPhotos] = await Promise.all([
+    const [user, verifications, orderPhotos, chatPhotos] = await Promise.all([
       this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true } }),
       this.prisma.verification.findMany({
         where: { professionalId: userId, filesDeletedAt: null },
         select: { documentFrontPath: true, documentBackPath: true, selfiePath: true },
       }),
       this.prisma.orderPhoto.findMany({ where: { order: { clientId: userId } }, select: { path: true } }),
+      this.prisma.message.findMany({ where: { authorId: userId, photoPath: { not: null } }, select: { photoPath: true } }),
     ]);
     return {
       public: user.photoPath ? [user.photoPath] : [],
       private: [
         ...verifications.flatMap((v) => [v.documentFrontPath, v.documentBackPath, v.selfiePath]),
         ...orderPhotos.map((p) => p.path),
+        ...chatPhotos.map((m) => m.photoPath!),
       ],
     };
   }
@@ -156,6 +159,9 @@ export class AccountDeletionService {
         if (text !== note.text) await tx.message.update({ where: { id: note.id }, data: { text } });
       }
     }
+    // Photos sent in the chats: the message stays for the other side, without the picture.
+    await tx.message.updateMany({ where: { authorId: userId, photoPath: { not: null }, text: null }, data: { text: 'Foto removida' } });
+    await tx.message.updateMany({ where: { authorId: userId, photoPath: { not: null } }, data: { photoPath: null } });
     await tx.device.deleteMany({ where: { userId } });
     await tx.notification.deleteMany({ where: { userId } });
     await tx.demandAlert.deleteMany({ where: { clientId: userId } });
@@ -186,6 +192,7 @@ export class AccountDeletionService {
         status: 'CANCELLED',
         asaasSubscriptionId: null,
         billingMethod: null,
+        chargeOnHold: false,
         nextChargeAt: null,
         activationStartedAt: null,
         accessUntil: null,

@@ -5,6 +5,7 @@ import { RowLocks } from '../../database/row-locks';
 import { CitiesService } from '../cities/cities.service';
 import { keptPercentOf } from '../bookings/kept-services';
 import { clientRatingOf, isActiveProfessional, ratingOf } from '../reviews/ratings';
+import { visibleReview } from '../reviews/review-window';
 import { latestReviews } from '../reviews/latest-reviews';
 import { CepService } from '../../integrations/cep/cep.service';
 import { StoragePaths, isProfilePhotoPath } from '../../integrations/supabase/storage-paths';
@@ -15,7 +16,7 @@ import { hasBlocked } from '../safety/blocks';
 import { CreateAddressDto } from './dto/create-address.dto';
 import type { FindCepDto } from './dto/find-cep.dto';
 import { accountNotices, closeNotice } from '../sanctions/account-notices';
-import { CURRENT_LEGAL, isLegalDocument, LEGAL_DOCUMENTS } from '../legal/legal-documents';
+import { CURRENT_LEGAL, isLegalDocument, LEGAL_DOCUMENTS, SUPPORT_EMAIL } from '../legal/legal-documents';
 import { CreateConsentDto } from './dto/create-consent.dto';
 import { RegisterDeviceDto } from './dto/register-device.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
@@ -109,7 +110,17 @@ export class UsersService {
   async updateMe(userId: string, dto: UpdateUserDto) {
     // Only a photo uploaded through this user's own upload link.
     if (dto.photoPath && !isProfilePhotoPath(dto.photoPath, userId)) throw new BadRequestException('Invalid photo path');
-    const before = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true, phone: true } });
+    const before = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { name: true, photoPath: true, phone: true, professional: { select: { verifiedAt: true } } },
+    });
+    // The clients trust the badge because someone compared this name with the document.
+    if (dto.name !== undefined && dto.name !== before.name && before.professional?.verifiedAt) {
+      throw new ConflictException({
+        message: `Seu nome foi conferido com o documento e não pode mais ser trocado. Se precisar, escreva para ${SUPPORT_EMAIL}.`,
+        code: 'name_locked',
+      });
+    }
     // Another number is no longer the one confirmed by SMS.
     const phoneChanged = dto.phone !== undefined && dto.phone !== before.phone;
     const user = await this.prisma.user.update({
@@ -223,7 +234,8 @@ export class UsersService {
         ordersAsClient: { include: { quotes: { include: { starts: true } } } },
         bookingsAsClient: true,
         reviewsWritten: true,
-        reviewsReceived: true,
+        // Not the ones still hidden from everyone while the client has not answered that the service is finished.
+        reviewsReceived: { where: visibleReview() },
         messages: { select: { text: true, createdAt: true } },
         sanctions: { select: { kind: true, reason: true, endsAt: true, liftedAt: true, createdAt: true } },
       },
@@ -301,10 +313,11 @@ export class UsersService {
     await this.findOwnAddress(userId, id);
     // Orders keep pointing at their address (the professional goes there), so it stays.
     if (await this.prisma.order.count({ where: { addressId: id } })) throw new ConflictException('This address is used by an order');
-    // The first address is part of the sign-up (`onboarded`): an account always keeps one.
-    if ((await this.prisma.address.count({ where: { userId } })) <= 1) throw new ConflictException('Keep at least one address');
     await this.prisma.$transaction(async (tx) => {
       await RowLocks.userAddresses(tx, userId);
+      // The first address is part of the sign-up (`onboarded`): an account always keeps one. Counted with the lock, so two
+      // deletions at once cannot leave it with none.
+      if ((await tx.address.count({ where: { userId } })) <= 1) throw new ConflictException('Keep at least one address');
       const removed = await tx.address.delete({ where: { id } });
       if (!removed.isDefault) return;
       // Without its default the account would have no city on the profile: the oldest remaining address takes over.

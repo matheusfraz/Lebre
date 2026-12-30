@@ -22,10 +22,10 @@ const SLOTS: { key: PhotoSlot; label: string; hint: string; icon: LucideIcon }[]
 ];
 
 /**
- * Identity verification of a professional, right after "Criar meu perfil" (`?from=signup`) and from the
+ * Identity verification of a professional, right after the choice of plan (`?from=signup`) and from the
  * profile. Sends CPF, birth date, both sides of a photo ID (RG or CNH, the digital CNH works too) and a
  * selfie holding it; the admin compares them on the admin site. Until approved the profile is not shown to
- * clients. Approved: the card comes next (not charged before the free period ends).
+ * clients. Approved: who has no card yet can register it (not charged before the free period ends).
  */
 export function VerificationScreen() {
   const { from } = useLocalSearchParams<{ from?: string }>();

@@ -36,9 +36,8 @@ export function BecomeProfessionalScreen() {
     setError(undefined);
     try {
       await create.mutateAsync({ description: description || undefined, cityId: cityValue.id, categoryIds: selected });
-      // Next, the identity verification (CPF, document, selfie). The card only comes after the approval:
-      // nobody registers a card to be refused, and during the free period it is not charged anyway.
-      router.replace('/pro/verification?from=signup');
+      // Next, the plan (free until the last free day, or the card already), then the identity verification.
+      router.replace('/pro/plan');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -48,7 +47,7 @@ export function BecomeProfessionalScreen() {
     <Screen
       footer={
         <Button
-          label="Criar meu perfil"
+          label="Continuar como profissional"
           icon={Check}
           onPress={submit}
           loading={create.isPending}

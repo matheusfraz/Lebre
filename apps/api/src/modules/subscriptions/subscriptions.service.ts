@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
   UnprocessableEntityException,
@@ -18,6 +19,7 @@ import {
   AsaasService,
   AsaasUnavailableError,
   type AsaasBillingType,
+  type AsaasCardInput,
   type AsaasCustomerInput,
   type AsaasSubscription,
   type AsaasSubscriptionInput,
@@ -26,9 +28,20 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CapacityService } from '../professionals/capacity.service';
 import { ProfessionalsService } from '../professionals/professionals.service';
 import { isValidCpf } from '../professionals/cpf';
-import { accessEndOf, billingPeriodOf, endedState, firstChargeOf, startedState } from './billing-period';
+import {
+  accessEndOf,
+  billingPeriodOf,
+  endedState,
+  firstChargeOf,
+  heldState,
+  holdDateFrom,
+  releasedCharge,
+  startedState,
+  type BillingPeriod,
+} from './billing-period';
+import { endBilling } from './end-billing';
 import { addressNumberOf, expiresBefore } from './card';
-import { ChargesService } from './charges.service';
+import { ChargesService, monthAfter } from './charges.service';
 import { ActivateSubscriptionDto } from './dto/activate-subscription.dto';
 import { ChoosePixDto } from './dto/choose-pix.dto';
 import { daysUntil, pixDueOf } from './pix-window';
@@ -47,6 +60,8 @@ const ASAAS_BILLING_TYPE: Record<BillingMethod, AsaasBillingType> = { CARD: 'CRE
  */
 @Injectable()
 export class SubscriptionsService {
+  private readonly logger = new Logger(SubscriptionsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly asaas: AsaasService,
@@ -77,10 +92,14 @@ export class SubscriptionsService {
       plan: subscription.plan,
       status: subscription.status,
       trialEndsAt: subscription.trialEndsAt,
-      nextChargeAt: subscription.nextChargeAt,
+      // Waiting for the verification: the far day it sits on in Asaas means nothing to the person.
+      nextChargeAt: subscription.chargeOnHold ? null : subscription.nextChargeAt,
+      chargeOnHold: subscription.chargeOnHold,
       overdueSince: subscription.overdueSince,
       accessUntil: subscription.accessUntil,
       price: this.priceOf(subscription.plan),
+      // Only the ones with a price: the others cannot be chosen yet.
+      plans: (['STANDARD', 'PLUS'] as const).filter((plan) => this.priceOf(plan) !== null),
       methods: this.methods(),
       billingMethod: subscription.billingMethod,
       pix: pixDueOf(subscription),
@@ -99,12 +118,14 @@ export class SubscriptionsService {
   /**
    * Card registration: creates the monthly card subscription in Asaas, which checks the card right away.
    * During the free period nothing is charged now; the first charge is on the day the free period ends.
+   * Before the identity is verified nothing is charged at all: the first charge waits for the approval, whatever the
+   * day (`processHeldCharges`).
    * Who pays by Pix changes to the card here: the Pix subscription ends and the card is first charged when the
-   * time already paid runs out. The card is sent to Asaas in this request only: it is never saved, logged or returned.
+   * time already paid runs out. With `replace`, the card registered gives way to this one. The card is sent to Asaas in this request only: it is never saved, logged or returned.
    */
   async activate(pro: AuthUser, dto: ActivateSubscriptionDto, ip: string) {
     this.assertMethodOffered('CARD');
-    const subscription = await this.current(pro, 'CARD');
+    const subscription = await this.current(pro, 'CARD', dto.replace);
     const now = new Date();
     if (expiresBefore(dto.expiryMonth, dto.expiryYear, now)) {
       throw new UnprocessableEntityException({ message: 'The card has expired', code: 'card_expired' });
@@ -135,29 +156,34 @@ export class SubscriptionsService {
     const mobilePhone = phone.replace(/^\+55/, '');
     if (save) await save();
 
+    const card: AsaasCardInput = {
+      creditCard: {
+        holderName: dto.holderName.trim(),
+        number: dto.number,
+        expiryMonth: String(dto.expiryMonth).padStart(2, '0'),
+        expiryYear: String(dto.expiryYear),
+        ccv: dto.ccv,
+      },
+      creditCardHolderInfo: {
+        name: dto.holderName.trim(),
+        email,
+        cpfCnpj: holderCpf,
+        postalCode,
+        addressNumber: addressNumberOf(address.text),
+        mobilePhone,
+      },
+      remoteIp: ip,
+    };
+    const typedLast4 = dto.number.slice(-4);
+    // Up to date: only the card changes, keeping the days already set. Late: started again below, which charges this
+    // card today, since Asaas does not try the month that failed again.
+    if (subscription.asaasSubscriptionId && subscription.billingMethod === 'CARD' && subscription.status !== 'OVERDUE') {
+      return this.replaceCard(pro, { ...subscription, asaasSubscriptionId: subscription.asaasSubscriptionId }, card, typedLast4);
+    }
     return this.start(pro, subscription, 'CARD', {
       customer: { name: user.name || dto.holderName, cpfCnpj: cpf, mobilePhone, email, externalReference: pro.id },
-      create: (common) =>
-        this.asaas.createSubscription({
-          ...common,
-          creditCard: {
-            holderName: dto.holderName.trim(),
-            number: dto.number,
-            expiryMonth: String(dto.expiryMonth).padStart(2, '0'),
-            expiryYear: String(dto.expiryYear),
-            ccv: dto.ccv,
-          },
-          creditCardHolderInfo: {
-            name: dto.holderName.trim(),
-            email,
-            cpfCnpj: holderCpf,
-            postalCode,
-            addressNumber: addressNumberOf(address.text),
-            mobilePhone,
-          },
-          remoteIp: ip,
-        }),
-      typedLast4: dto.number.slice(-4),
+      create: (common) => this.asaas.createSubscription({ ...common, ...card }),
+      typedLast4,
     });
   }
 
@@ -217,6 +243,16 @@ export class SubscriptionsService {
     if (fresh.billingMethod === 'CARD' && fresh.status !== 'OVERDUE' && fresh.nextChargeAt && daysUntil(fresh.nextChargeAt) <= 0) {
       throw new ConflictException({ message: 'The card is being charged today', code: 'charge_in_progress' });
     }
+    // Late with an earlier month, but this month's charge may be on its way too.
+    if (fresh.billingMethod === 'CARD' && fresh.status === 'OVERDUE') {
+      const pending = await this.prisma.payment.findFirst({
+        where: { subscriptionId: fresh.id, asaasSubscriptionId: fresh.asaasSubscriptionId, status: 'PENDING' },
+        orderBy: { dueDate: 'asc' },
+      });
+      if (pending?.dueDate && daysUntil(pending.dueDate) <= 0) {
+        throw new ConflictException({ message: 'The card is being charged today', code: 'charge_in_progress' });
+      }
+    }
     return fresh;
   }
 
@@ -240,6 +276,8 @@ export class SubscriptionsService {
    *   tap cannot create two subscriptions.
    * - The subscription before is ended in Asaas first, so two never charge at once. If the new one is then
    *   refused (a declined card), the time already paid, free or of grace is kept.
+   * - A card of someone not verified yet has its first charge on a far day, so nothing is charged by mistake even if
+   *   this API is down; `processHeldCharges` brings it back.
    * - Before creating, Asaas is asked for a subscription already made for this row (a request whose answer
    *   was lost), which is then used instead of creating another, or ended if it is of the other way to pay.
    * - When Asaas gives no clear answer, the claim is kept until it expires, so nobody retries before the
@@ -256,15 +294,7 @@ export class SubscriptionsService {
     },
   ) {
     const value = this.price(subscription.plan);
-    const claimed = await this.prisma.subscription.updateMany({
-      where: {
-        id: subscription.id,
-        asaasSubscriptionId: subscription.asaasSubscriptionId,
-        OR: [{ activationStartedAt: null }, { activationStartedAt: { lt: new Date(Date.now() - ACTIVATION_CLAIM_MS) } }],
-      },
-      data: { activationStartedAt: new Date() },
-    });
-    if (claimed.count === 0) {
+    if (!(await this.claim(subscription))) {
       const now = await this.find(pro.id);
       throw new ConflictException(
         now.asaasSubscriptionId && now.billingMethod === method && now.asaasSubscriptionId !== subscription.asaasSubscriptionId
@@ -274,7 +304,13 @@ export class SubscriptionsService {
     }
 
     const period = billingPeriodOf(subscription);
-    const firstCharge = firstChargeOf(period);
+    // Read after the claim. Approved right after it: the minute job sees the row on hold and releases it.
+    const { verifiedAt } = await this.prisma.professionalProfile.findUniqueOrThrow({
+      where: { userId: pro.id },
+      select: { verifiedAt: true },
+    });
+    const hold = method === 'CARD' && !verifiedAt;
+    const firstCharge = hold ? holdDateFrom(firstChargeOf(period)) : firstChargeOf(period);
     let releaseClaim = true;
     try {
       if (subscription.asaasSubscriptionId) {
@@ -300,44 +336,157 @@ export class SubscriptionsService {
           externalReference: subscription.id,
         }));
 
-      // Not `created.nextDueDate`: Asaas creates the first charge with the subscription and that field already
-      // points to the month after it. A new subscription is first charged on the date sent; one reused from an
-      // earlier attempt, on its pending charge.
-      const firstDue = (earlier && (await this.asaas.nextPendingDueDate(earlier.id))) || toAsaasDate(firstCharge);
-
-      await this.prisma.subscription.update({
-        where: { id: subscription.id },
-        data: {
-          ...startedState(method, period),
-          asaasSubscriptionId: created.id,
-          billingMethod: method,
-          nextChargeAt: fromAsaasDate(firstDue),
-          cardBrand: created.creditCard?.creditCardBrand ?? null,
-          cardLast4: (created.creditCard?.creditCardNumber ?? (earlier ? null : choice.typedLast4))?.slice(-4) ?? null,
-          activationStartedAt: null,
-        },
+      await this.saveStarted(subscription.id, method, period, {
+        created,
+        reused: !!earlier,
+        hold,
+        firstCharge,
+        typedLast4: choice.typedLast4,
       });
       releaseClaim = false;
       return this.getMine(pro);
     } catch (error) {
-      if (error instanceof AsaasUnavailableError) {
-        // Unknown outcome: keep the claim until it expires, so no retry runs alongside a request still in flight.
-        releaseClaim = false;
-        throw new ServiceUnavailableException({ message: 'Could not confirm with the billing provider', code: 'billing_unavailable' });
-      }
-      if (error instanceof AsaasRejectedError) {
-        throw new UnprocessableEntityException(
-          method === 'CARD' && isCardDecline(error)
-            ? { message: 'The card was declined', code: 'card_declined' }
-            : { message: 'The billing provider refused the data', code: 'billing_rejected' },
-        );
-      }
-      throw error;
+      // Unknown outcome: keep the claim until it expires, so no retry runs alongside a request still in flight.
+      if (error instanceof AsaasUnavailableError) releaseClaim = false;
+      throw billingError(error, method);
     } finally {
       if (releaseClaim) {
         await this.prisma.subscription.update({ where: { id: subscription.id }, data: { activationStartedAt: null } });
       }
     }
+  }
+
+  /** Takes the row for one conversation with Asaas at a time. False when another one is under way, or the row has changed. */
+  private async claim(subscription: Pick<SubscriptionRow, 'id' | 'asaasSubscriptionId'>): Promise<boolean> {
+    const { count } = await this.prisma.subscription.updateMany({
+      where: {
+        id: subscription.id,
+        asaasSubscriptionId: subscription.asaasSubscriptionId,
+        OR: [{ activationStartedAt: null }, { activationStartedAt: { lt: new Date(Date.now() - ACTIVATION_CLAIM_MS) } }],
+      },
+      data: { activationStartedAt: new Date() },
+    });
+    return count > 0;
+  }
+
+  /** Writes the subscription Asaas now has on the row: just created, or `reused` from an attempt whose answer was lost. */
+  private async saveStarted(
+    id: string,
+    method: BillingMethod,
+    period: BillingPeriod,
+    from: { created: AsaasSubscription; reused: boolean; hold: boolean; firstCharge: Date; typedLast4?: string },
+  ): Promise<void> {
+    const { created, reused, hold } = from;
+    const wanted = toAsaasDate(from.firstCharge);
+    // Not `created.nextDueDate`: Asaas creates the first charge with the subscription and that field already
+    // points to the month after it. A new subscription is first charged on the date sent; one reused from an
+    // earlier attempt, on its pending charge.
+    const firstDue = (reused && (await this.asaas.nextPendingDueDate(created.id))) || wanted;
+    // The one reused may have been created on hold, before the approval that came in between.
+    const onHold = hold || (method === 'CARD' && reused && firstDue > wanted);
+    await this.prisma.subscription.update({
+      where: { id },
+      data: {
+        ...(onHold ? heldState(period) : startedState(method, period)),
+        asaasSubscriptionId: created.id,
+        billingMethod: method,
+        chargeOnHold: onHold,
+        nextChargeAt: fromAsaasDate(firstDue),
+        cardBrand: created.creditCard?.creditCardBrand ?? null,
+        cardLast4: (created.creditCard?.creditCardNumber ?? (reused ? null : from.typedLast4))?.slice(-4) ?? null,
+        activationStartedAt: null,
+      },
+    });
+  }
+
+  /**
+   * Another card on the same Asaas subscription: nothing is charged now, the days stay as they are, and a declined card
+   * leaves the one before working.
+   */
+  private async replaceCard(
+    pro: AuthUser,
+    subscription: SubscriptionRow & { asaasSubscriptionId: string },
+    card: AsaasCardInput,
+    typedLast4: string,
+  ) {
+    if (!(await this.claim(subscription))) {
+      throw new ConflictException({ message: 'Card registration already in progress', code: 'activation_in_progress' });
+    }
+    try {
+      const { creditCard } = await this.asaas.updateCard(subscription.asaasSubscriptionId, card);
+      await this.prisma.subscription.updateMany({
+        where: { id: subscription.id, asaasSubscriptionId: subscription.asaasSubscriptionId },
+        data: {
+          cardBrand: creditCard?.creditCardBrand ?? null,
+          cardLast4: (creditCard?.creditCardNumber ?? typedLast4).slice(-4),
+          activationStartedAt: null,
+        },
+      });
+    } catch (error) {
+      // No clear answer: `processLostActivations` reads from Asaas which card is there.
+      if (!(error instanceof AsaasUnavailableError)) {
+        await this.prisma.subscription.update({ where: { id: subscription.id }, data: { activationStartedAt: null } });
+      }
+      throw billingError(error, 'CARD');
+    }
+    return this.getMine(pro);
+  }
+
+  /**
+   * Every minute: the registrations whose answer from Asaas never came (`activationStartedAt` was left on the row). The
+   * subscription Asaas did create goes on the row, as the person was told to expect; otherwise it would charge a card the
+   * app does not show, and could not be cancelled. Asaas down: tried again once the claim expires.
+   */
+  async processLostActivations(): Promise<number> {
+    const stuck = await this.prisma.subscription.findMany({
+      where: { activationStartedAt: { lt: new Date(Date.now() - ACTIVATION_CLAIM_MS) } },
+      include: { professional: { select: { verifiedAt: true } } },
+      take: 50,
+    });
+    let settled = 0;
+    for (const { professional, ...row } of stuck) {
+      try {
+        if (!(await this.claim(row))) continue;
+        await this.settleActivation(row, !!professional.verifiedAt);
+        settled += 1;
+      } catch (error) {
+        this.logger.error(`Registration of subscription ${row.id} not settled: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    return settled;
+  }
+
+  private async settleActivation(row: SubscriptionRow, verified: boolean): Promise<void> {
+    const period = billingPeriodOf(row);
+    // Without a customer nothing was ever created there.
+    const found = row.asaasCustomerId ? await this.asaas.findActiveSubscription(row.id) : null;
+    if (!found) {
+      // Also when the one before was being ended and Asaas did it without answering.
+      await this.prisma.subscription.update({
+        where: { id: row.id },
+        data: { ...(row.asaasSubscriptionId ? endedState(period) : {}), activationStartedAt: null },
+      });
+      return;
+    }
+    if (found.id === row.asaasSubscriptionId) {
+      const { creditCard } = found;
+      await this.prisma.subscription.update({
+        where: { id: row.id },
+        data: {
+          activationStartedAt: null,
+          ...(creditCard?.creditCardNumber
+            ? { cardBrand: creditCard.creditCardBrand ?? null, cardLast4: creditCard.creditCardNumber.slice(-4) }
+            : {}),
+        },
+      });
+      return;
+    }
+    const method: BillingMethod = found.billingType === 'PIX' ? 'PIX' : 'CARD';
+    const hold = method === 'CARD' && !verified;
+    const firstCharge = hold ? holdDateFrom(firstChargeOf(period)) : firstChargeOf(period);
+    await this.saveStarted(row.id, method, period, { created: found, reused: true, hold, firstCharge });
+    // It may already have been charged.
+    await this.charges.refresh({ id: row.id, asaasSubscriptionId: found.id });
   }
 
   /** The Asaas customer of this professional: the one saved, one created before whose answer was lost, or a new one. */
@@ -361,9 +510,8 @@ export class SubscriptionsService {
     if (subscription.status === 'CANCELLED' && subscription.accessUntil && subscription.accessUntil > new Date()) {
       throw new ConflictException({ message: 'Reative a assinatura antes de trocar de plano.', code: 'subscription_cancelled' });
     }
-    if (subscription.asaasSubscriptionId) {
-      await this.asaas.updateSubscriptionValue(subscription.asaasSubscriptionId, this.price(plan));
-    }
+    const value = this.price(plan);
+    if (subscription.asaasSubscriptionId) await this.asaas.updateSubscriptionValue(subscription.asaasSubscriptionId, value);
     await this.prisma.$transaction(async (tx) => {
       await tx.professionalProfile.update({ where: { userId: pro.id }, data: { plan } });
       await this.capacity.recompute(pro.id, tx);
@@ -385,9 +533,17 @@ export class SubscriptionsService {
       await this.charges.refresh(subscription);
       subscription = await this.find(pro.id);
     }
-    if (subscription.asaasSubscriptionId) await this.asaas.cancelSubscription(subscription.asaasSubscriptionId);
+    await endBilling(this.asaas, subscription);
     const now = new Date();
-    const noCard = { asaasSubscriptionId: null, billingMethod: null, nextChargeAt: null, cardBrand: null, cardLast4: null };
+    const noCard = {
+      asaasSubscriptionId: null,
+      billingMethod: null,
+      chargeOnHold: false,
+      nextChargeAt: null,
+      cardBrand: null,
+      cardLast4: null,
+      activationStartedAt: null,
+    };
     if (subscription.status === 'TRIAL' && subscription.trialEndsAt > now) {
       await this.prisma.subscription.update({ where: { id: subscription.id }, data: { ...noCard, status: 'TRIAL', accessUntil: null } });
     } else {
@@ -403,6 +559,57 @@ export class SubscriptionsService {
       });
     }
     return this.getMine(pro);
+  }
+
+  /**
+   * Every minute: the cards registered before the identity was verified. Once verified, the first charge is brought to
+   * the day the free period ends or, when it is over, to tomorrow; still not verified, it is pushed ahead before its
+   * far day comes near. One that fails stays on hold, uncharged, and is tried again in the next minute.
+   */
+  async processHeldCharges(): Promise<number> {
+    const near = new Date(Date.now() + BusinessRules.CHARGE_HOLD_RENEW_DAYS * 24 * 3600_000);
+    const held = await this.prisma.subscription.findMany({
+      where: {
+        chargeOnHold: true,
+        asaasSubscriptionId: { not: null },
+        activationStartedAt: null,
+        OR: [{ professional: { verifiedAt: { not: null } } }, { nextChargeAt: { lt: near } }],
+      },
+      include: { professional: { select: { verifiedAt: true } } },
+      take: 50,
+    });
+    let moved = 0;
+    for (const row of held) {
+      try {
+        await this.moveHeldCharge({ ...row, asaasSubscriptionId: row.asaasSubscriptionId! }, !!row.professional.verifiedAt);
+        moved += 1;
+      } catch (error) {
+        this.logger.error(`Held charge of subscription ${row.id} not moved: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    return moved;
+  }
+
+  private async moveHeldCharge(row: SubscriptionRow & { asaasSubscriptionId: string }, verified: boolean) {
+    const due = fromAsaasDate(toAsaasDate(verified ? releasedCharge(row.trialEndsAt) : holdDateFrom(new Date())))!;
+    const charge = (await this.asaas.listCharges(row.asaasSubscriptionId)).find((c) => !c.deleted && c.status === 'PENDING');
+    if (!charge) throw new Error('no pending charge in Asaas');
+    // The charge last: until it moves, nothing is charged, and everything is done again in the next minute.
+    await this.asaas.updateNextDueDate(row.asaasSubscriptionId, toAsaasDate(monthAfter(due)));
+    await this.asaas.moveCardCharge(charge, toAsaasDate(due));
+
+    await this.prisma.$transaction(async (tx) => {
+      // Cancelled or changed to Pix meanwhile: that already ended the charge in Asaas.
+      const { count } = await tx.subscription.updateMany({
+        where: { id: row.id, asaasSubscriptionId: row.asaasSubscriptionId, chargeOnHold: true },
+        data: {
+          nextChargeAt: due,
+          // As a card registered with no free days left: it works from now on, and the charge is on its way.
+          ...(verified ? { chargeOnHold: false, ...(row.trialEndsAt > new Date() ? {} : { status: 'ACTIVE' as const }) } : {}),
+        },
+      });
+      if (count) await this.charges.moved(tx, row, charge, toAsaasDate(due));
+    });
   }
 
   /**
@@ -422,8 +629,9 @@ export class SubscriptionsService {
         where: { status: 'TRIAL', asaasSubscriptionId: null, trialEndsAt: endingIn(days), professional: { verifiedAt: { not: null } } },
         select: { professionalId: true },
       });
-      const when = days === 1 ? 'amanhã' : `em ${days} dias`;
-      await this.notifications.enqueue(
+      // One day before midnight is the last free day itself.
+      const when = days === 1 ? 'hoje' : `em ${days} dias`;
+      await this.notifications.enqueueOncePerDay(
         undecided.map((s) => s.professionalId),
         {
           type: 'subscription.trial_ending',
@@ -436,7 +644,7 @@ export class SubscriptionsService {
 
     const days = BusinessRules.FIRST_CHARGE_WARNING_DAY;
     const decided = await this.prisma.subscription.findMany({
-      where: { status: 'TRIAL', asaasSubscriptionId: { not: null }, trialEndsAt: endingIn(days) },
+      where: { status: 'TRIAL', asaasSubscriptionId: { not: null }, chargeOnHold: false, trialEndsAt: endingIn(days) },
       select: { professionalId: true, plan: true, billingMethod: true },
     });
     for (const plan of ['STANDARD', 'PLUS'] as const) {
@@ -444,7 +652,7 @@ export class SubscriptionsService {
         const ids = decided.filter((s) => s.plan === plan && s.billingMethod === method).map((s) => s.professionalId);
         if (!ids.length) continue;
         const price = this.priceLabel(plan);
-        await this.notifications.enqueue(ids, {
+        await this.notifications.enqueueOncePerDay(ids, {
           type: 'subscription.first_charge_soon',
           title: `Seu período grátis acaba em ${days} dias`,
           body:
@@ -472,7 +680,7 @@ export class SubscriptionsService {
       const lastDay = new Date(accessUntil!.getTime() - 1);
       if (daysUntil(lastDay) !== days) continue;
       const [, month, day] = toAsaasDate(lastDay).split('-');
-      await this.notifications.enqueue([professionalId], {
+      await this.notifications.enqueueOncePerDay([professionalId], {
         type: 'subscription.access_ending',
         title: `Sua assinatura acaba em ${days} dias`,
         body: `Você recebe pedidos novos até ${day}/${month}. Para continuar depois, reative em Perfil > Assinatura.`,
@@ -496,9 +704,24 @@ export class SubscriptionsService {
 
   private price(plan: Plan): number {
     const value = this.priceOf(plan);
-    if (!value) throw new BadRequestException('This plan is not available yet');
+    if (!value) throw new BadRequestException({ message: 'Este plano ainda não está disponível.', code: 'plan_unavailable' });
     return value;
   }
+}
+
+/** What the app hears when Asaas refused, or gave no clear answer. */
+function billingError(error: unknown, method: BillingMethod): unknown {
+  if (error instanceof AsaasUnavailableError)
+    return new ServiceUnavailableException({ message: 'Could not confirm with the billing provider', code: 'billing_unavailable' });
+  if (error instanceof AsaasRejectedError && isCardUpdateRunning(error))
+    return new ConflictException({ message: 'The last card is still being put in place', code: 'card_update_in_progress' });
+  if (error instanceof AsaasRejectedError)
+    return new UnprocessableEntityException(
+      method === 'CARD' && isCardDecline(error)
+        ? { message: 'The card was declined', code: 'card_declined' }
+        : { message: 'The billing provider refused the data', code: 'billing_rejected' },
+    );
+  return error;
 }
 
 /**
@@ -507,4 +730,12 @@ export class SubscriptionsService {
  */
 function isCardDecline(error: AsaasRejectedError): boolean {
   return error.codes.includes('invalid_creditCard') || error.descriptions.some((d) => /n[aã]o autorizad/i.test(d));
+}
+
+/**
+ * Two card changes in a row: Asaas takes some seconds to pass the first one on to the charges, and refuses the second
+ * meanwhile, also with `invalid_action` ("Já existe uma atualização de cartão em andamento...", sandbox, 30/12/2026).
+ */
+function isCardUpdateRunning(error: AsaasRejectedError): boolean {
+  return error.descriptions.some((d) => /atualiza[cç][aã]o de cart[aã]o em andamento/i.test(d));
 }

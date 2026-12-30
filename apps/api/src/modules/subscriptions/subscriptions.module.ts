@@ -10,6 +10,6 @@ import { SubscriptionsService } from './subscriptions.service';
   imports: [ProfessionalsModule],
   controllers: [SubscriptionsController],
   providers: [SubscriptionsService, PixService, ChargesService, AsaasWebhookService],
-  exports: [SubscriptionsService, PixService, AsaasWebhookService],
+  exports: [SubscriptionsService, ChargesService, PixService, AsaasWebhookService],
 })
 export class SubscriptionsModule {}

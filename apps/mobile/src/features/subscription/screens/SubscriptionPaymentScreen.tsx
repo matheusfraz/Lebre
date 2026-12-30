@@ -26,9 +26,10 @@ import { MethodPicker } from '../components/MethodPicker';
 import { lastFreeDay, shortDate } from '../dates';
 
 /**
- * How the professional pays the subscription: the card form, or Pix. Comes after the identity verification is approved
- * (from the verification screen and the profile notice near the end of the free period) and from Perfil >
- * Assinatura. `?from=signup` sends to the Trabalho tab when done; `?change=1` changes between card and Pix.
+ * How the professional pays the subscription: the card form, or Pix. Comes from the choice of plan of a new
+ * professional (`?from=signup`, which goes on to the identity verification), the verification once approved, the
+ * profile notice near the end of the free period and Perfil > Assinatura. `?change=1` changes between card and Pix, and
+ * `?change=card` puts another card in place of the one registered.
  *
  * iPhone: neither is asked for now (App Store rules on payments outside Apple), only the free period.
  * The card is never saved on the phone: it lives in this screen's state and goes once to the API.
@@ -37,6 +38,8 @@ export function SubscriptionPaymentScreen() {
   const { from, change } = useLocalSearchParams<{ from?: string; change?: string }>();
   const afterSignup = from === 'signup';
   const sub = useSubscription(true);
+  const newCard = change === 'card';
+  const [cardReplaced, setCardReplaced] = useState(false);
   // The way to pay being replaced: the form stays until another one is in its place.
   const [replaced, setReplaced] = useState<BillingMethod | null>();
   if (sub.data && replaced === undefined) setReplaced(change ? sub.data.billingMethod : null);
@@ -57,20 +60,35 @@ export function SubscriptionPaymentScreen() {
     );
 
   const s = sub.data;
-  if (s.billingMethod && s.billingMethod !== replaced) {
+  if (newCard && !cardReplaced && s.billingMethod === 'CARD' && paymentsOffered) {
+    return <PaymentForm subscription={s} methods={['CARD']} afterSignup={false} onReplaced={() => setCardReplaced(true)} />;
+  }
+  if (s.billingMethod && (cardReplaced || s.billingMethod !== replaced)) {
     // No free or paid time left: straight to the code, since nothing works before it is paid.
     if (s.pix?.open && paymentsOffered) return <Redirect href="/pro/pix" />;
     return <Done subscription={s} afterSignup={afterSignup} />;
   }
   const methods = s.methods.filter((method) => method !== replaced);
   if (!paymentsOffered || methods.length === 0) return <FreePeriodOnly subscription={s} afterSignup={afterSignup} />;
-  return <PaymentForm subscription={s} methods={methods} afterSignup={afterSignup} />;
+  // Came from "Com cartão" in the choice of plan: not asked again. Pix stays in Perfil > Assinatura.
+  const cardChosen = afterSignup && s.status === 'TRIAL' && !!firstDueOf(s) && methods.includes('CARD');
+  return <PaymentForm subscription={s} methods={cardChosen ? ['CARD'] : methods} afterSignup={afterSignup} />;
 }
 
-function PaymentForm({ methods, ...props }: { subscription: Subscription; methods: BillingMethod[]; afterSignup: boolean }) {
+function PaymentForm({
+  methods,
+  onReplaced,
+  ...props
+}: {
+  subscription: Subscription;
+  methods: BillingMethod[];
+  afterSignup: boolean;
+  /** Set when the card takes the place of another. */
+  onReplaced?: () => void;
+}) {
   const [method, setMethod] = useState(methods[0]);
   const picker = methods.length > 1 ? <MethodPicker value={method} onChange={setMethod} /> : null;
-  return method === 'PIX' ? <PixForm {...props} picker={picker} /> : <CardForm {...props} picker={picker} />;
+  return method === 'PIX' ? <PixForm {...props} picker={picker} /> : <CardForm {...props} picker={picker} onReplaced={onReplaced} />;
 }
 
 interface FormProps {
@@ -119,7 +137,13 @@ function PixForm({ subscription, afterSignup, picker }: FormProps) {
             disabled={!complete}
           />
           {afterSignup ? (
-            <Button label="Escolher depois" variant="ghost" compact onPress={() => leave(true)} disabled={choose.isPending} />
+            <Button
+              label={free ? 'Continuar grátis por enquanto' : 'Escolher depois'}
+              variant="ghost"
+              compact
+              onPress={() => leave(true)}
+              disabled={choose.isPending}
+            />
           ) : (
             <AppText variant="small" color={colors.muted} center>
               Cancele quando quiser, sem multa.
@@ -156,6 +180,9 @@ function PixForm({ subscription, afterSignup, picker }: FormProps) {
   );
 }
 
+/** For who registers the card before being verified. */
+const HOLD_NOTE = 'Seu cartão só é cobrado depois que sua identidade for aprovada. Avisamos você do dia da primeira cobrança.';
+
 /** When a way to pay chosen now is first charged: the end of the free or paid time, or null for right away. */
 function firstDueOf(s: Subscription): string | null {
   const end =
@@ -163,14 +190,18 @@ function firstDueOf(s: Subscription): string | null {
   return end && new Date(end).getTime() > Date.now() ? end : null;
 }
 
-/** Where to go once this screen is done: the new Trabalho tab after the sign-up, back to the subscription otherwise. */
+/** Where to go once this screen is done: the identity verification after the sign-up, back to the subscription otherwise. */
 function leave(afterSignup: boolean) {
-  if (afterSignup || !router.canGoBack()) router.replace('/work');
+  if (afterSignup) router.replace('/pro/verification?from=signup');
+  else if (!router.canGoBack()) router.replace('/work');
   else router.back();
 }
 
-function CardForm({ subscription, afterSignup, picker }: FormProps) {
+function CardForm({ subscription, afterSignup, picker, onReplaced }: FormProps & { onReplaced?: () => void }) {
   const activate = useActivateSubscription();
+  const { me } = useSession();
+  // Not verified yet: the card is registered, and nothing is charged before the approval.
+  const waits = !me?.professional?.verifiedAt;
   const [number, setNumber] = useState('');
   const [expiry, setExpiry] = useState('');
   const [ccv, setCcv] = useState('');
@@ -213,6 +244,15 @@ function CardForm({ subscription, afterSignup, picker }: FormProps) {
     (subscription.cpfOnFile || isValidCpf(cpf)) &&
     (!someoneElse || isValidCpf(holderCpf));
 
+  const amount = `R$ ${subscription.price ?? '–'}`;
+  const submitLabel = onReplaced
+    ? firstDue || waits
+      ? 'Trocar cartão'
+      : `Trocar e pagar ${amount} agora`
+    : firstDue || waits
+      ? 'Cadastrar cartão'
+      : `Assinar por ${amount}/mês`;
+
   async function submit() {
     setTouched(true);
     if (!complete || !parsedExpiry || sending.current) return;
@@ -227,7 +267,9 @@ function CardForm({ subscription, afterSignup, picker }: FormProps) {
         holderName: holderName.trim(),
         cpf: subscription.cpfOnFile ? undefined : cpf.replace(/\D/g, ''),
         holderCpf: someoneElse ? holderCpf.replace(/\D/g, '') : undefined,
+        replace: onReplaced ? true : undefined,
       });
+      onReplaced?.();
       // The subscription query now has the card, so this screen shows the "Pronto" view.
     } catch (e) {
       setError(activationErrorMessage(e));
@@ -251,15 +293,15 @@ function CardForm({ subscription, afterSignup, picker }: FormProps) {
               Pagamento seguro pelo Asaas. O Lebre não guarda o número do seu cartão.
             </AppText>
           </View>
-          <Button
-            label={firstDue ? 'Cadastrar cartão' : `Assinar por R$ ${subscription.price ?? '–'}/mês`}
-            icon={Check}
-            onPress={submit}
-            loading={activate.isPending}
-            disabled={!complete}
-          />
+          <Button label={submitLabel} icon={Check} onPress={submit} loading={activate.isPending} disabled={!complete} />
           {afterSignup ? (
-            <Button label="Cadastrar o cartão depois" variant="ghost" compact onPress={() => leave(true)} disabled={activate.isPending} />
+            <Button
+              label={free ? 'Continuar grátis por enquanto' : 'Cadastrar o cartão depois'}
+              variant="ghost"
+              compact
+              onPress={() => leave(true)}
+              disabled={activate.isPending}
+            />
           ) : (
             <AppText variant="small" color={colors.muted} center>
               Cancele quando quiser, sem multa.
@@ -268,10 +310,11 @@ function CardForm({ subscription, afterSignup, picker }: FormProps) {
         </View>
       }
     >
-      <Header title="Sua assinatura" back={!afterSignup} />
+      <Header title={onReplaced ? 'Trocar cartão' : 'Sua assinatura'} back={!afterSignup || free} />
       <FreePeriodHero trialEndsAt={subscription.trialEndsAt} price={subscription.price} free={free} nextCharge={firstDue} />
       {picker}
       {free && <ChargeTimeline trialEndsAt={subscription.trialEndsAt} price={subscription.price} />}
+      {waits && <AppText color={colors.muted}>{HOLD_NOTE}</AppText>}
 
       <TextField
         label="Número do cartão"
@@ -380,7 +423,7 @@ function Done({ subscription, afterSignup }: { subscription: Subscription; after
     <Screen
       footer={
         <Button
-          label={afterSignup ? 'Ver pedidos da região' : 'Voltar'}
+          label={afterSignup ? 'Verificar minha identidade' : 'Voltar'}
           variant="secondary"
           icon={ArrowRight}
           onPress={() => leave(afterSignup)}
@@ -395,11 +438,8 @@ function Done({ subscription, afterSignup }: { subscription: Subscription; after
           {name ? `Pronto, ${name}!` : 'Pronto!'}
         </AppText>
         <AppText color={colors.muted} center style={{ alignSelf: 'center', maxWidth: 320 }}>
-          {afterSignup
-            ? 'Seu perfil de profissional está no ar. Agora é só esperar os pedidos da sua cidade.'
-            : pix
-              ? 'Sua assinatura será paga por Pix.'
-              : 'Seu cartão está cadastrado.'}
+          {pix ? 'Sua assinatura será paga por Pix.' : 'Seu cartão está cadastrado.'}
+          {afterSignup ? ' Falta verificar sua identidade para aparecer para os clientes.' : ''}
         </AppText>
       </View>
       <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.md }}>
@@ -407,7 +447,10 @@ function Done({ subscription, afterSignup }: { subscription: Subscription; after
           <AppText variant="h3" style={{ fontWeight: '900' }}>
             Plano {subscription.plan === 'PLUS' ? 'Plus' : 'Padrão'}
           </AppText>
-          <Badge label={free ? 'Período grátis' : 'Ativa'} color={colors.category.mint} />
+          <Badge
+            label={free ? 'Período grátis' : subscription.chargeOnHold ? 'Aguardando aprovação' : 'Ativa'}
+            color={colors.category.mint}
+          />
         </View>
         {free && <Line label="Grátis até" value={shortDate(subscription.trialEndsAt, -1)} />}
         {subscription.nextChargeAt && (
@@ -416,10 +459,16 @@ function Done({ subscription, afterSignup }: { subscription: Subscription; after
             value={shortDate(subscription.nextChargeAt)}
           />
         )}
+        {subscription.chargeOnHold && <Line label="Primeira cobrança" value="Após a aprovação" />}
         {subscription.price && <Line label="Valor" value={`R$ ${subscription.price},00/mês`} />}
         {pix && <Line label="Código aparece em" value={shortDate(pix.opensAt)} />}
         {card?.last4 && <Line label="Cartão" value={`${brand} •••• ${card.last4}`} />}
       </Sticker>
+      {subscription.chargeOnHold && (
+        <AppText color={colors.muted} center>
+          {HOLD_NOTE}
+        </AppText>
+      )}
       <AppText variant="small" color={colors.muted} center>
         Você pode cancelar quando quiser em Perfil › Assinatura.
       </AppText>

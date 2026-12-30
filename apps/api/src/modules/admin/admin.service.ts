@@ -6,11 +6,14 @@ import { parseAdminEmails } from '../../config/env.validation';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service';
 import { fold, foldSql, likeLiteral } from '../../common/text/search';
+import { toAsaasDate } from '../../integrations/asaas/asaas-dates';
 import { EncryptionService } from '../../integrations/crypto/encryption.service';
 import { cpfContext } from '../professionals/cpf';
+import { releasedCharge } from '../subscriptions/billing-period';
 import { standingSelect, subscriptionInGoodStanding } from '../subscriptions/standing';
 import { SupabaseAuthAdminService } from '../../integrations/supabase/supabase-auth-admin.service';
 import { SupabaseStorageService } from '../../integrations/supabase/supabase-storage.service';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { listedProfessional } from '../ranking/ranking.sql';
 import { inGoodStandingSql, isSuspended, standingFields, type AccountStanding } from '../sanctions/account-standing';
@@ -24,6 +27,7 @@ import { UpdateQueueItemDto } from './dto/update-queue-item.dto';
 
 const VERIFICATION_FILES_RETENTION_DAYS = 30;
 const REPORT_PHOTOS_RETENTION_DAYS = 30;
+const UNSENT_VERIFICATION_DAYS = 2;
 
 /**
  * "Active professional" on the dashboard: verified, subscription in good standing (free period, paid, or overdue
@@ -73,6 +77,7 @@ export class AdminService {
     private readonly actions: AdminActionsService,
     private readonly authAdmin: SupabaseAuthAdminService,
     private readonly encryption: EncryptionService,
+    private readonly subscriptions: SubscriptionsService,
   ) {
     this.adminEmails = parseAdminEmails(config.get<string>('ADMIN_EMAILS'));
   }
@@ -442,8 +447,14 @@ export class AdminService {
       // During the free period an approved professional starts right away; after it, once the card is registered.
       const subscription = await tx.subscription.findUnique({
         where: { professionalId: v.professionalId },
-        select: standingSelect,
+        select: { ...standingSelect, plan: true },
       });
+      // A card that was waiting for this: the terms promise a word before the first charge.
+      let firstCharge = '';
+      if (subscription?.chargeOnHold) {
+        const [, month, day] = toAsaasDate(releasedCharge(subscription.trialEndsAt)).split('-');
+        firstCharge = ` A primeira cobrança de ${this.subscriptions.priceLabel(subscription.plan)} no seu cartão é em ${day}/${month}.`;
+      }
       await this.notifications.enqueue(
         [v.professionalId],
         dto.decision === 'APPROVED'
@@ -451,7 +462,7 @@ export class AdminService {
               type: 'verification.approved',
               title: 'Você foi aprovado no Lebre!',
               body: subscriptionInGoodStanding(subscription)
-                ? 'Seu perfil já aparece para os clientes da sua cidade e você já pode receber pedidos.'
+                ? `Seu perfil já aparece para os clientes da sua cidade e você já pode receber pedidos.${firstCharge}`
                 : 'Cadastre o cartão da assinatura para aparecer para os clientes e receber pedidos.',
             }
           : {
@@ -461,6 +472,14 @@ export class AdminService {
             },
         tx,
       );
+      if (dto.decision === 'REJECTED') {
+        // The CPF was not confirmed as theirs, so it goes back to being free: its owner can use it, and they type it again
+        // to send new documents. It stays while Asaas bills them under it.
+        await tx.professionalProfile.updateMany({
+          where: { userId: v.professionalId, subscription: { asaasCustomerId: null } },
+          data: { cpfEncrypted: null, cpfHash: null },
+        });
+      }
       if (dto.decision === 'APPROVED') {
         await tx.professionalProfile.update({ where: { userId: v.professionalId }, data: { verifiedAt: new Date() } });
         // Clients who asked to be told when a professional of this category is available in their city.
@@ -615,6 +634,27 @@ export class AdminService {
       await this.prisma.verification.update({ where: { id: v.id }, data: { filesDeletedAt: new Date() } });
     }
     return due.length;
+  }
+
+  /** Daily: delete the document photos uploaded but never sent for review (the person stopped halfway). */
+  async purgeUnsentVerificationFiles(): Promise<number> {
+    const before = Date.now() - UNSENT_VERIFICATION_DAYS * 24 * 3600_000;
+    let removed = 0;
+    for (const user of await this.storage.list('private', 'verifications')) {
+      for (const set of await this.storage.list('private', `verifications/${user.name}`)) {
+        const folder = `verifications/${user.name}/${set.name}`;
+        if (await this.prisma.verification.count({ where: { documentFrontPath: { startsWith: `${folder}/` } } })) continue;
+        const files = await this.storage.list('private', folder);
+        // Someone may be sending them right now.
+        if (!files.length || files.some((f) => !f.createdAt || f.createdAt.getTime() > before)) continue;
+        await this.storage.remove(
+          'private',
+          files.map((f) => `${folder}/${f.name}`),
+        );
+        removed += 1;
+      }
+    }
+    return removed;
   }
 
   /** Daily: delete the images of a report some days after it was closed. The report itself stays. */

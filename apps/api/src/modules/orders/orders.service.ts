@@ -140,7 +140,7 @@ export class OrdersService {
   /** Orders a professional can see right now, the ones sent straight to them first. Only the neighborhood, never the address. */
   async listAvailable(pro: AuthUser, query: ListOrdersDto) {
     // A professional not verified yet or paused (no subscription) sees no open orders, even ones shown to them before:
-    // only direct orders still waiting for their answer (see `isDirectTo`).
+    // only direct orders that came before and still wait. Those can be refused, but not quoted until they subscribe.
     const directOnly = !(await takesNewWork(this.prisma, pro.id));
     const rows = await this.prisma.$queryRaw<
       {
@@ -448,21 +448,34 @@ export class OrdersService {
 
   /**
    * Open orders whose first wave went out 2 h ago with fewer than 5 quotes become visible to every eligible
-   * professional. Counted from the current first wave (`waveStartedAt`), so a reopened order gets its 2 h again.
+   * professional. Counted from the current first wave (`waveStartedAt`), so a reopened order gets its 2 h again. One that
+   * is full waits: if a quote is withdrawn or refused later, it is released then.
    */
   async processSecondWave(): Promise<number> {
     const waves: { orderId: string; released: string[] }[] = [];
+    const before = new Date(Date.now() - BusinessRules.SECOND_WAVE_AFTER_MS);
+    // The full ones are left out here, so they never fill the batch.
+    const due = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT o.id FROM orders o
+      WHERE o.type = 'OPEN' AND o.status IN ('OPEN', 'NEGOTIATING') AND o.current_wave = 1
+        AND o.wave_started_at <= (${before}::timestamptz AT TIME ZONE 'UTC')
+        AND (SELECT COUNT(*) FROM quotes q WHERE q.order_id = o.id AND q.status IN ('SENT', 'PAUSED')) < ${BusinessRules.MAX_QUOTES_PER_ORDER}
+      ORDER BY o.created_at
+      LIMIT 200
+    `;
+    if (due.length === 0) return 0;
     await this.eachDue(
       {
+        id: { in: due.map((o) => o.id) },
         type: 'OPEN',
         status: { in: [...ACTIVE_ORDER] },
         currentWave: 1,
-        waveStartedAt: { lte: new Date(Date.now() - BusinessRules.SECOND_WAVE_AFTER_MS) },
+        waveStartedAt: { lte: before },
       },
       async ({ id }, tx) => {
         const quotes = await tx.quote.count({ where: { orderId: id, status: { in: [...ACTIVE_QUOTE] } } });
-        if (quotes >= BusinessRules.MAX_QUOTES_PER_ORDER) await tx.order.update({ where: { id }, data: { currentWave: 2 } });
-        else waves.push({ orderId: id, released: await this.ranking.releaseSecondWave(id, tx) });
+        if (quotes < BusinessRules.MAX_QUOTES_PER_ORDER)
+          waves.push({ orderId: id, released: await this.ranking.releaseSecondWave(id, tx) });
       },
     );
     for (const { orderId, released } of waves) this.ranking.announce(orderId, released);

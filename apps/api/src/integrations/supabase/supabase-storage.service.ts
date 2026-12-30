@@ -51,6 +51,22 @@ export class SupabaseStorageService {
     await this.request('DELETE', `/object/${this.buckets[kind]}`, { prefixes: paths });
   }
 
+  /** What is directly inside a folder: files and, without a date, other folders. */
+  async list(kind: BucketKind, folder: string): Promise<{ name: string; createdAt: Date | null }[]> {
+    const limit = 100;
+    const all: { name: string; createdAt: Date | null }[] = [];
+    for (let offset = 0; ; offset += limit) {
+      const page = await this.request<{ name: string; created_at: string | null }[]>('POST', `/object/list/${this.buckets[kind]}`, {
+        prefix: folder,
+        limit,
+        offset,
+        sortBy: { column: 'name', order: 'asc' },
+      });
+      all.push(...page.map((f) => ({ name: f.name, createdAt: f.created_at ? new Date(f.created_at) : null })));
+      if (page.length < limit) return all;
+    }
+  }
+
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     if (!this.serviceKey) {
       throw new InternalServerErrorException('Storage is not configured (SUPABASE_SERVICE_ROLE_KEY)');

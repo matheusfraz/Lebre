@@ -16,7 +16,7 @@ packages/
   config/        Shared tool configuration (tsconfig, ESLint, Prettier)
 assets/          Brand (logo) and source design files
 docs/            Architecture, decision records, flows, design and guides
-infra/           Supabase, Fly.io, Docker and operations scripts
+infra/           Supabase, AWS, Docker and operations scripts
 .github/         CI/CD (GitHub Actions)
 ```
 
@@ -25,7 +25,7 @@ infra/           Supabase, Fly.io, Docker and operations scripts
 | Layer | Choice |
 | --- | --- |
 | App | React Native + Expo, built and published with EAS |
-| API | NestJS (Node, TypeScript) on Fly.io, São Paulo region (gru) |
+| API | NestJS (Node, TypeScript) on Amazon Lightsail, São Paulo region (sa-east-1) |
 | Database | Postgres + PostGIS managed by Supabase |
 | Data access | Prisma, with raw SQL for search and ranking queries |
 | Auth | Supabase Auth (6-digit e-mail code; SMS to confirm a professional's phone, switched off for now), token verified by the API |

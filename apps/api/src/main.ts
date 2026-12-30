@@ -8,10 +8,9 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  // On Fly.io X-Forwarded-For ends with "client IP, the app's own Fly IP", so two hops are trusted: request.ip
-  // is the client's, used by the rate limit for signed-out requests and sent to Asaas with the card.
-  app.set('trust proxy', 2);
   const config = app.get(ConfigService);
+  // request.ip must be the client's: it is used by the rate limit for signed-out requests and sent to Asaas with the card.
+  app.set('trust proxy', config.get<number>('TRUST_PROXY_HOPS', 0));
 
   app.enableShutdownHooks();
   app.enableCors({

@@ -205,7 +205,7 @@ function Work({ pro }: { pro: MeProfessional }) {
       ) : section === 'received' ? (
         received.length ? (
           <>
-            {direct.length > 0 && paused && <SectionHeader title="Chegaram antes e esperam sua resposta" />}
+            {direct.length > 0 && paused && <SectionHeader title="Chegaram antes: assine para responder" />}
             {direct.map((o) => (
               <DirectOrderCard key={o.id} order={o} />
             ))}

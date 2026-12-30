@@ -187,8 +187,26 @@ export class AsaasService {
     return dates[0] ?? null;
   }
 
+  /**
+   * Puts another card on a subscription, without charging now: the charges not made yet go to the new card. Asaas checks
+   * it first, and a refused one (AsaasRejectedError) leaves the card before in place.
+   */
+  updateCard(subscriptionId: string, card: AsaasCardInput): Promise<AsaasSubscription> {
+    return this.request('PUT', `/subscriptions/${subscriptionId}/creditCard`, card);
+  }
+
   updateSubscriptionValue(subscriptionId: string, value: number): Promise<{ id: string }> {
     return this.request('PUT', `/subscriptions/${subscriptionId}`, { value, updatePendingPayments: true });
+  }
+
+  /** Moves a card charge not made yet to another day (YYYY-MM-DD). The card stays with it. */
+  moveCardCharge(charge: Pick<AsaasCharge, 'id' | 'value'>, dueDate: string): Promise<AsaasCharge> {
+    return this.request('PUT', `/payments/${charge.id}`, { billingType: 'CREDIT_CARD', value: charge.value, dueDate });
+  }
+
+  /** The day of the next charge Asaas has not created yet. The ones already created keep theirs (`moveCardCharge`). */
+  updateNextDueDate(subscriptionId: string, nextDueDate: string): Promise<{ id: string }> {
+    return this.request('PUT', `/subscriptions/${subscriptionId}`, { nextDueDate });
   }
 
   /** A subscription already removed in Asaas (404) counts as cancelled: nothing more will be charged. */

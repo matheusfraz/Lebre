@@ -71,7 +71,14 @@ describe('Cancelled subscription', () => {
   it('paid on 01/01 and cancelled: works through 31/01 23:59 in Brasília, and stops at 00:00 of 01/02', () => {
     const accessUntil = accessEndOf(monthAfter(fromAsaasDate('2027-01-01')!));
     expect(accessUntil.toISOString()).toBe('2027-02-01T03:00:00.000Z');
-    const s = { status: 'CANCELLED', trialEndsAt: new Date(0), overdueSince: null, asaasSubscriptionId: null, accessUntil };
+    const s = {
+      status: 'CANCELLED',
+      trialEndsAt: new Date(0),
+      overdueSince: null,
+      asaasSubscriptionId: null,
+      accessUntil,
+      chargeOnHold: false,
+    };
     expect(subscriptionInGoodStanding(s, new Date('2027-01-31T23:59:59-03:00').getTime())).toBe(true);
     expect(subscriptionInGoodStanding(s, new Date('2027-02-01T00:00:00-03:00').getTime())).toBe(false);
   });
@@ -166,16 +173,27 @@ describe('Cancelled subscription', () => {
       expect(review.status).toBe(201);
     });
 
-    it('a direct order that came before can still be answered, and the service follows', async () => {
+    it('a direct order that came before cannot be quoted, only refused, until they subscribe again', async () => {
       const pro = await cancelledPro();
       const direct = await sendDirect(pro);
       expect(direct.status).toBe(201);
       await endNow(pro);
       expect(await available(pro)).toEqual([direct.body.id]);
+      const refused = await quoteOn(pro, direct.body.id);
+      expect([refused.status, refused.body.code]).toEqual([403, 'professional_not_active']);
+
+      await setRow(pro, { status: 'ACTIVE', accessUntil: null });
       const quote = await quoteOn(pro, direct.body.id);
       expect(quote.status).toBe(201);
       const booking = await flow.accept(client, quote.body.id);
       await flow.complete(client, pro, booking.id);
+
+      const other = await cancelledPro();
+      const second = await sendDirect(other);
+      await endNow(other);
+      expect(
+        (await (await t.as(other)).post(`/orders/${second.body.id}/decline`).send({ reason: 'Sem assinatura agora.' })).status,
+      ).toBeLessThan(300);
     });
 
     it('a quote sent before the end can still be accepted', async () => {
@@ -193,6 +211,23 @@ describe('Cancelled subscription', () => {
       await setRow(pro, { status: 'OVERDUE', trialEndsAt: new Date(0), overdueSince: new Date(Date.now() - 6 * DAY) });
       expect(await me(pro)).toMatchObject({ working: false, subscriptionStatus: 'OVERDUE' });
       expect(await available(pro)).toEqual([direct.body.id]);
+      expect((await quoteOn(pro, direct.body.id)).status).toBe(403);
+    });
+
+    it('the free period over: without a card everything stops, with a card nothing does', async () => {
+      const [withoutCard, withCard] = [await fx.professional(category), await fx.professional(category)];
+      const directs = [await sendDirect(withoutCard), await sendDirect(withCard)];
+      const open = await flow.openOrder(client, category, addressId);
+      const over = { status: 'TRIAL' as const, trialEndsAt: new Date(Date.now() - 60_000) };
+      await setRow(withoutCard, over);
+      await setRow(withCard, { ...over, billingMethod: 'CARD', asaasSubscriptionId: `sub_${withCard}`, nextChargeAt: new Date() });
+
+      expect(await me(withoutCard)).toMatchObject({ working: false, subscriptionStatus: 'TRIAL' });
+      for (const id of [open.id, directs[0].body.id]) expect((await quoteOn(withoutCard, id)).status).toBe(403);
+      expect((await sendDirect(withoutCard)).status).toBe(400);
+
+      expect(await me(withCard)).toMatchObject({ working: true });
+      for (const id of [open.id, directs[1].body.id]) expect((await quoteOn(withCard, id)).status).toBe(201);
     });
   });
 

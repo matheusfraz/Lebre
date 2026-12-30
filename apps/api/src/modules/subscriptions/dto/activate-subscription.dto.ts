@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -72,4 +73,9 @@ export class ActivateSubscriptionDto {
   @Transform(digitsOnly)
   @Matches(/^\d{11}$/, { message: 'holderCpf must have 11 digits' })
   holderCpf?: string;
+
+  @ApiPropertyOptional({ description: 'Puts this card in place of the one registered. Without it, a second registration is refused' })
+  @IsOptional()
+  @IsBoolean()
+  replace?: boolean;
 }

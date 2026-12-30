@@ -3,7 +3,8 @@ import { IsOptional, IsString, Length, ValidateIf } from 'class-validator';
 
 export class SendMessageDto {
   @ApiPropertyOptional({ example: 'Pode ser amanhã às 9h?' })
-  @ValidateIf((o: SendMessageDto) => !o.photoPath)
+  // With a photo the text is optional, never longer.
+  @ValidateIf((o: SendMessageDto) => !o.photoPath || !!o.text)
   @IsString()
   @Length(1, 2000)
   text?: string;

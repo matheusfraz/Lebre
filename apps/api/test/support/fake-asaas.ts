@@ -129,9 +129,55 @@ export class FakeAsaasService {
     );
   }
 
+  /** Every card put in place of another. */
+  readonly cardUpdates: { subscriptionId: string; last4: string }[] = [];
+
+  /** Asaas is still putting the last card in place. */
+  cardUpdateRunning = false;
+
+  async updateCard(subscriptionId: string, input: AsaasCardInput): Promise<AsaasSubscription> {
+    if (this.cardUpdateRunning) {
+      throw new AsaasRejectedError(['invalid_action'], ['Já existe uma atualização de cartão em andamento para esta assinatura.']);
+    }
+    const lose = this.loseNext;
+    this.loseNext = null;
+    if (lose === 'before') throw new AsaasUnavailableError();
+    if (DECLINED_CARDS.includes(input.creditCard.number)) {
+      throw new AsaasRejectedError(['invalid_action'], ['Transação não autorizada. Verifique os dados do cartão de crédito.']);
+    }
+    const subscription = this.subscriptions.find((s) => s.id === subscriptionId && !s.deleted);
+    if (!subscription) throw new AsaasUnavailableError();
+    const last4 = input.creditCard.number.slice(-4);
+    subscription.creditCard = { creditCardNumber: last4, creditCardBrand: 'MASTERCARD' };
+    this.cardUpdates.push({ subscriptionId, last4 });
+    if (lose === 'after') throw new AsaasUnavailableError();
+    return subscription;
+  }
+
   async updateSubscriptionValue(subscriptionId: string, value: number): Promise<{ id: string }> {
     const subscription = this.subscriptions.find((s) => s.id === subscriptionId);
     if (subscription) subscription.value = value;
+    return { id: subscriptionId };
+  }
+
+  /** The next call that moves a charge gets no answer. */
+  loseMove = false;
+
+  async moveCardCharge(charge: { id: string; value: number }, dueDate: string): Promise<AsaasCharge> {
+    if (this.loseMove) {
+      this.loseMove = false;
+      throw new AsaasUnavailableError();
+    }
+    const payment = this.payments.find((p) => p.id === charge.id && !p.deleted);
+    if (!payment) throw new AsaasUnavailableError();
+    payment.dueDate = dueDate;
+    return payment;
+  }
+
+  async updateNextDueDate(subscriptionId: string, nextDueDate: string): Promise<{ id: string }> {
+    const subscription = this.subscriptions.find((s) => s.id === subscriptionId && !s.deleted);
+    if (!subscription) throw new AsaasUnavailableError();
+    subscription.nextDueDate = nextDueDate;
     return { id: subscriptionId };
   }
 

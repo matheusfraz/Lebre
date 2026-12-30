@@ -36,11 +36,11 @@ export function ProOrder({ order: o, refetch, refreshing }: ProOrderProps) {
 
       <OrderAsk order={o} status={status} taken={taken} />
 
-      {/* Without a subscription only a direct order that came before can still be answered. */}
+      {/* Without a subscription no quote is sent, not even for a direct order that came before: it can only be refused. */}
       {!o.myQuote &&
         !o.declinedAt &&
         openish &&
-        (me?.professional?.verifiedAt && !me.professional.working && !direct ? (
+        (me?.professional?.verifiedAt && !(direct ? me.professional.subscriptionActive : me.professional.working) ? (
           <RenewSubscriptionCard professional={me.professional} />
         ) : (
           <Button

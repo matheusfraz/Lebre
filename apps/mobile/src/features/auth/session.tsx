@@ -50,7 +50,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return;
     }
     void supabase.auth.getSession().then(({ data }) => setStatus(data.session ? 'signedIn' : 'signedOut'));
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setStatus(session ? 'signedIn' : 'signedOut'));
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // Also when the session ends by itself: the next person on this phone must not see what was loaded before.
+      if (event === 'SIGNED_OUT') queryClient.clear();
+      setStatus(session ? 'signedIn' : 'signedOut');
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -96,8 +100,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     proIntent.clear();
     // Needs the session, so it comes before closing it.
     await unregisterFromPush();
-    await signOutGoogle();
-    await supabase?.auth.signOut();
+    await signOutGoogle().catch(() => undefined);
+    // Only this phone: the default would also sign the person out of their other devices, and without internet it
+    // would leave the session here.
+    await supabase?.auth.signOut({ scope: 'local' });
     await AsyncStorage.removeItem(DEMO_KEY);
     queryClient.clear();
     setStatus('signedOut');

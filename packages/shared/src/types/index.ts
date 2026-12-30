@@ -560,12 +560,17 @@ export interface Subscription {
   status: SubscriptionStatus;
   /** End of the free period: the first charge is on this day. */
   trialEndsAt: string;
+  /** Null too while the first charge waits for the verification (`chargeOnHold`). */
   nextChargeAt: string | null;
+  /** Card registered before the identity was verified: nothing is charged until the approval. */
+  chargeOnHold: boolean;
   overdueSince: string | null;
   /** Cancelled with a month already paid: the professional keeps working until this moment, midnight after the last day. */
   accessUntil: string | null;
   /** Monthly price in reais, or null while the plan has no price. */
   price: number | null;
+  /** Plans that can be chosen now: the ones with a price. */
+  plans: Plan[];
   /** Ways to pay offered now. Neither: the app asks for nothing. */
   methods: BillingMethod[];
   /** The one chosen, or null. */
@@ -614,6 +619,8 @@ export interface ActivateSubscriptionInput {
   cpf?: string;
   /** The card holder's CPF, when the card is someone else's. */
   holderCpf?: string;
+  /** This card takes the place of the one registered. */
+  replace?: boolean;
 }
 
 export interface UploadUrl {

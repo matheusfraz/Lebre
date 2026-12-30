@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { BusinessRules } from '../../config/business-rules';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService, type Tx } from '../../database/prisma.service';
+import { startOfBrasiliaDay } from '../../integrations/asaas/asaas-dates';
 import { ExpoPushService } from '../../integrations/expo-push/expo-push.service';
 import { RealtimeService } from '../../realtime/realtime.service';
 
@@ -53,7 +54,7 @@ const MAX_ATTEMPTS = 5;
 const BATCH_SIZE = 500;
 /** Android channel, created by the app with sound and high importance (apps/mobile/src/lib/push.ts). */
 const ANDROID_CHANNEL = 'default';
-/** Advisory lock key, so two API instances never send the same row. The scheduler uses 7_100_001 to 7_100_004. */
+/** Advisory lock key, so two API instances never send the same row. The scheduler uses 7_100_001 to 7_100_004 and 7_100_006. */
 const SEND_LOCK = 7_100_005;
 
 /**
@@ -88,6 +89,24 @@ export class NotificationsService implements OnModuleDestroy {
         data: { type: input.type, ...input.data },
       })),
     });
+  }
+
+  /** For reminders, which are looked at every hour of the day: who already got one of this type today does not get another. */
+  async enqueueOncePerDay(userIds: string[], input: NotificationInput): Promise<void> {
+    if (userIds.length === 0) return;
+    const told = await this.prisma.notification.findMany({
+      where: {
+        userId: { in: userIds },
+        createdAt: { gte: startOfBrasiliaDay(new Date()) },
+        data: { path: ['type'], equals: input.type },
+      },
+      select: { userId: true },
+    });
+    const already = new Set(told.map((n) => n.userId));
+    await this.enqueue(
+      userIds.filter((id) => !already.has(id)),
+      input,
+    );
   }
 
   /** New-order pushes respect the professional's preference and an hourly limit. */

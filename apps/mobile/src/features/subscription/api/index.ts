@@ -22,6 +22,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   contact_required: 'Cadastre seu e-mail e celular no perfil antes do cartão.',
   already_active: 'Você já escolheu essa forma de pagamento.',
   charge_in_progress: 'Seu cartão está sendo cobrado hoje. Tente trocar amanhã.',
+  card_update_in_progress: 'A troca anterior ainda está sendo concluída. Aguarde 1 minuto e tente de novo.',
   method_unavailable: 'Essa forma de pagamento não está disponível agora.',
   activation_in_progress:
     'Estamos confirmando seu cartão com o banco. Aguarde 2 minutos e veja se já ficou pronto antes de tentar de novo.',

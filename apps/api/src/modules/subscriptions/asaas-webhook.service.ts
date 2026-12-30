@@ -109,7 +109,7 @@ export class AsaasWebhookService {
       // Removed in the Asaas panel (our own cancel already cleared the id, so it matches nothing).
       await tx.subscription.updateMany({
         where: { asaasSubscriptionId: asaasId },
-        data: { status: 'CANCELLED', asaasSubscriptionId: null, billingMethod: null, nextChargeAt: null },
+        data: { status: 'CANCELLED', asaasSubscriptionId: null, billingMethod: null, chargeOnHold: false, nextChargeAt: null },
       });
       return null;
     }

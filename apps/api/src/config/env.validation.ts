@@ -10,6 +10,12 @@ export class EnvironmentVariables {
   @IsInt()
   PORT = 3000;
 
+  /** Proxies between the client and the API (see infra/aws/README.md). 0: none, X-Forwarded-For is ignored. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  TRUST_PROXY_HOPS = 0;
+
   /** Sites allowed to call the API from a browser: only the admin site (the mobile app does not need CORS). Comma-separated. */
   @IsOptional()
   @IsString()

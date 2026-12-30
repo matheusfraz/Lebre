@@ -57,6 +57,13 @@ export const BusinessRules = {
    */
   TRIAL_WARNING_DAYS: [30, 7, 1] as readonly number[],
   FIRST_CHARGE_WARNING_DAY: 7,
+  /**
+   * A card registered before the identity is verified is not charged until it is. In Asaas its first charge sits this
+   * many days ahead, and is pushed ahead again when fewer than CHARGE_HOLD_RENEW_DAYS are left. If moving it ever
+   * fails, the mistake is charging late, never charging someone who cannot work.
+   */
+  CHARGE_HOLD_DAYS: 180,
+  CHARGE_HOLD_RENEW_DAYS: 30,
   /** Who cancelled is told this many days before the last day of the month already paid. */
   ACCESS_END_WARNING_DAYS: 3,
   /** Days counted in "pedidos novos na sua cidade", shown to a professional without a subscription. */

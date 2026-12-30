@@ -11,7 +11,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { keptPercentOf } from '../bookings/kept-services';
 import { newStartCode } from '../bookings/start-code';
 import { CapacityService } from '../professionals/capacity.service';
-import { assertTakesNewWork, isDirectTo } from '../professionals/takes-work';
+import { assertTakesNewWork } from '../professionals/takes-work';
 import { RankingService } from '../ranking/ranking.service';
 import { shownMetrics } from '../ranking/shown-rating';
 import { isBlockedBetween, notBlockedBy } from '../safety/blocks';
@@ -67,7 +67,8 @@ export class QuotesService {
         throw new BadRequestException(`O cliente quer o serviço até ${formatDay(order.startBy)}. Escolha dias dentro do prazo.`);
       if (order.type === 'OPEN' && pro.suspended) throw new ForbiddenException('Você está suspenso dos pedidos abertos.');
 
-      if (!isDirectTo(order, pro.id)) await assertTakesNewWork(tx, pro.id);
+      // Also for a direct order that arrived before the subscription ended: without it, it can only be refused.
+      await assertTakesNewWork(tx, pro.id);
       // Locked, so a client taking the last slot at this moment either pauses this quote too or stops it here.
       await this.capacity.lock(pro.id, tx);
       const profile = await tx.professionalProfile.findUniqueOrThrow({ where: { userId: pro.id } });

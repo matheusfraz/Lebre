@@ -8,7 +8,7 @@ import { PrismaService } from './database/prisma.service';
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Used by Fly.io health checks. */
+  /** Used by the hosting's health checks. */
   @Public()
   @Get()
   async check() {

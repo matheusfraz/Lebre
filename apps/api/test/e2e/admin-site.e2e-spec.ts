@@ -43,7 +43,7 @@ describe('Admin site', () => {
     const sent = () => t.app.get<SupabaseAuthAdminService, FakeAuthAdminService>(SupabaseAuthAdminService).emailCodes;
     const flush = () => new Promise((r) => setTimeout(r, 20));
 
-    // As behind Fly's proxy (main.ts), so each test can ask from its own address.
+    // As behind the hosting's proxy (main.ts), so each test can ask from its own address.
     beforeAll(() => {
       (t.app.getHttpAdapter().getInstance() as { set: (k: string, v: unknown) => void }).set('trust proxy', true);
     });

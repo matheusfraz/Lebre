@@ -1,8 +1,9 @@
 import { MAX_QUOTES_PER_ORDER, type AvailableOrder } from '@lebre/shared';
 import { router } from 'expo-router';
-import { ChevronRight, Hourglass, Send } from 'lucide-react-native';
+import { ChevronRight, CreditCard, Hourglass, Send } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AppText, Avatar, Button, FittedText, ListCard, ListRow, Sticker } from '@/components';
+import { useSession } from '@/features/auth/session';
 import { isDeleted, personFirstName, timeLeft, wantedBy } from '@/lib/format';
 import { colors, orderCard, spacing } from '@/theme';
 
@@ -24,6 +25,9 @@ const Photo = ({ order, size }: { order: AvailableOrder; size: number }) => (
  * do it. The rest (stars of the client, photos, refusing it) is on the screen of the order, which the card opens.
  */
 export function DirectOrderCard({ order }: { order: AvailableOrder }) {
+  const { me } = useSession();
+  // Without a subscription the order that came before stays on the list, but cannot be answered with a quote.
+  const subscribed = me?.professional?.subscriptionActive ?? true;
   return (
     <Sticker top={{ color: colors.purple, content: <DirectLine expiresAt={order.expires_at} /> }}>
       <Pressable
@@ -54,12 +58,12 @@ export function DirectOrderCard({ order }: { order: AvailableOrder }) {
       </Pressable>
       <View style={{ paddingHorizontal: orderCard.padding, paddingBottom: orderCard.padding }}>
         <Button
-          label="Enviar orçamento"
-          icon={Send}
+          label={subscribed ? 'Enviar orçamento' : 'Assinar para responder'}
+          icon={subscribed ? Send : CreditCard}
           compact
           flat
           variant="secondary"
-          onPress={() => router.push(`/pro/quote/${order.id}`)}
+          onPress={() => router.push(subscribed ? `/pro/quote/${order.id}` : '/pro/subscription')}
         />
       </View>
     </Sticker>

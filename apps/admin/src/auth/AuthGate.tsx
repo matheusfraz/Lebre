@@ -25,7 +25,8 @@ export function AuthGate({ children }: { children: (props: { email: string; sign
   const [stage, setStage] = useState<Stage>({ name: 'loading' });
 
   const signOut = useCallback(async (notice?: string) => {
-    await supabase.auth.signOut();
+    // Only this browser: the default would sign the person out of the app on their phone too.
+    await supabase.auth.signOut({ scope: 'local' });
     setStage({ name: 'email', notice });
   }, []);
 

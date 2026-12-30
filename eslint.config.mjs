@@ -29,7 +29,7 @@ export default defineConfig(
             'eslint.config.mjs',
             'apps/api/jest.config.js',
             'apps/api/prisma.config.ts',
-            'infra/fly/*.mjs',
+            'infra/aws/*.mjs',
             'apps/api/prisma/*.mts',
           ],
         },
@@ -58,7 +58,7 @@ export default defineConfig(
   },
 
   {
-    files: ['apps/api/**/*.{ts,mts,js}', 'infra/fly/*.mjs'],
+    files: ['apps/api/**/*.{ts,mts,js}', 'infra/aws/*.mjs'],
     languageOptions: { globals: globals.node },
   },
   {
