@@ -9,6 +9,7 @@ const ACTIONS: Record<string, string> = {
   'verification.approved': 'Aprovou como profissional',
   'verification.rejected': 'Recusou como profissional',
   'report.photos_opened': 'Abriu as imagens da denúncia contra',
+  'report.work_photo_deleted': 'Apagou a foto de trabalho de',
   'report.reviewed': 'Resolveu denúncia contra',
   'report.dismissed': 'Arquivou denúncia contra',
   'account.warned': 'Avisou',

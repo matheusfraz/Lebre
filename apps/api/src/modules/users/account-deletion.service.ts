@@ -33,7 +33,7 @@ export function scrubName(text: string, first: string): string {
  *
  * Erased: name, e-mail, phone, profile photo, addresses (an address an order used keeps only the
  * neighborhood, the city and a point rounded to about 1 km), the CPF, the identity documents and selfie,
- * order and chat photos, push devices, notifications, favorites and demand alerts, and the Supabase Auth sign-in,
+ * order, chat and work photos, push devices, notifications, favorites and demand alerts, and the Supabase Auth sign-in,
  * so the same e-mail (or Google or Apple account) can start a new account. The professional subscription is
  * cancelled in Asaas or Google Play (in the App Store only the person can), and a Sign in with Apple is revoked at Apple (App Store rule). Google's "connected apps"
  * entry is removed by the app, which holds the Google session.
@@ -124,7 +124,7 @@ export class AccountDeletionService {
   }
 
   private async filesOf(userId: string) {
-    const [user, verifications, orderPhotos, chatPhotos] = await Promise.all([
+    const [user, verifications, orderPhotos, chatPhotos, workPhotos] = await Promise.all([
       this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { photoPath: true } }),
       this.prisma.verification.findMany({
         where: { professionalId: userId, filesDeletedAt: null },
@@ -132,9 +132,10 @@ export class AccountDeletionService {
       }),
       this.prisma.orderPhoto.findMany({ where: { order: { clientId: userId } }, select: { path: true } }),
       this.prisma.message.findMany({ where: { authorId: userId, photoPath: { not: null } }, select: { photoPath: true } }),
+      this.prisma.workPhoto.findMany({ where: { professionalId: userId }, select: { photoPath: true, thumbPath: true } }),
     ]);
     return {
-      public: user.photoPath ? [user.photoPath] : [],
+      public: [...(user.photoPath ? [user.photoPath] : []), ...workPhotos.flatMap((w) => [w.photoPath, w.thumbPath])],
       private: [
         ...verifications.flatMap((v) => [v.documentFrontPath, v.documentBackPath, v.selfiePath]),
         ...orderPhotos.map((p) => p.path),
@@ -168,6 +169,7 @@ export class AccountDeletionService {
     await tx.device.deleteMany({ where: { userId } });
     await tx.notification.deleteMany({ where: { userId } });
     await tx.demandAlert.deleteMany({ where: { clientId: userId } });
+    await tx.feedback.deleteMany({ where: { userId } });
     await tx.favoriteProfessional.deleteMany({ where: { OR: [{ clientId: userId }, { professionalId: userId }] } });
     // Blocks made or received: a deleted account cannot be contacted anyway, and it leaves the other's list.
     await tx.block.deleteMany({ where: { OR: [{ blockerId: userId }, { blockedId: userId }] } });
@@ -184,6 +186,7 @@ export class AccountDeletionService {
 
     // The profile stays (old orders, chats and reviews point at it) but leaves search and every list.
     await tx.professionalCategory.deleteMany({ where: { professionalId: userId } });
+    await tx.workPhoto.deleteMany({ where: { professionalId: userId } });
     await tx.orderVisibility.deleteMany({ where: { professionalId: userId } });
     await tx.professionalProfile.updateMany({
       where: { userId },

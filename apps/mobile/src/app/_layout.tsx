@@ -87,11 +87,14 @@ function RootStack() {
         <Stack.Screen name="pro/pix" />
         <Stack.Screen name="pro/categories" />
         <Stack.Screen name="pro/phone" />
+        <Stack.Screen name="pro/work-photos/index" />
+        <Stack.Screen name="pro/work-photos/[id]" />
         <Stack.Screen name="profile/edit" />
         <Stack.Screen name="profile/delete" />
         <Stack.Screen name="profile/blocked" />
         <Stack.Screen name="profile/reports/index" />
         <Stack.Screen name="profile/reports/[id]" />
+        <Stack.Screen name="profile/feedback" />
         <Stack.Screen name="report/[id]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
       </Stack.Protected>
     </Stack>

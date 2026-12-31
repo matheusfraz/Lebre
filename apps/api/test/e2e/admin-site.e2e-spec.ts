@@ -90,6 +90,7 @@ describe('Admin site', () => {
         '/admin/dashboard',
         '/admin/verifications',
         '/admin/reports',
+        '/admin/feedback',
         '/admin/sanctions',
         '/admin/actions',
       ]) {

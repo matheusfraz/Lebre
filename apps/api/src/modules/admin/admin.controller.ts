@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
@@ -8,6 +8,7 @@ import { BusinessRules } from '../../config/business-rules';
 import type { AuthUser } from '../../common/types/auth-user';
 import { AccountSanctionsService } from './account-sanctions.service';
 import { AdminService } from './admin.service';
+import { ListFeedbackDto } from './dto/list-feedback.dto';
 import { SignInCodeDto } from './dto/sign-in-code.dto';
 import { ListSanctionsDto } from './dto/list-sanctions.dto';
 import { ListUsersDto } from './dto/list-users.dto';
@@ -123,6 +124,12 @@ export class AdminController {
     return this.admin.demandReport();
   }
 
+  /** What people think of the app (Perfil > Dar feedback). */
+  @Get('feedback')
+  feedback(@Query() query: ListFeedbackDto) {
+    return this.admin.listFeedback(query);
+  }
+
   @Get('reports')
   reports(@Query() query: ListReportsDto) {
     return this.admin.listReports(query);
@@ -131,6 +138,11 @@ export class AdminController {
   @Get('reports/:id/photos')
   reportPhotos(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.admin.getReportPhotos(user, id);
+  }
+
+  @Delete('reports/:id/work-photo')
+  deleteReportedWorkPhoto(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.admin.deleteReportedWorkPhoto(user, id);
   }
 
   @Patch('reports/:id')

@@ -16,8 +16,10 @@ O controlador dos dados é Matheus Augusto Ferraz, inscrito no CPF sob o nº {{O
 - **Endereço (CEP, rua, número, cidade)** (todos): para mostrar profissionais da sua cidade e informar onde o serviço será feito. Base legal: execução de contrato (art. 7º, V).
 - **Pedidos, orçamentos, conversas, agendamentos e cancelamentos com motivo** (todos): para o funcionamento do serviço e o histórico entre as partes. Base legal: execução de contrato (art. 7º, V).
 - **Avaliações recebidas e feitas** (todos): para reputação e segurança na plataforma. Base legal: legítimo interesse (art. 7º, IX).
+- **Feedback sobre o aplicativo (estrelas e comentário)** (quem enviar): para melhorar o Lebre. Só a equipe do Lebre vê. Base legal: legítimo interesse (art. 7º, IX).
 - **CPF** (profissional): para verificação de identidade e cobrança da assinatura. Base legal: execução de contrato e obrigação legal (art. 7º, V e II).
 - **Foto do documento e selfie** (profissional): para confirmar que o profissional é quem diz ser e prevenir fraude. Base legal: prevenção à fraude e segurança do titular (art. 11, II, g).
+- **Fotos de trabalhos e legendas** (profissional que enviar): para mostrar o seu trabalho no perfil. Base legal: execução de contrato (art. 7º, V).
 - **Celular confirmado por SMS** (profissional): para verificação de identidade. Base legal: prevenção à fraude (art. 11, II, g).
 - **Dados da assinatura (plano, status, histórico de cobranças)** (profissional): para cobrança e obrigações fiscais. Base legal: execução de contrato e obrigação legal (art. 7º, V e II).
 - **Registros de acesso (IP, data e hora)** (todos): para segurança e cumprimento do Marco Civil da Internet. Base legal: obrigação legal (art. 7º, II).
@@ -29,6 +31,7 @@ O Lebre não recebe nem guarda número de cartão de crédito. O pagamento é fe
 ## 3. O que outros usuários veem
 
 - Seu primeiro nome, sua foto, sua cidade e suas avaliações. Sua rua e seu número nunca aparecem no perfil.
+- As fotos de trabalhos que o profissional coloca no perfil, com a legenda.
 - O endereço do serviço é usado no pedido para o profissional entender onde o serviço será feito.
 - A média de estrelas do cliente aparece apenas para profissionais.
 - A porcentagem de serviços cumpridos aparece no perfil, a partir de 5 serviços.
@@ -61,7 +64,7 @@ Alguns fornecedores (como Expo, Apple, Google e a empresa que opera o Supabase) 
 
 Você pode excluir sua conta pelo aplicativo a qualquer momento. Ao excluir:
 
-- Apagamos seu nome, e-mail, celular, endereços, foto, CPF, documento e selfie.
+- Apagamos seu nome, e-mail, celular, endereços, foto, fotos de trabalhos, CPF, documento, selfie e os feedbacks que você enviou.
 - Nas conversas e avaliações que ficam para a outra pessoa, seu nome é trocado por "Conta excluída" e sua foto é removida.
 - Mantemos apenas o que a lei exige: registros de pagamento da assinatura, registros de acesso e o registro do aceite dos Termos, pelo prazo legal.
 

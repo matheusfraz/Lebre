@@ -15,6 +15,7 @@ import { PROFILE_BUTTON, ProfilePage } from '@/features/profile/components/Profi
 import { ProfileReviews } from '@/features/profile/components/ProfileReviews';
 import { BlockedProfile } from '@/features/safety/components/BlockedProfile';
 import { ProfileMenu } from '@/features/safety/components/ProfileMenu';
+import { WorkPhotos } from '../components/WorkPhotos';
 import { useFavorites, useProfessional, useToggleFavorite } from '../api';
 
 export function ProfessionalProfileScreen() {
@@ -158,6 +159,15 @@ export function ProfessionalProfileScreen() {
         reviews={pro.reviews}
         count={rating.count}
         empty="Ainda sem avaliações. Elas aparecem aqui depois dos primeiros serviços."
+      />
+
+      <WorkPhotos
+        photos={pro.workPhotos}
+        onReport={
+          self
+            ? undefined
+            : (photo) => router.push({ pathname: '/report/[id]', params: { id: pro.userId, name: pro.name ?? '', workPhotoId: photo.id } })
+        }
       />
 
       <ProfileAbout description={pro.description} />

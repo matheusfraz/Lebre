@@ -38,6 +38,8 @@ export interface NewReport {
   userId: string;
   reason: ReportReason;
   details?: string;
+  /** Set when reporting one of their work photos. */
+  workPhotoId?: string;
   /** Optional images, up to MAX_REPORT_PHOTOS. */
   photoUris: string[];
   /** "Também bloquear esta pessoa", checked by default. */

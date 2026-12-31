@@ -7,6 +7,7 @@ export type AdminActionType =
   | 'verification.approved'
   | 'verification.rejected'
   | 'report.photos_opened'
+  | 'report.work_photo_deleted'
   | 'report.reviewed'
   | 'report.dismissed'
   | 'account.warned'

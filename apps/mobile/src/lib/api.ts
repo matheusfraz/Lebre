@@ -116,10 +116,15 @@ const PHOTO_UPLOAD_ERROR = 'Não conseguimos enviar a foto. Tente de novo.';
  * Asks the API for a one-time upload link (`uploadUrlPath`, e.g. `/orders/photos/upload-url`), sends a
  * smaller copy of the photo there and returns its storage path. Any failure on the way reads the same to the person.
  */
-export async function uploadPhoto(uploadUrlPath: string, fileUri: string, size?: { width: number; height: number }): Promise<string> {
+export async function uploadPhoto(
+  uploadUrlPath: string,
+  fileUri: string,
+  size?: { width: number; height: number },
+  maxSide?: number,
+): Promise<string> {
   try {
     const { path, uploadUrl } = await api<{ path: string; uploadUrl: string }>(uploadUrlPath, { method: 'POST' });
-    await uploadToSignedUrl(uploadUrl, env.demo ? fileUri : await shrinkPhoto(fileUri, size));
+    await uploadToSignedUrl(uploadUrl, env.demo ? fileUri : await shrinkPhoto(fileUri, size, maxSide));
     return path;
   } catch (e) {
     if (__DEV__) console.warn(`Photo upload failed (${uploadUrlPath}):`, e);

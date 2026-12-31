@@ -20,6 +20,7 @@ export { ListCard, ListRow } from './ListCard';
 export { MoneyField } from './MoneyField';
 export { PersonRow } from './PersonRow';
 export { PhotoField } from './PhotoField';
+export { PhotoViewer, ViewerButton } from './PhotoViewer';
 export { Screen, useKeepAtTop, type ViewHandle } from './Screen';
 export { SectionHeader } from './SectionHeader';
 export { DayLeaf } from './DayLeaf';

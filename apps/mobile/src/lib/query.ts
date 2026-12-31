@@ -54,6 +54,7 @@ export const keys = {
   subscription: ['subscription'] as const,
   pixCode: ['subscription', 'pix'] as const,
   myReports: ['users', 'me', 'reports'] as const,
+  myFeedback: ['feedback', 'me'] as const,
   blockedUsers: ['users', 'me', 'blocks'] as const,
   legal: (document: string) => ['legal', document] as const,
 };

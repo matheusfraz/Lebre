@@ -84,7 +84,9 @@ export const BusinessRules = {
   MAX_CATEGORIES_PER_PROFESSIONAL: 3,
   /** Photo limits. */
   MAX_ORDER_PHOTOS: 6,
-  MAX_PORTFOLIO_PHOTOS: 10,
+  /** Photos of finished work on a professional's profile, and the letters of each caption. The app has the same in packages/shared. */
+  MAX_WORK_PHOTOS: 4,
+  WORK_PHOTO_CAPTION_MAX: 60,
   MAX_REPORT_PHOTOS: 3,
   /** Max new-order pushes per professional per hour. */
   MAX_NEW_ORDER_PUSHES_PER_HOUR: 10,
@@ -110,6 +112,8 @@ export const BusinessRules = {
    * the phone's geocoder picked another town, and the center is saved instead.
    */
   ADDRESS_POINT_MAX_KM: 30,
+  /** Feedback about the app: one per person in this time. */
+  FEEDBACK_EVERY_MS: 24 * 3600_000,
   /**
    * Request limits per user (or per IP when signed out), per API instance.
    * DEFAULT applies to every route; the others are added on top for specific routes.
@@ -138,6 +142,8 @@ export const BusinessRules = {
     ADMIN_SIGN_IN_CODE: { limit: 5, windowMs: 900_000 },
     // Block, unblock and report from a profile menu.
     SAFETY: { limit: 30, windowMs: 3_600_000 },
+    // Tries to send feedback about the app. How often one is accepted is FEEDBACK_EVERY_MS.
+    FEEDBACK: { limit: 5, windowMs: 3_600_000 },
     SOCKET_HANDSHAKE: { limit: 20, windowMs: 60_000 },
     // The app tries the review PIN only after Supabase refused the e-mail code, so this counts wrong codes per IP.
     REVIEW_SIGN_IN: { limit: 20, windowMs: 3_600_000 },

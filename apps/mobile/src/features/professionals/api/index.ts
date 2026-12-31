@@ -6,9 +6,10 @@ import type {
   ProfessionalStatus,
   ProfessionalProfile,
   ProfessionalSearchResult,
+  WorkPhoto,
 } from '@lebre/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ApiError, api, uploadToSignedUrl } from '@/lib/api';
+import { ApiError, api, uploadPhoto, uploadToSignedUrl } from '@/lib/api';
 import { env } from '@/lib/env';
 import { shrinkPhoto } from '@/lib/shrink-photo';
 import { keys, queryClient } from '@/lib/query';
@@ -71,6 +72,7 @@ export interface MyProfessional {
   createdAt: string;
   categories: { category: Category }[];
   metrics: { averageRating: number | null; ratingCount: number } | null;
+  workPhotos: WorkPhoto[];
   completedBookings: number;
   /** Services kept, out of 100. Null below 5 services. */
   keptPercent: number | null;
@@ -102,6 +104,49 @@ export function useSetCategories() {
       void queryClient.invalidateQueries({ queryKey: keys.availableOrders });
     },
   });
+}
+
+const WORK_PHOTOS = '/professionals/me/work-photos';
+/** Longest side of the full photo and of the small copy the profile shows, in pixels. */
+const WORK_PHOTO_SIDE = 1280;
+const WORK_PHOTO_THUMB_SIDE = 480;
+
+const refreshProfiles = () => queryClient.invalidateQueries({ queryKey: ['professional'] });
+
+export interface NewWorkPhoto {
+  uri: string;
+  width: number;
+  height: number;
+  caption: string;
+}
+
+/** "Fotos de trabalhos": sends the photo and a small copy of it, then puts both on my profile. */
+export function useAddWorkPhoto() {
+  return useMutation({
+    mutationFn: async ({ uri, width, height, caption }: NewWorkPhoto) => {
+      // One after the other: two full-size photos in memory at once can be too much for Android.
+      const size = { width, height };
+      const photoPath = await uploadPhoto(`${WORK_PHOTOS}/upload-url`, uri, size, WORK_PHOTO_SIDE);
+      const thumbPath = await uploadPhoto(`${WORK_PHOTOS}/upload-url`, uri, size, WORK_PHOTO_THUMB_SIDE);
+      return api<WorkPhoto>(WORK_PHOTOS, {
+        method: 'POST',
+        body: { photoPath, thumbPath, caption: caption || undefined, demoPhotoUri: env.demo ? uri : undefined },
+      });
+    },
+    onSettled: refreshProfiles,
+  });
+}
+
+export function useSetWorkPhotoCaption() {
+  return useMutation({
+    mutationFn: ({ id, caption }: { id: string; caption: string }) =>
+      api<WorkPhoto>(`${WORK_PHOTOS}/${id}`, { method: 'PATCH', body: { caption } }),
+    onSettled: refreshProfiles,
+  });
+}
+
+export function useDeleteWorkPhoto() {
+  return useMutation({ mutationFn: (id: string) => api(`${WORK_PHOTOS}/${id}`, { method: 'DELETE' }), onSettled: refreshProfiles });
 }
 
 export const useFavorites = () =>

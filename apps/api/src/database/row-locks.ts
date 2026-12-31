@@ -12,7 +12,7 @@ export const RowLocks = {
   professional: (tx: Tx, userId: string) =>
     tx.$executeRaw`SELECT 1 FROM professional_profiles WHERE user_id = ${userId}::uuid FOR NO KEY UPDATE`,
   booking: (tx: Tx, bookingId: string) => tx.$executeRaw`SELECT 1 FROM bookings WHERE id = ${bookingId}::uuid FOR UPDATE`,
-  /** A client's direct orders are created one at a time. Taken first; lets other rows that point at the user be inserted meanwhile. */
+  /** A client's direct orders, and a person's feedbacks, are created one at a time. Taken first; lets other rows that point at the user be inserted meanwhile. */
   client: (tx: Tx, userId: string) => tx.$executeRaw`SELECT 1 FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`,
   /** A user's addresses (which one is the default) change one request at a time. */
   userAddresses: (tx: Tx, userId: string) => tx.$executeRaw`SELECT 1 FROM users WHERE id = ${userId}::uuid FOR UPDATE`,

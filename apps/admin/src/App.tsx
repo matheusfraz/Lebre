@@ -3,6 +3,7 @@ import mascot from './assets/mascot.png';
 import { AuthGate } from './auth/AuthGate';
 import { envMissing } from './lib/env';
 import { DashboardPage } from './pages/DashboardPage';
+import { FeedbackPage } from './pages/FeedbackPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { ReportsPage } from './pages/ReportsPage';
 import { SanctionsPage } from './pages/SanctionsPage';
@@ -13,6 +14,7 @@ const PAGES = {
   verifications: 'Profissionais',
   reports: 'Denúncias',
   sanctions: 'Punições',
+  feedback: 'Feedbacks',
   history: 'Histórico',
 } as const;
 type Page = keyof typeof PAGES;
@@ -61,6 +63,7 @@ function Shell({ email, signOut }: { email: string; signOut: () => void }) {
         {page === 'verifications' && <VerificationsPage />}
         {page === 'reports' && <ReportsPage />}
         {page === 'sanctions' && <SanctionsPage />}
+        {page === 'feedback' && <FeedbackPage />}
         {page === 'history' && <HistoryPage />}
       </main>
     </div>

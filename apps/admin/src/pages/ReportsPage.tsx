@@ -16,6 +16,7 @@ const REASONS: Record<string, string> = {
   SCAM: 'Golpe',
   FAKE_PROFILE: 'Perfil falso',
   SPAM: 'Spam',
+  WORK_PHOTO: 'Foto falsa ou imprópria',
   OTHER: 'Outro motivo',
 };
 
@@ -97,13 +98,27 @@ export function ReportsPage() {
             setOpen(null);
             void reload();
           }}
+          onPhotoDeleted={() => {
+            setOpen({ ...open, workPhoto: null });
+            void reload();
+          }}
         />
       )}
     </div>
   );
 }
 
-function ReportModal({ report: r, onClose, onDone }: { report: Report; onClose: () => void; onDone: () => void }) {
+function ReportModal({
+  report: r,
+  onClose,
+  onDone,
+  onPhotoDeleted,
+}: {
+  report: Report;
+  onClose: () => void;
+  onDone: () => void;
+  onPhotoDeleted: () => void;
+}) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -146,6 +161,7 @@ function ReportModal({ report: r, onClose, onDone }: { report: Report; onClose: 
             {a.details && <p className="quote">{a.details}</p>}
           </div>
         ))}
+        {r.reason === 'WORK_PHOTO' && <WorkPhoto report={r} onDeleted={onPhotoDeleted} />}
         <ReportPhotos report={r} />
         <div className="grid-2">
           <PersonCard
@@ -197,6 +213,55 @@ function ReportModal({ report: r, onClose, onDone }: { report: Report; onClose: 
         )}
       </div>
     </Modal>
+  );
+}
+
+/** The work photo a report is about, on the profile for anyone to see, and the button that takes it out. */
+function WorkPhoto({ report: r, onDeleted }: { report: Report; onDeleted: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const photo = r.workPhoto;
+
+  if (!photo) return <p className="muted small">A foto denunciada não está mais no perfil.</p>;
+
+  async function remove() {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/admin/reports/${r.id}/work-photo`, { method: 'DELETE' });
+      onDeleted();
+    } catch (e) {
+      setError(errorText(e));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack">
+      <div className="docs">
+        <a className="doc" href={photo.url} target="_blank" rel="noopener noreferrer">
+          <img src={photo.url} alt="Foto denunciada" />
+          <span className="doc-label">{photo.caption ?? 'Sem legenda'}</span>
+        </a>
+      </div>
+      {confirming ? (
+        <div className="row">
+          <button className="danger" onClick={() => void remove()} disabled={busy}>
+            {busy ? 'Apagando…' : 'Apagar de vez'}
+          </button>
+          <button className="ghost" onClick={() => setConfirming(false)} disabled={busy}>
+            Cancelar
+          </button>
+          <span className="muted small">A foto sai do perfil na hora. A pessoa não recebe aviso.</span>
+        </div>
+      ) : (
+        <button className="danger-ghost row-button" onClick={() => setConfirming(true)}>
+          Apagar esta foto do perfil
+        </button>
+      )}
+      {error && <p className="error">{error}</p>}
+    </div>
   );
 }
 

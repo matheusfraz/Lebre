@@ -63,12 +63,14 @@ export interface Report {
   id: string;
   authorId: string;
   targetId: string;
-  /** HARASSMENT | SCAM | FAKE_PROFILE | SPAM | OTHER */
+  /** HARASSMENT | SCAM | FAKE_PROFILE | SPAM | WORK_PHOTO | OTHER */
   reason: string;
   details: string | null;
   /** Images attached by who reported. They open with GET /admin/reports/:id/photos. */
   photoCount: number;
   photosDeletedAt: string | null;
+  /** The work photo of the target it is about (reason WORK_PHOTO). Null once it is off the profile. */
+  workPhoto: { id: string; caption: string | null; thumbUrl: string; url: string } | null;
   status: 'OPEN' | 'REVIEWED' | 'DISMISSED';
   createdAt: string;
   reviewedAt: string | null;
@@ -81,6 +83,20 @@ export interface Report {
   reportedByPeople: number;
   /** The punishment given from this report, if any. */
   sanction: Pick<Sanction, 'kind' | 'endsAt' | 'liftedAt'> | null;
+}
+
+/** What someone thinks of the app, sent from the profile in the app. */
+export interface Feedback {
+  id: string;
+  stars: number;
+  comment: string | null;
+  createdAt: string;
+  user: { id: string; name: string | null; professional: { city: string } | null };
+}
+
+export interface FeedbackList extends Page<Feedback> {
+  /** Of everyone, whatever the filter. */
+  summary: { count: number; average: number | null; byStars: { stars: number; count: number }[] };
 }
 
 export interface AdminAction {

@@ -9,8 +9,13 @@ export const START_WITHIN_DAYS = [3, 7, 30] as const;
 /** This late without the client's code, the client can cancel and it weighs on the professional. Same as LATE_TOLERANCE_MS in the API. */
 export const LATE_TOLERANCE_MINUTES = 30;
 export const MAX_ORDER_PHOTOS = 6;
+/** Where people write to for help. Same as SUPPORT_EMAIL in apps/api/src/modules/legal/legal-documents.ts. */
+export const SUPPORT_EMAIL = 'lebre.support@gmail.com';
 /** Optional images in a report (prints of a chat, photos of the service). */
 export const MAX_REPORT_PHOTOS = 3;
+/** Photos of finished work on the profile of a professional, and how long the caption of each can be. */
+export const MAX_WORK_PHOTOS = 4;
+export const WORK_PHOTO_CAPTION_MAX = 60;
 export const MAX_CATEGORIES_PER_PROFESSIONAL = 3;
 export const SUBSCRIPTION_PRICE_STANDARD = 25;
 /**

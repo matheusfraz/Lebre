@@ -6,5 +6,6 @@ export const REPORT_REASONS: Record<ReportReason, string> = {
   SCAM: 'Golpe',
   FAKE_PROFILE: 'Perfil falso',
   SPAM: 'Spam',
+  WORK_PHOTO: 'Foto falsa ou imprópria',
   OTHER: 'Outro',
 };

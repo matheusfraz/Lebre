@@ -1,18 +1,21 @@
-import { cityLabel, FREE_UNTIL_LABEL, PHONE_SMS_VERIFICATION, type MeProfessional } from '@lebre/shared';
+import { cityLabel, FREE_UNTIL_LABEL, MAX_WORK_PHOTOS, PHONE_SMS_VERIFICATION, type MeProfessional } from '@lebre/shared';
 import { router } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import {
   Ban,
   BadgeCheck,
   Briefcase,
+  Camera,
   Clock,
   EyeOff,
   Flag,
   IdCard,
   CreditCard,
   LogOut,
+  Mail,
   Pencil,
   Phone,
+  Star,
   Trash2,
   XCircle,
   type LucideIcon,
@@ -22,7 +25,9 @@ import { Alert, Pressable, View } from 'react-native';
 import { AppText, Badge, ConfirmModal, FittedText, ListCard, SectionHeader, Sticker, TabPage } from '@/components';
 import { useSuspension } from '@/features/account/api';
 import { useSession } from '@/features/auth/session';
+import { writeToSupport } from '@/features/feedback/support';
 import { useMyProfessional } from '@/features/professionals/api';
+import { WorkPhotos } from '@/features/professionals/components/WorkPhotos';
 import { paymentsOffered } from '@/features/subscription/availability';
 import { dayMonth, shortDate } from '@/features/subscription/dates';
 import { env } from '@/lib/env';
@@ -180,6 +185,33 @@ export function ProfileScreen() {
         />
       )}
 
+      {pro && myPro.data && (
+        <WorkPhotos photos={myPro.data.workPhotos} onEdit={() => router.push('/pro/work-photos')}>
+          <Pressable onPress={() => router.push('/pro/work-photos')} accessibilityRole="button">
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing.lg,
+                borderWidth: 2,
+                borderStyle: 'dashed',
+                borderColor: colors.ink,
+                borderRadius: radius.lg,
+                padding: spacing.lg,
+              }}
+            >
+              <Camera size={30} color={colors.ink} strokeWidth={2.5} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <AppText variant="h3">Mostre seus trabalhos</AppText>
+                <AppText variant="small" color={colors.muted}>
+                  Coloque até {MAX_WORK_PHOTOS} fotos do que você já fez. Ajuda o cliente a escolher.
+                </AppText>
+              </View>
+            </View>
+          </Pressable>
+        </WorkPhotos>
+      )}
+
       {waiting > 0 && (
         <Sticker
           shadow={false}
@@ -281,6 +313,23 @@ export function ProfileScreen() {
           detail="Apaga a conta e os seus dados"
           tint={colors.category.coral}
           onPress={() => router.push('/profile/delete')}
+        />
+      </ListCard>
+
+      <SectionHeader title="Ajuda" />
+      <ListCard>
+        <AccountRow
+          icon={Mail}
+          label="Falar com o suporte"
+          detail="Escreva um e-mail para a equipe do Lebre"
+          onPress={() => void writeToSupport()}
+        />
+        <AccountRow
+          icon={Star}
+          label="Dar feedback"
+          detail="Conte o que você acha do aplicativo"
+          tint={colors.yellow}
+          onPress={() => router.push('/profile/feedback')}
         />
       </ListCard>
       <ConfirmModal

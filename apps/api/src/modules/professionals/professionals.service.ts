@@ -23,6 +23,7 @@ import { SearchByNameDto } from './dto/search-by-name.dto';
 import { SearchProfessionalsDto } from './dto/search-professionals.dto';
 import { SubmitVerificationDto } from './dto/submit-verification.dto';
 import { UpdateProfessionalDto } from './dto/update-professional.dto';
+import { WorkPhotosService } from './work-photos.service';
 import { fold, foldSql, likeLiteral } from '../../common/text/search';
 
 interface SearchRow {
@@ -54,6 +55,7 @@ export class ProfessionalsService {
     private readonly storage: SupabaseStorageService,
     private readonly encryption: EncryptionService,
     private readonly cities: CitiesService,
+    private readonly workPhotos: WorkPhotosService,
   ) {}
 
   /** Same account becomes a professional: profile, metrics and a free-trial subscription. */
@@ -91,7 +93,13 @@ export class ProfessionalsService {
       this.prisma.booking.count({ where: { professionalId: userId, status: 'COMPLETED' } }),
     ]);
     const keptPercent = await keptPercentOf(this.prisma, 'professional', userId);
-    return { ...profile, metrics: shownMetrics(profile.metrics), completedBookings, keptPercent };
+    return {
+      ...profile,
+      metrics: shownMetrics(profile.metrics),
+      workPhotos: await this.workPhotos.list(userId),
+      completedBookings,
+      keptPercent,
+    };
   }
 
   async updateMine(userId: string, { cityId, ...dto }: UpdateProfessionalDto) {
@@ -274,6 +282,7 @@ export class ProfessionalsService {
       name: user.name,
       photoUrl: user.photoPath ? this.storage.publicUrl(user.photoPath) : null,
       reviews: await latestReviews(this.prisma, this.storage, { targetId: id, about: 'PROFESSIONAL', viewerId, take: 10 }),
+      workPhotos: await this.workPhotos.list(id),
       completedBookings: _count.bookings,
       blockedByMe: await hasBlocked(this.prisma, viewerId, id),
     };

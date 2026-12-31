@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { AccountModal, KIND } from '../components/AccountModal';
-import { Segmented } from '../components/Segmented';
+import { Select } from '../components/Select';
 import { StandingBadge } from '../components/StandingBadge';
 import { api } from '../lib/api';
 import { fmtDate, fmtLastDay, initials, until } from '../lib/format';
@@ -29,14 +29,15 @@ export function SanctionsPage() {
     <div className="stack-lg">
       <div className="page-head">
         <h1>Punições</h1>
-        <Segmented
+        <Select
+          label="Quais punições mostrar"
           value={tab}
           onChange={setTab}
           options={[
-            ['current', 'Valendo agora'],
-            ['suspended', `Suspensos${count(data?.suspended)}`],
-            ['banned', `Banidos${count(data?.banned)}`],
-            ['history', 'Anteriores'],
+            { value: 'current', label: 'Valendo agora' },
+            { value: 'suspended', label: `Suspensos${count(data?.suspended)}` },
+            { value: 'banned', label: `Banidos${count(data?.banned)}` },
+            { value: 'history', label: 'Anteriores' },
           ]}
         />
       </div>

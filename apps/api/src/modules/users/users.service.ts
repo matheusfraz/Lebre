@@ -233,7 +233,13 @@ export class UsersService {
       include: {
         addresses: true,
         consents: true,
-        professional: { include: { categories: true, verifications: { select: { status: true, createdAt: true } } } },
+        professional: {
+          include: {
+            categories: true,
+            verifications: { select: { status: true, createdAt: true } },
+            workPhotos: { select: { caption: true, createdAt: true } },
+          },
+        },
         ordersAsClient: { include: { quotes: { include: { starts: true } } } },
         bookingsAsClient: true,
         reviewsWritten: true,

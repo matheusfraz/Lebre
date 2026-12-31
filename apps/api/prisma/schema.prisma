@@ -216,6 +216,7 @@ model User {
   blocksMade       Block[]                @relation("BlockBlocker")
   blocksReceived   Block[]                @relation("BlockBlocked")
   sanctions        AccountSanction[]
+  feedbacks        Feedback[]
 
   @@map("users")
 }
@@ -349,10 +350,28 @@ model ProfessionalProfile {
   directOrders  Order[]                @relation("OrderTarget")
   conversations Conversation[]
   favoritedBy   FavoriteProfessional[]
+  workPhotos    WorkPhoto[]
 
   @@index([status])
   @@index([cityId])
   @@map("professional_profiles")
+}
+
+/// A photo of finished work on the profile of a professional (up to MAX_WORK_PHOTOS). Two files in the public bucket.
+model WorkPhoto {
+  id             String   @id @default(uuid()) @db.Uuid
+  professionalId String   @map("professional_id") @db.Uuid
+  photoPath      String   @map("photo_path")
+  /// The small copy shown on the profile.
+  thumbPath      String   @map("thumb_path")
+  caption        String?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  professional ProfessionalProfile @relation(fields: [professionalId], references: [userId], onDelete: Cascade)
+  reports      Report[]
+
+  @@index([professionalId])
+  @@map("work_photos")
 }
 
 /// Professionals a client saved with the heart on the profile.
@@ -503,14 +522,14 @@ model OrderVisibility {
 }
 
 model Quote {
-  id                String      @id @default(uuid()) @db.Uuid
-  orderId           String      @map("order_id") @db.Uuid
-  professionalId    String      @map("professional_id") @db.Uuid
-  amountCents       Int         @map("amount_cents")
-  message           String?
-  status            QuoteStatus @default(SENT)
-  createdAt         DateTime    @default(now()) @map("created_at")
-  updatedAt         DateTime    @updatedAt @map("updated_at")
+  id             String      @id @default(uuid()) @db.Uuid
+  orderId        String      @map("order_id") @db.Uuid
+  professionalId String      @map("professional_id") @db.Uuid
+  amountCents    Int         @map("amount_cents")
+  message        String?
+  status         QuoteStatus @default(SENT)
+  createdAt      DateTime    @default(now()) @map("created_at")
+  updatedAt      DateTime    @updatedAt @map("updated_at")
 
   order        Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
   professional ProfessionalProfile @relation(fields: [professionalId], references: [userId])
@@ -676,12 +695,14 @@ model Report {
   id              String       @id @default(uuid()) @db.Uuid
   authorId        String       @map("author_id") @db.Uuid
   targetId        String       @map("target_id") @db.Uuid
-  /// HARASSMENT | SCAM | FAKE_PROFILE | SPAM | OTHER (see ReportReason in the safety module).
+  /// HARASSMENT | SCAM | FAKE_PROFILE | SPAM | WORK_PHOTO | OTHER (see ReportReason in the safety module).
   reason          String
   /// What the author wrote, optional.
   details         String?
   /// Images the author attached (up to 3), in the private bucket. Seen only on the admin site.
   photoPaths      String[]     @default([]) @map("photo_paths")
+  /// The work photo of the target it is about, with the reason WORK_PHOTO. Null once that photo is deleted.
+  workPhotoId     String?      @map("work_photo_id") @db.Uuid
   /// When the images were deleted, some days after the report was closed (photoPaths is then empty).
   photosDeletedAt DateTime?    @map("photos_deleted_at")
   status          ReportStatus @default(OPEN)
@@ -692,13 +713,15 @@ model Report {
   /// What the admin wrote when closing it. Never shown to the people involved.
   resolutionNote  String?      @map("resolution_note")
 
-  author User @relation("ReportAuthor", fields: [authorId], references: [id])
-  target User @relation("ReportTarget", fields: [targetId], references: [id])
+  author    User       @relation("ReportAuthor", fields: [authorId], references: [id])
+  target    User       @relation("ReportTarget", fields: [targetId], references: [id])
+  workPhoto WorkPhoto? @relation(fields: [workPhotoId], references: [id], onDelete: SetNull)
 
   additions ReportAddition[]
 
   @@index([status])
   @@index([authorId, targetId])
+  @@index([workPhotoId])
   @@map("reports")
 }
 
@@ -756,6 +779,22 @@ model Block {
   @@id([blockerId, blockedId])
   @@index([blockedId])
   @@map("blocks")
+}
+
+/// What someone thinks of the app (Perfil > Dar feedback): stars and an optional comment. Only the admin site reads it.
+model Feedback {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  /// 1 to 5.
+  stars     Int
+  comment   String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([userId])
+  @@map("feedbacks")
 }
 
 // ---------------------------------------------------------------------------

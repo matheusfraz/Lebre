@@ -12,13 +12,18 @@ import { SearchProfessionalsDto } from './dto/search-professionals.dto';
 import { SetCategoriesDto } from './dto/set-categories.dto';
 import { SubmitVerificationDto } from './dto/submit-verification.dto';
 import { UpdateProfessionalDto } from './dto/update-professional.dto';
+import { AddWorkPhotoDto, SetWorkPhotoCaptionDto } from './dto/work-photo.dto';
 import { ProfessionalsService } from './professionals.service';
+import { WorkPhotosService } from './work-photos.service';
 
 @ApiTags('professionals')
 @ApiBearerAuth()
 @Controller('professionals')
 export class ProfessionalsController {
-  constructor(private readonly professionals: ProfessionalsService) {}
+  constructor(
+    private readonly professionals: ProfessionalsService,
+    private readonly workPhotos: WorkPhotosService,
+  ) {}
 
   /** Become a professional (same account). */
   @Post()
@@ -55,6 +60,32 @@ export class ProfessionalsController {
   @Roles('professional')
   setCategories(@CurrentUser() user: AuthUser, @Body() dto: SetCategoriesDto) {
     return this.professionals.setCategories(user.id, dto.categoryIds);
+  }
+
+  /** "Trabalhos feitos" on my profile: the app sends the photo and a small copy to two of these links, then adds them. */
+  @Post('me/work-photos/upload-url')
+  @RateLimit(BusinessRules.RATE_LIMITS.UPLOAD_URL)
+  @Roles('professional')
+  workPhotoUploadUrl(@CurrentUser() user: AuthUser) {
+    return this.workPhotos.createUploadUrl(user.id);
+  }
+
+  @Post('me/work-photos')
+  @Roles('professional')
+  addWorkPhoto(@CurrentUser() user: AuthUser, @Body() dto: AddWorkPhotoDto) {
+    return this.workPhotos.add(user.id, dto);
+  }
+
+  @Patch('me/work-photos/:id')
+  @Roles('professional')
+  setWorkPhotoCaption(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SetWorkPhotoCaptionDto) {
+    return this.workPhotos.setCaption(user.id, id, dto.caption);
+  }
+
+  @Delete('me/work-photos/:id')
+  @Roles('professional')
+  removeWorkPhoto(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.workPhotos.remove(user.id, id);
   }
 
   /** Checks the CPF typed on the verification screen: check digits and not used by another professional. */

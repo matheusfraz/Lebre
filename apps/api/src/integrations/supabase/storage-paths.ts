@@ -11,6 +11,7 @@ export type VerificationFile = (typeof VERIFICATION_FILES)[number];
 
 export const StoragePaths = {
   profilePhoto: (userId: string) => `profiles/${userId}/${randomUUID()}.jpg`,
+  workPhoto: (userId: string) => `work/${userId}/${randomUUID()}.jpg`,
   orderPhoto: (userId: string) => `orders/${userId}/${randomUUID()}.jpg`,
   chatPhoto: (conversationId: string) => `conversations/${conversationId}/${randomUUID()}.jpg`,
   reportPhoto: (userId: string) => `reports/${userId}/${randomUUID()}.jpg`,
@@ -21,6 +22,7 @@ export const StoragePaths = {
 const matches = (path: string, pattern: string) => new RegExp(`^${pattern}$`).test(path);
 
 export const isProfilePhotoPath = (path: string, userId: string) => matches(path, `profiles/${userId}/${UUID}\\.jpg`);
+export const isWorkPhotoPath = (path: string, userId: string) => matches(path, `work/${userId}/${UUID}\\.jpg`);
 export const isOrderPhotoPath = (path: string, userId: string) => matches(path, `orders/${userId}/${UUID}\\.jpg`);
 export const isReportPhotoPath = (path: string, userId: string) => matches(path, `reports/${userId}/${UUID}\\.jpg`);
 export const isChatPhotoPath = (path: string, conversationId: string) => matches(path, `conversations/${conversationId}/${UUID}\\.jpg`);

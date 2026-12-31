@@ -18,9 +18,11 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { listedProfessional } from '../ranking/ranking.sql';
 import { inGoodStandingSql, isSuspended, standingFields, type AccountStanding } from '../sanctions/account-standing';
 import { AdminActionsService } from './admin-actions.service';
+import { type ListFeedbackDto } from './dto/list-feedback.dto';
 import { type ListUsersDto } from './dto/list-users.dto';
 import { type SignupRange, type SignupsDto } from './dto/signups.dto';
 import { type ListVerificationsDto } from './dto/list-verifications.dto';
+import { WorkPhotosService } from '../professionals/work-photos.service';
 import { type CloseReportDto, type ListReportsDto } from './dto/report.dto';
 import { ReviewVerificationDto } from './dto/review-verification.dto';
 import { UpdateQueueItemDto } from './dto/update-queue-item.dto';
@@ -78,6 +80,7 @@ export class AdminService {
     private readonly authAdmin: SupabaseAuthAdminService,
     private readonly encryption: EncryptionService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly workPhotos: WorkPhotosService,
   ) {
     this.adminEmails = parseAdminEmails(config.get<string>('ADMIN_EMAILS'));
   }
@@ -519,6 +522,42 @@ export class AdminService {
   }
 
   /**
+   * What people think of the app, newest first. The average and how many gave each star are of everyone, whatever the filter,
+   * and someone who sent it more than once counts each time.
+   */
+  async listFeedback({ stars, page, pageSize, skip }: ListFeedbackDto) {
+    const where = stars ? { stars } : {};
+    const [groups, rows] = await Promise.all([
+      this.prisma.feedback.groupBy({ by: ['stars'], _count: { _all: true } }),
+      this.prisma.feedback.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        take: pageSize,
+        skip,
+        select: {
+          id: true,
+          stars: true,
+          comment: true,
+          createdAt: true,
+          user: { select: { id: true, name: true, professional: { select: { city: true, state: true } } } },
+        },
+      }),
+    ]);
+    const byStars = [1, 2, 3, 4, 5].map((n) => ({ stars: n, count: groups.find((g) => g.stars === n)?._count._all ?? 0 }));
+    const count = byStars.reduce((sum, g) => sum + g.count, 0);
+    return {
+      items: rows.map(({ user: { professional, ...user }, ...f }) => ({
+        ...f,
+        user: { ...user, professional: professional && { city: cityLabel(professional.city, professional.state) } },
+      })),
+      total: stars ? byStars[stars - 1].count : count,
+      page,
+      pageSize,
+      summary: { count, average: count ? byStars.reduce((sum, g) => sum + g.stars * g.count, 0) / count : null, byStars },
+    };
+  }
+
+  /**
    * Reports made from the profile menu: the open ones (oldest first) or the last closed ones. Each one says how
    * many different people reported that person (someone reporting twice counts once), so repeat cases stand out, what its
    * author added while it was open, and the punishment given from it, if any.
@@ -541,8 +580,13 @@ export class AdminService {
       where: open ? { status: 'OPEN' } : { status: { not: 'OPEN' } },
       orderBy: open ? { createdAt: 'asc' } : { reviewedAt: 'desc' },
       take: open ? 200 : 50,
-      // `reason` is a code (HARASSMENT, SCAM, FAKE_PROFILE, SPAM, OTHER) and `details` what the author wrote.
-      include: { author: person, target: person, additions: { orderBy: { createdAt: 'asc' }, omit: { reportId: true } } },
+      // `reason` is a code (HARASSMENT, SCAM, FAKE_PROFILE, SPAM, WORK_PHOTO, OTHER) and `details` what the author wrote.
+      include: {
+        author: person,
+        target: person,
+        workPhoto: true,
+        additions: { orderBy: { createdAt: 'asc' }, omit: { reportId: true } },
+      },
     });
     const targetIds = [...new Set(rows.map((r) => r.targetId))];
     const pairs = await this.prisma.report.groupBy({ by: ['targetId', 'authorId'], where: { targetId: { in: targetIds } } });
@@ -563,8 +607,9 @@ export class AdminService {
       professional: professional && { city: cityLabel(professional.city, professional.state) },
     });
     // Never the image paths, only how many: they open through the logged, short-lived links below.
-    return rows.map(({ photoPaths, ...r }) => ({
+    return rows.map(({ photoPaths, workPhoto, workPhotoId: _, ...r }) => ({
       ...r,
+      workPhoto: workPhoto && this.workPhotos.shown(workPhoto),
       photoCount: photoPaths.length,
       author: withCityLabel(r.author),
       target: withCityLabel(r.target),
@@ -587,6 +632,22 @@ export class AdminService {
     });
     const urls = await Promise.all(report.photoPaths.map((p) => this.storage.createDownloadUrl(p, BusinessRules.DOCUMENT_URL_TTL_SECONDS)));
     return { urls };
+  }
+
+  /** Deletes the work photo a report is about from the person's profile. The report stays open: closing it is another step. */
+  async deleteReportedWorkPhoto(admin: AuthUser, id: string): Promise<{ deleted: true }> {
+    const files = await this.prisma.$transaction(async (tx) => {
+      const report = await tx.report.findUnique({ where: { id }, select: { targetId: true, workPhotoId: true } });
+      if (!report?.workPhotoId) throw new NotFoundException('Photo not found');
+      const files = await this.workPhotos.removeRow(tx, report.targetId, report.workPhotoId);
+      await this.actions.record(
+        { admin, action: 'report.work_photo_deleted', targetType: 'report', targetId: id, subjectId: report.targetId },
+        tx,
+      );
+      return files;
+    });
+    await this.workPhotos.removeFiles(files);
+    return { deleted: true };
   }
 
   /** Closes an open report: REVIEWED (something was done or it was checked) or DISMISSED (nothing wrong). */

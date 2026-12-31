@@ -237,6 +237,15 @@ export interface MyReviews {
   waiting: number;
 }
 
+/** A photo of finished work on a professional's profile, in the order they were added. */
+export interface WorkPhoto {
+  id: string;
+  caption: string | null;
+  /** Small copy for the profile. The full one (`url`) loads only when opened. */
+  thumbUrl: string;
+  url: string;
+}
+
 export interface ProfessionalProfile {
   userId: string;
   name: string | null;
@@ -250,6 +259,7 @@ export interface ProfessionalProfile {
   createdAt: string;
   categories: { category: Pick<Category, 'id' | 'name' | 'slug'> }[];
   metrics: { averageRating: number | null; ratingCount: number } | null;
+  workPhotos: WorkPhoto[];
   reviews: ReviewItem[];
   completedBookings: number;
   /** Services kept, out of 100: only cancellations and misses that weigh on them lower it. Null below 5 services. */
@@ -514,7 +524,7 @@ export interface BlockedUser {
 }
 
 /** Why a person is reported from their profile menu. */
-export type ReportReason = 'HARASSMENT' | 'SCAM' | 'FAKE_PROFILE' | 'SPAM' | 'OTHER';
+export type ReportReason = 'HARASSMENT' | 'SCAM' | 'FAKE_PROFILE' | 'SPAM' | 'WORK_PHOTO' | 'OTHER';
 
 /** One of my reports (Perfil > Minhas denúncias). Closed says only that it was analyzed, never the outcome. */
 export interface MyReport {

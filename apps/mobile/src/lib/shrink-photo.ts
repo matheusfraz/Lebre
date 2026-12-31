@@ -28,7 +28,7 @@ function base64ToBytes(base64: string): ArrayBuffer {
  * A build made before expo-image-manipulator was added does not have its native code: there the
  * original goes as it is, instead of the app failing to open the screen.
  */
-export async function shrinkPhoto(uri: string, size?: { width: number; height: number }): Promise<PhotoFile> {
+export async function shrinkPhoto(uri: string, size?: { width: number; height: number }, maxSide = MAX_SIDE): Promise<PhotoFile> {
   if (!requireOptionalNativeModule('ExpoImageManipulator')) {
     if (__DEV__) console.warn('Photo not resized: this build has no expo-image-manipulator. Make a new development build.');
     return uri;
@@ -37,14 +37,14 @@ export async function shrinkPhoto(uri: string, size?: { width: number; height: n
   let image;
   // Size known (the picker gives it): one pass, so only one full-size bitmap is ever in memory. A camera photo
   // decoded twice can be enough for Android to close Expo Go.
-  if (size && Math.max(size.width, size.height) > MAX_SIDE) {
-    const target = size.width >= size.height ? { width: MAX_SIDE } : { height: MAX_SIDE };
+  if (size && Math.max(size.width, size.height) > maxSide) {
+    const target = size.width >= size.height ? { width: maxSide } : { height: maxSide };
     image = await ImageManipulator.manipulate(uri).resize(target).renderAsync();
   } else {
     image = await ImageManipulator.manipulate(uri).renderAsync();
-    if (Math.max(image.width, image.height) > MAX_SIDE) {
+    if (Math.max(image.width, image.height) > maxSide) {
       // Only one side is given: the other follows, keeping the proportions.
-      const target = image.width >= image.height ? { width: MAX_SIDE } : { height: MAX_SIDE };
+      const target = image.width >= image.height ? { width: maxSide } : { height: maxSide };
       image = await ImageManipulator.manipulate(image).resize(target).renderAsync();
     }
   }

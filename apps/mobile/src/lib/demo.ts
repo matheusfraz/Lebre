@@ -18,6 +18,7 @@ import type {
   OrderDetail,
   OrderSummary,
   ProfessionalProfile,
+  WorkPhoto,
   ProfessionalNameResult,
   ProfessionalSearchResult,
   PublicUserProfile,
@@ -80,6 +81,62 @@ const demoPhotos = {
   ),
 };
 
+/** Finished work of the sample professionals. */
+const workPhoto = (id: string, caption: string | null, bg: string, art: string): WorkPhoto => {
+  const url = photo(bg, art);
+  return { id, caption, thumbUrl: url, url };
+};
+const demoWork: Record<string, WorkPhoto[]> = {
+  'pro-1': [
+    workPhoto(
+      'work-1',
+      'Quadro de energia trocado, 1 dia',
+      '#DCEBF5',
+      '<rect x="110" y="40" width="180" height="220" rx="12" fill="#fff" stroke="#111114" stroke-width="6"/><g fill="#6C47F5" stroke="#111114" stroke-width="4"><rect x="135" y="70" width="28" height="50"/><rect x="172" y="70" width="28" height="50"/><rect x="209" y="70" width="28" height="50"/><rect x="135" y="140" width="28" height="50"/><rect x="172" y="140" width="28" height="50"/><rect x="209" y="140" width="28" height="50"/></g><path d="M135 225 h130" stroke="#1E9E5A" stroke-width="8"/>',
+    ),
+    workPhoto(
+      'work-2',
+      'Luzes da cozinha',
+      '#FFF1C9',
+      '<rect width="400" height="45" fill="#E8D9A8"/><g stroke="#111114" stroke-width="5"><path d="M100 45 v60 M200 45 v60 M300 45 v60"/><path d="M70 135 l30 -30 l30 30z M170 135 l30 -30 l30 30z M270 135 l30 -30 l30 30z" fill="#6C47F5"/><rect x="40" y="215" width="320" height="85" fill="#C9A77C"/></g>',
+    ),
+    workPhoto(
+      'work-3',
+      null,
+      '#E4F5E9',
+      '<rect y="230" width="400" height="70" fill="#B98F62"/><rect x="130" y="70" width="140" height="120" rx="14" fill="#fff" stroke="#111114" stroke-width="6"/><circle cx="175" cy="130" r="9" fill="#111114"/><circle cx="225" cy="130" r="9" fill="#111114"/>',
+    ),
+  ],
+  'pro-2': [
+    workPhoto(
+      'work-4',
+      'Pintura de sala, 2 dias',
+      '#C7B8FF',
+      '<rect y="230" width="400" height="70" fill="#C9A77C"/><rect x="70" y="150" width="190" height="90" rx="18" fill="#FFD23F" stroke="#111114" stroke-width="6"/><rect x="290" y="60" width="70" height="90" fill="#fff" stroke="#111114" stroke-width="6"/>',
+    ),
+    workPhoto(
+      'work-5',
+      'Textura na fachada',
+      '#A9E4FF',
+      '<rect x="60" y="100" width="280" height="200" fill="#FFB8A2" stroke="#111114" stroke-width="6"/><path d="M40 105 L200 25 L360 105z" fill="#C8312B" stroke="#111114" stroke-width="6"/><rect x="170" y="190" width="60" height="110" fill="#fff" stroke="#111114" stroke-width="6"/>',
+    ),
+    workPhoto(
+      'work-6',
+      'Quarto de bebê',
+      '#B9F2D0',
+      '<rect y="230" width="400" height="70" fill="#E0C49E"/><path d="M0 120 h400" stroke="#fff" stroke-width="14"/><rect x="120" y="160" width="160" height="85" fill="#fff" stroke="#111114" stroke-width="6"/><path d="M150 160 v85 M185 160 v85 M220 160 v85 M250 160 v85" stroke="#111114" stroke-width="5"/>',
+    ),
+    workPhoto(
+      'work-7',
+      'Portão com esmalte novo',
+      '#F3EBDD',
+      '<rect x="60" y="70" width="280" height="200" fill="#5433D6" stroke="#111114" stroke-width="6"/><path d="M110 70 v200 M160 70 v200 M200 70 v200 M240 70 v200 M290 70 v200" stroke="#111114" stroke-width="5"/>',
+    ),
+  ],
+};
+const myWork: WorkPhoto[] = [];
+let workCount = 0;
+
 /** Where the sample orders and services happen. */
 const SAMPLE_ADDRESS: Address = {
   id: 'addr-1',
@@ -129,6 +186,9 @@ const demoCity = (cityId: unknown): City | undefined => {
   const a = addresses.find((x) => x.cityId === cityId);
   return DEMO_CITIES.find((c) => c.id === cityId) ?? (a && a.state ? { id: a.cityId, name: a.city, state: a.state } : undefined);
 };
+
+/** When the demo user can send another feedback. */
+let feedbackNextAt: string | null = null;
 
 /** The demo user's own addresses: empty until the sign-up asks for the first one. */
 const addresses: Address[] = [];
@@ -1091,6 +1151,7 @@ const myProfessional = () => ({
   createdAt: hours(-24 * 400),
   categories: myCategories.map((s) => ({ category: cat(s) })),
   metrics: { averageRating: 4.8, ratingCount: 2 },
+  workPhotos: [...myWork],
   completedBookings: 14,
   keptPercent: 93,
 });
@@ -1221,6 +1282,7 @@ function profile(id: string): ProfessionalProfile {
     createdAt: hours(p.count ? -24 * 400 : -24 * 10),
     categories: p.slugs.map((s) => ({ category: cat(s) })),
     metrics: p.rating ? { averageRating: p.rating, ratingCount: p.count } : null,
+    workPhotos: demoWork[p.id] ?? [],
     reviews: p.count
       ? [
           {
@@ -1445,6 +1507,15 @@ const routes: [string, RegExp, Handler][] = [
       return { blocked: false };
     },
   ],
+  ['GET', /^\/feedback\/me$/, () => ({ nextAt: feedbackNextAt })],
+  [
+    'POST',
+    /^\/feedback$/,
+    () => {
+      feedbackNextAt = new Date(Date.now() + 24 * 3600_000).toISOString();
+      return { sent: true };
+    },
+  ],
   ['GET', /^\/users\/me\/reports$/, () => myReports],
   [
     'POST',
@@ -1653,6 +1724,32 @@ const routes: [string, RegExp, Handler][] = [
     },
   ],
   ['GET', /^\/professionals\/me$/, () => myProfessional()],
+  ['POST', /^\/professionals\/me\/work-photos\/upload-url$/, () => ({ path: 'demo/work.jpg', uploadUrl: 'demo://upload' })],
+  [
+    'POST',
+    /^\/professionals\/me\/work-photos$/,
+    (_m, b) => {
+      const added = { id: `my-work-${++workCount}`, caption: b.caption ?? null, thumbUrl: b.demoPhotoUri, url: b.demoPhotoUri };
+      myWork.push(added);
+      return added;
+    },
+  ],
+  [
+    'PATCH',
+    /^\/professionals\/me\/work-photos\/([^/]+)$/,
+    (m, b) => {
+      const i = myWork.findIndex((w) => w.id === m[1]);
+      return (myWork[i] = { ...myWork[i], caption: b.caption || null });
+    },
+  ],
+  [
+    'DELETE',
+    /^\/professionals\/me\/work-photos\/([^/]+)$/,
+    (m) => {
+      myWork.splice(0, myWork.length, ...myWork.filter((w) => w.id !== m[1]));
+      return { deleted: true };
+    },
+  ],
   [
     'PATCH',
     /^\/professionals\/me$/,

@@ -10,6 +10,7 @@ import { BookingsModule } from './modules/bookings/bookings.module';
 import { CategoriesModule } from './modules/categories/categories.module';
 import { CitiesModule } from './modules/cities/cities.module';
 import { ConversationsModule } from './modules/conversations/conversations.module';
+import { FeedbackModule } from './modules/feedback/feedback.module';
 import { LegalModule } from './modules/legal/legal.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
@@ -44,6 +45,7 @@ import { RealtimeModule } from './realtime/realtime.module';
     ConversationsModule,
     SubscriptionsModule,
     SafetyModule,
+    FeedbackModule,
     AdminModule,
     JobsModule,
   ],

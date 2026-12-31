@@ -95,6 +95,9 @@ export class SafetyService {
     const photoPaths = ownReportPhotos(userId, dto.photoPaths);
     const target = await this.prisma.user.count({ where: { id: targetId } });
     if (!target) throw new NotFoundException('User not found');
+    const workPhotoId = dto.reason === 'WORK_PHOTO' ? dto.workPhotoId : undefined;
+    if (workPhotoId && !(await this.prisma.workPhoto.count({ where: { id: workPhotoId, professionalId: targetId } })))
+      throw new NotFoundException({ message: 'Esta foto não está mais no perfil.', code: 'work_photo_gone' });
     const report = await this.prisma.$transaction(async (tx) => {
       // One report of this author at a time, so two quick taps do not open two.
       await RowLocks.client(tx, userId);
@@ -103,7 +106,7 @@ export class SafetyService {
         throw new ConflictException({ message: 'Você já denunciou esta pessoa, e estamos analisando.', code: 'report_open' });
       }
       return tx.report.create({
-        data: { authorId: userId, targetId, reason: dto.reason, details: dto.details?.trim() || null, photoPaths },
+        data: { authorId: userId, targetId, reason: dto.reason, details: dto.details?.trim() || null, photoPaths, workPhotoId },
         select: { id: true, reason: true, status: true, createdAt: true },
       });
     });
