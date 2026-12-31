@@ -101,7 +101,6 @@ export function BookingScreen() {
         stopped: fell,
       }}
       onRefresh={() => booking.refetch()}
-      refreshing={booking.isRefetching}
     >
       {canCancel && cancelling ? (
         <CancelService booking={b} isPro={isPro} other={first} late={late} onClose={() => setCancelling(false)} />

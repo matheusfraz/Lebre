@@ -1,7 +1,7 @@
 import { CalendarCheck, MessageCircle, type LucideIcon } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AppText, FittedText } from '@/components';
-import { border, colors, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 export type ChatTab = 'messages' | 'services';
 
@@ -45,9 +45,7 @@ function Tab({ icon: Icon, label, count = 0, on, onPress }: TabProps) {
         alignItems: 'center',
         justifyContent: 'center',
         gap: 7,
-        borderRadius: 14,
-        borderWidth: border.width,
-        borderColor: border.color,
+        borderRadius: 22,
         backgroundColor: on ? colors.yellow : colors.purpleDark,
         opacity: pressed && !on ? 0.8 : 1,
       })}

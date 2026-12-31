@@ -67,8 +67,6 @@ export function Avatar({ name, photoUrl, size = 64, round, tint, deleted }: Avat
     width: size,
     height: size,
     borderRadius: round ? size / 2 : Math.min(radius.lg, size * 0.3),
-    borderWidth: 2.5,
-    borderColor: colors.ink,
   };
   if (deleted) {
     return (

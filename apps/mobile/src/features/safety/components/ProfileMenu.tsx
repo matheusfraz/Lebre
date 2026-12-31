@@ -68,12 +68,12 @@ export function ProfileMenu({ person, self }: ProfileMenuProps) {
 
   return (
     <>
-      <IconButton round size={PROFILE_BUTTON} icon={MoreHorizontal} label="Mais opções" onPress={() => setOpen(true)} />
+      <IconButton size={PROFILE_BUTTON} icon={MoreHorizontal} label="Mais opções" onPress={() => setOpen(true)} />
       <Modal visible={open} transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
         <View style={{ flex: 1, justifyContent: 'flex-end' }}>
           <Pressable
             onPress={close}
-            style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(17,17,20,0.55)' }]}
+            style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(24,14,66,0.5)' }]}
             accessibilityLabel="Fechar"
           />
           <SafeAreaView
@@ -82,9 +82,6 @@ export function ProfileMenu({ person, self }: ProfileMenuProps) {
               backgroundColor: colors.lavender,
               borderTopLeftRadius: radius.xl,
               borderTopRightRadius: radius.xl,
-              borderWidth: 2.5,
-              borderBottomWidth: 0,
-              borderColor: colors.ink,
               width: '100%',
               maxWidth: 720,
               alignSelf: 'center',
@@ -116,8 +113,6 @@ export function ProfileMenu({ person, self }: ProfileMenuProps) {
 
 const groupStyle = {
   backgroundColor: colors.white,
-  borderWidth: 2.5,
-  borderColor: colors.ink,
   borderRadius: radius.lg,
   overflow: 'hidden',
 } as const;
@@ -146,7 +141,7 @@ function MenuRow({
         gap: spacing.md,
         paddingVertical: spacing.lg,
         paddingHorizontal: spacing.lg,
-        borderTopWidth: first ? 0 : 2,
+        borderTopWidth: first ? 0 : 1,
         borderColor: colors.gridLine,
         backgroundColor: pressed ? colors.lavender : 'transparent',
       })}

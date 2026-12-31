@@ -82,8 +82,6 @@ function Favorite({ pro }: { pro: FavoriteProfessional }) {
             width: 26,
             height: 26,
             borderRadius: 13,
-            borderWidth: 2,
-            borderColor: colors.ink,
             backgroundColor: colors.white,
             alignItems: 'center',
             justifyContent: 'center',
@@ -101,8 +99,6 @@ function Favorite({ pro }: { pro: FavoriteProfessional }) {
           gap: 3,
           paddingHorizontal: 7,
           borderRadius: radius.pill,
-          borderWidth: 2,
-          borderColor: colors.ink,
           backgroundColor: colors.yellow,
         }}
       >

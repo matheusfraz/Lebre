@@ -35,7 +35,7 @@ export function ConfirmPhoneScreen() {
           color={colors.category.mint}
           contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}
         >
-          <BadgeCheck size={28} color={colors.ink} fill={colors.yellow} strokeWidth={2} />
+          <BadgeCheck size={28} color={colors.white} fill={colors.purple} strokeWidth={2} />
           <View style={{ flex: 1 }}>
             <AppText variant="h3">{maskPhoneBR(me.phone ?? '')}</AppText>
             <AppText variant="small">Celular confirmado. Se trocar de número em "Editar perfil", confirme o novo aqui.</AppText>

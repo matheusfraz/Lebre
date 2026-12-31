@@ -1,8 +1,8 @@
 import { BOOKING_CAP, type Plan, type Subscription } from '@lebre/shared';
 import { router } from 'expo-router';
 import { Check, CreditCard, QrCode } from 'lucide-react-native';
-import { Alert, Pressable, View } from 'react-native';
-import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker } from '@/components';
+import { Alert, View } from 'react-native';
+import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, SectionHeader, Sticker, Tappable } from '@/components';
 import { colors, spacing } from '@/theme';
 import { paymentsOffered } from '../availability';
 import { useCancelSubscription, useChangePlan, useSubscription } from '../api';
@@ -221,7 +221,7 @@ export function SubscriptionScreen() {
                 : 'Seu plano';
         const locked = current || !!paidUntil;
         return (
-          <Pressable
+          <Tappable
             key={p.plan}
             onPress={() => !locked && change.mutate(p.plan)}
             disabled={locked || change.isPending}
@@ -248,7 +248,7 @@ export function SubscriptionScreen() {
                 </View>
               ))}
             </Sticker>
-          </Pressable>
+          </Tappable>
         );
       })}
       {change.error && <AppText color={colors.danger}>{change.error.message}</AppText>}

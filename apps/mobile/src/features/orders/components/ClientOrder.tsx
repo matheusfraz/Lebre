@@ -8,7 +8,7 @@ import { useBookings } from '@/features/bookings/api';
 import { useAcceptQuote, useDismissQuotes, useQuotes, useRejectQuote } from '@/features/quotes/api';
 import { isActiveQuote, QuoteCard } from '@/features/quotes/components/QuoteCard';
 import { firstName, formatClock, isDeleted, personName, timeAgo, timeLeft, wantedBy } from '@/lib/format';
-import { border, colors, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 import { useDemandAlert, useReopenOrder } from '../api';
 import { serviceOf, stepsOf } from '../service';
 import { CancelOrderBox } from './CancelOrderBox';
@@ -18,7 +18,6 @@ import { ReopenButton } from './ReopenButton';
 interface ClientOrderProps {
   order: OrderDetail;
   refetch: () => Promise<unknown>;
-  refreshing: boolean;
 }
 
 /**
@@ -26,7 +25,7 @@ interface ClientOrderProps {
  * of the one professional it was sent to. From the accepted quote on, the screen of its service takes over. One that ended
  * can be reopened, for every professional of the category in the city.
  */
-export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps) {
+export function ClientOrder({ order: o, refetch }: ClientOrderProps) {
   const quotes = useQuotes(o.id, true);
   const bookings = useBookings('client');
   const accept = useAcceptQuote(o.id);
@@ -172,7 +171,6 @@ export function ClientOrder({ order: o, refetch, refreshing }: ClientOrderProps)
       title={o.category.name}
       steps={{ labels: stepsOf(o.type), current: looking || stopped ? 1 : 2, icon, stopped }}
       onRefresh={() => Promise.all([refetch(), quotes.refetch()])}
-      refreshing={refreshing}
     >
       {quotes.isLoading || (!looking && bookings.isLoading) ? (
         <Loading />
@@ -281,8 +279,6 @@ function Deadline({ from, until }: { from: string; until: string }) {
         style={{
           height: 14,
           borderRadius: 7,
-          borderWidth: 2,
-          borderColor: border.color,
           backgroundColor: colors.white,
           overflow: 'hidden',
         }}

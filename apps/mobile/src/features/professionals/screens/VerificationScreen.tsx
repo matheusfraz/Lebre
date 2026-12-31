@@ -253,15 +253,13 @@ function PhotoTile({ slot, uri, onPress }: { slot: (typeof SLOTS)[number]; uri?:
         }}
       >
         {uri ? (
-          <Image source={{ uri }} style={{ width: 64, height: 64, borderRadius: radius.sm, borderWidth: 2, borderColor: colors.ink }} />
+          <Image source={{ uri }} style={{ width: 64, height: 64, borderRadius: radius.sm }} />
         ) : (
           <View
             style={{
               width: 64,
               height: 64,
               borderRadius: radius.sm,
-              borderWidth: 2,
-              borderColor: colors.ink,
               backgroundColor: colors.lavender,
               alignItems: 'center',
               justifyContent: 'center',
@@ -289,7 +287,7 @@ function PhotoTile({ slot, uri, onPress }: { slot: (typeof SLOTS)[number]; uri?:
 function UnderReview({ afterSignup }: { afterSignup: boolean }) {
   const { reloadMe } = useSession();
   return (
-    <Screen onRefresh={() => reloadMe()} refreshing={false}>
+    <Screen onRefresh={() => reloadMe()}>
       <Header title="Verificar identidade" back={!afterSignup} />
       <Sticker color={colors.purpleSoft} contentStyle={{ padding: spacing.xl, gap: spacing.sm, alignItems: 'center' }}>
         <Clock size={40} color={colors.ink} strokeWidth={2.25} />

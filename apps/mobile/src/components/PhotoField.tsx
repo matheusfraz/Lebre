@@ -22,10 +22,7 @@ export function PhotoField({ photos, onChange, max }: { photos: string[]; onChan
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
       {photos.map((uri) => (
         <View key={uri}>
-          <Image
-            source={{ uri }}
-            style={{ width: SIZE, height: SIZE, borderRadius: radius.md, borderWidth: 2.5, borderColor: colors.ink }}
-          />
+          <Image source={{ uri }} style={{ width: SIZE, height: SIZE, borderRadius: radius.md }} />
           <Pressable
             onPress={() => onChange(photos.filter((x) => x !== uri))}
             accessibilityRole="button"
@@ -44,9 +41,9 @@ export function PhotoField({ photos, onChange, max }: { photos: string[]; onChan
               width: SIZE,
               height: SIZE,
               borderRadius: radius.md,
-              borderWidth: 2.5,
+              borderWidth: 2,
               borderStyle: 'dashed',
-              borderColor: colors.ink,
+              borderColor: colors.control,
               alignItems: 'center',
               justifyContent: 'center',
               backgroundColor: colors.white,

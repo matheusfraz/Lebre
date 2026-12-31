@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Check, Plus } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
-import { AppText, Badge, Button, EmptyState, Header, Loading, Screen, Sticker } from '@/components';
+import { View } from 'react-native';
+import { AppText, Badge, Button, EmptyState, Header, Loading, Screen, Sticker, Tappable } from '@/components';
 import { goBack } from '@/lib/navigation';
 import { colors, spacing } from '@/theme';
 import { AddressIcon } from '../components/AddressIcon';
@@ -38,7 +38,7 @@ export function AddressPickerScreen() {
         addresses.data.map((a) => {
           const selected = a.id === current?.id;
           return (
-            <Pressable key={a.id} onPress={() => pick(a.id)} accessibilityRole="radio" accessibilityState={{ checked: selected }}>
+            <Tappable key={a.id} onPress={() => pick(a.id)} accessibilityRole="radio" accessibilityState={{ checked: selected }}>
               <Sticker
                 color={selected ? colors.yellowSoft : colors.white}
                 contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}
@@ -55,7 +55,7 @@ export function AddressPickerScreen() {
                 </View>
                 {selected && <Check size={24} color={colors.ink} strokeWidth={3} />}
               </Sticker>
-            </Pressable>
+            </Tappable>
           );
         })
       )}

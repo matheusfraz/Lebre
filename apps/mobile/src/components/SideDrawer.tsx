@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { Animated, Modal, PanResponder, Platform, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
-import { border, colors } from '@/theme';
+import { colors, HERO_RADIUS } from '@/theme';
 
 /** The screen behind stays in sight, wide enough to tap. */
 const SLIVER = 46;
@@ -57,7 +57,7 @@ export function SideDrawer({ open, onClose, onClosed, children }: SideDrawerProp
       <Animated.View
         style={[
           StyleSheet.absoluteFill,
-          { backgroundColor: 'rgba(17,17,20,0.65)', opacity: x.interpolate({ inputRange: [0, width], outputRange: [1, 0] }) },
+          { backgroundColor: 'rgba(24,14,66,0.55)', opacity: x.interpolate({ inputRange: [0, width], outputRange: [1, 0] }) },
         ]}
       >
         <Pressable onPress={onClose} style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Fechar" />
@@ -72,8 +72,9 @@ export function SideDrawer({ open, onClose, onClosed, children }: SideDrawerProp
           right: 0,
           width,
           backgroundColor: colors.white,
-          borderLeftWidth: border.width,
-          borderColor: border.color,
+          borderTopLeftRadius: HERO_RADIUS,
+          borderBottomLeftRadius: HERO_RADIUS,
+          overflow: 'hidden',
           transform: [{ translateX: x }],
         }}
       >

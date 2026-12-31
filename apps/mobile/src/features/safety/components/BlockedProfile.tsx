@@ -8,7 +8,7 @@ import { ProfilePage } from '@/features/profile/components/ProfilePage';
  */
 export function BlockedProfile() {
   return (
-    <ProfilePage plain>
+    <ProfilePage>
       <EmptyState
         title="Você bloqueou esta pessoa"
         message="Para ver o perfil de novo, desbloqueie em Usuários bloqueados."

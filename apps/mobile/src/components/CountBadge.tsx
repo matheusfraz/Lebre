@@ -14,8 +14,6 @@ export function CountBadge({ count, size = 19 }: { count: number | string; size?
         height: size,
         paddingHorizontal: 4,
         borderRadius: size / 2,
-        borderWidth: 2,
-        borderColor: colors.ink,
         backgroundColor: colors.category.coral,
         alignItems: 'center',
         justifyContent: 'center',

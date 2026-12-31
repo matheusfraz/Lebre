@@ -19,7 +19,7 @@ export default function TabsLayout() {
   const unread = chats.data?.filter((c) => !c.blockedByMe && isUnread(c, me?.id)).length || undefined;
   return (
     <>
-      <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
+      <Tabs screenOptions={{ headerShown: false, animation: 'fade' }} tabBar={(props) => <TabBar {...props} />}>
         <Tabs.Screen name="home" options={{ title: 'Início' }} />
         <Tabs.Screen name="orders" options={{ title: 'Pedidos' }} />
         <Tabs.Screen name="work" options={{ title: 'Trabalho', href: pro ? undefined : null, tabBarBadge: waiting }} />

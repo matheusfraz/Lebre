@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
-import { border, colors } from '@/theme';
+import { colors } from '@/theme';
 import { AppText } from './AppText';
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -52,8 +52,6 @@ export function DayMark({ color = colors.yellow, onColor = colors.ink, children 
         minWidth: 20,
         height: 20,
         borderRadius: 10,
-        borderWidth: 2,
-        borderColor: border.color,
         backgroundColor: color,
         alignItems: 'center',
         justifyContent: 'center',

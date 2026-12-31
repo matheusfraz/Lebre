@@ -37,11 +37,10 @@ export function ConversationsScreen() {
         )
       }
       onRefresh={() => list.refetch()}
-      refreshing={list.isRefetching}
     >
       {chats.length ? (
         <>
-          <ListCard shadow top={titleBar(unread.length ? 'Esperando você' : 'Já lidas', unread.length || read.length)}>
+          <ListCard shadow top={titleBar(unread.length > 0, unread.length || read.length)}>
             {rows(unread.length ? unread : read)}
           </ListCard>
           {unread.length > 0 && read.length > 0 && (
@@ -69,16 +68,15 @@ export function ConversationsScreen() {
   );
 }
 
-const titleBar = (title: string, count: number) => ({
-  color: colors.purple,
+/** Yellow while someone waits for an answer, as an order that waits for a choice. */
+const titleBar = (waiting: boolean, count: number) => ({
+  color: waiting ? colors.yellow : colors.purpleLight,
   content: (
     <>
-      <AppText variant="label" color={colors.white} style={{ flex: 1 }}>
-        {title}
+      <AppText variant="label" style={{ flex: 1 }}>
+        {waiting ? 'Esperando você' : 'Já lidas'}
       </AppText>
-      <AppText variant="label" color={colors.white}>
-        {count}
-      </AppText>
+      <AppText variant="label">{count}</AppText>
     </>
   ),
 });

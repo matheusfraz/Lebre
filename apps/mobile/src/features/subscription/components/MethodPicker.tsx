@@ -1,7 +1,7 @@
 import type { BillingMethod } from '@lebre/shared';
 import { CreditCard, QrCode, type LucideIcon } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
-import { AppText, Sticker } from '@/components';
+import { View } from 'react-native';
+import { AppText, Sticker, Tappable } from '@/components';
 import { colors, spacing } from '@/theme';
 
 const OPTIONS: { method: BillingMethod; icon: LucideIcon; title: string; detail: string }[] = [
@@ -18,7 +18,7 @@ export function MethodPicker({ value, onChange }: { value: BillingMethod; onChan
         {OPTIONS.map(({ method, icon: Icon, title, detail }) => {
           const selected = value === method;
           return (
-            <Pressable
+            <Tappable
               key={method}
               onPress={() => onChange(method)}
               accessibilityRole="radio"
@@ -33,7 +33,7 @@ export function MethodPicker({ value, onChange }: { value: BillingMethod; onChan
                   {detail}
                 </AppText>
               </Sticker>
-            </Pressable>
+            </Tappable>
           );
         })}
       </View>

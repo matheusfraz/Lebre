@@ -11,8 +11,6 @@ export function AddressIcon({ label, selected }: { label: string | null; selecte
         width: 40,
         height: 40,
         borderRadius: radius.sm,
-        borderWidth: 2,
-        borderColor: colors.ink,
         backgroundColor: selected ? colors.yellow : colors.lavender,
         alignItems: 'center',
         justifyContent: 'center',

@@ -69,8 +69,6 @@ export function FreeAccessScreen() {
                 width: 36,
                 height: 36,
                 borderRadius: 10,
-                borderWidth: 2,
-                borderColor: colors.ink,
                 backgroundColor: colors.yellow,
                 alignItems: 'center',
                 justifyContent: 'center',

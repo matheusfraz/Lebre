@@ -33,8 +33,6 @@ export function PhotoGallery({ photos }: PhotoGalleryProps) {
                 width: 96,
                 height: 96,
                 borderRadius: radius.md,
-                borderWidth: 2.5,
-                borderColor: colors.ink,
                 backgroundColor: colors.lavender,
               }}
             />

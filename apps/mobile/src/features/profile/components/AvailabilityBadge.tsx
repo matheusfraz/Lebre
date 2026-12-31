@@ -1,5 +1,4 @@
 import type { ProfessionalStatus } from '@lebre/shared';
-import { Briefcase } from 'lucide-react-native';
 import { Badge } from '@/components';
 import { colors } from '@/theme';
 
@@ -10,12 +9,7 @@ const AVAILABILITY = {
   SUSPENDED: { label: 'Indisponível', color: colors.gridLine, dotColor: colors.subtle },
 } as const;
 
-/** "Profissional" and whether they take new services now, once that is loaded. */
-export function ProfessionalBadges({ status }: { status: ProfessionalStatus | undefined }) {
-  return (
-    <>
-      <Badge label="Profissional" color={colors.yellowSoft} icon={Briefcase} />
-      {status && <Badge {...AVAILABILITY[status]} />}
-    </>
-  );
+/** Whether a professional takes new services now, once that is loaded. */
+export function AvailabilityBadge({ status }: { status: ProfessionalStatus | undefined }) {
+  return status ? <Badge {...AVAILABILITY[status]} /> : null;
 }

@@ -10,7 +10,8 @@ import { ProfileMenu } from '@/features/safety/components/ProfileMenu';
 import { colors } from '@/theme';
 import { usePublicProfile } from '../api';
 import { ProfileCard } from '../components/ProfileCard';
-import { ClientRatingNote, ProfileNumbers } from '../components/ProfileNumbers';
+import { ProfileHeader } from '../components/ProfileHeader';
+import { ClientRatingNote } from '../components/ProfileNumbers';
 import { PROFILE_BUTTON, ProfilePage } from '../components/ProfilePage';
 
 /**
@@ -26,21 +27,21 @@ export function PublicProfileScreen() {
 
   if (isLoading)
     return (
-      <ProfilePage plain>
+      <ProfilePage>
         <Loading />
       </ProfilePage>
     );
   // A deleted account, or someone who blocked me, answers 404. The text does not say which.
   if (error instanceof ApiError && error.status === 404) {
     return (
-      <ProfilePage plain>
+      <ProfilePage>
         <EmptyState title="Perfil indisponível" message="Este perfil não está mais disponível no Lebre." />
       </ProfilePage>
     );
   }
   if (error || !user)
     return (
-      <ProfilePage plain>
+      <ProfilePage>
         <ErrorState error={error} onRetry={() => refetch()} />
       </ProfilePage>
     );
@@ -56,11 +57,19 @@ export function PublicProfileScreen() {
 
   return (
     <ProfilePage
+      header={
+        <ProfileHeader
+          name={user.name}
+          photoUrl={user.photoUrl}
+          city={city || null}
+          since={user.createdAt}
+          badge={<Badge label="Cliente" color={colors.white} />}
+        />
+      }
       actions={
         <>
           {chat && !chat.blocked && (
             <IconButton
-              round
               size={PROFILE_BUTTON}
               icon={MessageCircle}
               label="Mandar mensagem"
@@ -74,15 +83,7 @@ export function PublicProfileScreen() {
         </>
       }
     >
-      <ProfileCard
-        name={user.name}
-        photoUrl={user.photoUrl}
-        rating={rating}
-        city={city || null}
-        badges={<Badge label="Cliente" color={colors.white} />}
-      />
-
-      <ProfileNumbers professional={false} done={user.completedAsClient} kept={user.clientKeptPercent} since={user.createdAt} />
+      <ProfileCard professional={false} rating={rating} done={user.completedAsClient} />
 
       <ClientRatingNote rating={rating} />
     </ProfilePage>

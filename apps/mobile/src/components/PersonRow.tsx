@@ -36,7 +36,7 @@ export function PersonRow({ name, photoUrl, deleted, verified, rating, value, on
               <AppText variant="h3" numberOfLines={1} style={{ flexShrink: 1 }} color={deleted ? colors.muted : undefined}>
                 {name}
               </AppText>
-              {verified && <BadgeCheck size={18} color={colors.ink} fill={colors.yellow} strokeWidth={2} />}
+              {verified && <BadgeCheck size={18} color={colors.white} fill={colors.purple} strokeWidth={2} />}
             </View>
             {value && (
               <AppText variant="h2" color={colors.purple}>
@@ -47,7 +47,7 @@ export function PersonRow({ name, photoUrl, deleted, verified, rating, value, on
           <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.sm }}>
             {rating && (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Star size={14} color={colors.ink} fill={colors.yellow} strokeWidth={2} />
+                <Star size={14} color={colors.star} fill={colors.star} strokeWidth={2} />
                 <AppText variant="small" style={{ fontWeight: '800' }}>
                   {formatRating(rating.average)}
                 </AppText>

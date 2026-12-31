@@ -5,6 +5,10 @@ import { border, colors } from '@/theme';
 
 /** Yellow ring around the photo. */
 const RING = 6;
+const CAMERA = 40;
+
+const circle = (size: number) =>
+  ({ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }) as const;
 
 interface ProfilePhotoProps {
   name: string | null;
@@ -16,22 +20,17 @@ interface ProfilePhotoProps {
   busy?: boolean;
 }
 
-/** The photo at the top of a profile, in a yellow ring. */
+/** The photo at the top of a profile, in a yellow ring with the black outline of the brand. */
 export function ProfilePhoto({ name, photoUrl, size, onPress, busy }: ProfilePhotoProps) {
+  const inside = size - 2 * border.width;
   const photo = (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        borderWidth: border.width,
-        borderColor: border.color,
-        backgroundColor: colors.yellow,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Avatar name={name} photoUrl={photoUrl} size={size - 2 * (RING + border.width)} round />
+    // The outlines are black circles behind, not borders: over a photo, a border leaves a white thread on the iPhone.
+    <View style={[circle(size), { backgroundColor: border.color }]}>
+      <View style={[circle(inside), { backgroundColor: colors.yellow }]}>
+        <View style={[circle(inside - 2 * RING), { backgroundColor: border.color }]}>
+          <Avatar name={name} photoUrl={photoUrl} size={inside - 2 * (RING + border.width)} round />
+        </View>
+      </View>
     </View>
   );
   if (!onPress) return photo;
@@ -42,22 +41,10 @@ export function ProfilePhoto({ name, photoUrl, size, onPress, busy }: ProfilePho
       accessibilityLabel={photoUrl ? 'Trocar foto de perfil' : 'Adicionar foto de perfil'}
     >
       {photo}
-      <View
-        style={{
-          position: 'absolute',
-          right: -5,
-          top: 2,
-          width: 34,
-          height: 34,
-          borderRadius: 17,
-          borderWidth: border.width,
-          borderColor: border.color,
-          backgroundColor: colors.white,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {busy ? <ActivityIndicator size="small" color={colors.ink} /> : <Camera size={16} color={colors.ink} strokeWidth={2.5} />}
+      <View style={[circle(CAMERA), { position: 'absolute', right: 0, bottom: 0, backgroundColor: border.color }]}>
+        <View style={[circle(CAMERA - 2 * border.width), { backgroundColor: colors.star }]}>
+          {busy ? <ActivityIndicator size="small" color={colors.ink} /> : <Camera size={18} color={colors.ink} strokeWidth={2.5} />}
+        </View>
       </View>
     </Pressable>
   );

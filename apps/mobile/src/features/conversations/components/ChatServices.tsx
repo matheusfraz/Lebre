@@ -2,7 +2,17 @@ import { formatBRL, type BookingSummary } from '@lebre/shared';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { RefreshControl, ScrollView } from 'react-native';
-import { CategoryCircle, EmptyState, ErrorState, ListCard, ListRow, Loading, PAGE_MARGIN, SectionHeader } from '@/components';
+import {
+  CategoryCircle,
+  EmptyState,
+  ErrorState,
+  ListCard,
+  ListRow,
+  Loading,
+  PAGE_MARGIN,
+  SectionHeader,
+  usePulledRefresh,
+} from '@/components';
 import { NextService } from '@/features/bookings/components/NextService';
 import { accents } from '@/features/bookings/components/Schedule';
 import { isOpen, nextService, type Side } from '@/features/bookings/schedule';
@@ -11,6 +21,7 @@ import { colors, spacing } from '@/theme';
 
 /** The services between the two people of a chat: the next one, the others still booked, and the ones that are over. */
 export function ChatServices({ services, side }: { services: UseQueryResult<BookingSummary[]>; side: Side }) {
+  const { refreshing, onRefresh } = usePulledRefresh(services.refetch);
   const all = services.data ?? [];
   const next = nextService(all, side);
   const booked = all.filter((b) => b !== next && isOpen(b, side)).sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart));
@@ -19,9 +30,7 @@ export function ChatServices({ services, side }: { services: UseQueryResult<Book
   return (
     <ScrollView
       contentContainerStyle={{ flexGrow: 1, padding: PAGE_MARGIN, paddingBottom: spacing.xxl, gap: spacing.lg }}
-      refreshControl={
-        <RefreshControl refreshing={services.isRefetching} onRefresh={() => void services.refetch()} tintColor={colors.ink} />
-      }
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.ink} />}
     >
       {services.isLoading ? (
         <Loading />

@@ -2,7 +2,7 @@ import type { BookingDetail } from '@lebre/shared';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, Button, Sticker, TextField } from '@/components';
-import { border, colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 import { useCancelBooking } from '../api';
 
 const OTHER = 'Outro motivo';
@@ -49,7 +49,7 @@ export function CancelService({ booking: b, isPro, other, late, onClose }: Cance
               hitSlop={6}
               style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
             >
-              <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: border.width, borderColor: border.color, padding: 3 }}>
+              <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: colors.control, padding: 3 }}>
                 {chosen === r && <View style={{ flex: 1, borderRadius: 8, backgroundColor: colors.purple }} />}
               </View>
               <AppText variant="label" style={{ flex: 1 }}>

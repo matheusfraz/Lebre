@@ -2,7 +2,7 @@ import { Check } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components';
 import { formatClock, formatDay, weekdayOf } from '@/lib/format';
-import { border, colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 
 interface StartOptionsProps {
   starts: string[];
@@ -19,16 +19,13 @@ export function StartOptions({ starts, picked, onPick, disabled }: StartOptionsP
   return (
     <View style={{ gap: 10 }}>
       <AppText variant="label">{onPick ? 'Escolha o dia e a hora' : 'Dias e horas oferecidos'}</AppText>
-      {/* The outline is a black shape behind, not a border, which would leave a thin line around the color of the picked one. */}
       <View
         accessibilityRole={onPick && 'radiogroup'}
-        style={{ padding: border.width, borderRadius: radius.md, backgroundColor: border.color }}
+        style={{ borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.lavender }}
       >
-        <View style={{ borderRadius: radius.md - border.width, overflow: 'hidden', backgroundColor: colors.white }}>
-          {starts.map((start, i) => (
-            <Option key={start} start={start} first={i === 0} selected={start === picked} onPick={onPick} disabled={disabled} />
-          ))}
-        </View>
+        {starts.map((start, i) => (
+          <Option key={start} start={start} first={i === 0} selected={start === picked} onPick={onPick} disabled={disabled} />
+        ))}
       </View>
     </View>
   );
@@ -55,9 +52,9 @@ function Option({ start, first, selected, onPick, disabled }: OptionProps) {
         gap: spacing.md,
         minHeight: 48,
         paddingHorizontal: 14,
-        borderTopWidth: first ? 0 : 2,
+        borderTopWidth: first ? 0 : 1,
         borderColor: colors.gridLine,
-        backgroundColor: selected ? colors.purpleLight : pressed ? colors.lavender : colors.white,
+        backgroundColor: selected ? colors.purpleLight : pressed ? colors.purpleSoft : 'transparent',
       })}
     >
       {onPick && (
@@ -66,8 +63,8 @@ function Option({ start, first, selected, onPick, disabled }: OptionProps) {
             width: RADIO,
             height: RADIO,
             borderRadius: RADIO / 2,
-            borderWidth: border.width,
-            borderColor: border.color,
+            borderWidth: 2,
+            borderColor: selected ? colors.purple : colors.control,
             alignItems: 'center',
             justifyContent: 'center',
             backgroundColor: selected ? colors.purple : colors.white,

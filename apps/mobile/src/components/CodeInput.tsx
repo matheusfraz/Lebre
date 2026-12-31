@@ -23,8 +23,8 @@ export function CodeBoxes({ code, length, typing, height, color = colors.yellow 
           style={{
             flex: 1,
             ...(height ? { height } : { aspectRatio: 0.8 }),
-            borderWidth: 2.5,
-            borderColor: colors.ink,
+            borderWidth: 2,
+            borderColor: colors.control,
             borderRadius: radius.md,
             backgroundColor: !typing ? color : i === code.length ? colors.yellowSoft : colors.white,
             alignItems: 'center',

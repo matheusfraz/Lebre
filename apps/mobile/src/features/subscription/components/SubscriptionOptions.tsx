@@ -2,9 +2,9 @@ import type { Store, StoreProduct, Subscription } from '@lebre/shared';
 import { router } from 'expo-router';
 import { CalendarClock, Check, type LucideIcon, RefreshCw, RotateCcw, Settings } from 'lucide-react-native';
 import { useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
-import { AppText, Badge, Button, Sticker } from '@/components';
-import { border, colors, radius, spacing } from '@/theme';
+import { Platform, View } from 'react-native';
+import { AppText, Badge, Button, Sticker, Tappable } from '@/components';
+import { colors, radius, spacing } from '@/theme';
 import { shortDate } from '../dates';
 import { phoneStore } from '../store/phone-store';
 import { useStore } from '../store/useStore';
@@ -187,7 +187,7 @@ interface CardProps {
 function OptionCard({ icon: Icon, title, amount, per, text, badge, selected, onPress }: CardProps) {
   const readOnly = selected === null;
   return (
-    <Pressable
+    <Tappable
       onPress={onPress}
       disabled={readOnly}
       accessibilityRole={readOnly ? undefined : 'radio'}
@@ -201,8 +201,6 @@ function OptionCard({ icon: Icon, title, amount, per, text, badge, selected, onP
               width: 44,
               height: 44,
               borderRadius: radius.sm,
-              borderWidth: border.width,
-              borderColor: colors.ink,
               backgroundColor: selected ? colors.white : colors.purpleSoft,
               alignItems: 'center',
               justifyContent: 'center',
@@ -222,6 +220,6 @@ function OptionCard({ icon: Icon, title, amount, per, text, badge, selected, onP
         </View>
         <AppText variant="small">{text}</AppText>
       </Sticker>
-    </Pressable>
+    </Tappable>
   );
 }

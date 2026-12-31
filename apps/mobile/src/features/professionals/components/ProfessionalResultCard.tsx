@@ -1,8 +1,8 @@
 import { cityLabel, type ProfessionalNameResult } from '@lebre/shared';
 import { router } from 'expo-router';
 import { MapPin, Star } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
-import { AppText, Avatar, Sticker } from '@/components';
+import { View } from 'react-native';
+import { AppText, Avatar, Sticker, Tappable } from '@/components';
 import { formatRating } from '@/lib/format';
 import { categoryStyle, colors, radius, spacing } from '@/theme';
 
@@ -15,7 +15,7 @@ export function ProfessionalResultCard({ pro }: { pro: ProfessionalNameResult })
   // Same rule as the profile: no review yet means "Novo" instead of a rating.
   const isNew = pro.rating === null || pro.ratingCount === 0;
   return (
-    <Pressable
+    <Tappable
       onPress={() => router.push(`/professionals/${pro.id}`)}
       accessibilityRole="button"
       accessibilityLabel={`Ver perfil de ${pro.name}`}
@@ -37,8 +37,6 @@ export function ProfessionalResultCard({ pro }: { pro: ProfessionalNameResult })
               <View
                 style={{
                   backgroundColor: colors.category.mint,
-                  borderWidth: 2,
-                  borderColor: colors.ink,
                   borderRadius: radius.pill,
                   paddingHorizontal: 8,
                   paddingVertical: 1,
@@ -53,7 +51,7 @@ export function ProfessionalResultCard({ pro }: { pro: ProfessionalNameResult })
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
                 accessibilityLabel={`Nota ${formatRating(pro.rating!)}, ${pro.ratingCount} avaliações`}
               >
-                <Star size={15} color={colors.ink} fill={colors.yellow} strokeWidth={2} />
+                <Star size={15} color={colors.star} fill={colors.star} strokeWidth={2} />
                 <AppText variant="small" style={{ fontWeight: '800' }}>
                   {formatRating(pro.rating!)}
                 </AppText>
@@ -75,8 +73,6 @@ export function ProfessionalResultCard({ pro }: { pro: ProfessionalNameResult })
                       alignItems: 'center',
                       gap: 4,
                       backgroundColor: color,
-                      borderWidth: 2,
-                      borderColor: colors.ink,
                       borderRadius: radius.pill,
                       paddingLeft: 6,
                       paddingRight: 9,
@@ -95,6 +91,6 @@ export function ProfessionalResultCard({ pro }: { pro: ProfessionalNameResult })
           )}
         </View>
       </Sticker>
-    </Pressable>
+    </Tappable>
   );
 }

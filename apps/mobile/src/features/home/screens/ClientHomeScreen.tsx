@@ -38,7 +38,6 @@ export function ClientHomeScreen() {
           queryClient.invalidateQueries({ queryKey: keys.favorites }),
         ])
       }
-      refreshing={categories.isRefetching}
     >
       {!searching &&
         (suspension ? (

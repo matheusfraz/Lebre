@@ -39,7 +39,7 @@ export function NotificationRow({ notification: n, onPress }: NotificationRowPro
         gap: spacing.md,
         paddingVertical: 13,
         paddingHorizontal: 14,
-        borderBottomWidth: 2,
+        borderBottomWidth: 1,
         borderColor: colors.purpleSoft,
         backgroundColor: pressed ? colors.lavender : n.unread ? colors.yellowSoft : colors.white,
       })}
@@ -49,8 +49,6 @@ export function NotificationRow({ notification: n, onPress }: NotificationRowPro
           width: 44,
           height: 44,
           borderRadius: 22,
-          borderWidth: 2,
-          borderColor: colors.ink,
           backgroundColor: color,
           alignItems: 'center',
           justifyContent: 'center',

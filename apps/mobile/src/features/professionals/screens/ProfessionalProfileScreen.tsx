@@ -7,10 +7,11 @@ import { ApiError } from '@/lib/api';
 import { colors, spacing } from '@/theme';
 import { useSession } from '@/features/auth/session';
 import { useConversations, useStartConversation } from '@/features/conversations/api';
-import { ProfessionalBadges } from '@/features/profile/components/ProfessionalBadges';
+import { AvailabilityBadge } from '@/features/profile/components/AvailabilityBadge';
 import { ProfileAbout } from '@/features/profile/components/ProfileAbout';
 import { ProfileCard } from '@/features/profile/components/ProfileCard';
-import { AsClientLine, ProfileNumbers } from '@/features/profile/components/ProfileNumbers';
+import { ProfileHeader } from '@/features/profile/components/ProfileHeader';
+import { AsClientLine } from '@/features/profile/components/ProfileNumbers';
 import { PROFILE_BUTTON, ProfilePage } from '@/features/profile/components/ProfilePage';
 import { ProfileReviews } from '@/features/profile/components/ProfileReviews';
 import { BlockedProfile } from '@/features/safety/components/BlockedProfile';
@@ -32,21 +33,21 @@ export function ProfessionalProfileScreen() {
 
   if (isLoading)
     return (
-      <ProfilePage plain>
+      <ProfilePage>
         <Loading />
       </ProfilePage>
     );
   // A deleted account, or someone who blocked me, answers 404. The text does not say which.
   if (error instanceof ApiError && error.status === 404) {
     return (
-      <ProfilePage plain>
+      <ProfilePage>
         <EmptyState title="Perfil indisponível" message="Este perfil não está mais disponível no Lebre." />
       </ProfilePage>
     );
   }
   if (error || !pro)
     return (
-      <ProfilePage plain>
+      <ProfilePage>
         <ErrorState error={error} onRetry={() => refetch()} />
       </ProfilePage>
     );
@@ -61,10 +62,19 @@ export function ProfessionalProfileScreen() {
 
   return (
     <ProfilePage
+      header={
+        <ProfileHeader
+          name={pro.name}
+          photoUrl={pro.photoUrl}
+          verified={!!pro.verifiedAt}
+          city={`Atende em ${cityLabel(pro.city, pro.state)}`}
+          since={pro.createdAt}
+          badge={<AvailabilityBadge status={pro.status} />}
+        />
+      }
       actions={
         <>
           <IconButton
-            round
             size={PROFILE_BUTTON}
             icon={Heart}
             label={favorite ? 'Remover dos favoritos' : 'Favoritar'}
@@ -86,7 +96,6 @@ export function ProfessionalProfileScreen() {
           />
           {!self && (
             <IconButton
-              round
               size={PROFILE_BUTTON}
               icon={MessageCircle}
               label="Mandar mensagem"
@@ -143,17 +152,7 @@ export function ProfessionalProfileScreen() {
         </View>
       }
     >
-      <ProfileCard
-        name={pro.name}
-        photoUrl={pro.photoUrl}
-        rating={rating}
-        city={`Atende em ${cityLabel(pro.city, pro.state)}`}
-        verified={!!pro.verifiedAt}
-        categories={pro.categories.map((c) => c.category)}
-        badges={<ProfessionalBadges status={pro.status} />}
-      />
-
-      <ProfileNumbers professional done={pro.completedBookings} kept={pro.keptPercent} since={pro.createdAt} />
+      <ProfileCard professional rating={rating} done={pro.completedBookings} categories={pro.categories.map((c) => c.category)} />
 
       <ProfileReviews
         reviews={pro.reviews}

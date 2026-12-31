@@ -3,7 +3,7 @@ import { ChevronRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, CategoryCircle, SectionHeader, Sticker } from '@/components';
-import { border, colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 import { OrderModal } from './OrderModal';
 
 interface OrderBriefProps {
@@ -45,8 +45,6 @@ export function OrderBrief({ title, orderId, description, categorySlug, address,
                 width: 50,
                 height: 50,
                 borderRadius: radius.md - 2,
-                borderWidth: border.width,
-                borderColor: border.color,
                 backgroundColor: colors.lavender,
               }}
             />

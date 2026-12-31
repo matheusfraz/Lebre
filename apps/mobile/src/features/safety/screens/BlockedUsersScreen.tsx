@@ -11,7 +11,7 @@ export function BlockedUsersScreen() {
   const { confirmUnblock, busy } = useBlockActions();
 
   return (
-    <Screen onRefresh={() => blocked.refetch()} refreshing={blocked.isRefetching}>
+    <Screen onRefresh={() => blocked.refetch()}>
       <Header title="Usuários bloqueados" />
       {blocked.isLoading ? (
         <Loading />

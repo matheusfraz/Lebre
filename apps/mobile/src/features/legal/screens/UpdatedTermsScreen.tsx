@@ -3,8 +3,8 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { ArrowRight, ChevronRight, EyeOff, FileText, Hand, Handshake, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { AppText, Badge, Button, Screen, Sticker } from '@/components';
+import { View } from 'react-native';
+import { AppText, Badge, Button, Screen, Sticker, Tappable } from '@/components';
 import { meQueryOptions, useSession } from '@/features/auth/session';
 import { queryClient } from '@/lib/query';
 import { colors, radius, spacing } from '@/theme';
@@ -41,8 +41,6 @@ function IconTile({ icon: Icon, color, size = 44 }: { icon: LucideIcon; color: s
         width: size,
         height: size,
         borderRadius: radius.sm,
-        borderWidth: 2,
-        borderColor: colors.ink,
         backgroundColor: color,
         alignItems: 'center',
         justifyContent: 'center',
@@ -56,12 +54,7 @@ function IconTile({ icon: Icon, color, size = 44 }: { icon: LucideIcon; color: s
 /** One document: what it covers in a line, "Atualizado" when it is the one that changed, and a tap opens the full text. */
 function DocumentCard({ item, updated }: { item: (typeof DOCUMENTS)[number]; updated: boolean }) {
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={`Ler ${item.title}`}
-      onPress={() => router.push(`/legal/${item.document}`)}
-      style={({ pressed }) => ({ transform: [{ translateX: pressed ? 2 : 0 }, { translateY: pressed ? 2 : 0 }] })}
-    >
+    <Tappable accessibilityRole="link" accessibilityLabel={`Ler ${item.title}`} onPress={() => router.push(`/legal/${item.document}`)}>
       <Sticker contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
         <IconTile icon={item.icon} color={item.color} />
         <View style={{ flex: 1, gap: spacing.xs }}>
@@ -76,7 +69,7 @@ function DocumentCard({ item, updated }: { item: (typeof DOCUMENTS)[number]; upd
         </View>
         <ChevronRight size={22} color={colors.ink} strokeWidth={2.75} />
       </Sticker>
-    </Pressable>
+    </Tappable>
   );
 }
 

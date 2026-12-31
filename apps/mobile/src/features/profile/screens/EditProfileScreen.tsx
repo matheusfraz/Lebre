@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 import { normalizePhoneBR, PHONE_SMS_VERIFICATION, type City } from '@lebre/shared';
 import { Check, ChevronRight, Phone, Plus, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
-import { AppText, Badge, Button, Header, IconButton, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
+import { Alert, View } from 'react-native';
+import { AppText, Badge, Button, Header, IconButton, Loading, Screen, SectionHeader, Sticker, TextField, Tappable } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { useMyProfessional, useUpdateProfessional, type MyProfessional, type ProfessionalChanges } from '@/features/professionals/api';
 import { CategoryIcons } from '@/features/professionals/components/CategoryIcons';
@@ -150,7 +150,7 @@ function Form({ pro }: { pro: MyProfessional | null }) {
       {pro && (
         <>
           <SectionHeader title="Profissões" />
-          <Pressable onPress={() => router.push('/pro/categories')} accessibilityRole="button" accessibilityLabel="Mudar profissões">
+          <Tappable onPress={() => router.push('/pro/categories')} accessibilityRole="button" accessibilityLabel="Mudar profissões">
             <Sticker contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}>
               <View style={{ flex: 1, gap: spacing.sm }}>
                 {categories.length ? (
@@ -161,7 +161,7 @@ function Form({ pro }: { pro: MyProfessional | null }) {
               </View>
               <ChevronRight size={22} color={colors.ink} />
             </Sticker>
-          </Pressable>
+          </Tappable>
 
           <TextField
             label="Sobre"
@@ -186,7 +186,7 @@ function Form({ pro }: { pro: MyProfessional | null }) {
         hora.
       </AppText>
       {addresses.data?.map((a) => (
-        <Pressable
+        <Tappable
           key={a.id}
           disabled={a.isDefault}
           onPress={() => confirmDefault(a.id, a.text)}
@@ -210,7 +210,7 @@ function Form({ pro }: { pro: MyProfessional | null }) {
             </View>
             <IconButton icon={Trash2} label={`Apagar ${a.text}`} onPress={() => confirmDelete(a.id, a.text)} />
           </Sticker>
-        </Pressable>
+        </Tappable>
       ))}
       <Button label="Adicionar endereço" icon={Plus} variant="outline" compact onPress={() => router.push('/addresses/new')} />
     </Screen>

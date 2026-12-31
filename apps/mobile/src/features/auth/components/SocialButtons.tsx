@@ -134,8 +134,8 @@ const styles = StyleSheet.create({
   body: {
     minHeight: 60,
     borderRadius: radius.lg,
-    borderWidth: 2.5,
-    borderColor: colors.ink,
+    borderWidth: 2,
+    borderColor: colors.control,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

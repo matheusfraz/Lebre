@@ -54,7 +54,6 @@ export function OrdersScreen() {
       speech={orders.data?.length === 0 ? 'Bora fazer o primeiro pedido?' : undefined}
       below={!!orders.data?.length && <OrdersSummary orders={orders.data} />}
       onRefresh={() => Promise.all([orders.refetch(), bookings.refetch(), isPro && available.refetch()])}
-      refreshing={active.isRefetching}
     >
       <TabCards
         value={tab}

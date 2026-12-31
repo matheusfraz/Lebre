@@ -91,7 +91,7 @@ export function ReportScreen() {
           <Image
             source={{ uri: workPhoto.thumbUrl }}
             contentFit="cover"
-            style={{ width: 72, height: 72, borderRadius: radius.md, borderWidth: 2.5, borderColor: colors.ink }}
+            style={{ width: 72, height: 72, borderRadius: radius.md, borderWidth: 2, borderColor: colors.control }}
           />
           <AppText style={{ flex: 1 }}>Esta foto vai junto na denúncia, por ser falsa ou imprópria.</AppText>
         </View>
@@ -142,8 +142,8 @@ export function ReportScreen() {
             width: 28,
             height: 28,
             borderRadius: radius.sm,
-            borderWidth: 2.5,
-            borderColor: colors.ink,
+            borderWidth: 2,
+            borderColor: colors.control,
             backgroundColor: alsoBlock ? colors.purple : colors.white,
             alignItems: 'center',
             justifyContent: 'center',

@@ -18,7 +18,7 @@ export function AccountNotice() {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={done} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: 'center', padding: spacing.xl }}>
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(17,17,20,0.55)' }]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(24,14,66,0.5)' }]} />
         <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}>
           <Sticker
             top={{

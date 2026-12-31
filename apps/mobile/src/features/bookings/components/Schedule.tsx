@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { AppText, CalendarGrid, DayMark, FittedText, ListCard, ListRow, SectionHeader, Sticker } from '@/components';
 import { bookingStatusFor, formatClock, formatDay, personFirstName, personName, sameDay, weekdayOf } from '@/lib/format';
-import { border, colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 import { daysOf, firstDay, markOf, monthOf, monthRange, nextService, servicesOf, type Side } from '../schedule';
 import { NextService } from './NextService';
 
@@ -132,13 +132,13 @@ function DayCell({ day, services, side, on, onPress }: DayServicesProps & { on: 
   const past = day < now && !today;
   const mark = markOf(services, side);
   const look = on
-    ? { backgroundColor: colors.purple, borderColor: border.color }
+    ? { backgroundColor: colors.purple, borderColor: colors.purple }
     : mark === 'open'
-      ? { backgroundColor: colors.purpleSoft, borderColor: border.color }
+      ? { backgroundColor: colors.purpleSoft, borderColor: colors.purpleSoft }
       : today
-        ? { backgroundColor: colors.white, borderColor: border.color }
+        ? { backgroundColor: colors.white, borderColor: colors.purple }
         : {
-            backgroundColor: mark === 'done' ? colors.successFaint : past ? 'transparent' : colors.lavender,
+            backgroundColor: mark === 'done' ? colors.successFaint : 'transparent',
             borderColor: 'transparent',
           };
   const spoken = [
@@ -240,8 +240,6 @@ function HourBox({ start, accent }: { start: string; accent?: (typeof accents)[S
         height: 46,
         paddingHorizontal: 6,
         borderRadius: 13,
-        borderWidth: border.width,
-        borderColor: border.color,
         backgroundColor: accent?.color ?? colors.lavender,
         alignItems: 'center',
         justifyContent: 'center',

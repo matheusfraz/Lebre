@@ -17,12 +17,13 @@ import {
   Phone,
   Star,
   Trash2,
+  UserRound,
   XCircle,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
-import { AppText, Badge, ConfirmModal, FittedText, ListCard, SectionHeader, Sticker, TabPage } from '@/components';
+import { AppText, Badge, ConfirmModal, FittedText, ListCard, SectionHeader, Sticker, TabPage, Tappable } from '@/components';
 import { useSuspension } from '@/features/account/api';
 import { useSession } from '@/features/auth/session';
 import { writeToSupport } from '@/features/feedback/support';
@@ -37,9 +38,10 @@ import { colors, radius, spacing } from '@/theme';
 import { defaultAddressOf, useAddresses, useMyReviews, usePublicProfile, useUpdatePhoto } from '../api';
 import { AccountRow } from '../components/AccountRow';
 import { ProfileAbout } from '../components/ProfileAbout';
-import { ProfessionalBadges } from '../components/ProfessionalBadges';
+import { AvailabilityBadge } from '../components/AvailabilityBadge';
 import { ProfileCard } from '../components/ProfileCard';
-import { AsClientCard, ClientRatingNote, ProfileNumbers, type ProfileRating } from '../components/ProfileNumbers';
+import { ProfileHeader } from '../components/ProfileHeader';
+import { AsClientRow, ClientRatingNote, type ProfileRating } from '../components/ProfileNumbers';
 import { PROFILE_OVERLAP } from '../components/ProfilePage';
 import { ProfileReviews } from '../components/ProfileReviews';
 
@@ -128,29 +130,27 @@ export function ProfileScreen() {
       hare={false}
       overlap={PROFILE_OVERLAP}
       action={<EditButton />}
+      below={
+        <ProfileHeader
+          name={me?.name ?? null}
+          photoUrl={me?.photoUrl ?? null}
+          verified={!!pro?.verifiedAt}
+          city={city ?? null}
+          since={joined ?? null}
+          onPhotoPress={pickPhoto}
+          photoBusy={opening || updatePhoto.isPending}
+          badge={
+            pro ? (
+              <AvailabilityBadge status={suspension ? 'SUSPENDED' : myPro.data?.status} />
+            ) : (
+              <Badge label="Cliente" color={colors.white} />
+            )
+          }
+        />
+      }
       onRefresh={() => Promise.all([reviews.refetch(), pro ? myPro.refetch() : asOthersSee.refetch()])}
-      refreshing={reviews.isRefetching || myPro.isRefetching}
     >
-      <ProfileCard
-        name={me?.name ?? null}
-        photoUrl={me?.photoUrl ?? null}
-        city={city ?? null}
-        phone={me?.phone ? maskPhoneBR(me.phone) : null}
-        rating={(pro ? myPro.data : reviews.data) && rating}
-        verified={!!pro?.verifiedAt}
-        categories={categories}
-        onPhotoPress={pickPhoto}
-        photoBusy={opening || updatePhoto.isPending}
-        badges={
-          pro ? (
-            <ProfessionalBadges status={suspension ? 'SUSPENDED' : myPro.data?.status} />
-          ) : (
-            <Badge label="Cliente" color={colors.white} />
-          )
-        }
-      />
-
-      <ProfileNumbers professional={!!pro} done={done} kept={rating.kept} since={joined ?? null} />
+      <ProfileCard professional={!!pro} rating={(pro ? myPro.data : reviews.data) && rating} done={done} categories={categories} />
 
       {pro && (
         <ProfileAbout description={myPro.data?.description}>
@@ -159,10 +159,9 @@ export function ProfileScreen() {
               style={{
                 borderWidth: 2,
                 borderStyle: 'dashed',
-                borderColor: colors.ink,
+                borderColor: colors.control,
                 borderRadius: radius.lg,
                 padding: spacing.lg,
-                paddingTop: 28,
                 gap: 4,
               }}
             >
@@ -175,16 +174,6 @@ export function ProfileScreen() {
         </ProfileAbout>
       )}
 
-      {pro ? <AsClientCard rating={clientRatingRow} mine /> : <ClientRatingNote rating={clientRatingRow} mine />}
-
-      {(pro || clientReviews.length > 0) && (
-        <ProfileReviews
-          reviews={pro ? workReviews : clientReviews}
-          count={rating.count}
-          empty="Suas avaliações aparecem aqui depois dos primeiros serviços."
-        />
-      )}
-
       {pro && myPro.data && (
         <WorkPhotos photos={myPro.data.workPhotos} onEdit={() => router.push('/pro/work-photos')}>
           <Pressable onPress={() => router.push('/pro/work-photos')} accessibilityRole="button">
@@ -195,7 +184,7 @@ export function ProfileScreen() {
                 gap: spacing.lg,
                 borderWidth: 2,
                 borderStyle: 'dashed',
-                borderColor: colors.ink,
+                borderColor: colors.control,
                 borderRadius: radius.lg,
                 padding: spacing.lg,
               }}
@@ -210,6 +199,18 @@ export function ProfileScreen() {
             </View>
           </Pressable>
         </WorkPhotos>
+      )}
+
+      {!pro && <ClientRatingNote rating={clientRatingRow} mine />}
+
+      {(pro || clientReviews.length > 0) && (
+        <ProfileReviews
+          reviews={pro ? workReviews : clientReviews}
+          count={rating.count}
+          empty="Suas avaliações aparecem aqui depois dos primeiros serviços."
+        >
+          {pro && <AsClientRow rating={clientRatingRow} />}
+        </ProfileReviews>
       )}
 
       {waiting > 0 && (
@@ -227,7 +228,7 @@ export function ProfileScreen() {
       )}
 
       {cardNotice && (
-        <Pressable onPress={() => router.push('/pro/subscription')} accessibilityRole="button">
+        <Tappable onPress={() => router.push('/pro/subscription')} accessibilityRole="button">
           <Sticker color={colors.yellow} contentStyle={{ padding: spacing.lg, gap: 4 }}>
             <AppText variant="h3">Seu período grátis acaba {daysToCard === 1 ? 'amanhã' : `em ${daysToCard} dias`}</AppText>
             <AppText variant="small">
@@ -235,11 +236,11 @@ export function ProfileScreen() {
               aqui.
             </AppText>
           </Sticker>
-        </Pressable>
+        </Tappable>
       )}
 
       {pro?.pixDue && paymentsOffered && (
-        <Pressable onPress={() => router.push('/pro/pix')} accessibilityRole="button">
+        <Tappable onPress={() => router.push('/pro/pix')} accessibilityRole="button">
           <Sticker color={pro.pixDue.overdue ? colors.category.coral : colors.yellow} contentStyle={{ padding: spacing.lg, gap: 4 }}>
             <AppText variant="h3">{pro.pixDue.overdue ? 'Seu Pix da assinatura venceu' : 'Seu Pix da assinatura está pronto'}</AppText>
             <AppText variant="small">
@@ -250,11 +251,17 @@ export function ProfileScreen() {
                 : `Vence em ${shortDate(pro.pixDue.dueDate)}. Toque aqui para pagar.`}
             </AppText>
           </Sticker>
-        </Pressable>
+        </Tappable>
       )}
 
       <SectionHeader title="Conta" />
       <ListCard>
+        <AccountRow
+          icon={UserRound}
+          label="Meus dados"
+          detail={me?.phone ? maskPhoneBR(me.phone) : 'Nome, celular e endereços'}
+          onPress={() => router.push('/profile/edit')}
+        />
         {/* Before the approval: the verification (documents, then "em análise", or refused with "envie de novo"). */}
         {verification && (
           <AccountRow
@@ -305,15 +312,6 @@ export function ProfileScreen() {
         <AccountRow icon={Ban} label="Usuários bloqueados" tint={colors.category.lilac} onPress={() => router.push('/profile/blocked')} />
         {/* What I reported from that same menu: "Em análise" (more can be added) or "Analisada". */}
         <AccountRow icon={Flag} label="Minhas denúncias" tint={colors.category.lilac} onPress={() => router.push('/profile/reports')} />
-        <AccountRow icon={LogOut} label="Sair" tint={colors.category.coral} onPress={() => setConfirmingSignOut(true)} />
-        {/* Required by the app stores: the screen says what is erased and asks for a typed confirmation. */}
-        <AccountRow
-          icon={Trash2}
-          label="Excluir conta"
-          detail="Apaga a conta e os seus dados"
-          tint={colors.category.coral}
-          onPress={() => router.push('/profile/delete')}
-        />
       </ListCard>
 
       <SectionHeader title="Ajuda" />
@@ -332,6 +330,18 @@ export function ProfileScreen() {
           onPress={() => router.push('/profile/feedback')}
         />
       </ListCard>
+      <ListCard>
+        <AccountRow icon={LogOut} label="Sair" tint={colors.category.coral} onPress={() => setConfirmingSignOut(true)} />
+        {/* Required by the app stores: the screen says what is erased and asks for a typed confirmation. */}
+        <AccountRow
+          icon={Trash2}
+          label="Excluir conta"
+          detail="Apaga a conta e os seus dados"
+          tint={colors.category.coral}
+          onPress={() => router.push('/profile/delete')}
+        />
+      </ListCard>
+
       <ConfirmModal
         visible={confirmingSignOut}
         title="Sair da conta?"
@@ -363,8 +373,6 @@ function EditButton() {
         paddingVertical: 7,
         paddingHorizontal: 14,
         borderRadius: radius.pill,
-        borderWidth: 2,
-        borderColor: colors.ink,
         backgroundColor: colors.white,
         opacity: pressed ? 0.8 : 1,
       })}

@@ -74,9 +74,7 @@ export function ChatRow({ chat: c, myId }: { chat: ConversationSummary; myId?: s
         </View>
         {standing && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 1 }}>
-            <View
-              style={{ width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: colors.ink, backgroundColor: standing.color }}
-            />
+            <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: standing.color }} />
             <AppText variant="small" numberOfLines={1} style={{ flex: 1, fontWeight: '700' }}>
               {standing.label}
             </AppText>

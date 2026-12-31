@@ -10,8 +10,8 @@ import { colors, spacing } from '@/theme';
 export function Stars({
   value,
   size,
-  color = colors.yellow,
-  empty = colors.white,
+  color = colors.star,
+  empty = colors.gridLine,
 }: {
   value: number;
   size: number;
@@ -21,7 +21,7 @@ export function Stars({
   return (
     <View style={{ flexDirection: 'row', gap: 2 }} accessible accessibilityLabel={`${value} de 5 estrelas`}>
       {Array.from({ length: 5 }, (_, s) => (
-        <Star key={s} size={size} color={colors.ink} fill={s < value ? color : empty} strokeWidth={2} />
+        <Star key={s} size={size} color={s < value ? color : empty} fill={s < value ? color : empty} strokeWidth={2} />
       ))}
     </View>
   );

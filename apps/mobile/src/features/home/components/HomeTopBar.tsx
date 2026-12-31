@@ -6,7 +6,10 @@ import { useSession } from '@/features/auth/session';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
 import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
 import { firstName } from '@/lib/format';
-import { colors, spacing } from '@/theme';
+import { border, colors, spacing } from '@/theme';
+
+/** Diameter of my photo, with its outline. */
+const PHOTO = 50;
 
 /** First line of the home screen: my photo, the address I am looking around, and the bell. */
 export function HomeTopBar() {
@@ -15,7 +18,10 @@ export function HomeTopBar() {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
       <Pressable onPress={() => router.navigate('/profile')} accessibilityRole="button" accessibilityLabel="Abrir meu perfil" hitSlop={6}>
-        <Avatar name={me?.name} photoUrl={me?.photoUrl} size={46} round />
+        {/* The outline is a black circle behind, as on the profile: over a photo, a border leaves a white thread on the iPhone. */}
+        <View style={{ padding: border.width, borderRadius: PHOTO, backgroundColor: border.color }}>
+          <Avatar name={me?.name} photoUrl={me?.photoUrl} size={PHOTO - 2 * border.width} round />
+        </View>
       </Pressable>
       <View style={{ flex: 1 }}>
         <AppText variant="small" color={colors.purpleSoft}>

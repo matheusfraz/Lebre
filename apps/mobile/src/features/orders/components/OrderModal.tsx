@@ -24,7 +24,7 @@ export function OrderModal({ orderId, onClose, here }: OrderModalProps) {
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           onPress={onClose}
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(17,17,20,0.55)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(24,14,66,0.5)' }]}
           accessibilityLabel="Fechar"
         />
         <View
@@ -33,9 +33,6 @@ export function OrderModal({ orderId, onClose, here }: OrderModalProps) {
             backgroundColor: colors.lavender,
             borderTopLeftRadius: radius.xl,
             borderTopRightRadius: radius.xl,
-            borderWidth: 2.5,
-            borderBottomWidth: 0,
-            borderColor: colors.ink,
             width: '100%',
             maxWidth: 720,
             alignSelf: 'center',
@@ -83,8 +80,6 @@ function Content({ orderId, onClose, here }: { orderId: string; onClose: () => v
             width: 44,
             height: 44,
             borderRadius: 22,
-            borderWidth: 2.5,
-            borderColor: colors.ink,
             backgroundColor: colors.white,
             alignItems: 'center',
             justifyContent: 'center',

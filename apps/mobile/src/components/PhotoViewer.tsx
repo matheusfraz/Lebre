@@ -94,8 +94,6 @@ export function ViewerButton({ icon: Icon, label, onPress }: { icon: typeof X; l
         height: 48,
         borderRadius: 24,
         backgroundColor: colors.white,
-        borderWidth: 2.5,
-        borderColor: colors.ink,
         alignItems: 'center',
         justifyContent: 'center',
       }}

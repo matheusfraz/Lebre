@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
-import { AppText, Avatar, EmptyState, ErrorState, Header, Loading, Screen, Sticker } from '@/components';
+import { View } from 'react-native';
+import { AppText, Avatar, EmptyState, ErrorState, Header, Loading, Screen, Sticker, Tappable } from '@/components';
 import { personName } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import { useMyReports } from '../api';
@@ -13,7 +13,7 @@ export function MyReportsScreen() {
   const reports = useMyReports();
 
   return (
-    <Screen onRefresh={() => reports.refetch()} refreshing={reports.isRefetching}>
+    <Screen onRefresh={() => reports.refetch()}>
       <Header title="Minhas denúncias" />
       {reports.isLoading ? (
         <Loading />
@@ -27,7 +27,7 @@ export function MyReportsScreen() {
             Enquanto estiver em análise, você pode completar com mais texto ou imagens. A pessoa não fica sabendo quem denunciou.
           </AppText>
           {reports.data.map((r) => (
-            <Pressable
+            <Tappable
               key={r.id}
               onPress={() => router.push({ pathname: '/profile/reports/[id]', params: { id: r.id } })}
               accessibilityRole="button"
@@ -45,7 +45,7 @@ export function MyReportsScreen() {
                 </View>
                 <ChevronRight size={20} color={colors.subtle} strokeWidth={2.5} />
               </Sticker>
-            </Pressable>
+            </Tappable>
           ))}
         </>
       )}

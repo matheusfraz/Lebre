@@ -22,8 +22,6 @@ export function Badge({ label, color = colors.yellow, textColor = colors.ink, do
         alignItems: 'center',
         gap: 6,
         backgroundColor: color,
-        borderWidth: 2,
-        borderColor: colors.ink,
         borderRadius: radius.pill,
         paddingHorizontal: 12,
         paddingVertical: 4,

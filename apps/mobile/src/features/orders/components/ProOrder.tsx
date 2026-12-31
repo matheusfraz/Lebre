@@ -14,11 +14,10 @@ import { OrderAsk } from './OrderAsk';
 interface ProOrderProps {
   order: OrderDetail;
   refetch: () => Promise<unknown>;
-  refreshing: boolean;
 }
 
 /** An order as a professional sees it: who asked, what for, where their own quote stands and the way to send it. */
-export function ProOrder({ order: o, refetch, refreshing }: ProOrderProps) {
+export function ProOrder({ order: o, refetch }: ProOrderProps) {
   const { me } = useSession();
   const status = orderStatusForPro(o);
   const direct = o.type === 'DIRECT';
@@ -31,7 +30,7 @@ export function ProOrder({ order: o, refetch, refreshing }: ProOrderProps) {
   const full = taken !== undefined && taken >= MAX_QUOTES_PER_ORDER;
 
   return (
-    <StepsPage title={o.category.name} onRefresh={refetch} refreshing={refreshing}>
+    <StepsPage title={o.category.name} onRefresh={refetch}>
       {myQuote && <MyQuoteCard quote={myQuote} />}
 
       <OrderAsk order={o} status={status} taken={taken} />

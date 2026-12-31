@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { Plus } from 'lucide-react-native';
 import { cityLabel } from '@lebre/shared';
-import { AppText, Button, EmptyState, ErrorState, Header, Loading, Screen } from '@/components';
+import { AppText, Button, EmptyState, ErrorState, Header, ListCard, Loading, Screen } from '@/components';
 import { useSelectedAddress } from '@/features/profile/hooks/useSelectedAddress';
 import { colors } from '@/theme';
 import { useProfessionals } from '../api';
-import { ProfessionalCard } from '../components/ProfessionalCard';
+import { ProfessionalRow } from '../components/ProfessionalRow';
 
 export function ProfessionalListScreen() {
   const { categoryId, name } = useLocalSearchParams<{ categoryId: string; name?: string }>();
@@ -19,7 +19,6 @@ export function ProfessionalListScreen() {
         <Button label="Pedir orçamentos" icon={Plus} onPress={() => router.push({ pathname: '/orders/new', params: { categoryId } })} />
       }
       onRefresh={() => list.refetch()}
-      refreshing={list.isRefetching}
     >
       <Header title={name ?? 'Profissionais'} />
       <AppText color={colors.muted}>
@@ -38,7 +37,11 @@ export function ProfessionalListScreen() {
       ) : list.error ? (
         <ErrorState error={list.error} onRetry={() => list.refetch()} />
       ) : list.data?.length ? (
-        list.data.map((p) => <ProfessionalCard key={p.id} pro={p} category={name} />)
+        <ListCard>
+          {list.data.map((p) => (
+            <ProfessionalRow key={p.id} pro={p} />
+          ))}
+        </ListCard>
       ) : (
         <EmptyState
           title="Ainda não temos profissionais na sua cidade"

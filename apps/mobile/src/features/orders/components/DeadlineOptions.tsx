@@ -2,7 +2,7 @@ import { START_WITHIN_DAYS } from '@lebre/shared';
 import { Pressable, View } from 'react-native';
 import { AppText } from '@/components';
 import { formatDay } from '@/lib/format';
-import { border, colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 
 interface DeadlineOptionsProps {
   /** Days until the service has to start; undefined: as soon as possible. */
@@ -37,8 +37,6 @@ export function DeadlineOptions({ value, onChange }: DeadlineOptionsProps) {
                 style={{
                   flex: 1,
                   gap: 2,
-                  borderWidth: border.width,
-                  borderColor: border.color,
                   borderRadius: radius.md,
                   padding: spacing.md,
                   backgroundColor: selected ? colors.purple : colors.white,

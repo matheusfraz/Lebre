@@ -124,9 +124,7 @@ export function HowItWorksCarousel() {
               width: i === index ? 22 : 8,
               height: 8,
               borderRadius: 4,
-              borderWidth: 1.5,
-              borderColor: colors.ink,
-              backgroundColor: i === index ? colors.ink : colors.white,
+              backgroundColor: i === index ? colors.purple : colors.purpleLight,
             }}
           />
         ))}
@@ -170,8 +168,6 @@ function SlideCard({ slide: s, width }: { slide: Slide; width: number }) {
             width: disc,
             height: disc,
             borderRadius: disc / 2,
-            borderWidth: 2.5,
-            borderColor: colors.ink,
             backgroundColor: colors.white,
           }}
         />

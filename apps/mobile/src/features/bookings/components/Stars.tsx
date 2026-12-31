@@ -14,7 +14,14 @@ export function Stars({ size, value = 0, onPress }: StarsProps) {
   return (
     <View style={{ flexDirection: 'row', gap: 6, justifyContent: onPress ? 'space-around' : 'flex-start' }}>
       {[1, 2, 3, 4, 5].map((n) => {
-        const star = <Star size={size} color={colors.ink} fill={n <= value ? colors.yellow : colors.white} strokeWidth={2} />;
+        const star = (
+          <Star
+            size={size}
+            color={n <= value ? colors.star : colors.control}
+            fill={n <= value ? colors.star : colors.white}
+            strokeWidth={2}
+          />
+        );
         return onPress ? (
           <Pressable
             key={n}

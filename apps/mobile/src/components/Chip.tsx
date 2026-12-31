@@ -24,8 +24,6 @@ export function Chip({ label, icon: Icon, selected, onPress }: ChipProps) {
         alignItems: 'center',
         justifyContent: 'center',
         gap: 6,
-        borderWidth: 2.5,
-        borderColor: colors.ink,
         borderRadius: radius.pill,
         paddingLeft: Icon ? 12 : 16,
         paddingRight: Icon ? 14 : 16,

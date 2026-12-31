@@ -6,7 +6,7 @@ import { Linking, useWindowDimensions, View } from 'react-native';
 import { AppText, Button, IconTile, Screen, Sticker } from '@/components';
 import { GridBackground } from '@/components/GridBackground';
 import { useSession } from '@/features/auth/session';
-import { border, colors, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 const TOP = colors.category.coral;
 /** How much of the card with the reason goes over the colored top. */
@@ -44,7 +44,7 @@ export function BannedScreen({ reason, supportEmail }: { reason?: string; suppor
     <Screen
       topColor={TOP}
       hero={
-        <View style={{ backgroundColor: TOP, borderBottomWidth: border.width, borderColor: border.color, overflow: 'hidden' }}>
+        <View style={{ backgroundColor: TOP, overflow: 'hidden' }}>
           <GridBackground color={TOP} line="#FFCDBE" />
           <View style={{ paddingTop: spacing.xxl, paddingBottom: OVERLAP, paddingLeft: spacing.xl, paddingRight: spacing.md }}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>

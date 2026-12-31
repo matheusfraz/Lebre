@@ -16,20 +16,15 @@ export function HareSpeech({ children }: { children: string }) {
         paddingVertical: 10,
         paddingHorizontal: 14,
         borderRadius: radius.md - 2,
-        borderWidth: 2,
-        borderColor: colors.ink,
         backgroundColor: colors.white,
       }}
     >
-      {/* A turned square whose inner half hides the outline of the balloon. */}
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, right: -TAIL / 2 - 2, justifyContent: 'center' }}>
+      {/* A turned square behind the balloon, half of it out. */}
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, right: -TAIL / 2, justifyContent: 'center' }}>
         <View
           style={{
             width: TAIL,
             height: TAIL,
-            borderTopWidth: 2,
-            borderRightWidth: 2,
-            borderColor: colors.ink,
             backgroundColor: colors.white,
             transform: [{ rotate: '45deg' }],
           }}

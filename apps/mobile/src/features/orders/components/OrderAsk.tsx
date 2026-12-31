@@ -55,7 +55,7 @@ export function OrderAsk({ order: o, status, taken }: OrderAskProps) {
         {o.photoUrls.length > 0 && <PhotoGallery photos={o.photoUrls} />}
       </View>
       {o.client && (
-        <View style={{ padding: spacing.lg, gap: spacing.md, borderTopWidth: 2, borderColor: colors.gridLine }}>
+        <View style={{ padding: spacing.lg, gap: spacing.md, borderTopWidth: 1, borderColor: colors.gridLine }}>
           <ClientHeader client={o.client} rating={o.clientRating} />
           <KeptBadge percent={o.clientKeptPercent} plain />
         </View>

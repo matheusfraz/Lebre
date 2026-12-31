@@ -1,7 +1,8 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
-import { colors, radius } from '@/theme';
+import { View } from 'react-native';
+import { colors } from '@/theme';
 import { Sticker } from './Sticker';
+import { Tappable } from './Tappable';
 
 interface IconButtonProps {
   icon: LucideIcon;
@@ -10,34 +11,31 @@ interface IconButtonProps {
   color?: string;
   iconColor?: string;
   size?: number;
-  /** A circle without the shadow, over the colored top of a page. */
-  round?: boolean;
   dot?: boolean;
   /** Fill the icon with this color (e.g. a red heart when on). */
   iconFill?: string;
 }
 
-/** Square sticker button (back, favorite, notifications, chat), or a circle over a colored top. */
+/** Round white button: back, favorite, notifications, chat. */
 export function IconButton({
   icon: Icon,
   onPress,
   label,
   color = colors.white,
   iconColor = colors.ink,
-  size = 56,
-  round,
+  size = 44,
   dot,
   iconFill,
 }: IconButtonProps) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={round ? 4 : 6}>
+    <Tappable to={0.9} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6}>
       <Sticker
         color={color}
-        shadow={!round}
-        rounded={round ? size / 2 : radius.md}
+        shadow={false}
+        rounded={size / 2}
         contentStyle={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}
       >
-        <Icon size={size * 0.42} color={iconColor} fill={iconFill ?? 'none'} strokeWidth={2.5} />
+        <Icon size={size * 0.46} color={iconColor} fill={iconFill ?? 'none'} strokeWidth={2.5} />
         {dot && (
           <View
             style={{
@@ -54,6 +52,6 @@ export function IconButton({
           />
         )}
       </Sticker>
-    </Pressable>
+    </Tappable>
   );
 }

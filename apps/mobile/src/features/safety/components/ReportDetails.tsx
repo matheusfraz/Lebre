@@ -27,7 +27,7 @@ export function ReportDetails({ report: r }: { report: MyReport }) {
           {r.details && <AppText>{r.details}</AppText>}
         </View>
         {r.additions.map((a) => (
-          <View key={a.id} style={{ gap: 4, borderTopWidth: 2, borderColor: colors.gridLine, paddingTop: spacing.md }}>
+          <View key={a.id} style={{ gap: 4, borderTopWidth: 1, borderColor: colors.gridLine, paddingTop: spacing.md }}>
             <AppText variant="small" color={colors.muted}>
               Você completou em {day(a.createdAt)}
               {a.photoCount > 0 && ` · mais ${images(a.photoCount)}`}

@@ -46,7 +46,12 @@ export function ReviewScreen() {
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.lg }}>
         {[1, 2, 3, 4, 5].map((n) => (
           <Pressable key={n} onPress={() => setStars(n)} accessibilityRole="button" accessibilityLabel={`${n} estrelas`} hitSlop={4}>
-            <Star size={48} color={colors.ink} fill={n <= stars ? colors.yellow : colors.white} strokeWidth={2} />
+            <Star
+              size={48}
+              color={n <= stars ? colors.star : colors.control}
+              fill={n <= stars ? colors.star : colors.white}
+              strokeWidth={2}
+            />
           </Pressable>
         ))}
       </View>

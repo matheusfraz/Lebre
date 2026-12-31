@@ -15,12 +15,10 @@ export function SummaryPill({ label, color }: { label: string; color: string }) 
         paddingLeft: 8,
         paddingRight: 11,
         borderRadius: radius.pill,
-        borderWidth: 2,
-        borderColor: colors.ink,
         backgroundColor: colors.white,
       }}
     >
-      <View style={{ width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: colors.ink, backgroundColor: color }} />
+      <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: color }} />
       <FittedText variant="small" color={colors.ink} maxFontSizeMultiplier={1.15} style={{ fontWeight: '700' }}>
         {label}
       </FittedText>

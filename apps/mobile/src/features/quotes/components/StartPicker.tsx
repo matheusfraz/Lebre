@@ -127,7 +127,7 @@ function PickedStart({ start, first, onRemove }: { start: string; first: boolean
         flexDirection: 'row',
         alignItems: 'center',
         paddingLeft: spacing.lg,
-        borderTopWidth: first ? 0 : 2,
+        borderTopWidth: first ? 0 : 1,
         borderColor: colors.gridLine,
       }}
     >
@@ -157,7 +157,7 @@ interface ChoiceProps {
 
 const looks = {
   none: { backgroundColor: colors.lavender, borderColor: 'transparent', borderStyle: 'solid', color: colors.ink },
-  on: { backgroundColor: colors.purple, borderColor: colors.ink, borderStyle: 'solid', color: colors.white },
+  on: { backgroundColor: colors.purple, borderColor: colors.purple, borderStyle: 'solid', color: colors.white },
   some: { backgroundColor: colors.purpleLight, borderColor: colors.purple, borderStyle: 'solid', color: colors.ink },
   taken: { backgroundColor: colors.white, borderColor: colors.purpleLight, borderStyle: 'dashed', color: colors.subtle },
 } as const;

@@ -23,7 +23,7 @@ export function ConfirmModal({ visible, title, message, confirmLabel, cancelLabe
       <View style={{ flex: 1, justifyContent: 'center', padding: spacing.xl }}>
         <Pressable
           onPress={onCancel}
-          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(17,17,20,0.55)' }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(24,14,66,0.5)' }]}
           accessibilityLabel="Fechar"
         />
         <View accessibilityViewIsModal style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}>

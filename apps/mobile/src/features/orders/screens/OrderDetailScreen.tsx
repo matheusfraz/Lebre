@@ -17,6 +17,6 @@ export function OrderDetailScreen() {
         {order.isLoading ? <Loading /> : <ErrorState error={order.error} onRetry={() => order.refetch()} />}
       </StepsPage>
     );
-  const page = { order: order.data, refetch: order.refetch, refreshing: order.isRefetching };
+  const page = { order: order.data, refetch: order.refetch };
   return order.data.clientId === me?.id ? <ClientOrder {...page} /> : <ProOrder {...page} />;
 }

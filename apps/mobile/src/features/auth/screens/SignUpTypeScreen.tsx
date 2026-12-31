@@ -2,10 +2,10 @@ import { FREE_UNTIL_LABEL } from '@lebre/shared';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { ArrowRight, Briefcase, Check, Search, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { AppText, Button, Header, Screen, Sticker } from '@/components';
+import { View } from 'react-native';
+import { AppText, Button, Header, Screen, Sticker, Tappable } from '@/components';
 import { signUpType, type SignUpType } from '@/lib/sign-up-type';
-import { border, colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 import { useSession } from '../session';
 
 const TYPES: { type: SignUpType; icon: LucideIcon; title: string; text: string }[] = [
@@ -75,7 +75,7 @@ interface TypeCardProps {
 
 function TypeCard({ icon: Icon, title, text, selected, onPress }: TypeCardProps) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={`${title}. ${text}`}>
+    <Tappable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={`${title}. ${text}`}>
       <Sticker
         color={selected ? colors.yellow : colors.white}
         contentStyle={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }}
@@ -85,8 +85,6 @@ function TypeCard({ icon: Icon, title, text, selected, onPress }: TypeCardProps)
             width: 52,
             height: 52,
             borderRadius: radius.sm,
-            borderWidth: border.width,
-            borderColor: colors.ink,
             backgroundColor: selected ? colors.white : colors.purpleSoft,
             alignItems: 'center',
             justifyContent: 'center',
@@ -103,8 +101,8 @@ function TypeCard({ icon: Icon, title, text, selected, onPress }: TypeCardProps)
             width: 26,
             height: 26,
             borderRadius: 13,
-            borderWidth: border.width,
-            borderColor: colors.ink,
+            borderWidth: selected ? 0 : 2,
+            borderColor: colors.control,
             backgroundColor: selected ? colors.ink : colors.white,
             alignItems: 'center',
             justifyContent: 'center',
@@ -113,6 +111,6 @@ function TypeCard({ icon: Icon, title, text, selected, onPress }: TypeCardProps)
           {selected && <Check size={16} color={colors.yellow} strokeWidth={3.5} />}
         </View>
       </Sticker>
-    </Pressable>
+    </Tappable>
   );
 }

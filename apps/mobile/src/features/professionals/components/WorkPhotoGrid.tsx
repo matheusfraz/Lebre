@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '@/components';
-import { border, colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 
 interface WorkPhotoGridProps {
   photos: WorkPhoto[];
@@ -31,9 +31,8 @@ export function WorkPhotoGrid({ photos, onPress, actionLabel, children }: WorkPh
             accessibilityLabel={`${actionLabel} ${i + 1} de ${photos.length}${photo.caption ? `: ${photo.caption}` : ''}`}
             style={({ pressed }) => [wide ? { width: '100%' } : HALF, { opacity: pressed ? 0.85 : 1 }]}
           >
-            {/* The outline is a black shape behind the photo, not a border: next to a border, the phone leaves a thin light line. */}
-            <View style={{ flex: 1, backgroundColor: border.color, borderRadius: radius.md, padding: border.width }}>
-              <View style={{ flex: 1, borderRadius: radius.md - border.width, overflow: 'hidden', backgroundColor: border.color }}>
+            <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.white }}>
                 {/* Without a caption the photo also fills the space of the caption beside it. */}
                 <View style={{ flexGrow: photo.caption ? 0 : 1 }}>
                   <View style={{ width: '100%', aspectRatio: wide ? 16 / 9 : 1 }} />
@@ -43,7 +42,6 @@ export function WorkPhotoGrid({ photos, onPress, actionLabel, children }: WorkPh
                   <View
                     style={{
                       flexGrow: 1,
-                      marginTop: border.width,
                       paddingHorizontal: 10,
                       paddingVertical: spacing.sm,
                       backgroundColor: colors.white,

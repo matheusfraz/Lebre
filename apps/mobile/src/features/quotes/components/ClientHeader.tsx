@@ -16,7 +16,7 @@ export function ClientHeader({ client, rating }: { client: ClientCard; rating: R
         </AppText>
         {isDeleted(client) ? null : rating?.average != null ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Star size={15} color={colors.ink} fill={colors.yellow} strokeWidth={2} />
+            <Star size={15} color={colors.star} fill={colors.star} strokeWidth={2} />
             <AppText variant="small" style={{ fontWeight: '800' }}>
               {rating.average.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
             </AppText>

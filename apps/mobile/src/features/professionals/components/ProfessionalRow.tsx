@@ -6,8 +6,8 @@ import { AppText, Avatar, FittedText } from '@/components';
 import { formatRating } from '@/lib/format';
 import { colors, radius, spacing } from '@/theme';
 
-/** A professional as a line of a `ListCard`: photo, name, then the category with the stars at the end of that line. */
-export function ProfessionalRow({ pro, category }: { pro: ProfessionalSearchResult; category: string }) {
+/** A professional as a line of a `ListCard`: photo, name, then the category with the stars at the end of that line. In a list of one category it is left out. */
+export function ProfessionalRow({ pro, category }: { pro: ProfessionalSearchResult; category?: string }) {
   // Same rule as the profile: no review yet means "Novo" instead of a rating.
   const isNew = pro.rating === null || pro.ratingCount === 0;
   const stars = isNew ? 'novo no Lebre' : `nota ${formatRating(pro.rating!)}, ${pro.ratingCount} avaliações`;
@@ -32,15 +32,15 @@ export function ProfessionalRow({ pro, category }: { pro: ProfessionalSearchResu
           {pro.name}
         </AppText>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <AppText variant="small" color={colors.muted} numberOfLines={1} style={{ flex: 1 }}>
-            {category}
-          </AppText>
+          {category && (
+            <AppText variant="small" color={colors.muted} numberOfLines={1} style={{ flex: 1 }}>
+              {category}
+            </AppText>
+          )}
           {isNew ? (
             <View
               style={{
                 backgroundColor: colors.category.mint,
-                borderWidth: 2,
-                borderColor: colors.ink,
                 borderRadius: radius.pill,
                 paddingHorizontal: 8,
                 paddingVertical: 1,
@@ -52,7 +52,7 @@ export function ProfessionalRow({ pro, category }: { pro: ProfessionalSearchResu
             </View>
           ) : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-              <Star size={16} color={colors.ink} fill={colors.yellow} strokeWidth={2} />
+              <Star size={16} color={colors.star} fill={colors.star} strokeWidth={2} />
               <FittedText variant="small" style={{ fontWeight: '800' }}>
                 {formatRating(pro.rating!)}
               </FittedText>

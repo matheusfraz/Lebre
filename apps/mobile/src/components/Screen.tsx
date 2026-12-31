@@ -4,6 +4,7 @@ import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { colors, spacing } from '@/theme';
 import { GridBackground } from './GridBackground';
 import { KeyboardFit, useAndroidKeyboardOpen } from './KeyboardFit';
+import { usePulledRefresh, type Refresh } from './usePulledRefresh';
 
 export type ViewHandle = React.ComponentRef<typeof View>;
 type Target = RefObject<ViewHandle | null>;
@@ -42,8 +43,10 @@ interface ScreenProps {
   grid?: boolean;
   background?: string;
   edges?: Edge[];
-  refreshing?: boolean;
-  onRefresh?: () => void;
+  /** Pulling the page down loads it again. */
+  onRefresh?: Refresh;
+  /** Whether this is the page on the screen, for one that stays open behind others, such as a tab. */
+  focused?: boolean;
   contentStyle?: StyleProp<ViewStyle>;
 }
 
@@ -57,11 +60,12 @@ export function Screen({
   grid = true,
   background = colors.lavender,
   edges = ['top'],
-  refreshing,
   onRefresh,
+  focused,
   contentStyle,
 }: ScreenProps) {
   const typing = useAndroidKeyboardOpen();
+  const { refreshing, onRefresh: onPull } = usePulledRefresh(onRefresh);
   const footerInContent = !!footer && scroll && typing;
   const content = [{ padding: spacing.xl, paddingBottom: footer ? spacing.lg : spacing.xxl * 3, gap: spacing.lg }, contentStyle];
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -78,6 +82,13 @@ export function Screen({
   // Android: the field being typed in is kept in view, with its label, once the keyboard has made its room.
   const offset = useRef(0);
   const viewport = useRef(0);
+  // iPhone: a pull that ends while another tab is open leaves the page down, with an empty space at the top.
+  // With the page open it goes up by itself, so this only acts when the page comes back.
+  const wasFocused = useRef(focused);
+  useEffect(() => {
+    if (focused && !wasFocused.current && !refreshing && offset.current < 0) scrollRef.current?.scrollTo({ y: 0, animated: false });
+    wasFocused.current = focused;
+  }, [focused, refreshing]);
   const fieldHeight = useRef(0);
   const showField = useCallback(() => {
     if (Platform.OS !== 'android' || !Keyboard.isVisible()) return;
@@ -127,7 +138,7 @@ export function Screen({
                 }}
                 onContentSizeChange={followGrowth}
                 refreshControl={
-                  onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={refreshColor} /> : undefined
+                  onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onPull} tintColor={refreshColor} /> : undefined
                 }
               >
                 <View ref={contentRef} collapsable={false} onFocus={() => setTimeout(showField, 50)}>

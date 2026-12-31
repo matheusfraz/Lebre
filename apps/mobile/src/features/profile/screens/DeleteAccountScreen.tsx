@@ -1,8 +1,19 @@
 import { router } from 'expo-router';
-import { Check, Trash2, TriangleAlert } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  ClipboardList,
+  CreditCard,
+  Heart,
+  MapPin,
+  Trash2,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
-import { AppText, Button, Header, Screen, Sticker, TextField } from '@/components';
+import { Alert, Pressable, View } from 'react-native';
+import { AppText, Button, IconButton, Sticker, TabPage, TextField } from '@/components';
 import { useSession } from '@/features/auth/session';
 import { revokeGoogle } from '@/features/auth/social';
 import { ApiError } from '@/lib/api';
@@ -12,18 +23,87 @@ import { useDeleteAccount, useSubscription } from '../api';
 /** The word typed to confirm, so the account is never deleted by a stray tap. */
 const CONFIRM_WORD = 'EXCLUIR';
 
-function Line({ children }: { children: string }) {
+/** One of the things that are erased, two to a line. */
+function Erased({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
   return (
-    <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' }}>
-      <Check size={18} color={colors.ink} strokeWidth={2.75} style={{ marginTop: 2 }} />
-      <AppText style={{ flex: 1 }}>{children}</AppText>
+    <View style={{ width: '46%', flexGrow: 1, alignItems: 'center', gap: spacing.sm }}>
+      <View
+        style={{
+          width: 52,
+          height: 52,
+          borderRadius: 26,
+          backgroundColor: colors.category.coral,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Icon size={24} color={colors.ink} strokeWidth={2.4} />
+      </View>
+      <AppText variant="small" center style={{ fontWeight: '700' }}>
+        {label}
+      </AppText>
+    </View>
+  );
+}
+
+/** The whole list, for who wants to read it: closed until it is tapped. */
+function Details({ pro, byApple }: { pro: boolean; byApple: boolean }) {
+  const [open, setOpen] = useState(false);
+  const Chevron = open ? ChevronUp : ChevronDown;
+  return (
+    <Sticker shadow={false}>
+      <Pressable
+        onPress={() => setOpen(!open)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.md,
+          padding: spacing.lg,
+          backgroundColor: pressed ? colors.lavender : 'transparent',
+        })}
+      >
+        <AppText variant="h3" style={{ flex: 1 }}>
+          O que some e o que fica
+        </AppText>
+        <Chevron size={20} color={colors.ink} strokeWidth={2.5} />
+      </Pressable>
+      {open && (
+        <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.lg }}>
+          <Detail title="Some para sempre">
+            {`Nome, e-mail, celular, foto, endereços, fotos dos pedidos, favoritos e notificações.${
+              pro ? ' Também o CPF, as fotos do documento, a selfie e o perfil de profissional.' : ''
+            } Pedidos em aberto são cancelados${pro ? ' e seus orçamentos são retirados' : ''}.${
+              pro && !byApple ? ' A assinatura é cancelada e nada mais é cobrado.' : ''
+            }`}
+          </Detail>
+          <Detail title="Fica, sem o seu nome">
+            Conversas, avaliações e serviços já feitos, para quem trabalhou com você. Recibos de pagamento e o aceite dos termos ficam
+            guardados porque a lei exige.
+          </Detail>
+          <Detail title="Se quiser voltar">
+            Você pode criar outra conta com o mesmo e-mail, Google ou Apple, mas ela começa do zero. O Lebre também sai dos apps conectados
+            ao seu Google ou Apple.
+          </Detail>
+        </View>
+      )}
+    </Sticker>
+  );
+}
+
+function Detail({ title, children }: { title: string; children: string }) {
+  return (
+    <View style={{ gap: 2 }}>
+      <AppText variant="label">{title}</AppText>
+      <AppText color={colors.muted}>{children}</AppText>
     </View>
   );
 }
 
 /**
- * Perfil > Conta > Excluir conta. Says plainly what is erased and what stays (without the name) for the
- * people the user worked with, then asks for the word EXCLUIR. The API refuses while a service is booked.
+ * Perfil > Conta > Excluir conta. Shows what is erased in four pictures, with the whole list (and what stays, without the
+ * name, for the people the user worked with) one tap away, then asks for the word EXCLUIR. The API refuses while a service is booked.
  */
 export function DeleteAccountScreen() {
   const { me, signOut } = useSession();
@@ -55,17 +135,27 @@ export function DeleteAccountScreen() {
   }
 
   return (
-    <Screen>
-      <Header title="Excluir conta" />
-
-      <Sticker
-        color={colors.category.coral}
-        contentStyle={{ padding: spacing.lg, flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}
-      >
-        <TriangleAlert size={28} color={colors.ink} strokeWidth={2.5} />
-        <AppText variant="h3" style={{ flex: 1 }}>
-          Isso não pode ser desfeito. A conta e os seus dados são apagados para sempre.
+    <TabPage
+      page="leaving"
+      top={
+        <View style={{ alignSelf: 'flex-start' }}>
+          <IconButton icon={ArrowLeft} label="Voltar" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+        </View>
+      }
+      title={'Excluir\nconta'}
+      overlap={36}
+      tabBar={false}
+    >
+      <Sticker contentStyle={{ padding: spacing.lg, paddingVertical: spacing.xl, gap: spacing.xl }}>
+        <AppText variant="h2" center>
+          Tudo isso some para sempre
         </AppText>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.lg }}>
+          <Erased icon={UserRound} label={pro ? 'Seu perfil e documentos' : 'Seu perfil'} />
+          <Erased icon={MapPin} label="Endereços e fotos" />
+          <Erased icon={ClipboardList} label={pro ? 'Pedidos e orçamentos em aberto' : 'Pedidos em aberto'} />
+          {pro && !byApple ? <Erased icon={CreditCard} label="Sua assinatura" /> : <Erased icon={Heart} label="Seus favoritos" />}
+        </View>
       </Sticker>
 
       {byApple && (
@@ -78,28 +168,10 @@ export function DeleteAccountScreen() {
         </Sticker>
       )}
 
-      <AppText variant="h3">O que é apagado</AppText>
-      <View style={{ gap: spacing.sm }}>
-        <Line>Nome, e-mail, celular e foto de perfil</Line>
-        <Line>Endereços e fotos dos seus pedidos</Line>
-        {pro && <Line>CPF, fotos do documento e selfie, e o seu perfil de profissional</Line>}
-        {pro && !byApple && <Line>A assinatura de profissional é cancelada: nada mais é cobrado</Line>}
-        <Line>Favoritos, alertas e notificações</Line>
-        <Line>{`Pedidos em aberto são cancelados${pro ? ' e seus orçamentos são retirados' : ''}`}</Line>
-      </View>
-
-      <AppText variant="h3">O que continua, sem o seu nome</AppText>
-      <AppText color={colors.muted}>
-        Conversas, avaliações e serviços já feitos continuam para quem trabalhou com você, como "Usuário do Lebre", sem nome, foto ou
-        contato. Recibos de pagamento e o aceite dos termos ficam guardados porque a lei exige.
-      </AppText>
-      <AppText color={colors.muted}>
-        Se você entrou com Google ou Apple, o Lebre também sai da lista de apps conectados da sua conta. Você pode criar uma conta nova
-        depois com o mesmo e-mail, Google ou Apple, mas ela começa do zero.
-      </AppText>
+      <Details pro={pro} byApple={!!byApple} />
 
       <TextField
-        label={`Para confirmar, digite ${CONFIRM_WORD}`}
+        label={`Digite ${CONFIRM_WORD} para confirmar`}
         value={word}
         onChangeText={setWord}
         autoCapitalize="characters"
@@ -117,6 +189,6 @@ export function DeleteAccountScreen() {
         loading={deleteAccount.isPending}
       />
       <Button label="Voltar sem excluir" variant="ghost" onPress={() => router.back()} disabled={deleteAccount.isPending} />
-    </Screen>
+    </TabPage>
   );
 }

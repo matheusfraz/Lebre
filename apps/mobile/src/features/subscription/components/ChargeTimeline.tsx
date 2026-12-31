@@ -29,8 +29,6 @@ export function ChargeTimeline({ trialEndsAt, price }: { trialEndsAt: string; pr
               width: 15,
               height: 15,
               borderRadius: 8,
-              borderWidth: border.width,
-              borderColor: colors.ink,
               backgroundColor: step.active ? colors.yellow : colors.white,
             }}
           />

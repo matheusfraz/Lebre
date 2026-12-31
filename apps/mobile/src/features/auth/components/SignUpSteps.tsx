@@ -22,8 +22,6 @@ export function SignUpSteps({ current }: { current: 1 | 2 | 3 | 4 }) {
               flex: 1,
               height: 10,
               borderRadius: 5,
-              borderWidth: 2,
-              borderColor: colors.ink,
               backgroundColor: i < current ? (i === current - 1 ? colors.yellow : colors.purple) : colors.white,
             }}
           />

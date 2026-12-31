@@ -3,13 +3,14 @@ import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { border, pageStyles, spacing, text, type PageName } from '@/theme';
+import { HERO_RADIUS, pageStyles, spacing, text, type PageName } from '@/theme';
 import { AppText } from './AppText';
 import { GridBackground } from './GridBackground';
 import { HareSpeech } from './HareSpeech';
 import { PageHare, useHareHeight } from './PageHare';
 import { Screen } from './Screen';
 import { TAB_BAR_HEIGHT } from './TabBar';
+import type { Refresh } from './usePulledRefresh';
 
 /** Space on the sides of the main tabs. A list that scrolls sideways takes it back with a negative margin. */
 export const PAGE_MARGIN = 20;
@@ -36,8 +37,7 @@ interface TabPageProps {
   footer?: ReactNode;
   /** The first child is the card that goes over the edge of the colored top. */
   children: ReactNode;
-  refreshing?: boolean;
-  onRefresh?: () => void;
+  onRefresh?: Refresh;
 }
 
 /**
@@ -77,8 +77,8 @@ export function TabPage({
           paddingHorizontal: PAGE_MARGIN,
           paddingTop: spacing.md,
           paddingBottom: overlap + spacing.lg,
-          borderBottomWidth: border.width,
-          borderColor: border.color,
+          borderBottomLeftRadius: HERO_RADIUS,
+          borderBottomRightRadius: HERO_RADIUS,
         }}
       >
         <GridBackground color={look.color} line={look.gridLine} />
@@ -110,6 +110,7 @@ export function TabPage({
   return (
     <Screen
       {...screen}
+      focused={focused}
       hero={hero}
       topColor={look.color}
       refreshColor={look.onColor}

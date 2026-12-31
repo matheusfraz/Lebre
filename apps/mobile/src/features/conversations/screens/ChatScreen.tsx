@@ -23,7 +23,7 @@ import { useBlockActions } from '@/features/safety/hooks/useBlockActions';
 import { ApiError } from '@/lib/api';
 import { isDeleted, personName } from '@/lib/format';
 import { useQuietConversation } from '@/lib/push';
-import { border, colors, pageStyles, radius, spacing } from '@/theme';
+import { colors, HERO_RADIUS, pageStyles, radius, spacing } from '@/theme';
 import { useConversations, useMessages, useSendMessage } from '../api';
 import { ChatServices } from '../components/ChatServices';
 import { ChatTabs, type ChatTab } from '../components/ChatTabs';
@@ -142,18 +142,22 @@ export function ChatScreen() {
       {focused && <StatusBar style={look.statusBar} />}
       <SafeAreaView
         edges={['top']}
-        style={{ overflow: 'hidden', backgroundColor: look.color, borderBottomWidth: border.width, borderColor: border.color }}
+        style={{
+          overflow: 'hidden',
+          borderBottomLeftRadius: HERO_RADIUS,
+          borderBottomRightRadius: HERO_RADIUS,
+          backgroundColor: look.color,
+        }}
       >
         <GridBackground color={look.color} line={look.gridLine} />
-        <View style={{ paddingHorizontal: PAGE_MARGIN, paddingTop: spacing.sm, paddingBottom: spacing.md, gap: spacing.md }}>
+        <View style={{ paddingHorizontal: PAGE_MARGIN, paddingTop: spacing.sm, paddingBottom: spacing.lg, gap: spacing.md }}>
           <Header
             title={otherName || 'Conversa'}
             color={look.onColor}
-            small
             avatar={other && <Avatar name={otherName} photoUrl={other.photoUrl} size={44} round deleted={gone} />}
             onTitlePress={conversation && !gone ? openProfile : undefined}
             titlePressLabel={`${otherName}. ${profileLabel}`}
-            right={conversation && !gone ? <IconButton icon={UserRound} label={profileLabel} size={44} onPress={openProfile} /> : undefined}
+            right={conversation && !gone ? <IconButton icon={UserRound} label={profileLabel} onPress={openProfile} /> : undefined}
           />
           <ChatTabs value={tab} onChange={setTab} services={services.data?.length ?? 0} />
         </View>
@@ -272,8 +276,6 @@ function Notice({
         marginTop: spacing.md,
         gap: spacing.sm,
         backgroundColor: color,
-        borderWidth: 2,
-        borderColor: colors.ink,
         borderRadius: radius.md,
         padding: spacing.md,
       }}
@@ -327,12 +329,10 @@ function Composer({
           flex: 1,
           minHeight: 50,
           maxHeight: 120,
-          borderWidth: border.width,
-          borderColor: border.color,
-          borderRadius: radius.lg,
+          borderRadius: 25,
           backgroundColor: colors.white,
           paddingHorizontal: spacing.lg,
-          paddingTop: 13,
+          paddingTop: 14,
           fontSize: 16 * (letters ?? 1),
           color: colors.text,
         }}
@@ -379,9 +379,7 @@ function ComposerButton({
         style={{
           width: 50,
           height: 50,
-          borderRadius: radius.md,
-          borderWidth: border.width,
-          borderColor: border.color,
+          borderRadius: 25,
           backgroundColor: background,
           alignItems: 'center',
           justifyContent: 'center',

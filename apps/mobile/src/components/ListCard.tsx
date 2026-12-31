@@ -19,7 +19,7 @@ export function ListCard({
   return (
     <Sticker shadow={shadow} top={top}>
       {Children.toArray(children).map((row, i) => (
-        <View key={i} style={{ borderTopWidth: i ? 2 : 0, borderColor: colors.purpleSoft }}>
+        <View key={i} style={{ borderTopWidth: i ? 1 : 0, borderColor: colors.purpleSoft }}>
           {row}
         </View>
       ))}
@@ -87,8 +87,6 @@ export function ListRow({ left, title, detail, note, status, tag, value, onPress
               paddingHorizontal: 9,
               paddingVertical: 3,
               borderRadius: radius.pill,
-              borderWidth: 2,
-              borderColor: colors.ink,
               backgroundColor: tag.color,
             }}
           >
@@ -103,9 +101,7 @@ export function ListRow({ left, title, detail, note, status, tag, value, onPress
             {StatusIcon ? (
               <StatusIcon size={15} color={colors.ink} fill={status.color} strokeWidth={2.5} />
             ) : (
-              <View
-                style={{ width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: colors.ink, backgroundColor: status.color }}
-              />
+              <View style={{ width: 11, height: 11, borderRadius: 6, backgroundColor: status.color }} />
             )}
             <AppText variant="small" numberOfLines={2} style={{ flex: 1, fontWeight: note ? undefined : '700' }}>
               {status.label}

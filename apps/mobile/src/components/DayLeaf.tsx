@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { weekdayOf } from '@/lib/format';
-import { border, colors, fontFamily } from '@/theme';
+import { colors, fontFamily, lift } from '@/theme';
 import { AppText } from './AppText';
 
 const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -26,14 +26,9 @@ export function DayLeaf({ date, onColor }: { date: string; onColor?: boolean }) 
 }
 
 const styles = StyleSheet.create({
-  // The outline is the black behind, not a border, which would leave a thin white line around the yellow on the phone.
-  leaf: { width: 66, padding: border.width, borderRadius: 13, backgroundColor: border.color, overflow: 'hidden' },
+  leaf: { width: 62, borderRadius: 14, backgroundColor: colors.white, overflow: 'hidden', ...lift },
   weekday: {
     backgroundColor: colors.yellow,
-    borderBottomWidth: border.width,
-    borderColor: border.color,
-    borderTopLeftRadius: 10.5,
-    borderTopRightRadius: 10.5,
   },
   weekdayText: { fontFamily: fontFamily.bold, fontSize: 13, lineHeight: 20 },
   number: { fontFamily: fontFamily.black, fontSize: 30, lineHeight: 36, letterSpacing: -1, backgroundColor: colors.white },
@@ -43,8 +38,5 @@ const styles = StyleSheet.create({
     lineHeight: 16,
     paddingBottom: 5,
     backgroundColor: colors.white,
-    borderBottomLeftRadius: 10.5,
-    borderBottomRightRadius: 10.5,
-    overflow: 'hidden',
   },
 });

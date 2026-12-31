@@ -43,6 +43,7 @@ export function TabCards<T extends string>({ tabs, value, onChange }: TabCardsPr
             style={({ pressed }) => ({ flex: 1, marginTop: flat, marginRight: flat, opacity: pressed && !selected ? 0.8 : 1 })}
           >
             <Sticker
+              outlined
               shadow={selected}
               color={selected ? colors.white : colors.purpleLight}
               contentStyle={

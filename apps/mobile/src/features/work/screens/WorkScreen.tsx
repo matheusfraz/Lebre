@@ -81,7 +81,7 @@ function VerificationNeeded() {
   const Icon = state.icon;
 
   return (
-    <TabPage page="work" title="Trabalho" overlap={44} onRefresh={reloadMe} refreshing={false}>
+    <TabPage page="work" title="Trabalho" overlap={44} onRefresh={reloadMe}>
       <Sticker color={state.color} contentStyle={{ padding: spacing.xl, gap: spacing.sm, alignItems: 'center' }}>
         <Icon size={40} color={colors.ink} strokeWidth={2.25} />
         <AppText variant="h2" center>
@@ -161,7 +161,6 @@ function Work({ pro }: { pro: MeProfessional }) {
         </View>
       }
       onRefresh={refresh}
-      refreshing={current.isRefetching}
     >
       <TabCards
         value={section}

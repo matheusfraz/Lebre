@@ -11,7 +11,7 @@ export function MyReportScreen() {
   const report = reports.data?.find((r) => r.id === id);
 
   return (
-    <Screen onRefresh={() => reports.refetch()} refreshing={reports.isRefetching}>
+    <Screen onRefresh={() => reports.refetch()}>
       <Header title={report ? `Denúncia contra ${personFirstName(report.target, 'esta pessoa')}` : 'Denúncia'} />
       {reports.isLoading ? (
         <Loading />

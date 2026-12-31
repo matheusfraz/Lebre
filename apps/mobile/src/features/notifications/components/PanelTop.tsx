@@ -2,7 +2,7 @@ import { Bell, X } from 'lucide-react-native';
 import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, CountBadge, GridBackground, IconButton, Sticker } from '@/components';
-import { border, colors, pageStyles, spacing } from '@/theme';
+import { colors, pageStyles, spacing } from '@/theme';
 
 const BELL = 50;
 
@@ -12,7 +12,7 @@ export function PanelTop({ unread, onClose }: { unread: number; onClose: () => v
   // The narrowest phones (iPhone SE) need smaller letters for the whole word.
   const narrow = useWindowDimensions().width < 350;
   return (
-    <View style={{ borderBottomWidth: border.width, borderColor: border.color, overflow: 'hidden' }}>
+    <View style={{ overflow: 'hidden' }}>
       <GridBackground color={pageStyles.home.color} line={pageStyles.home.gridLine} />
       <View
         style={{

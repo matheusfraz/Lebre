@@ -13,8 +13,6 @@ export function TextBubble({ message: m, mine }: { message: Message; mine: boole
         alignSelf: mine ? 'flex-end' : 'flex-start',
         maxWidth: '80%',
         backgroundColor: mine ? colors.purple : colors.white,
-        borderWidth: 2,
-        borderColor: colors.ink,
         borderRadius: radius.lg,
         borderBottomRightRadius: mine ? 6 : radius.lg,
         borderBottomLeftRadius: mine ? radius.lg : 6,
