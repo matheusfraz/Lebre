@@ -1,6 +1,6 @@
 import type { LegalDocument } from '@lebre/shared';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { ArrowRight, ChevronRight, EyeOff, FileText, Hand, Handshake, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -89,7 +89,6 @@ function DocumentCard({ item, updated }: { item: (typeof DOCUMENTS)[number]; upd
  */
 export function UpdatedTermsScreen() {
   const { me, signOut } = useSession();
-  const { pro } = useLocalSearchParams<{ pro?: string }>();
   const accept = useAcceptLegal();
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string>();
@@ -103,8 +102,8 @@ export function UpdatedTermsScreen() {
     try {
       await accept.mutateAsync(pending);
       await queryClient.fetchQuery({ ...meQueryOptions, staleTime: 0 });
-      // Back to the start, which goes on to name and phone for a new account. `pro` keeps "Quero trabalhar no Lebre".
-      router.replace({ pathname: '/', params: pro ? { pro } : {} });
+      // Back to the start, which goes on to name and phone for a new account.
+      router.replace('/');
     } catch {
       setError('Não conseguimos salvar o aceite. Confira a internet e tente de novo.');
     }

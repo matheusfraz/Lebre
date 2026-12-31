@@ -130,6 +130,8 @@ export const BusinessRules = {
     REVIEW: { limit: 20, windowMs: 3_600_000 },
     START_CODE: { limit: 30, windowMs: 3_600_000 },
     BILLING: { limit: 10, windowMs: 3_600_000 },
+    // Each purchase the phone's store hands the app, restored ones too.
+    STORE_PURCHASE: { limit: 30, windowMs: 3_600_000 },
     // The screen of the month's Pix code, opened again after going to the bank app and back.
     PIX_CODE: { limit: 30, windowMs: 600_000 },
     // Admin site: asking for the e-mail code, per IP (signed out).

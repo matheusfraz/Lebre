@@ -29,7 +29,8 @@ export type BillingPeriod = { kind: 'free' | 'paid'; until: Date } | { kind: 'la
 
 export function billingPeriodOf(s: BillingState, now = new Date()): BillingPeriod {
   if (s.status === 'TRIAL' && s.trialEndsAt > now) return { kind: 'free', until: s.trialEndsAt };
-  if (s.status === 'CANCELLED' && s.accessUntil && s.accessUntil > now) return { kind: 'paid', until: s.accessUntil };
+  if ((s.status === 'CANCELLED' || s.status === 'PREPAID') && s.accessUntil && s.accessUntil > now)
+    return { kind: 'paid', until: s.accessUntil };
   if (s.status === 'ACTIVE' && s.nextChargeAt && daysUntil(s.nextChargeAt, now) > 0) return { kind: 'paid', until: s.nextChargeAt };
 
   const since =

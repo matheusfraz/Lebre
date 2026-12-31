@@ -89,6 +89,36 @@ enum SubscriptionStatus {
   CANCELLED
   /// Pix chosen with no free or paid time left: paused until the first Pix is paid.
   AWAITING_PAYMENT
+  /// Paid through the App Store or Google Play until `accessUntil` (see StorePurchase).
+  PREPAID
+}
+
+enum Store {
+  APPLE
+  GOOGLE
+}
+
+/// What the stores sell: the month that renews by itself, or 30 days bought once.
+enum StoreProduct {
+  MONTHLY
+  THIRTY_DAYS
+}
+
+enum StorePurchaseStatus {
+  /// Bought and not paid yet (a Pix waiting in Google Play).
+  PENDING
+  PAID
+  /// The store could not renew it and is still trying.
+  OVERDUE
+  ENDED
+  REFUNDED
+}
+
+/// Who sent a webhook event.
+enum WebhookSource {
+  ASAAS
+  APPLE
+  GOOGLE
 }
 
 /// How the professional pays the subscription in Asaas.
@@ -149,8 +179,8 @@ enum SanctionKind {
 model User {
   id                  String    @id @db.Uuid
   name                String?
-  /// Typed at sign-up, not unique: only a professional confirms it by SMS (`phoneVerifiedAt`), and Supabase Auth keeps confirmed numbers unique.
-  phone               String?
+  /// Typed at sign-up, saved as +55…. One account per number. Only a professional confirms it by SMS (`phoneVerifiedAt`), while that is on.
+  phone               String?   @unique
   phoneVerifiedAt     DateTime? @map("phone_verified_at")
   /// The sign-in e-mail (Supabase Auth): typed for the e-mail code, or the one Google or Apple gave (an Apple relay address when the person hid theirs).
   email               String?   @unique
@@ -759,16 +789,52 @@ model Subscription {
 
   professional ProfessionalProfile @relation(fields: [professionalId], references: [userId], onDelete: Cascade)
   payments     Payment[]
+  purchases    StorePurchase[]
 
   @@index([status, trialEndsAt])
   @@map("subscriptions")
 }
 
-/// Mirror of what Asaas reports through webhooks.
+/// A purchase in the App Store or Google Play, as the store reports it. The subscription's status comes from these
+/// rows (see modules/subscriptions/store-access.ts) while Asaas charges nothing.
+model StorePurchase {
+  id             String              @id @default(uuid()) @db.Uuid
+  subscriptionId String              @map("subscription_id") @db.Uuid
+  store          Store
+  product        StoreProduct
+  /// Google: the purchase token. Apple: the original transaction id of a monthly one, the transaction id of 30 days.
+  storeId        String              @map("store_id")
+  status         StorePurchaseStatus
+  /// Made in the store's test environment (sandbox, license testers): no money.
+  test           Boolean             @default(false)
+  /// The monthly one will be charged again at `expiresAt`.
+  renews         Boolean             @default(false)
+  /// Told Google it was delivered. Google refunds by itself a purchase left without this for 3 days.
+  acknowledged   Boolean             @default(false)
+  /// When what was paid starts to count: 30 days bought before the ones before end start after them.
+  startsAt       DateTime?           @map("starts_at")
+  expiresAt      DateTime?           @map("expires_at")
+  overdueSince   DateTime?           @map("overdue_since")
+  /// When the store was asked for this state, so an older answer never overwrites a newer one.
+  checkedAt      DateTime            @map("checked_at")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([store, storeId])
+  @@index([subscriptionId])
+  @@index([status, expiresAt])
+  @@map("store_purchases")
+}
+
+/// Mirror of the charges Asaas, the App Store and Google Play report. Each comes from exactly one of them.
 model Payment {
   id                  String        @id @default(uuid()) @db.Uuid
   subscriptionId      String        @map("subscription_id") @db.Uuid
-  asaasPaymentId      String        @unique @map("asaas_payment_id")
+  asaasPaymentId      String?       @unique @map("asaas_payment_id")
+  /// The charge in the store: "APPLE:<transaction id>" or "GOOGLE:<order id>".
+  storeChargeId       String?       @unique @map("store_charge_id")
   /// Asaas subscription the charge belongs to. Changing between card and Pix starts another one, whose status
   /// must not come from the charges of the one before.
   asaasSubscriptionId String?       @map("asaas_subscription_id")
@@ -785,11 +851,12 @@ model Payment {
   @@map("payments")
 }
 
-/// Every Asaas webhook event, stored before it is processed (the event id makes repeats harmless).
+/// Every webhook event (Asaas, App Store, Google Play), stored before it is processed (the event id makes repeats harmless).
 /// Events that fail are retried by the minute job.
 model WebhookEvent {
-  /// Asaas event id (evt_...), the same when Asaas sends an event again.
+  /// The sender's own event id, the same when it sends an event again.
   id          String             @id
+  source      WebhookSource      @default(ASAAS)
   event       String
   payload     Json
   status      WebhookEventStatus @default(PENDING)
@@ -798,7 +865,7 @@ model WebhookEvent {
   receivedAt  DateTime           @default(now()) @map("received_at")
   processedAt DateTime?          @map("processed_at")
 
-  @@index([status, receivedAt])
+  @@index([source, status, receivedAt])
   @@map("webhook_events")
 }
 

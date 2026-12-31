@@ -69,6 +69,8 @@ export function applyTestEnv(): void {
     SUPABASE_SERVICE_ROLE_KEY: '',
     ASAAS_API_URL: 'http://asaas.test',
     ASAAS_API_KEY: '',
+    // Off in the app, but the code stays and is tested.
+    SUBSCRIPTION_METHODS: 'CARD,PIX',
     ASAAS_WEBHOOK_TOKEN: '',
     EXPO_ACCESS_TOKEN: '',
     GOOGLE_GEOCODING_API_KEY: '',
@@ -82,6 +84,18 @@ export function applyTestEnv(): void {
     APPLE_TEAM_ID: '',
     APPLE_KEY_ID: '',
     APPLE_PRIVATE_KEY: '',
+    // Both stores on. Nothing reaches them: support/fake-app-store.ts and support/fake-google-play.ts answer.
+    APP_STORE_ISSUER_ID: 'issuer',
+    APP_STORE_KEY_ID: 'key',
+    APP_STORE_PRIVATE_KEY: 'unused',
+    APP_STORE_APP_ID: '1234567890',
+    GOOGLE_PLAY_CLIENT_EMAIL: 'api@lebre-test.iam.gserviceaccount.com',
+    GOOGLE_PLAY_PRIVATE_KEY: 'unused',
+    GOOGLE_PLAY_PUSH_EMAIL: 'push@lebre-test.iam.gserviceaccount.com',
+    GOOGLE_PLAY_PUSH_AUDIENCE: 'https://api.lebre.test/webhooks/google',
+    GOOGLE_PLAY_PACKAGE: 'com.lebre.app',
+    STORE_TEST_PURCHASES: 'true',
+    STORE_TESTER_EMAILS: '',
     // The App Store review account (test/e2e/social-sign-in.e2e-spec.ts).
     REVIEW_ACCOUNT_EMAIL: 'revisao@teste.lebre.invalid',
     REVIEW_ACCOUNT_PIN: '246810',

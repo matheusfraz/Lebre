@@ -67,12 +67,12 @@ export class EnvironmentVariables {
   SUBSCRIPTION_PRICE_PLUS?: number;
 
   /**
-   * Ways to pay the subscription offered in the Android app, comma-separated: CARD, PIX. Taking one out hides it in
-   * the app and refuses it here, with no new app version (e.g. if Google Play asks for its own billing). Who already
+   * Ways to pay through Asaas offered in the app, comma-separated: CARD, PIX. None by default: the subscription goes
+   * through the stores, the same on Android and iPhone. One left out is hidden in the app and refused here; who already
    * uses it goes on.
    */
   @Matches(/^((CARD|PIX)(,(CARD|PIX))*)?$/)
-  SUBSCRIPTION_METHODS = 'CARD,PIX';
+  SUBSCRIPTION_METHODS = '';
 
   @IsOptional()
   @IsString()
@@ -125,6 +125,59 @@ export class EnvironmentVariables {
   @IsString()
   APPLE_CLIENT_ID = 'com.lebre.app';
 
+  /**
+   * The subscription in the App Store: the In-App Purchase key of App Store Connect (issuer id, key id and the .p8 key, on
+   * one line with literal \n) and the app's number there (App Information > Apple ID). All of them, or none: iPhone
+   * purchases stay off.
+   */
+  @IsOptional()
+  @IsString()
+  APP_STORE_ISSUER_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  APP_STORE_KEY_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  APP_STORE_PRIVATE_KEY?: string;
+
+  @IsOptional()
+  @Matches(/^\d+$/)
+  APP_STORE_APP_ID?: string;
+
+  /**
+   * The subscription in Google Play: the service account (e-mail and private key) allowed in the Play Console, and who
+   * the Pub/Sub notifications come from (the push service account and the audience set there). All of them, or none.
+   */
+  @IsOptional()
+  @IsString()
+  GOOGLE_PLAY_CLIENT_EMAIL?: string;
+
+  @IsOptional()
+  @IsString()
+  GOOGLE_PLAY_PRIVATE_KEY?: string;
+
+  @IsOptional()
+  @IsString()
+  GOOGLE_PLAY_PUSH_EMAIL?: string;
+
+  @IsOptional()
+  @IsString()
+  GOOGLE_PLAY_PUSH_AUDIENCE?: string;
+
+  @IsString()
+  GOOGLE_PLAY_PACKAGE = 'com.lebre.app';
+
+  /** Whether purchases of the stores' test environments count. App Review and TestFlight buy there. */
+  @IsIn(['true', 'false'])
+  STORE_TEST_PURCHASES = 'true';
+
+  /** Accounts that can buy during the free period, to test, comma-separated. The review account always can. */
+  @IsOptional()
+  @IsString()
+  STORE_TESTER_EMAILS?: string;
+
   /** App Store review account: this e-mail signs in with REVIEW_ACCOUNT_PIN instead of the e-mail code. Both or neither. */
   @IsOptional()
   @IsString()
@@ -150,11 +203,22 @@ export function parseAdminEmails(value?: string): string[] {
 
 const is32ByteKey = (value?: string) => !!value && Buffer.from(value, 'base64').length === 32;
 
+/** Each store works with all of its settings or is off: half of them would sell what cannot be confirmed. */
+const STORE_SETTINGS = [
+  ['APP_STORE_ISSUER_ID', 'APP_STORE_KEY_ID', 'APP_STORE_PRIVATE_KEY', 'APP_STORE_APP_ID'],
+  ['GOOGLE_PLAY_CLIENT_EMAIL', 'GOOGLE_PLAY_PRIVATE_KEY', 'GOOGLE_PLAY_PUSH_EMAIL', 'GOOGLE_PLAY_PUSH_AUDIENCE'],
+] as const;
+
 /** Secrets the API cannot run without in production: missing ones stop the boot instead of failing later. */
 function productionErrors(env: EnvironmentVariables): string[] {
   const errors: string[] = [];
   if (env.DATA_ENCRYPTION_KEY && !is32ByteKey(env.DATA_ENCRYPTION_KEY)) errors.push('DATA_ENCRYPTION_KEY: must be 32 bytes, base64');
   if (env.DATA_HASH_KEY && !is32ByteKey(env.DATA_HASH_KEY)) errors.push('DATA_HASH_KEY: must be 32 bytes, base64');
+  for (const names of STORE_SETTINGS) {
+    const missing = names.filter((name) => !env[name]);
+    if (missing.length && missing.length < names.length)
+      errors.push(`${missing.join(', ')}: missing (set all of ${names.join(', ')}, or none)`);
+  }
   if (!!env.REVIEW_ACCOUNT_EMAIL !== !!env.REVIEW_ACCOUNT_PIN)
     errors.push('REVIEW_ACCOUNT_EMAIL and REVIEW_ACCOUNT_PIN: set both or neither');
   const adminEmails = parseAdminEmails(env.ADMIN_EMAILS);

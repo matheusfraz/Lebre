@@ -1,5 +1,5 @@
 import { normalizePhoneBR } from '@lebre/shared';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { ArrowRight, Phone, UserRound } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { type TextInput, View } from 'react-native';
@@ -8,8 +8,8 @@ import { useUpdateMe } from '@/features/profile/api';
 import { ApiError } from '@/lib/api';
 import { isMobilePhoneBR, maskPhoneBR } from '@/lib/format';
 import { queryClient } from '@/lib/query';
+import { signUpType } from '@/lib/sign-up-type';
 import { colors, spacing } from '@/theme';
-import { proIntent } from '@/lib/pro-intent';
 import { SignUpSteps } from '../components/SignUpSteps';
 import { meQueryOptions, useSession } from '../session';
 
@@ -20,8 +20,6 @@ import { meQueryOptions, useSession } from '../session';
  * The terms and the privacy policy were accepted on the step before (`legal/UpdatedTermsScreen`).
  */
 export function OnboardingScreen() {
-  const search = useLocalSearchParams<{ pro?: string }>();
-  const pro = search.pro ?? (proIntent.has() ? '1' : undefined);
   const { me, signOut } = useSession();
   const update = useUpdateMe();
   const phoneRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -40,7 +38,7 @@ export function OnboardingScreen() {
       const fresh = await queryClient.fetchQuery({ ...meQueryOptions, staleTime: 0 });
       // An account that already has an address (it signed up before) is done here.
       if (fresh.onboarded) router.replace('/');
-      else router.push({ pathname: '/addresses/new', params: { signup: '1', ...(pro ? { pro } : {}) } });
+      else router.push({ pathname: '/addresses/new', params: { signup: '1' } });
     } catch (e) {
       setError(e instanceof ApiError && e.status === 400 ? 'Confira o celular, com DDD.' : (e as Error).message);
     }
@@ -58,8 +56,9 @@ export function OnboardingScreen() {
       <SignUpSteps current={2} />
       <AppText variant="h1">Como podemos te chamar?</AppText>
       <AppText color={colors.muted}>
-        Seu nome aparece para o profissional quando você faz um pedido. O celular, só depois que você aceita um orçamento, para vocês
-        combinarem o serviço.
+        {signUpType.get() === 'professional'
+          ? 'Use seu nome verdadeiro: ele aparece no seu perfil e é conferido com o seu documento. O celular serve para combinar o serviço com quem aceitar o seu orçamento.'
+          : 'Seu nome aparece para o profissional quando você faz um pedido. O celular, só depois que você aceita um orçamento, para vocês combinarem o serviço.'}
       </AppText>
       <TextField
         label="Nome"

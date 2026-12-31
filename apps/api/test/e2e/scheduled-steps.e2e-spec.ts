@@ -152,6 +152,7 @@ describe('Scheduled steps', () => {
       none,
       none,
       webhook as never,
+      webhook as never,
       queueOwner,
       none,
     ).everyMinute();

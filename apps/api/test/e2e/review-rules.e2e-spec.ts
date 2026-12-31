@@ -3,7 +3,7 @@ import { AdminService } from '../../src/modules/admin/admin.service';
 import { OrdersService } from '../../src/modules/orders/orders.service';
 import { ADMIN_CLAIMS, createTestApp, type TestApp } from '../support/app';
 import type { FakeStorageService } from '../support/fake-storage';
-import { cpfFrom, Fixtures, Flow } from '../support/fixtures';
+import { cpfFrom, Fixtures, Flow, testPhone } from '../support/fixtures';
 
 const HOUR = 3_600_000;
 
@@ -83,7 +83,7 @@ describe('Rules from the review', () => {
     const res = await agent.patch('/users/me').send({ name: 'Outro Nome' });
     expect([res.status, res.body.code]).toEqual([409, 'name_locked']);
     const { name } = await t.prisma.user.findUniqueOrThrow({ where: { id: pro } });
-    expect((await agent.patch('/users/me').send({ name, phone: '+5532977776666' })).status).toBe(200);
+    expect((await agent.patch('/users/me').send({ name, phone: testPhone() })).status).toBe(200);
     await t.prisma.professionalProfile.update({ where: { userId: pro }, data: { verifiedAt: null } });
     expect((await agent.patch('/users/me').send({ name: 'Outro Nome' })).status).toBe(200);
     expect((await (await t.as(await fx.user())).patch('/users/me').send({ name: 'Cliente Novo' })).status).toBe(200);

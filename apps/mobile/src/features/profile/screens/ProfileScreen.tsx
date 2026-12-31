@@ -60,7 +60,7 @@ export function ProfileScreen() {
   // Free period ending without a card: a notice from 30 days before (pushes go out 30, 7 and 1 day before too).
   const daysToCard =
     pro?.verifiedAt && pro.cardRequiredBy ? Math.ceil((new Date(pro.cardRequiredBy).getTime() - Date.now()) / 86_400_000) : null;
-  const cardNotice = daysToCard !== null && daysToCard > 0 && daysToCard <= 30 && paymentsOffered;
+  const cardNotice = daysToCard !== null && daysToCard > 0 && daysToCard <= 30;
   const updatePhoto = useUpdatePhoto();
   const suspension = useSuspension();
   const myPro = useMyProfessional(!!pro);
@@ -195,12 +195,12 @@ export function ProfileScreen() {
       )}
 
       {cardNotice && (
-        <Pressable onPress={() => router.push('/pro/payment')} accessibilityRole="button">
+        <Pressable onPress={() => router.push('/pro/subscription')} accessibilityRole="button">
           <Sticker color={colors.yellow} contentStyle={{ padding: spacing.lg, gap: 4 }}>
             <AppText variant="h3">Seu período grátis acaba {daysToCard === 1 ? 'amanhã' : `em ${daysToCard} dias`}</AppText>
             <AppText variant="small">
-              Escolha como pagar a assinatura para continuar aparecendo para os clientes e recebendo pedidos depois de {FREE_UNTIL_LABEL}.
-              Toque aqui.
+              Nada é cobrado sozinho. Para continuar recebendo pedidos depois de {FREE_UNTIL_LABEL}, veja as opções de assinatura. Toque
+              aqui.
             </AppText>
           </Sticker>
         </Pressable>
@@ -239,7 +239,9 @@ export function ProfileScreen() {
             icon={CreditCard}
             label="Assinatura"
             detail={
-              pro.accessUntil ? `Cancelada, ativo até ${dayMonth(pro.accessUntil, -1)}` : `Plano ${pro.plan === 'PLUS' ? 'Plus' : 'Padrão'}`
+              pro.accessUntil
+                ? `${pro.subscriptionStatus === 'CANCELLED' ? 'Cancelada, ativo' : 'Ativo'} até ${dayMonth(pro.accessUntil, -1)}`
+                : `Plano ${pro.plan === 'PLUS' ? 'Plus' : 'Padrão'}`
             }
             onPress={() => router.push('/pro/subscription')}
           />
@@ -247,7 +249,7 @@ export function ProfileScreen() {
           <AccountRow
             icon={Briefcase}
             label="Assinatura inativa"
-            detail="Pague para voltar a receber pedidos"
+            detail="Assine para voltar a receber pedidos"
             onPress={() => router.push('/pro/subscription')}
           />
         ) : (

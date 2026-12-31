@@ -997,13 +997,29 @@ const subscription: Subscription = {
   accessUntil: null,
   price: 25,
   plans: ['STANDARD'],
-  methods: ['CARD', 'PIX'],
+  methods: [],
   billingMethod: null,
   pix: null,
   card: null,
   cpfOnFile: false,
+  store: {
+    accountToken: 'sub-1',
+    products: { MONTHLY: 'lebre_pro_monthly', THIRTY_DAYS: 'lebre_pro_30_days' },
+    available: { ios: true, android: true },
+    canBuy: { MONTHLY: false, THIRTY_DAYS: false },
+    buyAgainAt: null,
+    pending: false,
+    current: null,
+  },
   payments: [],
 };
+
+/** As the API: nothing is sold during the free period, nor while many paid days are left. */
+function demoSubscription(): Subscription {
+  const over = new Date(subscription.trialEndsAt).getTime() <= Date.now();
+  const canBuy = over && !subscription.store.current;
+  return { ...subscription, pix: demoPix(), store: { ...subscription.store, canBuy: { MONTHLY: canBuy, THIRTY_DAYS: canBuy } } };
+}
 
 /** A QR code that says it is a demo: no bank can pay it. */
 const DEMO_QR =
@@ -1309,6 +1325,13 @@ const routes: [string, RegExp, Handler][] = [
     'PATCH',
     /^\/users\/me$/,
     async (_m, { photoPath: _path, demoPhotoUri, ...b }) => {
+      if (b.phone === DEMO_TAKEN_PHONE) {
+        throw new ApiError(
+          409,
+          'Este celular já está em outra conta do Lebre. Confira o número. Se ele é seu, escreva para lebre.support@gmail.com.',
+          'phone_in_use',
+        );
+      }
       // As in the API, another number is no longer the one confirmed by SMS.
       if (b.phone && b.phone !== me.phone) me.phoneVerifiedAt = null;
       Object.assign(me, b, demoPhotoUri ? { photoUrl: demoPhotoUri } : {});
@@ -1984,7 +2007,35 @@ const routes: [string, RegExp, Handler][] = [
         ? Promise.reject(new ApiError(403, 'Bloqueado.'))
         : pushMessage(m[1], { authorId: ME_ID, text: b.text ?? null, photoPath: b.photoPath ?? null, orderId: null }),
   ],
-  ['GET', /^\/subscriptions\/me$/, () => ({ ...subscription, pix: demoPix() })],
+  ['GET', /^\/subscriptions\/me$/, () => demoSubscription()],
+  [
+    'POST',
+    /^\/subscriptions\/me\/purchases$/,
+    (_m, b) => {
+      const renews = b.productId === subscription.store.products.MONTHLY;
+      const ends = new Date(Date.now() + 30 * 86_400_000).toISOString();
+      Object.assign(subscription, {
+        status: 'PREPAID',
+        accessUntil: ends,
+        nextChargeAt: renews ? ends : null,
+        store: {
+          ...subscription.store,
+          buyAgainAt: renews ? null : new Date(Date.now() + 23 * 86_400_000).toISOString(),
+          current: { store: b.store, product: renews ? 'MONTHLY' : 'THIRTY_DAYS', renews, expiresAt: ends, test: false },
+        },
+      });
+      const pro = me.professional;
+      if (pro)
+        Object.assign(pro, {
+          subscriptionActive: true,
+          subscriptionStatus: 'PREPAID',
+          accessUntil: renews ? null : ends,
+          working: !!pro.verifiedAt,
+          cardRequiredBy: null,
+        });
+      return demoSubscription();
+    },
+  ],
   [
     'POST',
     /^\/subscriptions\/me\/pix$/,
@@ -1997,7 +2048,7 @@ const routes: [string, RegExp, Handler][] = [
         card: null,
       });
       if (me.professional) Object.assign(me.professional, { cardRequiredBy: null });
-      return { ...subscription, pix: demoPix() };
+      return demoSubscription();
     },
   ],
   [
@@ -2046,6 +2097,9 @@ const routes: [string, RegExp, Handler][] = [
 ];
 
 export const demoUserId = ME_ID;
+
+/** The one number another demo account has, to see the notice: one account per number. */
+const DEMO_TAKEN_PHONE = '+5511988887777';
 
 /** The only code accepted in demo mode, for the e-mail sign-in and for the professional's phone. */
 export const DEMO_CODE = '123456';
@@ -2115,6 +2169,12 @@ async function saveAccount(): Promise<void> {
 }
 
 /** Sign-in in demo mode: the saved account if the e-mail is the same, otherwise a new one. */
+/** As in the real app, "Entrar no Lebre" only takes the e-mail of an account. */
+export async function demoAccountExists(email: string): Promise<boolean> {
+  await loadAccount();
+  return me.email === email;
+}
+
 export async function startDemoAccount(email: string): Promise<void> {
   accountLoaded = false;
   await loadAccount();

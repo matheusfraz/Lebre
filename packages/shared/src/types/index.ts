@@ -8,6 +8,8 @@ import type {
   Role,
   SubscriptionStatus,
   BillingMethod,
+  Store,
+  StoreProduct,
 } from '../enums';
 
 /** Response shapes of the Lebre API, as the app uses them. Dates arrive as ISO strings. */
@@ -126,7 +128,7 @@ export interface MeProfessional {
   /** Free period running, paid, or within the grace days of a late payment. */
   subscriptionActive: boolean;
   subscriptionStatus: SubscriptionStatus | null;
-  /** Cancelled with paid days left: midnight after the last one, when new orders stop. */
+  /** Cancelled with paid days left, or 30 days bought: midnight after the last one, when new orders stop. */
   accessUntil: string | null;
   /** Verified and subscription active: shows to clients, gets orders, sends quotes. */
   working: boolean;
@@ -581,7 +583,24 @@ export interface Subscription {
   card: { brand: string | null; last4: string | null } | null;
   /** Whether the professional's CPF is already saved; if not, the card form asks for it. */
   cpfOnFile: boolean;
+  store: StoreSubscription;
   payments: { id: string; amountCents: number; status: string; paidAt: string | null; dueDate: string | null }[];
+}
+
+/** What can be bought in the App Store and Google Play, and what was. */
+export interface StoreSubscription {
+  /** Goes with the purchase, so the API knows whose it is. */
+  accountToken: string;
+  /** Product ids, the same in both stores. */
+  products: Record<StoreProduct, string>;
+  /** Whether the purchase works on each phone. */
+  available: { ios: boolean; android: boolean };
+  canBuy: Record<StoreProduct, boolean>;
+  /** Day from which 30 more days can be bought, while there are paid days left. */
+  buyAgainAt: string | null;
+  /** Bought and not paid yet: a Pix still to be paid. */
+  pending: boolean;
+  current: { store: Store; product: StoreProduct; renews: boolean; expiresAt: string | null; test: boolean } | null;
 }
 
 /** `GET /orders/nearby-count`: open orders of the professional's city and categories in the last `days`. */

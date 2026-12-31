@@ -5,7 +5,7 @@ import { FREE_PERIOD_END, trialEndFor } from '../../src/modules/subscriptions/fr
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
 import { createTestApp, type TestApp } from '../support/app';
 import { DECLINED_CARDS, type FakeAsaasService } from '../support/fake-asaas';
-import { CITIES, Fixtures } from '../support/fixtures';
+import { CITIES, Fixtures, testPhone } from '../support/fixtures';
 
 /** Sandbox card Asaas approves (Mastercard). */
 const GOOD_CARD = '5263837253278275';
@@ -55,7 +55,7 @@ describe('Subscription payment', () => {
   async function professional(): Promise<string> {
     const category = await fx.category();
     const id = await fx.professional(category);
-    await t.prisma.user.update({ where: { id }, data: { email: `pro-${id.slice(0, 8)}@example.com`, phone: '+5532988887777' } });
+    await t.prisma.user.update({ where: { id }, data: { email: `pro-${id.slice(0, 8)}@example.com`, phone: testPhone() } });
     const addressId = await fx.address(id, 'Rua das Flores, 120');
     await t.prisma.address.update({ where: { id: addressId }, data: { zipCode: '36700-000', isDefault: true } });
     await t.prisma.subscription.update({ where: { professionalId: id }, data: { trialEndsAt: FREE_PERIOD_END } });
@@ -126,6 +126,7 @@ describe('Subscription payment', () => {
 
     // What reached Asaas: R$ 25 monthly from 01/04/2027, the card, and the holder data from the profile.
     const [sent] = await requestsFor(pro);
+    const { phone } = await t.prisma.user.findUniqueOrThrow({ where: { id: pro } });
     expect(sent).toMatchObject({
       value: 25,
       nextDueDate: '2027-04-01',
@@ -135,7 +136,7 @@ describe('Subscription payment', () => {
         cpfCnpj: proCpf,
         postalCode: '36700000',
         addressNumber: '120',
-        mobilePhone: '32988887777',
+        mobilePhone: phone!.slice(3),
       },
     });
     expect(sent.remoteIp).toEqual(expect.any(String));

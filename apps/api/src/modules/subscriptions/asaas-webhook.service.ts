@@ -64,7 +64,7 @@ export class AsaasWebhookService {
   /** Minute job: retries webhook events that failed (Asaas already got its 200). */
   async processPending(): Promise<number> {
     const pending = await this.prisma.webhookEvent.findMany({
-      where: { status: 'PENDING', receivedAt: { lt: new Date(Date.now() - 30_000) } },
+      where: { source: 'ASAAS', status: 'PENDING', receivedAt: { lt: new Date(Date.now() - 30_000) } },
       orderBy: { receivedAt: 'asc' },
       select: { id: true },
       take: 50,

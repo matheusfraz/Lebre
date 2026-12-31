@@ -9,7 +9,7 @@ import { useSession } from '../session';
 
 /** The code sent to the e-mail. A new e-mail is a new account, which then goes through the sign-up steps. */
 export function VerifyScreen() {
-  const { email = '', pro, late: lateParam } = useLocalSearchParams<{ email: string; pro?: string; late?: string }>();
+  const { email = '', late: lateParam } = useLocalSearchParams<{ email: string; late?: string }>();
   const { verifyCode, sendCode } = useSession();
   const [code, setCode] = useState('');
   const [error, setError] = useState<string>();
@@ -24,7 +24,7 @@ export function VerifyScreen() {
     try {
       await verifyCode(email, value);
       // The index route sends a new account to the sign-up steps, and anyone else in.
-      router.replace({ pathname: '/', params: pro ? { pro } : {} });
+      router.replace('/');
     } catch (e) {
       setError((e as Error).message);
       setCode('');

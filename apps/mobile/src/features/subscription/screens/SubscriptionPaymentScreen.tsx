@@ -22,16 +22,17 @@ import {
 } from '../card';
 import { ChargeTimeline } from '../components/ChargeTimeline';
 import { FreePeriodHero } from '../components/FreePeriodHero';
+import { SubscriptionOptions } from '../components/SubscriptionOptions';
 import { MethodPicker } from '../components/MethodPicker';
 import { lastFreeDay, shortDate } from '../dates';
 
 /**
- * How the professional pays the subscription: the card form, or Pix. Comes from the choice of plan of a new
- * professional (`?from=signup`, which goes on to the identity verification), the verification once approved, the
+ * How the professional pays the subscription: the card form, or Pix. Comes from the profile of a new
+ * professional once the free period is over (`?from=signup`, which goes on to the identity verification), the verification once approved, the
  * profile notice near the end of the free period and Perfil > Assinatura. `?change=1` changes between card and Pix, and
  * `?change=card` puts another card in place of the one registered.
  *
- * iPhone: neither is asked for now (App Store rules on payments outside Apple), only the free period.
+ * While the API offers neither (`methods`, off since the subscription goes through the stores), only the free period.
  * The card is never saved on the phone: it lives in this screen's state and goes once to the API.
  */
 export function SubscriptionPaymentScreen() {
@@ -70,9 +71,7 @@ export function SubscriptionPaymentScreen() {
   }
   const methods = s.methods.filter((method) => method !== replaced);
   if (!paymentsOffered || methods.length === 0) return <FreePeriodOnly subscription={s} afterSignup={afterSignup} />;
-  // Came from "Com cartão" in the choice of plan: not asked again. Pix stays in Perfil > Assinatura.
-  const cardChosen = afterSignup && s.status === 'TRIAL' && !!firstDueOf(s) && methods.includes('CARD');
-  return <PaymentForm subscription={s} methods={cardChosen ? ['CARD'] : methods} afterSignup={afterSignup} />;
+  return <PaymentForm subscription={s} methods={methods} afterSignup={afterSignup} />;
 }
 
 function PaymentForm({
@@ -395,8 +394,32 @@ function CardForm({ subscription, afterSignup, picker, onReplaced }: FormProps &
   );
 }
 
-/** iPhone: nothing to pay or register now, only the free period and when it ends. */
+/** Neither card nor Pix in the app: the free period and when it ends or, once it is over, the options of the store. */
 function FreePeriodOnly({ subscription, afterSignup }: { subscription: Subscription; afterSignup: boolean }) {
+  const free = new Date(subscription.trialEndsAt).getTime() > Date.now();
+  const bought = subscription.status === 'PREPAID';
+  if (!free)
+    return (
+      <Screen
+        footer={
+          bought ? (
+            <Button label="Continuar" icon={ArrowRight} onPress={() => leave(afterSignup)} />
+          ) : (
+            <Button label={afterSignup ? 'Escolher depois' : 'Voltar'} variant="ghost" onPress={() => leave(afterSignup)} />
+          )
+        }
+      >
+        <Header title="Sua assinatura" back={!afterSignup} />
+        <FreePeriodHero trialEndsAt={subscription.trialEndsAt} price={subscription.price} free={false} />
+        {bought && (
+          <Sticker color={colors.category.mint} contentStyle={{ padding: spacing.lg, gap: 4 }}>
+            <AppText variant="h3">Tudo certo, sua assinatura está ativa</AppText>
+            <AppText>Obrigado! Você já pode receber pedidos novos.</AppText>
+          </Sticker>
+        )}
+        <SubscriptionOptions subscription={subscription} />
+      </Screen>
+    );
   return (
     <Screen footer={<Button label="Continuar" icon={ArrowRight} onPress={() => leave(afterSignup)} />}>
       <Header title="Sua assinatura" back={!afterSignup} />
@@ -404,7 +427,8 @@ function FreePeriodOnly({ subscription, afterSignup }: { subscription: Subscript
       <Sticker contentStyle={{ padding: spacing.lg, gap: spacing.sm }}>
         <AppText variant="h3">Você não precisa pagar nada agora</AppText>
         <AppText color={colors.muted}>
-          Use o Lebre de graça até {lastFreeDay(subscription.trialEndsAt)}. Antes disso avisamos você sobre como continuar.
+          Use o Lebre de graça até {lastFreeDay(subscription.trialEndsAt)}. Nada é cobrado sozinho: quando acabar, você decide se quer
+          assinar. Avisamos antes.
         </AppText>
       </Sticker>
     </Screen>

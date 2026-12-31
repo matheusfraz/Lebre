@@ -16,18 +16,30 @@ const ANSWER_WITHIN_MS = 12_000;
 /** The server, or the network in front of it, ran out of time waiting. */
 const TIMEOUT_STATUSES = [504, 522, 524];
 
-/** Asks Supabase to send the 6-digit code. Throws only when there is certainly no code to type. */
-export async function requestEmailCode(supabase: SupabaseClient, email: string): Promise<CodeRequest> {
+/** "Entrar no Lebre" with an e-mail that has no account: no code is sent. */
+export class AccountNotFound extends Error {
+  constructor() {
+    super('Não encontramos uma conta com esse e-mail. Confira se digitou certo ou cadastre-se.');
+  }
+}
+
+/**
+ * Asks Supabase to send the 6-digit code. Throws only when there is certainly no code to type. An e-mail without an
+ * account gets one only with `create` ("Cadastrar"); otherwise `AccountNotFound`.
+ */
+export async function requestEmailCode(supabase: SupabaseClient, email: string, create: boolean): Promise<CodeRequest> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<'late'>((resolve) => {
     timer = setTimeout(() => resolve('late'), ANSWER_WITHIN_MS);
   });
-  const answer = await Promise.race([supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }), late]);
+  const answer = await Promise.race([supabase.auth.signInWithOtp({ email, options: { shouldCreateUser: create } }), late]);
   clearTimeout(timer);
   if (answer === 'late') return 'late';
   const { error } = answer;
   if (!error) return 'sent';
 
+  // The answer to `shouldCreateUser: false` for an e-mail Supabase does not know ("Signups not allowed for otp").
+  if (!create && error.code === 'otp_disabled') throw new AccountNotFound();
   if (__DEV__) console.warn('Supabase did not send the code:', error.status, error.code, error.message);
   if (error.status && TIMEOUT_STATUSES.includes(error.status)) return 'late';
   // Two limits share this answer: the minute between two codes ("...after 45 seconds") and the total per hour.

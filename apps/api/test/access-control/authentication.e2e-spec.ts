@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { createTestApp, type TestApp } from '../support/app';
+import { testPhone } from '../support/fixtures';
 
 const id = randomUUID();
 
@@ -118,10 +119,51 @@ describe('Authentication', () => {
     }
   });
 
-  it('a typed phone is not unique: a wrong or false number does not block the real owner', async () => {
-    const phone = '(32) 99111-2222';
-    expect((await (await t.as(randomUUID())).patch('/users/me').send({ phone })).status).toBe(200);
-    expect((await (await t.as(randomUUID())).patch('/users/me').send({ phone })).status).toBe(200);
+  describe('one account per phone', () => {
+    const save = async (userId: string, body: { phone: string; name?: string }) => (await t.as(userId)).patch('/users/me').send(body);
+    const phoneOf = async (userId: string) => (await t.prisma.user.findUniqueOrThrow({ where: { id: userId } })).phone;
+
+    it('a number another account has is refused, however it is typed, and nothing else is saved', async () => {
+      const phone = testPhone();
+      const [owner, other] = [randomUUID(), randomUUID()];
+      expect((await save(owner, { phone })).status).toBe(200);
+      const digits = phone.slice(3);
+      for (const typed of [phone, digits, `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`]) {
+        const res = await save(other, { name: 'Outra Pessoa', phone: typed });
+        expect([res.status, res.body.code]).toEqual([409, 'phone_in_use']);
+      }
+      expect(await t.prisma.user.findUniqueOrThrow({ where: { id: other } })).toMatchObject({ name: null, phone: null });
+      expect(await phoneOf(owner)).toBe(phone);
+    });
+
+    it('three accounts saving the same number at once: only one gets it', async () => {
+      const phone = testPhone();
+      const ids = [randomUUID(), randomUUID(), randomUUID()];
+      // The accounts exist already, so only the phone is disputed.
+      for (const userId of ids) await (await t.as(userId)).get('/users/me');
+      const answers = await Promise.all(ids.map((userId) => save(userId, { phone })));
+      expect(answers.map((res) => res.status).sort()).toEqual([200, 409, 409]);
+      expect(await t.prisma.user.count({ where: { phone } })).toBe(1);
+    });
+
+    it('the own number can be saved again, and changing it frees the one before', async () => {
+      const [phone, next] = [testPhone(), testPhone()];
+      const [owner, other] = [randomUUID(), randomUUID()];
+      expect((await save(owner, { phone })).status).toBe(200);
+      expect((await save(owner, { phone })).status).toBe(200);
+      expect((await save(owner, { phone: next })).status).toBe(200);
+      expect((await save(other, { phone })).status).toBe(200);
+    });
+
+    it('confirming by SMS a number another account has is refused: who had it first keeps it', async () => {
+      const phone = testPhone();
+      const [owner, other] = [randomUUID(), randomUUID()];
+      expect((await save(owner, { phone })).status).toBe(200);
+      const res = await (await t.as(other, { phone: phone.slice(1) })).post('/users/me/phone/confirm');
+      expect([res.status, res.body.code]).toEqual([409, 'phone_in_use']);
+      expect(await phoneOf(owner)).toBe(phone);
+      expect(await phoneOf(other)).toBeNull();
+    });
   });
 
   describe('phone confirmed by SMS', () => {

@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type { AuthUser } from '../../common/types/auth-user';
 import { PrismaService } from '../../database/prisma.service';
+import { isUniqueViolation } from '../../database/prisma-errors';
 import { RowLocks } from '../../database/row-locks';
 import { CitiesService } from '../cities/cities.service';
 import { keptPercentOf } from '../bookings/kept-services';
@@ -94,8 +95,8 @@ export class UsersService {
       verification: professional.verifications[0] ?? null,
       subscriptionActive,
       subscriptionStatus: s?.status ?? null,
-      // Cancelled with paid days left: working until then, unless they reactivate.
-      accessUntil: s?.status === 'CANCELLED' && subscriptionActive ? s.accessUntil : null,
+      // Cancelled with paid days left, or 30 days bought: working until then, unless they subscribe again.
+      accessUntil: (s?.status === 'CANCELLED' || (s?.status === 'PREPAID' && !s.nextChargeAt)) && subscriptionActive ? s.accessUntil : null,
       // Verified and subscription in good standing: shows to clients, gets orders, sends quotes.
       working: !!professional.verifiedAt && subscriptionActive,
       // Services booked and not finished yet: they go on even while the professional is paused.
@@ -123,10 +124,9 @@ export class UsersService {
     }
     // Another number is no longer the one confirmed by SMS.
     const phoneChanged = dto.phone !== undefined && dto.phone !== before.phone;
-    const user = await this.prisma.user.update({
-      where: { id: userId },
-      data: { ...dto, ...(phoneChanged ? { phoneVerifiedAt: null } : {}) },
-    });
+    const user = await this.prisma.user
+      .update({ where: { id: userId }, data: { ...dto, ...(phoneChanged ? { phoneVerifiedAt: null } : {}) } })
+      .catch(refusePhoneInUse);
     // The replaced photo is no longer shown anywhere. Best effort: a failure only leaves an orphan file.
     if (dto.photoPath && before.photoPath && before.photoPath !== user.photoPath)
       await this.storage.remove('public', [before.photoPath]).catch(() => undefined);
@@ -135,11 +135,14 @@ export class UsersService {
 
   /**
    * A professional confirms their phone with an SMS code through Supabase Auth (a phone change on the
-   * e-mail account). Once confirmed, the number is in the token: it becomes the account's phone.
+   * e-mail account). Once confirmed, the number is in the token: it becomes the account's phone, unless
+   * another account already uses it: who had it first keeps it.
    */
   async confirmPhone(user: AuthUser) {
     if (!user.confirmedPhone) throw new BadRequestException('Confirm the SMS code first');
-    await this.prisma.user.update({ where: { id: user.id }, data: { phone: user.confirmedPhone, phoneVerifiedAt: new Date() } });
+    await this.prisma.user
+      .update({ where: { id: user.id }, data: { phone: user.confirmedPhone, phoneVerifiedAt: new Date() } })
+      .catch(refusePhoneInUse);
     return this.getMe(user.id);
   }
 
@@ -351,4 +354,13 @@ export class UsersService {
     if (!address) throw new NotFoundException('Address not found');
     return address;
   }
+}
+
+/** The phone is the only unique field those updates write. The database decides, so two accounts saving it at once cannot both pass. */
+function refusePhoneInUse(error: unknown): never {
+  if (!isUniqueViolation(error)) throw error;
+  throw new ConflictException({
+    message: `Este celular já está em outra conta do Lebre. Confira o número. Se ele é seu, escreva para ${SUPPORT_EMAIL}.`,
+    code: 'phone_in_use',
+  });
 }

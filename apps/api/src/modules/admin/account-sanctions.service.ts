@@ -9,6 +9,7 @@ import { ConversationsService } from '../conversations/conversations.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ACCOUNT_STOPPED, OpenWorkService } from '../orders/open-work.service';
 import { isSuspended, lastDayLabel } from '../sanctions/account-standing';
+import { StorePurchasesService } from '../subscriptions/store-purchases.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { AdminActionsService } from './admin-actions.service';
 import type { ListSanctionsDto } from './dto/list-sanctions.dto';
@@ -35,6 +36,7 @@ export class AccountSanctionsService {
     private readonly openWork: OpenWorkService,
     private readonly bookings: BookingsService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly stores: StorePurchasesService,
     private readonly realtime: RealtimeService,
   ) {}
 
@@ -51,7 +53,9 @@ export class AccountSanctionsService {
         isAdmin: true,
         suspendedUntil: true,
         bannedAt: true,
-        professional: { select: { verifiedAt: true, subscription: { select: { asaasSubscriptionId: true } } } },
+        professional: {
+          select: { verifiedAt: true, subscription: { select: { asaasSubscriptionId: true, status: true, nextChargeAt: true } } },
+        },
         sanctions: { orderBy: { createdAt: 'desc' }, omit: { userId: true } },
       },
     });
@@ -67,7 +71,7 @@ export class AccountSanctionsService {
     return {
       ...rest,
       suspendedUntil: isSuspended(user) ? user.suspendedUntil : null,
-      professional: professional && { verified: !!professional.verifiedAt, paying: !!professional.subscription?.asaasSubscriptionId },
+      professional: professional && { verified: !!professional.verifiedAt, paying: paysMonthly(professional.subscription) },
       reportedByPeople: reporters.length,
       openWork: { bookedServices: booked, openOrders, activeQuotes },
     };
@@ -212,15 +216,19 @@ export class AccountSanctionsService {
     if (!report) throw new BadRequestException('Esta denúncia não é sobre esta conta.');
   }
 
-  /** Card or Pix: nothing more is charged. The free period, which charges nothing, stays as it is. */
+  /** Card, Pix or Google Play: nothing more is charged; an App Store subscription only the person can cancel. The free period, which charges nothing, stays as it is. */
   private async stopCharges(userId: string): Promise<void> {
     const subscription = await this.prisma.subscription.findUnique({
       where: { professionalId: userId },
       select: { asaasSubscriptionId: true, asaasCustomerId: true },
     });
     // With a customer in Asaas there may be a subscription whose answer was lost, so it is looked for too.
-    if (!subscription?.asaasSubscriptionId && !subscription?.asaasCustomerId) return;
-    await this.subscriptions.cancel({ id: userId }).catch((error: unknown) => {
+    const byAsaas = !!subscription?.asaasSubscriptionId || !!subscription?.asaasCustomerId;
+    const stop = async () => {
+      await this.stores.stopRenewals(userId);
+      if (byAsaas) await this.subscriptions.cancel({ id: userId });
+    };
+    await stop().catch((error: unknown) => {
       this.logger.error(`Subscription of ${userId} not cancelled, so the account was not banned: ${String(error)}`);
       throw new ServiceUnavailableException(
         'Não consegui cancelar a assinatura desta pessoa agora, então nada mudou. Tente de novo em instantes.',
@@ -250,3 +258,7 @@ export class AccountSanctionsService {
 }
 
 const LIFTED = { WARNING: 'Aviso', SUSPENSION: 'Suspensão', BAN: 'Banimento' } as const;
+
+/** Something is charged every month: by Asaas or, renewing by itself, by a store. */
+const paysMonthly = (s: { asaasSubscriptionId: string | null; status: string; nextChargeAt: Date | null } | null) =>
+  !!s?.asaasSubscriptionId || (s?.status === 'PREPAID' && !!s.nextChargeAt);

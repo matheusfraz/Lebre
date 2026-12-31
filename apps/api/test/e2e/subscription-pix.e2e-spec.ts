@@ -6,7 +6,7 @@ import { PixService } from '../../src/modules/subscriptions/pix.service';
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
 import { createTestApp, type TestApp } from '../support/app';
 import { DECLINED_CARDS, type FakeAsaasService } from '../support/fake-asaas';
-import { CITIES, Fixtures } from '../support/fixtures';
+import { CITIES, Fixtures, testPhone } from '../support/fixtures';
 
 const DAY = 86_400_000;
 /** Asaas date of today plus some days. */
@@ -54,7 +54,7 @@ describe('Subscription by Pix', () => {
   /** A verified professional; `trialEndsAt` in the past means no free time left. */
   async function professional(trialEndsAt = FREE_PERIOD_END): Promise<string> {
     const id = await fx.professional(await fx.category());
-    await t.prisma.user.update({ where: { id }, data: { email: `pix-${id.slice(0, 8)}@example.com`, phone: '+5532988887777' } });
+    await t.prisma.user.update({ where: { id }, data: { email: `pix-${id.slice(0, 8)}@example.com`, phone: testPhone() } });
     const address = await fx.address(id, 'Rua das Flores, 120');
     await t.prisma.address.update({ where: { id: address }, data: { zipCode: '36700-000', isDefault: true } });
     await t.prisma.subscription.update({ where: { professionalId: id }, data: { trialEndsAt } });

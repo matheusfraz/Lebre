@@ -9,6 +9,7 @@ import { RankingService } from '../ranking/ranking.service';
 import { AsaasWebhookService } from '../subscriptions/asaas-webhook.service';
 import { ChargesService } from '../subscriptions/charges.service';
 import { PixService } from '../subscriptions/pix.service';
+import { StorePurchasesService } from '../subscriptions/store-purchases.service';
 import { SubscriptionsService } from '../subscriptions/subscriptions.service';
 
 /** Advisory lock keys: one per cycle, so a second API instance skips a cycle already running. */
@@ -32,6 +33,7 @@ export class SchedulerService {
     private readonly pix: PixService,
     private readonly charges: ChargesService,
     private readonly asaasWebhook: AsaasWebhookService,
+    private readonly stores: StorePurchasesService,
     private readonly notifications: NotificationsService,
     private readonly admin: AdminService,
   ) {}
@@ -47,6 +49,7 @@ export class SchedulerService {
       () => this.bookings.processNotStarted(),
       () => this.notifications.processQueue(),
       () => this.asaasWebhook.processPending(),
+      () => this.stores.processPending(),
       () => this.subscriptions.processLostActivations(),
       () => this.subscriptions.processHeldCharges(),
     ]);
@@ -64,6 +67,7 @@ export class SchedulerService {
       () => this.bookings.processReminders(),
       () => this.pix.processLate(),
       () => this.charges.processLateCards(),
+      () => this.stores.refresh(),
     ]);
   }
 
@@ -80,6 +84,7 @@ export class SchedulerService {
   @Cron('0 9 * * *', { timeZone: 'America/Sao_Paulo' })
   daily() {
     return this.run('daily', [
+      () => this.stores.refresh(true),
       () => this.admin.purgeReviewedVerificationFiles(),
       () => this.admin.purgeClosedReportPhotos(),
       () => this.admin.purgeUnsentVerificationFiles(),

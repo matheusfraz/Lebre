@@ -99,7 +99,7 @@ export class AuthService {
           return again;
         });
     }
-    if (user.deletedAt) throw new UnauthorizedException('This account was deleted');
+    if (user.deletedAt) throw new UnauthorizedException({ message: 'This account was deleted', code: 'account_deleted' });
     if (user.bannedAt) throw bannedError(await banReason(this.prisma, user.id));
 
     const roles: Role[] = ['client'];

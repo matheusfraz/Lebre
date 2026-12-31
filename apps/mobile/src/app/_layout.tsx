@@ -13,7 +13,7 @@ import { colors, fontFamily } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const PUBLIC_ROUTES = new Set<string>(['welcome', 'sign-in', 'verify', 'legal']);
+const PUBLIC_ROUTES = new Set<string>(['welcome', 'sign-up', 'sign-in', 'verify', 'legal']);
 
 function RootStack() {
   const { status, me, meError } = useSession();
@@ -59,6 +59,8 @@ function RootStack() {
       <Stack.Protected guard={needsTerms}>
         <Stack.Screen name="terms-update" options={{ gestureEnabled: false }} />
       </Stack.Protected>
+      {/* Client or professional: before signing in, or after it when the account turns out to be new. */}
+      <Stack.Screen name="sign-up" />
       {/* The texts open from the acceptance box, signed in or out. */}
       <Stack.Screen name="legal/[document]" />
       {/* The first address is part of the sign-up; later ones come from the address picker. */}
@@ -67,7 +69,6 @@ function RootStack() {
       </Stack.Protected>
       <Stack.Protected guard={signedIn && !signingUp && !needsTerms}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="offer-services" options={{ gestureEnabled: false }} />
         <Stack.Screen name="orders/new" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="orders/[id]" />
         <Stack.Screen name="professionals/index" />
@@ -78,7 +79,7 @@ function RootStack() {
         <Stack.Screen name="reviews/[bookingId]" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="addresses/pick" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="pro/become" />
-        <Stack.Screen name="pro/plan" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="pro/free" options={{ gestureEnabled: false }} />
         <Stack.Screen name="pro/verification" />
         <Stack.Screen name="pro/quote/[orderId]" />
         <Stack.Screen name="pro/subscription" />

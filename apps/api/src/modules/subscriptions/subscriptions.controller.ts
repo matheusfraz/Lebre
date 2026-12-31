@@ -9,8 +9,10 @@ import type { AuthUser } from '../../common/types/auth-user';
 import { ActivateSubscriptionDto } from './dto/activate-subscription.dto';
 import { ChangePlanDto } from './dto/change-plan.dto';
 import { ChoosePixDto } from './dto/choose-pix.dto';
+import { StorePurchaseDto } from './dto/store-purchase.dto';
 import { PixService } from './pix.service';
 import { AsaasWebhookService } from './asaas-webhook.service';
+import { StorePurchasesService } from './store-purchases.service';
 import { SubscriptionsService } from './subscriptions.service';
 
 @ApiTags('subscriptions')
@@ -20,6 +22,7 @@ export class SubscriptionsController {
     private readonly subscriptions: SubscriptionsService,
     private readonly pix: PixService,
     private readonly asaasWebhook: AsaasWebhookService,
+    private readonly stores: StorePurchasesService,
   ) {}
 
   @ApiBearerAuth()
@@ -68,6 +71,38 @@ export class SubscriptionsController {
   @Post('subscriptions/me/cancel')
   cancel(@CurrentUser() user: AuthUser) {
     return this.subscriptions.cancel(user);
+  }
+
+  /** A purchase made in the App Store or Google Play, new or restored. Answers the same as GET /subscriptions/me. */
+  @ApiBearerAuth()
+  @Roles('professional')
+  @RateLimit(BusinessRules.RATE_LIMITS.STORE_PURCHASE)
+  @Post('subscriptions/me/purchases')
+  async storePurchase(@CurrentUser() user: AuthUser, @Body() dto: StorePurchaseDto) {
+    await this.stores.register(user.id, dto);
+    return this.subscriptions.getMine(user);
+  }
+
+  /** App Store Server Notifications V2 (this address goes in App Store Connect, for production and sandbox). */
+  @Public()
+  @SkipRateLimit()
+  @ApiExcludeEndpoint()
+  @Post('webhooks/apple')
+  @HttpCode(200)
+  async appleWebhook(@Body() body: unknown) {
+    await this.stores.appleNotification(body);
+    return { received: true };
+  }
+
+  /** Google Play real-time notifications (this address goes in the Pub/Sub push subscription). */
+  @Public()
+  @SkipRateLimit()
+  @ApiExcludeEndpoint()
+  @Post('webhooks/google')
+  @HttpCode(200)
+  async googleWebhook(@Headers('authorization') authorization: string | undefined, @Body() body: unknown) {
+    await this.stores.googleNotification(authorization, body);
+    return { received: true };
   }
 
   @Public()

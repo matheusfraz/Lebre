@@ -1,4 +1,5 @@
 import { createTestApp, type TestApp } from '../support/app';
+import { testPhone } from '../support/fixtures';
 import { buildCast, expectDenied } from '../support/scenario';
 
 describe('Access control: orders and quotes', () => {
@@ -137,11 +138,11 @@ describe('Access control: orders and quotes', () => {
     });
 
     it("a professional's own list shows the client's name and photo, but not the phone or the address", async () => {
-      const owner = await t.prisma.user.update({ where: { id: c.owner }, data: { phone: '+5532999990000' } });
+      const owner = await t.prisma.user.update({ where: { id: c.owner }, data: { phone: testPhone() } });
       const res = await (await t.as(c.rivalPro)).get('/quotes/mine');
       expect(res.status).toBe(200);
       expect(res.body[0].order.client).toEqual({ name: owner.name, photoUrl: null, deletedAt: null });
-      expect(JSON.stringify(res.body)).not.toContain('999990000');
+      expect(JSON.stringify(res.body)).not.toContain(owner.phone!.slice(-8));
       expect(JSON.stringify(res.body)).not.toContain('Rua do Dono');
     });
 

@@ -1,6 +1,18 @@
 # modules/subscriptions
 
-Asaas subscription of the professional: free period, payment by card or Pix, 3 and 6 slot plans, overdue handling.
+Subscription of the professional: free period, purchase in the App Store and Google Play, overdue handling. Card and Pix through Asaas are kept as a plan B and are off (`SUBSCRIPTION_METHODS`).
+
+## Stores
+
+- Two options, the same in both stores: monthly (`lebre_pro_monthly`, renewed by the store) and 30 days bought once (`lebre_pro_30_days`: a non-renewing subscription at Apple, a consumable at Google). Pix only exists for the second.
+- `StorePurchasesService`: every purchase is a row in `store_purchases`, and its state always comes from asking the store (`integrations/stores`), never from what the phone or a notification says. `POST /subscriptions/me/purchases` registers what the app bought or restored; `POST /webhooks/apple` and `/webhooks/google` receive the stores' signed notifications (stored first, retried by the minute job); hourly and daily jobs ask again about purchases near their end, so a lost notification changes nothing for long.
+- `store-access.ts`: what the subscription row says, from all the purchases. Paid is `PREPAID` with an end (`accessUntil`), a month that renews with one extra day; `OVERDUE` while the store retries a renewal, with the usual grace days. A refund ends the time it paid for.
+- What can be bought (`store.canBuy` in `GET /subscriptions/me`): nothing during the free period (except `STORE_TESTER_EMAILS` and the review account), while a Pix is pending, or while a month renews; 30 more days in the last 7, counted from the end of the current ones; the month only with no paid day left. Never two charges for the same days.
+- A purchase belongs to the account whose `accountToken` (the subscription id) went with it: another account gets `purchase_in_use`. Other codes: `invalid_purchase`, `store_unavailable`, and `managed_by_store` for changes only the store can make.
+- Deleting or banning an account cancels the renewal in Google Play. Apple only lets the person cancel: the app says so.
+- Each store is off until all its settings exist (`.env.example`).
+
+## Free period and Asaas
 
 - **Free period:** every professional is free until `BusinessRules.FREE_UNTIL` (31/03/2027, as the terms say); the first charge is on the next day (`free-trial.ts`). Who becomes a professional after it has no free period.
 - `SubscriptionsService`: what the professional does in the app (see, register the card, change plan, cancel).
@@ -11,7 +23,7 @@ Asaas subscription of the professional: free period, payment by card or Pix, 3 a
   - Errors carry a `code` the app turns into Portuguese: `card_declined` (Asaas `invalid_creditCard`, or "não autorizada" in its description), `billing_rejected` (any other refusal), `card_expired`, `card_expires_before_first_charge`, `cpf_required`, `invalid_cpf`, `invalid_holder_cpf`, `cpf_in_use`, `cpf_mismatch`, `address_required`, `contact_required`, `already_active`, `activation_in_progress`, `card_update_in_progress`, `billing_unavailable`.
   - `POST /subscriptions/me/pix` chooses Pix: a monthly Pix subscription in Asaas, one charge a month that the person pays. In the free period or a month already paid nothing is due before it ends; with no time left the status is `AWAITING_PAYMENT`, paused with no grace days until Asaas confirms the first Pix.
   - Changing between card and Pix is choosing the other one: the Asaas subscription before is ended first, so two never charge at once, and the free, paid or grace time left is kept (`billing-period.ts`), never extended. Refused with `charge_in_progress` on the day a card is charged.
-  - `SUBSCRIPTION_METHODS` (environment) says which ways are offered; `methods` in `GET /subscriptions/me` tells the app.
+  - `SUBSCRIPTION_METHODS` (environment) says which ways through Asaas are offered: none by default (since 31/12/2026 the subscription goes through the App Store and Google Play, the same on both phones, and nothing is charged by itself when the free period ends); `methods` in `GET /subscriptions/me` tells the app.
   - `POST /subscriptions/me/cancel` stops the Asaas subscription and forgets the card, without taking away what is already theirs: during the free period it stays free until its last day (then, like anyone without a card, they are warned and paused); with a month already paid they keep working until the end of its last day (paid on 01/01, until 31/01 23:59; `accessUntil` is midnight after it) and choosing how to pay again before that is first charged only then; changing plan waits for it; with a late payment they are paused at once. The app has the button in Perfil > Assinatura.
   - Good standing (`standing.ts`, and `listedProfessional` in SQL): free period running; free period over with a card, for up to `OVERDUE_GRACE_DAYS` while Asaas charges and confirms the first payment (01/04/2027 for everyone with a card); paid; overdue within the grace days; cancelled until `accessUntil`.
   - After the end (cancelled, not paid after the grace days, free period over): no new orders. Services booked go on to the end, a quote already sent can still be accepted, and a direct order that arrived before stays on the list until its 4 h are over, but can only be refused: sending a quote needs the subscription.
@@ -21,5 +33,3 @@ Asaas subscription of the professional: free period, payment by card or Pix, 3 a
   - Daily job: checks every late Pix with Asaas and, after the grace days, ends it, so no debt piles up; to come back the person pays one month, counted from then. Reminders when the code is out, on the due date and on the last grace day.
 - `ChargesService`: applies a charge reported by the webhook or read from Asaas. The status comes only from the charges of the current Asaas subscription (`payments.asaas_subscription_id`). Money that arrives for one that was just ended gives a month of access, or is logged to be refunded if another one is already running. A refund alone does not pause anybody.
 - `AsaasWebhookService`: the Asaas webhook. Every event is stored under its Asaas id before it is processed (repeats are ignored, failures are retried by the minute job), a payment status only moves forward, and the subscription status is computed from all its payments, so the order in which events arrive does not matter. The next charge (`nextChargeAt`) is computed the same way: the earliest pending charge, or a month after the last paid one. At registration it is the first charge sent to Asaas, never the subscription's `nextDueDate` (Asaas already moves it to the month after).
-
-The iPhone app asks for neither card nor Pix for now (App Store rules on payments outside Apple): it only shows the free period.

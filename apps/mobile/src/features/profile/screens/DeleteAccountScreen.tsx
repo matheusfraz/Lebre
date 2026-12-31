@@ -7,7 +7,7 @@ import { useSession } from '@/features/auth/session';
 import { revokeGoogle } from '@/features/auth/social';
 import { ApiError } from '@/lib/api';
 import { colors, spacing } from '@/theme';
-import { useDeleteAccount } from '../api';
+import { useDeleteAccount, useSubscription } from '../api';
 
 /** The word typed to confirm, so the account is never deleted by a stray tap. */
 const CONFIRM_WORD = 'EXCLUIR';
@@ -32,6 +32,9 @@ export function DeleteAccountScreen() {
   const [error, setError] = useState<string>();
   const confirmed = word.trim().toUpperCase() === CONFIRM_WORD;
   const pro = !!me?.professional;
+  // Only the person can cancel what Apple renews. What Google Play renews, the API cancels.
+  const bought = useSubscription(pro).data?.store.current;
+  const byApple = bought?.store === 'APPLE' && bought.renews;
 
   async function submit() {
     setError(undefined);
@@ -65,12 +68,22 @@ export function DeleteAccountScreen() {
         </AppText>
       </Sticker>
 
+      {byApple && (
+        <Sticker color={colors.yellow} contentStyle={{ padding: spacing.lg, gap: spacing.xs }}>
+          <AppText variant="h3">Cancele antes sua assinatura na App Store</AppText>
+          <AppText>
+            Só você pode cancelar: no iPhone, abra Ajustes, toque no seu nome e em Assinaturas. Se não cancelar, a Apple continua cobrando
+            mesmo com a conta excluída.
+          </AppText>
+        </Sticker>
+      )}
+
       <AppText variant="h3">O que é apagado</AppText>
       <View style={{ gap: spacing.sm }}>
         <Line>Nome, e-mail, celular e foto de perfil</Line>
         <Line>Endereços e fotos dos seus pedidos</Line>
         {pro && <Line>CPF, fotos do documento e selfie, e o seu perfil de profissional</Line>}
-        {pro && <Line>A assinatura de profissional é cancelada: nada mais é cobrado</Line>}
+        {pro && !byApple && <Line>A assinatura de profissional é cancelada: nada mais é cobrado</Line>}
         <Line>Favoritos, alertas e notificações</Line>
         <Line>{`Pedidos em aberto são cancelados${pro ? ' e seus orçamentos são retirados' : ''}`}</Line>
       </View>

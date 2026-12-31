@@ -10,6 +10,7 @@ import { ConversationsService } from '../conversations/conversations.service';
 import { SUPPORT_EMAIL } from '../legal/legal-documents';
 import { NotificationsService } from '../notifications/notifications.service';
 import { endBilling } from '../subscriptions/end-billing';
+import { StorePurchasesService } from '../subscriptions/store-purchases.service';
 import { ACCOUNT_DELETED, OpenWorkService } from '../orders/open-work.service';
 import { suspendedError } from '../sanctions/account-errors';
 import { isSuspended } from '../sanctions/account-standing';
@@ -34,7 +35,7 @@ export function scrubName(text: string, first: string): string {
  * neighborhood, the city and a point rounded to about 1 km), the CPF, the identity documents and selfie,
  * order and chat photos, push devices, notifications, favorites and demand alerts, and the Supabase Auth sign-in,
  * so the same e-mail (or Google or Apple account) can start a new account. The professional subscription is
- * cancelled in Asaas, and a Sign in with Apple is revoked at Apple (App Store rule). Google's "connected apps"
+ * cancelled in Asaas or Google Play (in the App Store only the person can), and a Sign in with Apple is revoked at Apple (App Store rule). Google's "connected apps"
  * entry is removed by the app, which holds the Google session.
  *
  * Kept, without name or photo: what the other side of a service also owns (orders they quoted, chats,
@@ -62,6 +63,7 @@ export class AccountDeletionService {
     private readonly notifications: NotificationsService,
     private readonly realtime: RealtimeService,
     private readonly openWork: OpenWorkService,
+    private readonly stores: StorePurchasesService,
   ) {}
 
   async deleteAccount(userId: string): Promise<void> {
@@ -73,6 +75,7 @@ export class AccountDeletionService {
     // Stop the charges first: if Asaas fails, nothing was deleted and the person can try again.
     const subscription = await this.prisma.subscription.findUnique({ where: { professionalId: userId } });
     if (subscription) await endBilling(this.asaas, subscription);
+    await this.stores.stopRenewals(userId);
 
     const files = await this.filesOf(userId);
     // Read before the erase, which clears it; revoked only once the deletion went through.

@@ -1,8 +1,8 @@
 /**
- * Termos de Uso, in Portuguese as the app shows them. Draft of 11/12/2026. {{OWNER_DOCUMENT}} and {{OWNER_ADDRESS}} come from the environment (LegalController).
+ * Termos de Uso, in Portuguese as the app shows them. Draft of 11/12/2026, subscription in the stores since 31/12/2026. {{OWNER_DOCUMENT}} and {{OWNER_ADDRESS}} come from the environment (LegalController).
  * Changing what this text says means a new version in `legal-documents.ts`: everyone is asked to accept it again.
  */
-export const TERMS_TEXT = `Vigentes a partir de 9 de dezembro de 2026.
+export const TERMS_TEXT = `Vigentes a partir de 31 de dezembro de 2026.
 
 ## 1. Quem somos
 
@@ -38,12 +38,15 @@ No início, o Lebre funciona apenas nas cidades indicadas no aplicativo, começa
 ## 6. Assinatura do profissional
 
 - Para receber pedidos e enviar orçamentos, o profissional precisa de uma assinatura ativa de R$ 25,00 por mês.
-- A assinatura é gratuita até 31 de março de 2027. Avisaremos antes da primeira cobrança.
-- A cobrança é mensal, no cartão de crédito ou por Pix, processada pela Asaas. O Lebre não guarda o número do seu cartão.
-- No Pix, o aplicativo mostra um código novo a cada mês, 5 dias antes do vencimento, e o pagamento é feito por você no seu banco.
-- Você pode cancelar a qualquer momento pelo aplicativo, sem multa. O acesso continua até o fim do mês já pago, e não há cobrança seguinte.
-- Se a cobrança falhar ou o Pix não for pago até 5 dias depois do vencimento, o perfil deixa de receber pedidos novos até um novo pagamento. O tempo parado não é cobrado.
-- Mudanças de preço serão avisadas com pelo menos 30 dias de antecedência e só valem a partir do ciclo seguinte.
+- A assinatura é gratuita até 31 de março de 2027, sem cadastrar forma de pagamento. Nada é cobrado sozinho quando esse período acaba: você decide se quer assinar. Avisaremos antes.
+- Depois do período gratuito, há duas opções, com o mesmo valor no Android e no iPhone: a **mensal**, de R$ 25,00, que renova sozinha todo mês até você cancelar; e a de **30 dias**, de R$ 25,00, comprada uma vez e que não renova.
+- A compra é feita pela App Store, no iPhone, ou pelo Google Play, no Android, com as formas de pagamento que a loja oferecer. O Lebre não recebe os dados do seu cartão.
+- Para não ser cobrado de novo na assinatura mensal, cancele na própria loja pelo menos 24 horas antes da renovação. Não há multa, e o acesso continua até o fim do período já pago. Apagar o aplicativo não cancela a assinatura.
+- A opção de 30 dias começa quando o pagamento é confirmado. Comprada de novo antes de acabar, os dias novos contam a partir do fim dos anteriores.
+- Se a loja não conseguir cobrar a renovação, o perfil continua recebendo pedidos por até 5 dias. Depois disso, deixa de receber pedidos novos até um novo pagamento.
+- Reembolsos são pedidos à loja em que a compra foi feita, inclusive no direito de arrependimento em até 7 dias. O valor reembolsado encerra o período que ele pagava. Se tiver dificuldade, fale com o Lebre.
+- Ao excluir a conta no Lebre, a assinatura feita pela App Store precisa ser cancelada por você, nos Ajustes do iPhone. A feita pelo Google Play é cancelada por nós.
+- Mudanças de preço serão avisadas com pelo menos 30 dias de antecedência e só valem para as compras e renovações seguintes.
 - O profissional pode escolher até 3 categorias e atende uma cidade.
 
 ## 7. Cancelamentos

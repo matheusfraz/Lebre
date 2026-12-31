@@ -2,10 +2,11 @@ import { focusManager, MutationCache, QueryCache, QueryClient } from '@tanstack/
 import { AppState, Platform } from 'react-native';
 import { ApiError } from './api';
 
-/** The API refused because the account was suspended or banned: `me` says it, and the app shows it. */
+const STOPPED = ['account_banned', 'account_suspended', 'account_deleted'];
+
+/** The API refused because the account was suspended, banned or deleted: `me` says it, and the app shows it (deleted: signs out). */
 function onAccountStopped(error: Error) {
-  if (error instanceof ApiError && (error.code === 'account_banned' || error.code === 'account_suspended'))
-    void queryClient.invalidateQueries({ queryKey: keys.me });
+  if (error instanceof ApiError && error.code && STOPPED.includes(error.code)) void queryClient.invalidateQueries({ queryKey: keys.me });
 }
 
 export const queryClient: QueryClient = new QueryClient({

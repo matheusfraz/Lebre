@@ -23,8 +23,8 @@ const SETTINGS = {
   TRUST_PROXY_HOPS: '1',
   ASAAS_API_URL: 'https://api.asaas.com/v3',
   SUBSCRIPTION_PRICE_STANDARD: '25',
-  // Ways to pay offered in the Android app. Take one out to hide it without a new app version.
-  SUBSCRIPTION_METHODS: 'CARD,PIX',
+  // Ways to pay through Asaas offered in the app. None: the subscription goes through the stores.
+  SUBSCRIPTION_METHODS: '',
 };
 
 const apiDir = new URL('../../apps/api/', import.meta.url);
@@ -60,6 +60,16 @@ const OPTIONAL = [
   'APPLE_CLIENT_ID',
   'REVIEW_ACCOUNT_EMAIL',
   'REVIEW_ACCOUNT_PIN',
+  'APP_STORE_ISSUER_ID',
+  'APP_STORE_KEY_ID',
+  'APP_STORE_PRIVATE_KEY',
+  'APP_STORE_APP_ID',
+  'GOOGLE_PLAY_CLIENT_EMAIL',
+  'GOOGLE_PLAY_PRIVATE_KEY',
+  'GOOGLE_PLAY_PUSH_EMAIL',
+  'GOOGLE_PLAY_PUSH_AUDIENCE',
+  'STORE_TEST_PURCHASES',
+  'STORE_TESTER_EMAILS',
 ];
 
 const problems = REQUIRED.filter((name) => !values[name]).map((name) => `${name} is missing`);
@@ -103,7 +113,10 @@ const lightsail = (...args) => JSON.parse(run('aws', ['lightsail', ...args, '--r
 // Fails here, before the long build, when the service does not exist or the sign-in has expired.
 const [service] = lightsail('get-container-services', '--service-name', SERVICE).containerServices;
 
-run('docker', ['build', '--platform', 'linux/amd64', '-f', 'apps/api/Dockerfile', '-t', IMAGE, '.'], { show: true });
+// One plain image: with the provenance record Docker sends an index, and its digest is not the image's.
+run('docker', ['build', '--platform', 'linux/amd64', '--provenance=false', '-f', 'apps/api/Dockerfile', '-t', IMAGE, '.'], {
+  show: true,
+});
 
 const { registryLogin } = lightsail('create-container-service-registry-login');
 const remote = `${registryLogin.registry}/sr:${SERVICE}`;

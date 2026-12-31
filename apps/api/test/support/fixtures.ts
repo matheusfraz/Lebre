@@ -1,5 +1,5 @@
 import type { Response } from 'supertest';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { TestApp } from './app';
 
 /**
@@ -18,6 +18,9 @@ export type TestCity = keyof typeof CITIES;
 const pointOf = (city: TestCity) => ({ latitude: CITIES[city].latitude, longitude: CITIES[city].longitude });
 export const LEOPOLDINA = pointOf('Leopoldina');
 export const JUIZ_DE_FORA = pointOf('Juiz de Fora');
+
+/** A mobile number no other test account has (one account per number). */
+export const testPhone = () => `+55329${String(randomInt(100_000_000)).padStart(8, '0')}`;
 
 /** Data set up straight in the database, so each test only goes through the API for what it checks. */
 export class Fixtures {
@@ -43,7 +46,7 @@ export class Fixtures {
   /** Verified professional (phone confirmed by SMS) on a free trial, available, serving the category in a city (Leopoldina by default). */
   async professional(categoryId: string, name = 'Profissional', city: TestCity = 'Leopoldina'): Promise<string> {
     const id = await this.user(name);
-    await this.t.prisma.user.update({ where: { id }, data: { phone: '+5532999990000', phoneVerifiedAt: new Date() } });
+    await this.t.prisma.user.update({ where: { id }, data: { phone: testPhone(), phoneVerifiedAt: new Date() } });
     const trialEndsAt = new Date(Date.now() + 90 * 86_400_000);
     await this.t.prisma.professionalProfile.create({
       data: {

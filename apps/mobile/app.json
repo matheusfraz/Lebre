@@ -64,7 +64,8 @@
           "color": "#6C47F5"
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-iap"
     ],
     "experiments": {
       "typedRoutes": true

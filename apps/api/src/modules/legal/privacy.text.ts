@@ -2,7 +2,7 @@
  * Política de Privacidade, in Portuguese as the app shows it. Draft of 26/12/2026. {{OWNER_DOCUMENT}} and {{OWNER_ADDRESS}} come from the environment (LegalController).
  * Changing what this text says means a new version in `legal-documents.ts`: everyone is asked to accept it again.
  */
-export const PRIVACY_TEXT = `Vigente a partir de 9 de dezembro de 2026. Esta Política explica quais dados pessoais o Lebre trata, por que, com quem compartilha e como você exerce seus direitos, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).
+export const PRIVACY_TEXT = `Vigente a partir de 31 de dezembro de 2026. Esta Política explica quais dados pessoais o Lebre trata, por que, com quem compartilha e como você exerce seus direitos, conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018, LGPD).
 
 ## 1. Quem é o controlador
 
@@ -24,7 +24,7 @@ O controlador dos dados é Matheus Augusto Ferraz, inscrito no CPF sob o nº {{O
 - **Token de notificação do aparelho** (todos): para enviar avisos de pedidos, orçamentos e mensagens. Base legal: execução de contrato (art. 7º, V).
 - **Registro do aceite dos Termos e desta Política** (todos): para comprovar o aceite. Base legal: obrigação legal e exercício de direitos (art. 7º, II e VI).
 
-O Lebre não guarda número de cartão de crédito. Esses dados ficam com a Asaas.
+O Lebre não recebe nem guarda número de cartão de crédito. O pagamento é feito na App Store ou no Google Play, que informam ao Lebre apenas o que foi comprado, a data, o valor e se está pago.
 
 ## 3. O que outros usuários veem
 
@@ -38,7 +38,7 @@ O Lebre não guarda número de cartão de crédito. Esses dados ficam com a Asaa
 ## 4. Com quem compartilhamos
 
 - **Supabase**: todos os dados da conta, fotos e documentos, para banco de dados, login e armazenamento de arquivos (servidores em São Paulo).
-- **Asaas**: nome, e-mail, CPF e dados de pagamento do profissional, para a cobrança da assinatura.
+- **App Store (Apple) e Google Play**: um código da sua assinatura no Lebre, sem nome nem CPF, para ligar a compra à sua conta. Os dados de pagamento são tratados pela loja, conforme a política dela.
 - **Expo e serviços de notificação da Apple e do Google**: token do aparelho e texto do aviso, para enviar notificações ao celular.
 - **Provedor de e-mail**: e-mail e código de acesso, para enviar o código de login e avisos.
 - **Provedor de hospedagem da API**: dados que passam pelo aplicativo, para o funcionamento do serviço.

@@ -5,7 +5,7 @@ import { ChargesService } from '../../src/modules/subscriptions/charges.service'
 import { SubscriptionsService } from '../../src/modules/subscriptions/subscriptions.service';
 import { ADMIN_CLAIMS, createTestApp, type TestApp } from '../support/app';
 import { DECLINED_CARDS, type FakeAsaasService } from '../support/fake-asaas';
-import { cpfFrom, Fixtures } from '../support/fixtures';
+import { cpfFrom, Fixtures, testPhone } from '../support/fixtures';
 
 const DAY = 86_400_000;
 const inDays = (n: number) => new Date(Date.now() + n * DAY);
@@ -28,7 +28,7 @@ describe('Subscription recovery', () => {
 
   async function professional(trialEndsAt = startOfBrasiliaDay(inDays(20))): Promise<string> {
     const id = await fx.professional(await fx.category());
-    await t.prisma.user.update({ where: { id }, data: { email: `rec-${id.slice(0, 8)}@example.com`, phone: '+5532988887777' } });
+    await t.prisma.user.update({ where: { id }, data: { email: `rec-${id.slice(0, 8)}@example.com`, phone: testPhone() } });
     const addressId = await fx.address(id, 'Rua das Flores, 120');
     await t.prisma.address.update({ where: { id: addressId }, data: { zipCode: '36700-000', isDefault: true } });
     await t.prisma.subscription.update({ where: { professionalId: id }, data: { trialEndsAt } });

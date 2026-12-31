@@ -1,9 +1,9 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { ArrowRight, BadgeCheck, MapPin, Zap } from 'lucide-react-native';
+import { ArrowRight, BadgeCheck, MapPin, UserPlus, Zap } from 'lucide-react-native';
 import { View } from 'react-native';
 import { AppText, Badge, Button, Screen, Sticker } from '@/components';
-import { proIntent } from '@/lib/pro-intent';
+import { signUpType } from '@/lib/sign-up-type';
 import { colors, radius, spacing } from '@/theme';
 
 const highlights = [
@@ -19,21 +19,14 @@ export function WelcomeScreen() {
       footer={
         <View style={{ gap: spacing.md }}>
           <Button
-            label="Começar"
+            label="Entrar no Lebre"
             icon={ArrowRight}
             onPress={() => {
-              proIntent.clear();
+              signUpType.clear();
               router.push('/sign-in');
             }}
           />
-          <Button
-            label="Quero trabalhar no Lebre"
-            variant="ghost"
-            onPress={() => {
-              proIntent.set();
-              router.push({ pathname: '/sign-in', params: { pro: '1' } });
-            }}
-          />
+          <Button label="Cadastrar" icon={UserPlus} variant="outline" onPress={() => router.push('/sign-up')} />
         </View>
       }
     >

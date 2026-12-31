@@ -11,7 +11,7 @@ import { queryClient } from '@/lib/query';
 import { meQueryOptions } from '@/features/auth/session';
 import { SignUpSteps } from '@/features/auth/components/SignUpSteps';
 import { colors, spacing } from '@/theme';
-import { proIntent } from '@/lib/pro-intent';
+import { signUpType } from '@/lib/sign-up-type';
 import { findCepByStreet, lookupCep, useCreateAddress } from '../api';
 import { geocodeAddress } from '../geocode';
 import { useSelectedAddress } from '../hooks/useSelectedAddress';
@@ -73,8 +73,8 @@ const isCityCep = (digits: string) => digits.length !== 8 || digits.endsWith('00
  */
 export function NewAddressScreen() {
   // Opened from the address picker of the home screen: back to home once saved.
-  // `signup`: the last step of a new account's sign-up; once saved the app opens (`pro` keeps that intent).
-  const { select: fromPicker, signup, pro } = useLocalSearchParams<{ select?: string; signup?: string; pro?: string }>();
+  // `signup`: the step of a new account's sign-up after name and phone; the last one for a client.
+  const { select: fromPicker, signup } = useLocalSearchParams<{ select?: string; signup?: string }>();
   const create = useCreateAddress();
   const { select } = useSelectedAddress();
   const numberRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -196,10 +196,8 @@ export function NewAddressScreen() {
       if (signup) {
         // Waits for `me.onboarded`, so the app screens are open when the index route sends us in.
         const fresh = await queryClient.fetchQuery({ ...meQueryOptions, staleTime: 0 });
-        // Everyone is a client; the sign-up ends asking (optionally) whether they also offer services.
-        // Who came from "Quero trabalhar no Lebre" goes straight to the professional profile.
-        if (pro || proIntent.has()) router.replace('/pro/become');
-        else if (!fresh?.professional) router.replace('/offer-services');
+        // Who signs up as a professional still has the professional profile to fill in.
+        if (signUpType.get() === 'professional' && !fresh.professional) router.replace('/pro/become?signup=1');
         else router.replace('/');
       } else if (fromPicker) router.dismissTo('/home');
       else goBack();
@@ -220,7 +218,9 @@ export function NewAddressScreen() {
           <SignUpSteps current={3} />
           <AppText variant="h1">Onde você está?</AppText>
           <AppText color={colors.muted}>
-            Mostramos os profissionais que atendem perto desse endereço. O endereço completo só aparece para quem você contratar.
+            {signUpType.get() === 'professional'
+              ? 'Usamos sua cidade para sugerir onde você atende. O endereço completo nunca aparece no seu perfil.'
+              : 'Mostramos os profissionais que atendem perto desse endereço. O endereço completo só aparece para quem você contratar.'}
           </AppText>
         </>
       ) : (

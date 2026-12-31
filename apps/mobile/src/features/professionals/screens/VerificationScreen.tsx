@@ -7,10 +7,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import { AppText, Button, Header, Screen, SectionHeader, Sticker, TextField } from '@/components';
 import { useSession } from '@/features/auth/session';
-import { paymentsOffered } from '@/features/subscription/availability';
 import { formatCpf, isValidCpf } from '@/features/subscription/card';
 import { colors, radius, spacing } from '@/theme';
-import { proIntent } from '@/lib/pro-intent';
+import { signUpType } from '@/lib/sign-up-type';
 import { type PickedPhoto, useCheckCpf, useSubmitVerification, verificationErrorMessage } from '../api';
 
 type PhotoSlot = 'documentFront' | 'documentBack' | 'selfie';
@@ -22,7 +21,7 @@ const SLOTS: { key: PhotoSlot; label: string; hint: string; icon: LucideIcon }[]
 ];
 
 /**
- * Identity verification of a professional, right after the choice of plan (`?from=signup`) and from the
+ * Identity verification of a professional, right after the free access screen (`?from=signup`) and from the
  * profile. Sends CPF, birth date, both sides of a photo ID (RG or CNH, the digital CNH works too) and a
  * selfie holding it; the admin compares them on the admin site. Until approved the profile is not shown to
  * clients. Approved: who has no card yet can register it (not charged before the free period ends).
@@ -32,8 +31,8 @@ export function VerificationScreen() {
   const afterSignup = from === 'signup';
   const { me, reloadMe } = useSession();
   const pro = me?.professional;
-  // Already a professional who came back through "Quero trabalhar no Lebre": that intent is done here.
-  useEffect(() => proIntent.clear(), []);
+  // Already a professional who came back through "Cadastrar": that choice is done here.
+  useEffect(() => signUpType.clear(), []);
 
   // Under review: look again now and then, so the approval shows without leaving the screen.
   const pending = pro?.verification?.status === 'PENDING' && !pro.verifiedAt;
@@ -307,9 +306,8 @@ function UnderReview({ afterSignup }: { afterSignup: boolean }) {
   );
 }
 
-/** Approved: what comes next is the way to pay (during the free period it can wait until its last day). */
+/** Approved: ready to work during the free period; after it, what comes next is the subscription. */
 function Approved({ pro }: { pro: MeProfessional }) {
-  const needsCardNow = !pro.subscriptionActive;
   const freeWithoutCard = !!pro.cardRequiredBy && pro.subscriptionActive;
   return (
     <Screen>
@@ -322,22 +320,15 @@ function Approved({ pro }: { pro: MeProfessional }) {
         <AppText center>
           {pro.working
             ? 'Seu perfil já aparece para os clientes da sua cidade e você já pode receber pedidos.'
-            : 'Escolha como pagar a assinatura para aparecer para os clientes e receber pedidos.'}
+            : 'Assine para aparecer para os clientes e receber pedidos.'}
         </AppText>
       </Sticker>
       {freeWithoutCard && (
         <AppText variant="small" color={colors.muted} center>
-          Você usa o Lebre de graça até {FREE_UNTIL_LABEL}. Para continuar depois disso, escolha como pagar até lá: nada é cobrado antes.
+          Você usa o Lebre de graça até {FREE_UNTIL_LABEL}. Nada é cobrado sozinho: quando acabar, você decide se quer assinar.
         </AppText>
       )}
-      {(needsCardNow || freeWithoutCard) && paymentsOffered && (
-        <Button
-          label="Escolher como pagar"
-          icon={CreditCard}
-          variant={needsCardNow ? 'primary' : 'secondary'}
-          onPress={() => router.push('/pro/payment')}
-        />
-      )}
+      {!pro.subscriptionActive && <Button label="Assinar" icon={CreditCard} onPress={() => router.push('/pro/subscription')} />}
       {pro.working && <Button label="Ver pedidos" onPress={() => router.replace('/work')} />}
     </Screen>
   );

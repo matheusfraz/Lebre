@@ -1,16 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Me } from '@lebre/shared';
 import { useQuery } from '@tanstack/react-query';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api } from '@/lib/api';
-import { DEMO_CODE, startDemoAccount } from '@/lib/demo';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { api, ApiError } from '@/lib/api';
+import { DEMO_CODE, demoAccountExists, startDemoAccount } from '@/lib/demo';
 import { env } from '@/lib/env';
 import { registerForPush, unregisterFromPush } from '@/lib/push';
 import { keys, queryClient } from '@/lib/query';
 import { useRealtime } from '@/lib/realtime';
 import { supabase } from '@/lib/supabase';
-import { proIntent } from '@/lib/pro-intent';
-import { type CodeRequest, requestEmailCode } from './email-code';
+import { signUpType } from '@/lib/sign-up-type';
+import { AccountNotFound, type CodeRequest, requestEmailCode } from './email-code';
 import { signInWithApple as appleSignIn, signInWithGoogle as googleSignIn, signOutGoogle } from './social';
 
 /**
@@ -28,7 +28,10 @@ interface SessionContextValue {
   /** Loading `me` failed (signed in): the app shows a retry instead of guessing the sign-up state. */
   meError: Error | null;
   reloadMe: () => void;
-  /** Sign-in and sign-up are the same: a 6-digit code sent to the e-mail (Supabase Auth), or Google, or Apple (iPhone). */
+  /**
+   * Sign-in and sign-up: a 6-digit code sent to the e-mail (Supabase Auth), or Google, or Apple (iPhone). Without
+   * client or professional chosen in "Cadastrar", an e-mail that has no account throws `AccountNotFound`.
+   */
   sendCode: (email: string) => Promise<CodeRequest>;
   verifyCode: (email: string, code: string) => Promise<void>;
   /** Throw `SignInCancelled` when the person closes the sheet. A new account then goes through the same sign-up steps. */
@@ -65,7 +68,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (status === 'signedIn') void registerForPush();
   }, [status]);
 
-  const sendCode = useCallback(async (email: string): Promise<CodeRequest> => (supabase ? requestEmailCode(supabase, email) : 'sent'), []);
+  const sendCode = useCallback(async (email: string): Promise<CodeRequest> => {
+    const create = signUpType.get() !== null;
+    if (supabase) return requestEmailCode(supabase, email, create);
+    if (!create && !(await demoAccountExists(email))) throw new AccountNotFound();
+    return 'sent';
+  }, []);
 
   const verifyCode = useCallback(async (email: string, code: string) => {
     if (!supabase) {
@@ -96,8 +104,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await queryClient.invalidateQueries({ queryKey: keys.me });
   }, []);
 
-  const signOut = useCallback(async () => {
-    proIntent.clear();
+  const closeSession = useCallback(async () => {
+    signUpType.clear();
     // Needs the session, so it comes before closing it.
     await unregisterFromPush();
     await signOutGoogle().catch(() => undefined);
@@ -108,6 +116,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     queryClient.clear();
     setStatus('signedOut');
   }, []);
+
+  // One at a time: the delete account screen and the effect below may both ask for it.
+  const closing = useRef<Promise<void> | null>(null);
+  const signOut = useCallback(() => {
+    closing.current ??= closeSession().finally(() => {
+      closing.current = null;
+    });
+    return closing.current;
+  }, [closeSession]);
+
+  // The account was deleted (on another phone, or by the support) with this one still signed in: back to the welcome
+  // screen. Not on every 401: the API also answers that when it could not check the token at that moment.
+  const deleted = status === 'signedIn' && meQuery.error instanceof ApiError && meQuery.error.code === 'account_deleted';
+  useEffect(() => {
+    if (deleted) void signOut();
+  }, [deleted, signOut]);
 
   const reloadMe = meQuery.refetch;
   const value = useMemo(

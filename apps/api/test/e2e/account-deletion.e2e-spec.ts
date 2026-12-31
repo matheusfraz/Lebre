@@ -1,7 +1,7 @@
 import { SupabaseAuthAdminService } from '../../src/integrations/supabase/supabase-auth-admin.service';
 import { createTestApp, type TestApp } from '../support/app';
 import type { FakeAuthAdminService } from '../support/fake-auth-admin';
-import { Fixtures, Flow } from '../support/fixtures';
+import { Fixtures, Flow, testPhone } from '../support/fixtures';
 
 /**
  * Perfil > Conta > Excluir conta: personal data and the sign-in are erased; what the other side of a
@@ -36,7 +36,7 @@ describe('Account deletion', () => {
     const unusedAddress = await fx.address(client, 'Rua Sem Pedido, 5');
     await t.prisma.user.update({
       where: { id: client },
-      data: { email: 'cliente@example.com', phone: '+5532988887777', photoPath: `profiles/${client}/x.jpg` },
+      data: { email: 'cliente@example.com', phone: testPhone(), photoPath: `profiles/${client}/x.jpg` },
     });
     const pro = await fx.professional(category, 'Profissional');
 
@@ -57,7 +57,9 @@ describe('Account deletion', () => {
     expect(authAdmin.deleted).toContain(client);
 
     // The token still valid at Supabase is refused, and a new sign-up with the same e-mail is a new account.
-    expect((await (await t.as(client)).get('/users/me')).status).toBe(401);
+    // The code tells the app to sign out: any other 401 may be a passing failure.
+    const refused = await (await t.as(client)).get('/users/me');
+    expect([refused.status, refused.body.code]).toEqual([401, 'account_deleted']);
 
     // The address an order used keeps only the neighborhood and city; the other one is gone.
     expect(await t.prisma.address.findUnique({ where: { id: unusedAddress } })).toBeNull();

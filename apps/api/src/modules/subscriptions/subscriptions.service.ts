@@ -45,6 +45,7 @@ import { ChargesService, monthAfter } from './charges.service';
 import { ActivateSubscriptionDto } from './dto/activate-subscription.dto';
 import { ChoosePixDto } from './dto/choose-pix.dto';
 import { daysUntil, pixDueOf } from './pix-window';
+import { StorePurchasesService } from './store-purchases.service';
 
 /**
  * A card registration older than this is considered finished or abandoned and can be retried. Longer than
@@ -70,6 +71,7 @@ export class SubscriptionsService {
     private readonly capacity: CapacityService,
     private readonly charges: ChargesService,
     private readonly config: ConfigService,
+    private readonly stores: StorePurchasesService,
   ) {}
 
   /** The subscription row, for the operations below. */
@@ -80,10 +82,10 @@ export class SubscriptionsService {
   }
 
   /** What the app shows: status, dates, the way to pay (the card's brand and last digits only, or the next Pix) and whether the CPF is still needed. */
-  async getMine(pro: Pick<AuthUser, 'id'>) {
+  async getMine(pro: { id: string; email?: string | null }) {
     const subscription = await this.prisma.subscription.findUnique({
       where: { professionalId: pro.id },
-      include: { payments: { orderBy: { createdAt: 'desc' }, take: 12 } },
+      include: { payments: { orderBy: { createdAt: 'desc' }, take: 12 }, purchases: true },
     });
     if (!subscription) throw new NotFoundException('Subscription not found');
     const cpfOnFile = (await this.professionals.getCpf(pro.id)) !== null;
@@ -105,6 +107,7 @@ export class SubscriptionsService {
       pix: pixDueOf(subscription),
       card: subscription.billingMethod === 'CARD' ? { brand: subscription.cardBrand, last4: subscription.cardLast4 } : null,
       cpfOnFile,
+      store: this.stores.forApp(subscription, pro.email),
       payments: subscription.payments.map((p) => ({
         id: p.id,
         amountCents: p.amountCents,
@@ -215,9 +218,9 @@ export class SubscriptionsService {
     });
   }
 
-  /** The ways to pay offered in the Android app now (SUBSCRIPTION_METHODS). */
+  /** The ways to pay through Asaas offered in the app now (SUBSCRIPTION_METHODS): none, normally. */
   private methods(): BillingMethod[] {
-    const offered = this.config.get<string>('SUBSCRIPTION_METHODS', 'CARD,PIX').split(',');
+    const offered = this.config.get<string>('SUBSCRIPTION_METHODS', '').split(',');
     return (['CARD', 'PIX'] as const).filter((method) => offered.includes(method));
   }
 
@@ -233,6 +236,7 @@ export class SubscriptionsService {
    * of today may be on its way.
    */
   private async current(pro: AuthUser, method: BillingMethod, renew = false) {
+    if (await this.stores.renews(pro.id)) throw managedByStore();
     const subscription = await this.find(pro.id);
     if (!subscription.asaasSubscriptionId) return subscription;
     if (subscription.billingMethod === method && !renew) {
@@ -506,6 +510,8 @@ export class SubscriptionsService {
   async changePlan(pro: AuthUser, plan: Plan) {
     const subscription = await this.find(pro.id);
     if (subscription.plan === plan) return this.getMine(pro);
+    // The stores sell the current plan only.
+    if (subscription.status === 'PREPAID') throw managedByStore();
     // Cancelled with paid days left: another plan would come with nothing paying for it.
     if (subscription.status === 'CANCELLED' && subscription.accessUntil && subscription.accessUntil > new Date()) {
       throw new ConflictException({ message: 'Reative a assinatura antes de trocar de plano.', code: 'subscription_cancelled' });
@@ -526,8 +532,13 @@ export class SubscriptionsService {
    * without a card, they are warned and paused); with a month already paid, they work until the end of its last day (`accessEndOf`).
    * A payment that is late is not owed time: they are paused at once.
    */
-  async cancel(pro: Pick<AuthUser, 'id'>) {
+  async cancel(pro: { id: string; email?: string | null }) {
     let subscription = await this.find(pro.id);
+    if (!subscription.asaasSubscriptionId) {
+      // Only the person can cancel what a store renews, in the store; 30 days bought once have nothing to cancel.
+      if (await this.stores.renews(pro.id)) throw managedByStore();
+      if (subscription.status === 'PREPAID') return this.getMine(pro);
+    }
     if (subscription.asaasSubscriptionId) {
       // A payment made a moment ago counts before anything is taken away.
       await this.charges.refresh(subscription);
@@ -558,6 +569,8 @@ export class SubscriptionsService {
         },
       });
     }
+    // Days also paid in a store still count.
+    await this.stores.sync(subscription.id);
     return this.getMine(pro);
   }
 
@@ -636,7 +649,7 @@ export class SubscriptionsService {
         {
           type: 'subscription.trial_ending',
           title: `Seu período grátis acaba ${when}`,
-          body: 'Escolha como pagar a assinatura para continuar aparecendo para os clientes e recebendo pedidos.',
+          body: 'Nada é cobrado sozinho. Para continuar recebendo pedidos depois, veja as opções em Perfil > Assinatura.',
         },
       );
       warned += undecided.length;
@@ -666,24 +679,29 @@ export class SubscriptionsService {
   }
 
   /**
-   * Daily: who cancelled hears it `ACCESS_END_WARNING_DAYS` before the last day of the month already paid. Only
+   * Daily: who cancelled, or bought 30 days, hears it `ACCESS_END_WARNING_DAYS` before the last day already paid. Only
    * those verified, since the others do not get orders anyway.
    */
   async processAccessEndWarnings(): Promise<number> {
     const cancelled = await this.prisma.subscription.findMany({
-      where: { status: 'CANCELLED', accessUntil: { gt: new Date() }, professional: { verifiedAt: { not: null } } },
-      select: { professionalId: true, accessUntil: true },
+      where: {
+        status: { in: ['CANCELLED', 'PREPAID'] },
+        nextChargeAt: null,
+        accessUntil: { gt: new Date() },
+        professional: { verifiedAt: { not: null } },
+      },
+      select: { professionalId: true, accessUntil: true, status: true },
     });
     const days = BusinessRules.ACCESS_END_WARNING_DAYS;
     let warned = 0;
-    for (const { professionalId, accessUntil } of cancelled) {
+    for (const { professionalId, accessUntil, status } of cancelled) {
       const lastDay = new Date(accessUntil!.getTime() - 1);
       if (daysUntil(lastDay) !== days) continue;
       const [, month, day] = toAsaasDate(lastDay).split('-');
       await this.notifications.enqueueOncePerDay([professionalId], {
         type: 'subscription.access_ending',
         title: `Sua assinatura acaba em ${days} dias`,
-        body: `Você recebe pedidos novos até ${day}/${month}. Para continuar depois, reative em Perfil > Assinatura.`,
+        body: `Você recebe pedidos novos até ${day}/${month}. ${status === 'PREPAID' ? 'Para continuar, assine de novo' : 'Para continuar depois, reative'} em Perfil > Assinatura.`,
       });
       warned += 1;
     }
@@ -707,6 +725,10 @@ export class SubscriptionsService {
     if (!value) throw new BadRequestException({ message: 'Este plano ainda não está disponível.', code: 'plan_unavailable' });
     return value;
   }
+}
+
+function managedByStore() {
+  return new ConflictException({ message: 'This subscription is managed in the App Store or Google Play', code: 'managed_by_store' });
 }
 
 /** What the app hears when Asaas refused, or gave no clear answer. */

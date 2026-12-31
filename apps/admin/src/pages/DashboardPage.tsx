@@ -101,7 +101,7 @@ export function DashboardPage({ go }: { go: (page: 'verifications' | 'reports') 
             <dt>Período grátis</dt>
             <dd>{fmtNumber(subscriptions.TRIAL)}</dd>
             <dt>Pagas</dt>
-            <dd>{fmtNumber(subscriptions.ACTIVE)}</dd>
+            <dd>{fmtNumber((subscriptions.ACTIVE ?? 0) + (subscriptions.PREPAID ?? 0))}</dd>
             <dt>Atrasadas</dt>
             <dd>{fmtNumber(subscriptions.OVERDUE)}</dd>
             <dt>Esperando o Pix</dt>

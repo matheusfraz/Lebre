@@ -1,17 +1,20 @@
 import { FREE_UNTIL_LABEL, MAX_CATEGORIES_PER_PROFESSIONAL, SUBSCRIPTION_PRICE_STANDARD, type City } from '@lebre/shared';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { AppText, Button, Header, Loading, Screen, SectionHeader, Sticker, TextField } from '@/components';
+import { SignUpSteps } from '@/features/auth/components/SignUpSteps';
 import { CategoryTile, TileGrid } from '@/features/orders/components/CategoryTile';
 import { useCategories } from '@/features/orders/api';
 import { useAddresses } from '@/features/profile/api';
 import { colors, spacing } from '@/theme';
-import { proIntent } from '@/lib/pro-intent';
+import { signUpType } from '@/lib/sign-up-type';
 import { useBecomeProfessional } from '../api';
 import { CityPicker } from '../components/CityPicker';
 
+/** The professional profile: last step of the sign-up of who chose it (`?signup=1`), or later, from the profile. */
 export function BecomeProfessionalScreen() {
+  const { signup } = useLocalSearchParams<{ signup?: string }>();
   const categories = useCategories();
   const addresses = useAddresses();
   const create = useBecomeProfessional();
@@ -19,8 +22,8 @@ export function BecomeProfessionalScreen() {
   const [description, setDescription] = useState('');
   const [city, setCity] = useState<City>();
   const [error, setError] = useState<string>();
-  // Reached the professional profile: "Quero trabalhar no Lebre" from the welcome screen is done.
-  useEffect(() => proIntent.clear(), []);
+  // Reached the professional profile: the choice made in "Cadastrar" is done.
+  useEffect(() => signUpType.clear(), []);
 
   // Starts on the city of the default address: most people just confirm it. "Trocar" searches another one.
   const home = addresses.data?.find((a) => a.isDefault) ?? addresses.data?.[0];
@@ -36,8 +39,8 @@ export function BecomeProfessionalScreen() {
     setError(undefined);
     try {
       await create.mutateAsync({ description: description || undefined, cityId: cityValue.id, categoryIds: selected });
-      // Next, the plan (free until the last free day, or the card already), then the identity verification.
-      router.replace('/pro/plan');
+      // Next, the free access they got, then the identity verification.
+      router.replace('/pro/free');
     } catch (e) {
       setError((e as Error).message);
     }
@@ -56,6 +59,7 @@ export function BecomeProfessionalScreen() {
       }
     >
       <Header title="Trabalhar no Lebre" />
+      {signup && <SignUpSteps current={4} />}
       <Sticker color={colors.yellow} contentStyle={{ padding: spacing.lg, gap: 4 }}>
         <AppText variant="h3">Grátis até {FREE_UNTIL_LABEL}</AppText>
         <AppText variant="small">Depois, R$ {SUBSCRIPTION_PRICE_STANDARD}/mês. Sem comissão: o cliente paga direto para você.</AppText>

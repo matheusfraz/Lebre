@@ -45,11 +45,21 @@ export const SubscriptionStatus = {
   CANCELLED: 'CANCELLED',
   /** Pix chosen with no free or paid time left: paused until the first Pix is paid. */
   AWAITING_PAYMENT: 'AWAITING_PAYMENT',
+  /** Paid in the App Store or Google Play, until `accessUntil`. */
+  PREPAID: 'PREPAID',
 } as const;
 export type SubscriptionStatus = (typeof SubscriptionStatus)[keyof typeof SubscriptionStatus];
 
 /** How the professional pays the subscription. */
 export const BillingMethod = { CARD: 'CARD', PIX: 'PIX' } as const;
 export type BillingMethod = (typeof BillingMethod)[keyof typeof BillingMethod];
+
+/** Where the subscription is bought: App Store or Google Play. */
+export const Store = { APPLE: 'APPLE', GOOGLE: 'GOOGLE' } as const;
+export type Store = (typeof Store)[keyof typeof Store];
+
+/** Monthly, renewed by the store, or 30 days bought once. */
+export const StoreProduct = { MONTHLY: 'MONTHLY', THIRTY_DAYS: 'THIRTY_DAYS' } as const;
+export type StoreProduct = (typeof StoreProduct)[keyof typeof StoreProduct];
 
 export type Role = 'client' | 'professional' | 'admin';

@@ -6,6 +6,7 @@ import { AppText, Badge, Button, ErrorState, Header, Loading, Screen, SectionHea
 import { colors, spacing } from '@/theme';
 import { paymentsOffered } from '../availability';
 import { useCancelSubscription, useChangePlan, useSubscription } from '../api';
+import { SubscriptionOptions } from '../components/SubscriptionOptions';
 import { dayMonth, lastFreeDay, shortDate, startOfDay } from '../dates';
 
 const STATUS = {
@@ -13,6 +14,7 @@ const STATUS = {
   ACTIVE: { label: 'Ativa', color: colors.category.mint },
   OVERDUE: { label: 'Pagamento atrasado', color: colors.category.coral },
   CANCELLED: { label: 'Cancelada', color: colors.category.white },
+  PREPAID: { label: 'Ativa', color: colors.category.mint },
   AWAITING_PAYMENT: { label: 'Esperando o Pix', color: colors.category.coral },
 } as const;
 
@@ -65,11 +67,20 @@ export function SubscriptionScreen() {
   const brand = s.card?.brand ? s.card.brand.charAt(0) + s.card.brand.slice(1).toLowerCase() : 'Cartão';
   // The other way to pay, when it is offered on this phone.
   const other = paymentsOffered ? s.methods.find((method) => method !== s.billingMethod) : undefined;
-  // Cancelled with a month already paid: still working until its last day, the one before `accessUntil`.
-  const paidUntil = s.status === 'CANCELLED' && s.accessUntil && new Date(s.accessUntil).getTime() > Date.now() ? s.accessUntil : null;
+  // Cancelled with a month already paid, or 30 days bought: working until the last day, the one before `accessUntil`.
+  const paidUntil =
+    (s.status === 'CANCELLED' || (s.status === 'PREPAID' && !s.store.current?.renews)) &&
+    s.accessUntil &&
+    new Date(s.accessUntil).getTime() > Date.now()
+      ? s.accessUntil
+      : null;
   // Card registered before the approval: no day to be charged yet.
   const waiting = s.chargeOnHold && !free;
-  const ended = s.status === 'CANCELLED' && !paidUntil;
+  // Neither card nor Pix in the app, or already bought there: the subscription is the store's.
+  const byStore =
+    s.status === 'PREPAID' || !!s.store.current || s.store.pending || (!s.billingMethod && (!paymentsOffered || s.methods.length === 0));
+  const trialOver = s.status === 'TRIAL' && !free && !s.billingMethod;
+  const ended = trialOver || (s.status === 'CANCELLED' && !paidUntil);
 
   // A plan without a price cannot be chosen yet.
   const plans = PLANS.filter((p) => p.plan === s.plan || s.plans.includes(p.plan));
@@ -91,25 +102,41 @@ export function SubscriptionScreen() {
             : paidUntil
               ? `Ativo até ${shortDate(paidUntil, -1)}`
               : ended
-                ? 'Sua assinatura acabou'
+                ? trialOver
+                  ? 'Seu período grátis acabou'
+                  : 'Sua assinatura acabou'
                 : `Plano ${s.plan === 'PLUS' ? 'Plus' : 'Padrão'}`}
         </AppText>
         <AppText color={colors.purpleSoft}>
-          {free
-            ? `Depois, R$ ${s.price ?? '–'}/mês. ${s.chargeOnHold ? 'A cobrança só começa depois que sua identidade for aprovada.' : 'Avisamos 7 dias antes da primeira cobrança.'}`
-            : waiting
-              ? 'Nada é cobrado antes de sua identidade ser aprovada.'
-              : paidUntil
-                ? 'Você recebe pedidos até esse dia, e nada mais será cobrado. O que pegar até lá, pode concluir depois.'
-                : ended
-                  ? 'Você não recebe pedidos novos. Seus serviços marcados, conversas e avaliações continuam.'
-                  : s.nextChargeAt
-                    ? `Próxima cobrança: ${shortDate(s.nextChargeAt)}`
-                    : 'O cliente paga você direto. O Lebre cobra só a assinatura.'}
+          {free && byStore
+            ? 'Sem cartão e sem cobrança automática. Quando acabar, você decide se quer assinar.'
+            : free
+              ? `Depois, R$ ${s.price ?? '–'}/mês. ${s.chargeOnHold ? 'A cobrança só começa depois que sua identidade for aprovada.' : 'Avisamos 7 dias antes da primeira cobrança.'}`
+              : waiting
+                ? 'Nada é cobrado antes de sua identidade ser aprovada.'
+                : paidUntil
+                  ? 'Você recebe pedidos até esse dia, e nada mais será cobrado. O que pegar até lá, pode concluir depois.'
+                  : ended
+                    ? 'Você não recebe pedidos novos. Seus serviços marcados, conversas e avaliações continuam.'
+                    : s.nextChargeAt
+                      ? `Próxima cobrança: ${shortDate(s.nextChargeAt)}`
+                      : 'O cliente paga você direto. O Lebre cobra só a assinatura.'}
         </AppText>
       </Sticker>
 
-      <SectionHeader title="Pagamento" />
+      <SectionHeader
+        title={
+          byStore
+            ? free
+              ? 'Depois do período grátis'
+              : s.store.current?.renews
+                ? 'Pagamento'
+                : paidUntil
+                  ? 'Continuar depois'
+                  : 'Assinar'
+            : 'Pagamento'
+        }
+      />
       {s.card ? (
         <Sticker contentStyle={{ padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
           <CreditCard size={24} color={colors.ink} strokeWidth={2.5} />
@@ -143,12 +170,8 @@ export function SubscriptionScreen() {
           </View>
           {s.pix.open && paymentsOffered && <Button label="Pagar com Pix" icon={QrCode} onPress={() => router.push('/pro/pix')} />}
         </Sticker>
-      ) : !paymentsOffered || s.methods.length === 0 ? (
-        <AppText color={colors.muted}>
-          {free
-            ? `Você não precisa pagar nada agora. Antes de ${shortDate(s.trialEndsAt, -1)} avisamos você sobre como continuar.`
-            : 'Fale com o suporte do Lebre para reativar sua assinatura.'}
-        </AppText>
+      ) : byStore ? (
+        <SubscriptionOptions subscription={s} />
       ) : (
         <View style={{ gap: spacing.sm }}>
           <AppText color={colors.muted}>

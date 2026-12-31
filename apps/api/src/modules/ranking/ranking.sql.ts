@@ -15,7 +15,7 @@ const W = BusinessRules.RANKING_WEIGHTS;
  * Subscription in good standing, same rule as `subscriptionInGoodStanding` in subscriptions/standing.ts: free
  * period (with a card, up to the grace days after it while the first charge is confirmed, or on hold since before the
  * approval), paid, overdue within
- * the grace days, or cancelled with time already paid.
+ * the grace days, or cancelled or paid through a store with time already paid.
  */
 const subscriptionInGoodStanding = Prisma.sql`(
   (s.status = 'TRIAL' AND s.trial_ends_at > now())
@@ -24,7 +24,7 @@ const subscriptionInGoodStanding = Prisma.sql`(
       AND s.trial_ends_at > now() - make_interval(days => ${BusinessRules.OVERDUE_GRACE_DAYS}))
   OR s.status = 'ACTIVE'
   OR (s.status = 'OVERDUE' AND s.overdue_since > now() - make_interval(days => ${BusinessRules.OVERDUE_GRACE_DAYS}))
-  OR (s.status = 'CANCELLED' AND s.access_until > now())
+  OR (s.status IN ('CANCELLED', 'PREPAID') AND s.access_until > now())
 )`;
 
 /**
